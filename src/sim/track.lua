@@ -395,26 +395,70 @@ end
 
 -- ─── Barriers ───────────────────────────────────────────────────────
 
+-- Square buckets of world space, so a search only looks at what's near instead
+-- of the whole lap. A bucket's key packs its column and row into one number.
+local CELL = 16 * M
+
+local function cellKey(cx, cy)
+  return cx * 65536 + cy
+end
+
+local function bucketAdd(grid, x, y, value)
+  local key = cellKey(floor(x / CELL), floor(y / CELL))
+  local bucket = grid[key]
+  if not bucket then
+    bucket = {}
+    grid[key] = bucket
+  end
+  bucket[#bucket + 1] = value
+end
+
+-- Both edges of every sample: entry k * 2 is sample k's left edge, k * 2 + 1 its right.
+local function edgeGrid(samples)
+  local grid = {}
+  for k = 1, #samples do
+    local s = samples[k]
+    bucketAdd(grid, s.lx, s.ly, k * 2)
+    bucketAdd(grid, s.rx, s.ry, k * 2 + 1)
+  end
+  return grid
+end
+
 -- Distance along the ray (ox,oy)+(dx,dy)t to the closest sample edge that
--- is not part of the nearby stretch of road.
-local function clearance(samples, i, ox, oy, dx, dy, limit)
+-- is not part of the nearby stretch of road. Only buckets the ray can reach
+-- are looked in, which finds exactly what looking at every edge would.
+local function clearance(samples, edges, i, ox, oy, dx, dy, limit)
   local n = #samples
   local best = limit
   local skip = 26
-  for k = 1, n do
-    local gap = abs(k - i)
-    gap = min(gap, n - gap)
-    if gap > skip then
-      local s = samples[k]
-      for side = 1, 2 do
-        local px, py
-        if side == 1 then px, py = s.lx, s.ly else px, py = s.rx, s.ry end
-        local rx, ry = px - ox, py - oy
-        local along = rx * dx + ry * dy
-        if along > 0 and along < best then
-          local perp = abs(rx * dy - ry * dx)
-          if perp < SPACING then
-            best = along
+  -- An edge counts when it's less than limit along and SPACING across, in units
+  -- of the ray's length: this box holds all of them.
+  local len2 = dx * dx + dy * dy
+  local pad = SPACING / sqrt(len2)
+  local ex, ey = ox + dx * limit / len2, oy + dy * limit / len2
+  local x0, x1 = floor((min(ox, ex) - pad) / CELL), floor((max(ox, ex) + pad) / CELL)
+  local y0, y1 = floor((min(oy, ey) - pad) / CELL), floor((max(oy, ey) + pad) / CELL)
+  for cx = x0, x1 do
+    for cy = y0, y1 do
+      local bucket = edges[cellKey(cx, cy)]
+      if bucket then
+        for b = 1, #bucket do
+          local code = bucket[b]
+          local k = floor(code / 2)
+          local gap = abs(k - i)
+          gap = min(gap, n - gap)
+          if gap > skip then
+            local s = samples[k]
+            local px, py
+            if code % 2 == 0 then px, py = s.lx, s.ly else px, py = s.rx, s.ry end
+            local rx, ry = px - ox, py - oy
+            local along = rx * dx + ry * dy
+            if along > 0 and along < best then
+              local perp = abs(rx * dy - ry * dx)
+              if perp < SPACING then
+                best = along
+              end
+            end
           end
         end
       end
@@ -464,7 +508,7 @@ local function removeLoops(pts)
   return pts
 end
 
-local function buildBarrierSide(samples, side, runoff)
+local function buildBarrierSide(samples, edges, side, runoff)
   local n = #samples
   local offsets = {}
   local sign = side == "l" and -1 or 1
@@ -479,7 +523,7 @@ local function buildBarrierSide(samples, side, runoff)
     -- On the inside of a corner an offset curve folds over itself.
     local inward = s.k * sign
     if inward > 1e-5 then want = min(want, 0.7 / inward) end
-    local room = clearance(samples, i, ex, ey, dx, dy, want * 2.2)
+    local room = clearance(samples, edges, i, ex, ey, dx, dy, want * 2.2)
     offsets[i] = max(minimum, min(want, room * 0.46))
   end
 
@@ -606,8 +650,9 @@ function Track.new(def)
   assignKerbs(samples)
   assignGravel(samples)
   local runoff = (def.runoff or config.RUNOFF_WIDTH) * M
-  self.barrierL = buildBarrierSide(samples, "l", runoff)
-  self.barrierR = buildBarrierSide(samples, "r", runoff)
+  local edges = edgeGrid(samples)
+  self.barrierL = buildBarrierSide(samples, edges, "l", runoff)
+  self.barrierR = buildBarrierSide(samples, edges, "r", runoff)
   buildRacingLine(samples)
 
   local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
@@ -618,7 +663,51 @@ function Track.new(def)
     end
   end
   self.bounds = { minX = minX, minY = minY, maxX = maxX, maxY = maxY }
+
+  self.grid = {}
+  for i = 1, self.count do bucketAdd(self.grid, samples[i].x, samples[i].y, i) end
   return self
+end
+
+-- The sample nearest a point, as a look at every sample would find it, ties going
+-- to the lower index, but looking only in rings of buckets out from the point.
+function Track:nearest(x, y)
+  local samples, grid = self.samples, self.grid
+  local cx, cy = floor(x / CELL), floor(y / CELL)
+  local best, bestD = 1, math.huge
+  local function scan(key)
+    local bucket = grid[key]
+    if not bucket then return end
+    for b = 1, #bucket do
+      local i = bucket[b]
+      local s = samples[i]
+      local dx, dy = x - s.x, y - s.y
+      local d = dx * dx + dy * dy
+      if d < bestD or (d == bestD and i < best) then bestD, best = d, i end
+    end
+  end
+  -- A point far off the track still finds it: the rings carry on until they
+  -- have covered every bucket the track can be in.
+  local b = self.bounds
+  local far = max(abs(x - b.minX), abs(x - b.maxX), abs(y - b.minY), abs(y - b.maxY))
+  local reach = floor(far / CELL) + 2
+  for r = 0, reach do
+    if r == 0 then
+      scan(cellKey(cx, cy))
+    else
+      for k = -r, r do
+        scan(cellKey(cx + k, cy - r))
+        scan(cellKey(cx + k, cy + r))
+      end
+      for k = -r + 1, r - 1 do
+        scan(cellKey(cx - r, cy + k))
+        scan(cellKey(cx + r, cy + k))
+      end
+    end
+    -- Anything in the next ring out is at least r buckets away.
+    if bestD < (r * CELL) ^ 2 then break end
+  end
+  return best
 end
 
 -- Find where a world point sits on the ribbon. Pass the previous index as
@@ -638,13 +727,7 @@ function Track:locate(x, y, hint, window)
     end
   end
   if not hint or bestD > (30 * M) ^ 2 then
-    bestD = math.huge
-    for i = 1, n do
-      local s = samples[i]
-      local dx, dy = x - s.x, y - s.y
-      local d = dx * dx + dy * dy
-      if d < bestD then bestD, best = d, i end
-    end
+    best = self:nearest(x, y)
   end
 
   -- Refine onto the segment that actually contains the point.

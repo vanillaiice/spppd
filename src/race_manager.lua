@@ -141,9 +141,30 @@ local function viewRect(index, sw, sh)
   return index == 1 and 0 or sw - w, 0, w, sh
 end
 
+-- The last scene built, kept for the next start on the same track at the same
+-- time of day: RESTART, RACE AGAIN, and START again from the setup, which pass
+-- the same Track. Nothing draws into a scene once it's built.
+local kept
+
+local function sceneFor(track, timeName, boardName)
+  if kept and kept.track == track and kept.time == timeName and kept.boards == boardName then
+    return kept.scene
+  end
+  local scene
+  if track then
+    scene = track_renderer.load(track, timeName, boardName)
+  else
+    scene = track_renderer.loadApron(timeName)
+  end
+  kept = { track = track, time = timeName, boards = boardName, scene = scene }
+  return scene
+end
+
 function rm.start(opts)
   rm.stop()
   local track = opts.track or (opts.entry and Track.new(opts.entry.def))
+  -- So a restart drives the same Track, and keeps its scene.
+  opts.track = track
   -- Two at a screen need hands for the second: a pad. Without one, as on a RACE
   -- AGAIN after it was pulled out, one drives alone.
   local player2, readers = nil, nil
@@ -172,13 +193,8 @@ function rm.start(opts)
 
   local timeName = opts.time or "day"
   local env = environment.time(timeName)
-  local scene
-  if track then
-    scene = track_renderer.load(track, timeName, opts.entry and opts.entry.builtin and opts.entry.name or nil)
-    minimap.load(track)
-  else
-    scene = track_renderer.loadApron(timeName)
-  end
+  local scene = sceneFor(track, timeName, opts.entry and opts.entry.builtin and opts.entry.name or nil)
+  if track then minimap.load(track) end
 
   vfx.load(scene.theme.dust)
   vfx.density = settings.quality == "low" and 0.5 or 1
@@ -253,6 +269,10 @@ end
 
 function rm.opts()
   return session and session.opts
+end
+
+function rm.scene()
+  return session and session.scene
 end
 
 function rm.isPaused()
