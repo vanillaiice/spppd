@@ -302,6 +302,10 @@ local function mainRows()
   end
   rows[#rows + 1] = { label = "SETTINGS", activate = function() menu.go("settings") end }
   rows[#rows + 1] = { label = "CONTROLS", activate = function() menu.go("controls") end }
+  rows[#rows + 1] = { label = "CHANGELOG", activate = function()
+      menu.changelogScroll = 0
+      menu.go("changelog")
+    end }
   rows[#rows + 1] = { label = "CREDITS", activate = function() menu.go("credits") end }
   -- Quitting a browser tab's game would leave a frozen page.
   if not web.on then rows[#rows + 1] = { label = "QUIT", activate = function() love.event.quit() end } end
@@ -1566,6 +1570,93 @@ local function drawButtonList(sw, sh, s, w)
   end
 end
 
+-- CHANGELOG (after the xoroz fork): the file wrapped to the board, dragged with a
+-- finger or the mouse, or moved by the wheel and up and down.
+local changelog = require("src.changelog")
+menu.changelogScroll = 0  -- px from the top
+local wrapped, dragging
+
+local CHANGELOG_COLORS = { version = colors.marshal, section = colors.kerb, bullet = colors.paint, text = colors.muted }
+
+local function drawChangelog(sw, sh, s, w)
+  local drop = headerDrop(s)
+  local x, top = 14 * s, 68 * s - drop
+  local boxW = w - 28 * s
+  -- Clear of the version in the corner, or of the BACK row off a phone.
+  local bottom = ui.mobile and sh - 16 * s or menu.backRowY(sh, s) - 6 * s
+  local size = 5 * s
+  local font = ui.font(size)
+  local lineH = math.floor(font:getHeight() * 1.6 + 0.5)
+
+  -- Wrapped once for each width the board is drawn at.
+  local key = boxW .. ":" .. size
+  if not wrapped or wrapped.key ~= key then
+    local lines = {}
+    local dash = font:getWidth("- ")
+    for _, block in ipairs(changelog.blocks()) do
+      if block.kind == "version" and #lines > 0 then lines[#lines + 1] = false end
+      local indent = block.kind == "bullet" and dash or 0
+      local _, parts = font:getWrap(block.text, boxW - indent)
+      for i, part in ipairs(parts) do
+        local first = i == 1 and block.kind == "bullet"
+        lines[#lines + 1] = { text = first and "- " .. part or part, x = first and 0 or indent, kind = block.kind }
+      end
+    end
+    wrapped = { key = key, lines = lines }
+  end
+  local lines = wrapped.lines
+
+  local view = bottom - top
+  local maxScroll = math.max(0, #lines * lineH - view)
+  local scroll = menu.changelogScroll
+  local step = lineH * 3
+  if ui.nav.up then scroll = scroll - step end
+  if ui.nav.down then scroll = scroll + step end
+  if ui.wheel and ui.wheel ~= 0 then
+    scroll = scroll - ui.wheel * step
+    ui.wheel = 0
+  end
+  -- A press on the text is the changelog's, so dragging it scrolls.
+  local p = ui.press
+  if p and p.fresh and not p.claim then
+    local px, py = love.graphics.inverseTransformPoint(p.x, p.y)
+    if px >= x and px < x + boxW and py >= top and py < bottom then
+      p.claim = { list = "changelog" }
+      dragging = { y = py, scroll = scroll }
+    end
+  end
+  if dragging and ui.down and p and p.claim and p.claim.list == "changelog" then
+    local _, my = love.graphics.inverseTransformPoint(ui.mx, ui.my)
+    scroll = dragging.scroll - (my - dragging.y)
+  else
+    dragging = nil
+  end
+  scroll = math.max(0, math.min(maxScroll, scroll))
+  menu.changelogScroll = scroll
+
+  -- Only the box shows text: lines scrolled half out are cut at its edges.
+  local sx1, sy1 = love.graphics.transformPoint(x - 2 * s, top)
+  local sx2, sy2 = love.graphics.transformPoint(x + boxW + 2 * s, bottom)
+  love.graphics.push("all")
+  love.graphics.intersectScissor(sx1, sy1, sx2 - sx1, sy2 - sy1)
+  local first = math.max(1, math.floor(scroll / lineH) + 1)
+  for i = first, math.min(#lines, first + math.ceil(view / lineH) + 1) do
+    local line = lines[i]
+    if line then
+      ui.text(line.text, x + line.x, top + (i - 1) * lineH - scroll, size, CHANGELOG_COLORS[line.kind])
+    end
+  end
+  love.graphics.pop()
+
+  -- Where in the file this is, when it's longer than the box.
+  if maxScroll > 0 then
+    local barH = math.max(10 * s, view * view / (view + maxScroll))
+    local barY = top + (view - barH) * scroll / maxScroll
+    love.graphics.setColor(colors.muted[1], colors.muted[2], colors.muted[3], 0.5)
+    love.graphics.rectangle("fill", x + boxW + 4 * s, barY, 2 * s, barH)
+  end
+end
+
 local function drawCredits(sw, sh, s, w)
   local drop = headerDrop(s)
   ui.text("Created by VANILLAIICE", 14 * s, 76 * s - drop, 6 * s, colors.paint)
@@ -1618,7 +1709,8 @@ function drawScreen(sw, sh)
 
   local titles = {
     setup = MODES[settings.mode], settings = "SETTINGS", online = "ONLINE", host = "HOST A ROOM", profile = "PROFILE",
-    controls = "CONTROLS", buttons = "BUTTON LIST", credits = "CREDITS", keys = "KEYBOARD", pad = "PAD",
+    controls = "CONTROLS", buttons = "BUTTON LIST", credits = "CREDITS", changelog = "CHANGELOG", keys = "KEYBOARD",
+    pad = "PAD",
     tracks = "TRACKS ONLINE", mytracks = "MY TRACKS",
   }
   local title, titleColor = titles[menu.screen], nil
@@ -1712,6 +1804,7 @@ function drawScreen(sw, sh)
     local back = menu.screen == "buttons" and "controls" or "main"
     local rows = { { label = "BACK", activate = function() menu.go(back) end } }
     if menu.screen == "buttons" then drawButtonList(sw, sh, s, w)
+    elseif menu.screen == "changelog" then drawChangelog(sw, sh, s, w)
     else drawCredits(sw, sh, s, w) end
     -- A phone has BACK in the header.
     if not ui.mobile then ui.list(menu.screen, rows, x, menu.backRowY(sh, s), listW, 15 * s, size, s) end
