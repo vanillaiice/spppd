@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Puts our icon into LÖVE's love.exe before make win64 fuses the game onto it,
+# so Explorer and shortcuts show the car. rcedit is Windows-only, so it runs
+# under Wine. It's opt-in: put rcedit-x64.exe (github.com/electron/rcedit,
+# v2.0.0) at the path below yourself. Without it, or without Wine, the exe keeps
+# LÖVE's icon, and the window and taskbar still show ours (conf.lua).
+#
+#     bin/win-icon path/to/love.exe icons/spppd.ico
+set -euo pipefail
+cd "$(dirname "$0")/.."
+exe=$1 ico=$2
+rcedit=love-binaries/rcedit-x64-2.0.0.exe
+if [ ! -f "$rcedit" ] || ! command -v wine > /dev/null; then
+  echo "win-icon: no $rcedit or no wine, so SPPPD.exe keeps LÖVE's icon (see bin/win-icon)" >&2
+  exit 0
+fi
+export WINEPREFIX=$PWD/love-binaries/wine WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml="
+wine "$rcedit" "$exe" --set-icon "$ico"
