@@ -2,6 +2,9 @@
 -- be tinted to any colour; glass, lights and details sit on a second layer.
 local plans = require("src.render.car_plans")
 local textures = require("src.render.textures")
+local compat = require("src.compat")
+local imageCache = require("src.image_cache")
+local soundCache = require("src.sound_cache")
 
 local sprites = {}
 
@@ -379,6 +382,20 @@ function sprites.layout(spec)
   return style.axleShift or 0, style.headlamp or { 0.92, 0.66 }, style.taillamp or { 1, 0.62 }
 end
 
+-- The sprites kept as PNGs (src/image_cache.lua), made once and shipped made.
+local store
+local function spriteStore()
+  store = store or imageCache.open("sprites", { "src/render/car_sprites.lua", "src/render/car_plans.lua" })
+  return store
+end
+
+-- A car's file name: its id, and what its shape depends on, so a car that's
+-- reshaped or resized is drawn again.
+function sprites.fileName(spec)
+  local shape = string.format("%s %.4f %.4f", tostring(spec.bodyStyle), spec.length, spec.width)
+  return spec.id .. "-" .. soundCache.key({ shape }):sub(1, 10)
+end
+
 -- sharpness: canvas px per sprite px, for drawing a car far bigger than a race
 -- does (the app icon). Leave it out in the game.
 function sprites.get(spec, sharpness)
@@ -386,13 +403,23 @@ function sprites.get(spec, sharpness)
   local key = sharpness and spec.id .. "@" .. sharpness or spec.id
   if sprites.cache[key] then return sprites.cache[key] end
   local sharp = sharpness or SHARPNESS
+  local kept = not sharpness and spriteStore()
+  local name = kept and sprites.fileName(spec)
 
   local style = STYLES[spec.bodyStyle] or STYLES.sedan
   local hl, hw = spec.length * RES / 2, spec.width * RES / 2
   local poly = bodyOutline(style, hl, hw)
   local width, height = (spec.length * RES + 16) * sharp, (spec.width * RES + 16) * sharp
 
-  local function layer(draw)
+  local function layer(part, draw)
+    local data = kept and kept:load(name .. "-" .. part)
+    if data then
+      local mipmaps = textures.canMipmap(data:getDimensions())
+      local image = love.graphics.newImage(data, { mipmaps = mipmaps })
+      image:setFilter("linear", "linear")
+      if mipmaps then image:setMipmapFilter("linear") end
+      return image
+    end
     local mipmaps = textures.canMipmap(width, height)
     local canvas = love.graphics.newCanvas(width, height, { mipmaps = mipmaps and "auto" or "none" })
     love.graphics.push("all")
@@ -405,6 +432,7 @@ function sprites.get(spec, sharpness)
     love.graphics.pop()
     canvas:setFilter("linear", "linear")
     if mipmaps then canvas:setMipmapFilter("linear") end
+    if kept then kept:save(name .. "-" .. part, compat.readback(canvas)) end
     return canvas
   end
 
@@ -412,9 +440,9 @@ function sprites.get(spec, sharpness)
     scale = 12 / RES / sharp, -- canvas px to world px (see config.METER)
     ox = width / 2, oy = height / 2,
     ppm = RES * sharp, -- canvas px per metre of car
-    paint = layer(function() drawPaint(style, poly, hl, hw) end),
-    detail = layer(function() drawDetails(style, hl, hw) end),
-    shadow = layer(function()
+    paint = layer("paint", function() drawPaint(style, poly, hl, hw) end),
+    detail = layer("detail", function() drawDetails(style, hl, hw) end),
+    shadow = layer("shadow", function()
       for i = 1, 8 do
         love.graphics.setColor(1, 1, 1, 0.13)
         fillPoly(poly, hl, hw, 0.92 + i * 0.022)

@@ -1,6 +1,8 @@
--- Procedural textures: nothing here needs an asset file.
+-- Procedural textures: nothing here needs an asset file. They're made once and
+-- kept as PNGs (src/image_cache.lua), which the builds ship already made.
 local textures = {}
 local compat = require("src.compat")
+local imageCache = require("src.image_cache")
 
 -- WebGL 1 (the browser build) can't mipmap a texture whose sides aren't powers of
 -- two. Such a texture goes without there.
@@ -25,7 +27,7 @@ local function soft(size, falloff)
     a = a ^ falloff
     return 1, 1, 1, a
   end)
-  return love.graphics.newImage(data)
+  return data
 end
 
 -- Periodic value noise so it tiles across the whole circuit.
@@ -63,10 +65,7 @@ local function tilingNoise(size, baseCells, octaves)
     local blotch = sample(lattices[math.min(2, octaves)], u, v)
     return n, grain, blotch, 1
   end)
-  local image = mipmapped(data)
-  image:setWrap("repeat", "repeat")
-  image:setFilter("linear", "linear")
-  return image
+  return data
 end
 
 -- A cartoon tree top: round lobes, three flat tones and a dark outline.
@@ -93,9 +92,7 @@ local function canopy(size, green)
     local tone = light > 0.62 and 1.3 or (light > 0.2 and 1 or 0.72)
     return green[1] * tone, green[2] * tone, green[3] * tone, 1
   end)
-  local image = mipmapped(data)
-  image:setFilter("linear", "linear")
-  return image
+  return data
 end
 
 local function palm(size)
@@ -126,10 +123,9 @@ local function palm(size)
   love.graphics.circle("fill", c, c, c * 0.11)
   love.graphics.setCanvas()
   love.graphics.setColor(1, 1, 1)
-  local image = mipmapped(compat.readback(canvas))
-  image:setFilter("linear", "linear")
+  local data = compat.readback(canvas)
   canvas:release()
-  return image
+  return data
 end
 
 -- Headlight pool: bright near the car, spreading and fading with distance.
@@ -143,22 +139,74 @@ local function beam(w, h)
     local a = (cone ^ 1.4) * (1 - t) ^ 1.3 * math.min(1, t * 9 + 0.2)
     return 1, 1, 1, a
   end)
+  return data
+end
+
+local function plain(data)
   return love.graphics.newImage(data)
+end
+
+local function tiled(data)
+  local image = mipmapped(data)
+  image:setWrap("repeat", "repeat")
+  image:setFilter("linear", "linear")
+  return image
+end
+
+local function smooth(data)
+  local image = mipmapped(data)
+  image:setFilter("linear", "linear")
+  return image
+end
+
+-- In the order they've always been made, from one random seed, so the noise and
+-- the trees come out the same every time: all made, or all from the cache.
+local LIST = {
+  { "blob", plain, function() return soft(64, 2.0) end },
+  { "smoke", plain, function() return soft(64, 1.1) end },
+  { "spark", plain, function() return soft(16, 1.5) end },
+  { "noise", tiled, function() return tilingNoise(256, 8, 4) end },
+  { "tree1", smooth, function() return canopy(128, { 0.1, 0.58, 0.3 }) end },
+  { "tree2", smooth, function() return canopy(128, { 0.08, 0.5, 0.36 }) end },
+  { "tree3", smooth, function() return canopy(128, { 0.26, 0.62, 0.2 }) end },
+  { "shrub", smooth, function() return canopy(96, { 0.5, 0.68, 0.2 }) end },
+  { "palm", smooth, function() return palm(128) end },
+  { "beam", plain, function() return beam(256, 128) end },
+}
+
+-- Every texture's ImageData, by name, from the cache when it holds them all.
+function textures.datas()
+  local store = imageCache.open("textures", { "src/render/textures.lua" })
+  local datas = {}
+  for _, t in ipairs(LIST) do
+    datas[t[1]] = store:load(t[1])
+    if not datas[t[1]] then
+      datas = nil
+      break
+    end
+  end
+  if not datas then
+    datas = {}
+    love.math.setRandomSeed(1234)
+    for _, t in ipairs(LIST) do
+      datas[t[1]] = t[3]()
+      store:save(t[1], datas[t[1]])
+    end
+  end
+  love.math.setRandomSeed(os.time())
+  return datas
 end
 
 function textures.load()
   if textures.loaded then return end
   textures.loaded = true
-  love.math.setRandomSeed(1234)
-  textures.blob = soft(64, 2.0)
-  textures.smoke = soft(64, 1.1)
-  textures.spark = soft(16, 1.5)
-  textures.noise = tilingNoise(256, 8, 4)
-  textures.tree = { canopy(128, { 0.1, 0.58, 0.3 }), canopy(128, { 0.08, 0.5, 0.36 }), canopy(128, { 0.26, 0.62, 0.2 }) }
-  textures.shrub = canopy(96, { 0.5, 0.68, 0.2 })
-  textures.palm = palm(128)
-  textures.beam = beam(256, 128)
-  love.math.setRandomSeed(os.time())
+  local datas = textures.datas()
+  local images = {}
+  for _, t in ipairs(LIST) do images[t[1]] = t[2](datas[t[1]]) end
+  textures.blob, textures.smoke, textures.spark = images.blob, images.smoke, images.spark
+  textures.noise = images.noise
+  textures.tree = { images.tree1, images.tree2, images.tree3 }
+  textures.shrub, textures.palm, textures.beam = images.shrub, images.palm, images.beam
 end
 
 return textures

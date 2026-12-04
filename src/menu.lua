@@ -7,7 +7,7 @@ local config = require("src.config")
 local settings = require("src.settings")
 local garage = require("src.entities.garage")
 local catalog = require("src.tracks.catalog")
-local Track = require("src.sim.track")
+local trackStore = require("src.sim.track_store")
 local rm = require("src.race_manager")
 local minimap = require("src.minimap")
 local sprites = require("src.render.car_sprites")
@@ -85,7 +85,7 @@ local trackCache = setmetatable({}, { __mode = "k" })
 local function cachedTrack(entry)
   local key = entry.def
   if not trackCache[key] then
-    local track = Track.new(entry.def)
+    local track = trackStore.entry(entry)
     local line = {}
     for i = 1, track.count, 3 do
       line[#line + 1] = track.samples[i].x

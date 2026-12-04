@@ -22,14 +22,12 @@ cp -r main.lua conf.lua LICENSE CHANGELOG.md assets src "$work/game/"
 sed -i 's/t.window.highdpi = true/t.window.highdpi = false/' "$work/game/conf.lua"
 grep -q 't.window.highdpi = false' "$work/game/conf.lua" || { echo "couldn't patch conf.lua's highdpi" >&2; exit 1; }
 # The browser has no threads, so a first visit would spend most of a minute on a
-# phone rendering sounds. The build renders them here instead and ships the cache:
-# LÖVE reads a file from the game when the save folder hasn't got it, so the
-# browser finds this complete cache and loads it. Its folder is named after a hash
-# of src/audio.lua and src/lib/sfxr.lua, which the web copy doesn't change.
-folder=$(${LOVE:-love} . --sound-cache | tail -n 1)
-[ -f "$folder/complete" ] || { echo "rendering the sound cache failed" >&2; exit 1; }
-mkdir -p "$work/game/soundcache"
-cp -r "$folder" "$work/game/soundcache/"
+# phone rendering sounds. bin/bake makes them here instead, with the songs,
+# textures and car sprites, and the build ships them: LÖVE reads a file from the
+# game when the save folder hasn't got it. The folders are named after hashes of
+# the code that makes them, which the web copy doesn't change (only conf.lua).
+"$(dirname "$0")/bake" "$work/baked"
+cp -r "$work/baked/." "$work/game/"
 
 (cd "$work/game" && zip -q -9 -r ../game.love .)
 

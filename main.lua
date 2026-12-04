@@ -16,13 +16,26 @@ for i, a in ipairs(arg or {}) do
     end
     return
   end
-  -- `love . --sound-cache` fills the sound cache and prints where it is, for
-  -- bin/web-build.
-  if a == "--sound-cache" then
+  -- `love . --bake` makes everything the game would otherwise make on its first
+  -- launch (sounds, songs, textures, car sprites, the built-in tracks built) in
+  -- a save folder of its own,
+  -- and prints where, for bin/bake to put in the builds.
+  if a == "--bake" then
     function love.load()
-      local folder = require("src.audio").buildCache()
-      if folder then print(love.filesystem.getSaveDirectory() .. "/" .. folder) end
-      love.event.quit(folder and 0 or 1)
+      -- From nothing, so only what this code makes goes in.
+      assert(love.filesystem.getIdentity() == "spppd-bake")
+      local soundCache = require("src.sound_cache")
+      for _, root in ipairs({ "soundcache", "musiccache", "imagecache", "trackcache" }) do soundCache.clear(root) end
+      local ok = require("src.audio").buildCache() ~= nil
+      local music = require("src.music")
+      for _, id in ipairs(music.ORDER) do music.data(id) end
+      require("src.render.textures").load()
+      local sprites = require("src.render.car_sprites")
+      for _, spec in ipairs(require("src.entities.garage")) do sprites.get(spec) end
+      local trackStore = require("src.sim.track_store")
+      for _, entry in ipairs(require("src.tracks.catalog").builtin()) do trackStore.entry(entry) end
+      print(love.filesystem.getSaveDirectory())
+      love.event.quit(ok and 0 or 1)
     end
     return
   end

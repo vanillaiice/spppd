@@ -56,12 +56,11 @@ function love.conf(t)
     t.modules.window = false
     t.modules.graphics = false
     t.modules.audio = false
-  elseif hasArg("--sound-cache") then
-    -- Its own save folder, so a build never touches the player's.
-    t.identity = "spppd-soundcache"
-    t.window = nil
-    t.modules.window = false
-    t.modules.graphics = false
+  elseif hasArg("--bake") then
+    -- Its own save folder, so a build never touches the player's. It draws
+    -- textures and car sprites, so it needs a window, but nothing plays.
+    t.identity = "spppd-bake"
+    t.window.vsync = 0
     t.modules.audio = false
   elseif hasArg("--visual") then
     t.identity = "spppd-test"

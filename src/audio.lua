@@ -1300,9 +1300,10 @@ function audio.load()
 end
 
 -- Renders every sound into the cache folder and marks it complete, playing
--- nothing. `love . --sound-cache` runs it for the browser build, which ships the
--- folder: the browser has no threads, so a first visit would otherwise spend most
--- of a minute on a phone rendering them. Returns the folder, or nil.
+-- nothing. `love . --bake` runs it for the builds, which ship the folder: the
+-- browser has no threads, so a first visit would otherwise spend most of a minute
+-- on a phone rendering them, and a phone's first launch several seconds. Returns
+-- the folder, or nil.
 function audio.buildCache()
   cache.open({ "src/audio.lua", "src/lib/sfxr.lua" })
   for _, job in ipairs(audio.jobs()) do cache.get(job.name, job.render, unpack(job.args)) end

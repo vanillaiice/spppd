@@ -6,6 +6,7 @@ local environment = require("src.render.environment")
 local lot = require("src.sim.lot")
 local boards = require("src.render.boards")
 local compat = require("src.compat")
+local trackStore = require("src.sim.track_store")
 
 local renderer = {}
 
@@ -314,8 +315,46 @@ local function scatter(track, theme, rng, boardList)
   return items
 end
 
-local function buildScenery(track, theme, rng, boardList)
+local BOX_COLORS = { { 0.93, 0.2, 0.2 }, { 0.1, 0.5, 0.92 }, { 0.98, 0.72, 0.1 }, { 0.12, 0.72, 0.5 }, { 0.95, 0.95, 0.97 } }
+
+-- Where a track's scenery stands, as plain data: the same every time for the same
+-- track, so it's worked out once and kept with the track (src/sim/track_store.lua
+-- writes it into the track's file, and the builds ship the built-in ones).
+function renderer.placeScenery(track)
+  local theme = environment.theme(track.theme)
+  local placed = track.scenery
+  if placed and placed.kind == theme.scenery then return placed end
+  local rng = love.math.newRandomGenerator(track.count * 7 + 3)
+  local boardList = renderer.boardSpots(track)
   local items = scatter(track, theme, rng, boardList)
+  local boxes = {}
+  if theme.scenery == "containers" then
+    -- Stacks of shipping containers, squared up with the quay.
+    for i, item in ipairs(items) do
+      if i % 2 == 0 then
+        local stack = math.floor(item.x / 240) * 240 + 120
+        local row = math.floor(item.y / 90) * 90 + 45
+        boxes[stack .. ":" .. row] = { x = stack, y = row, color = (i % #BOX_COLORS) + 1, h = 1 + i % 3 }
+      end
+    end
+  end
+  local list = {}
+  for _, box in pairs(boxes) do
+    if outsideRoad(track, box.x, box.y, 7 * M) and not boards.near(boardList, box.x, box.y, BOARD_CLEARANCE) then
+      list[#list + 1] = box
+    end
+  end
+  -- In a fixed order, so the same track always draws them alike.
+  table.sort(list, function(a, b) return a.y < b.y or (a.y == b.y and a.x < b.x) end)
+  placed = { kind = theme.scenery, items = items, boxes = list }
+  track.scenery = placed
+  return placed
+end
+trackStore.prepare = renderer.placeScenery
+
+local function buildScenery(track, theme)
+  local placed = renderer.placeScenery(track)
+  local items = placed.items
   local batches = {}
   -- Canopies have the sun painted on, so only palms may spin.
   local function add(image, item, size, angle)
@@ -325,7 +364,6 @@ local function buildScenery(track, theme, rng, boardList)
     batches[image]:add(item.x, item.y, angle or 0, scale, scale, w / 2, h / 2)
   end
 
-  local boxes = {}
   if theme.scenery == "trees" then
     for i, item in ipairs(items) do add(textures.tree[i % 3 + 1], item, 8.5 * M) end
   elseif theme.scenery == "palms" then
@@ -333,22 +371,10 @@ local function buildScenery(track, theme, rng, boardList)
       if i % 2 == 0 then add(textures.palm, item, 7 * M, item.spin)
       else add(textures.shrub, item, 3 * M) end
     end
-  else
-    -- Stacks of shipping containers, squared up with the quay.
-    local colors = { { 0.93, 0.2, 0.2 }, { 0.1, 0.5, 0.92 }, { 0.98, 0.72, 0.1 }, { 0.12, 0.72, 0.5 }, { 0.95, 0.95, 0.97 } }
-    for i, item in ipairs(items) do
-      if i % 2 == 0 then
-        local stack = math.floor(item.x / 240) * 240 + 120
-        local row = math.floor(item.y / 90) * 90 + 45
-        boxes[stack .. ":" .. row] = { x = stack, y = row, color = colors[(i % #colors) + 1], h = 1 + i % 3 }
-      end
-    end
   end
   local list = {}
-  for _, box in pairs(boxes) do
-    if outsideRoad(track, box.x, box.y, 7 * M) and not boards.near(boardList, box.x, box.y, BOARD_CLEARANCE) then
-      list[#list + 1] = box
-    end
+  for i, box in ipairs(placed.boxes) do
+    list[i] = { x = box.x, y = box.y, h = box.h, color = BOX_COLORS[box.color] }
   end
   return batches, list
 end
@@ -486,10 +512,9 @@ function renderer.load(track, timeName, trackName)
     { b.minX - pad, b.maxY + pad, 0, 1 },
   }, "fan", "static")
 
-  local rng = love.math.newRandomGenerator(track.count * 7 + 3)
   local boardList = renderer.boardSpots(track)
   self.boards = boards.build(boardList, trackName, track.title, self.env, addRect, rectMesh)
-  self.batches, self.boxes = buildScenery(track, self.theme, rng, boardList)
+  self.batches, self.boxes = buildScenery(track, self.theme)
   self.gridBoxes = buildGridBoxes(track)
   self.boxMesh = buildBoxes(self.boxes, self.env)
   self.standMesh = buildStand(grandstandSpot(track), self.env)
