@@ -20,6 +20,10 @@ info["NSHumanReadableCopyright"] = "SPPPD, GPLv3. Made with LÖVE."
 # Plain HTTP to a relay run at home (its track list has nothing else); macOS
 # refuses it to anywhere else.
 info["NSAppTransportSecurity"] = {"NSAllowsLocalNetworking": True}
+# Our icon (make macos copies it in), not LÖVE's: an asset catalogue's icon
+# would win over it, so that name goes.
+info["CFBundleIconFile"] = "spppd"
+info.pop("CFBundleIconName", None)
 info.pop("CFBundleDocumentTypes", None)
 info.pop("UTExportedTypeDeclarations", None)
 with open(path, "wb") as f:

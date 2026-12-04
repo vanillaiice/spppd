@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Draws the app icon with the game (love . --icon, see tests/icon.lua) and makes
+# every size the builds and the site use. Needs LÖVE, ImageMagick and Pillow.
+#
+#     bin/icons [take]    # take: wedge (the one in use), apex, rocket or smiley
+#
+# Writes:
+#   icons/master.png                    1024 px, square, for store pages
+#   icons/spppd.ico, icons/spppd.icns   Windows and macOS (make win64 / macos)
+#   assets/icon.png                     the desktop window's icon (main.lua)
+#   android/res/drawable-*/love*.png    launcher icon: legacy, plus the
+#   android/res/drawable-anydpi-v26/    adaptive layers (background, car, monochrome)
+#   fastlane/.../images/icon.png        F-Droid's listing
+#   site/public/apple-touch-icon.png
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+take=${1:-wedge}
+love=${LOVE:-love}
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+draw() { # take out size zoom layer
+  "$love" . --icon "$take" "$1" "$2" "$3" "$4"
+  [ -s "$1" ] || { echo "icons: love drew nothing for $1" >&2; exit 1; }
+}
+
+# An adaptive icon's layers are 108 dp, of which a launcher shows about the
+# middle 72: drawn at 72/108 the zoom, the masked icon looks like the plain one.
+draw "$work/full.png" 1024 1 full
+draw "$work/back.png" 432 0.667 back
+draw "$work/car.png" 432 0.667 car
+# The monochrome one is only the car, so it can fill more of the shape.
+draw "$work/mono.png" 432 0.95 mono
+
+rounded() { # in out size radius-share
+  local size=$3 r
+  r=$(awk "BEGIN { printf \"%d\", $3 * $4 }")
+  magick "$1" -alpha set -resize "${size}x${size}" \
+    \( -size "${size}x${size}" xc:none -fill white -draw "roundrectangle 0,0 $((size - 1)),$((size - 1)) $r,$r" \) \
+    -compose DstIn -composite "$2"
+}
+
+mkdir -p icons
+cp "$work/full.png" icons/master.png
+
+# Android. Before 8.0 a launcher shows love.png as it is; from 8.0 it masks the
+# adaptive layers to its own shape, and themed icons use the monochrome one.
+for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+  d=${pair%%:*} px=${pair##*:}
+  dir=android/res/drawable-$d
+  mkdir -p "$dir"
+  rounded "$work/full.png" "$dir/love.png" "$px" 0.18
+  layer=$((px * 108 / 48))
+  for l in back car mono; do
+    magick "$work/$l.png" -resize "${layer}x${layer}" "$dir/love_$l.png"
+  done
+done
+mkdir -p android/res/drawable-anydpi-v26
+cat > android/res/drawable-anydpi-v26/love.xml <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by bin/icons. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/love_back" />
+    <foreground android:drawable="@drawable/love_car" />
+    <monochrome android:drawable="@drawable/love_mono" />
+</adaptive-icon>
+EOF
+
+magick "$work/full.png" -resize 512x512 fastlane/metadata/android/en-US/images/icon.png
+
+# Desktop: the window's own icon, then Windows and macOS. macOS icons sit in a
+# margin, rounded, the way its own apps draw them.
+rounded "$work/full.png" assets/icon.png 256 0.18
+rounded "$work/full.png" "$work/round.png" 1024 0.18
+magick "$work/round.png" -define icon:auto-resize=256,128,64,48,32,16 icons/spppd.ico
+rounded "$work/full.png" "$work/mac.png" 824 0.225
+magick "$work/mac.png" -background none -gravity center -extent 1024x1024 "$work/mac1024.png"
+python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2])' \
+  "$work/mac1024.png" icons/spppd.icns
+
+# The site: phones' home screens. The tab icon stays the pixel car, which reads
+# better at 16 px.
+magick "$work/full.png" -resize 180x180 site/public/apple-touch-icon.png
+
+echo "icons: made from take $take"

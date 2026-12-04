@@ -161,6 +161,7 @@ win64: zip
 	  unzip -q $$src/love-12.0-win64.zip -d dist/love-win64
 	cp dist/love-win64/love-12.0-win64/*.dll dist/love-win64/love-12.0-win64/*.ico dist/win64/
 	cp dist/love-win64/love-12.0-win64/license.txt dist/win64/love-license.txt
+	./bin/win-icon dist/love-win64/love-12.0-win64/love.exe icons/spppd.ico
 	cat dist/love-win64/love-12.0-win64/love.exe dist/${name}-${ver}.love > dist/win64/${name}.exe
 	cp LICENSE dist/win64/LICENSE.txt
 	cp assets/fonts/OFL.txt dist/win64/
@@ -190,7 +191,7 @@ linux: zip $(appimagetool) $(appimage_runtime)
 	sed -i 's|^#FUSE_PATH="$$APPDIR/my_game.love"|FUSE_PATH="$$APPDIR/spppd.love"|' dist/linux/SPPPD.AppDir/AppRun
 	grep -q '^FUSE_PATH=' dist/linux/SPPPD.AppDir/AppRun
 	rm -f dist/linux/SPPPD.AppDir/love.desktop dist/linux/SPPPD.AppDir/love.svg dist/linux/SPPPD.AppDir/.DirIcon
-	cp android/res/drawable-xxxhdpi/love.png dist/linux/SPPPD.AppDir/spppd.png
+	cp assets/icon.png dist/linux/SPPPD.AppDir/spppd.png
 	printf '[Desktop Entry]\nName=SPPPD\nComment=Top-down arcade racing\nExec=spppd\nType=Application\nCategories=Game;\nTerminal=false\nIcon=spppd\n' > dist/linux/SPPPD.AppDir/spppd.desktop
 	cp LICENSE assets/fonts/OFL.txt dist/linux/SPPPD.AppDir/
 	rm -f dist/${name}-${ver}-linux.AppImage
@@ -203,6 +204,7 @@ macos: zip
 	  unzip -q $$src/love-macos.zip -d dist/macos
 	mv dist/macos/love.app dist/macos/SPPPD.app
 	cp dist/${name}-${ver}.love dist/macos/SPPPD.app/Contents/Resources/spppd.love
+	cp icons/spppd.icns dist/macos/SPPPD.app/Contents/Resources/spppd.icns
 	python3 bin/mac-plist dist/macos/SPPPD.app/Contents/Info.plist ${ver}
 	cp LICENSE dist/macos/LICENSE.txt
 	rm -f dist/${name}-${ver}-macos.zip

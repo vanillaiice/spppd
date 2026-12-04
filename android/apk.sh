@@ -25,11 +25,13 @@ tools="$ANDROID_HOME/build-tools/${BUILD_TOOLS:-36.0.0}"
 
 "$repo/android/prepare.sh" "$game"
 
-# The compiled APK carries the version, prepare.sh sets the toolchain, and the
-# noRecord manifest adds to LÖVE's, so it's rebuilt when any of them changes.
+# The compiled APK carries the version, prepare.sh sets the toolchain, the
+# noRecord manifest adds to LÖVE's and res/ holds the icon, so it's rebuilt when
+# any of them changes.
 outputs="$love_android/app/build/outputs/apk"
 stamp="$outputs/spppd-base"
-want="$code $(cat "$repo/android/prepare.sh" "$repo/android/noRecord/AndroidManifest.xml" | md5sum | cut -c1-12)"
+want="$code $( (cat "$repo/android/prepare.sh" "$repo/android/noRecord/AndroidManifest.xml"
+  cd "$repo/android/res" && find . -type f | LC_ALL=C sort | xargs md5sum) | md5sum | cut -c1-12)"
 unsigned=$(find "$outputs" -path '*embedNoRecord/release/*.apk' 2>/dev/null | head -1 || true)
 if [ -z "$unsigned" ] || [ "$(cat "$stamp" 2>/dev/null)" != "$want" ]; then
   (cd "$love_android" && ./gradlew --no-daemon --console=plain assembleEmbedNoRecordRelease)

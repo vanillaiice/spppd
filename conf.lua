@@ -12,6 +12,8 @@ function love.conf(t)
   local v12 = (love._version_major or 11) >= 12
   t.version = v12 and "12.0" or love._version
   t.window.title = "SPPPD"
+  -- The window and taskbar icon on desktops (bin/icons makes it).
+  if love.filesystem.getInfo("assets/icon.png") then t.window.icon = "assets/icon.png" end
   t.window.width = 1280
   t.window.height = 720
   t.window.minwidth = 640

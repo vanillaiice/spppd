@@ -26,6 +26,19 @@ for i, a in ipairs(arg or {}) do
     end
     return
   end
+  -- `love . --icon <take> <out.png> [size] [zoom] [layer]` draws the app icon,
+  -- for bin/icons.
+  if a == "--icon" then
+    -- Fail out loud: LÖVE's error screen would wait for a key that never comes.
+    function love.errorhandler(msg)
+      print(debug.traceback(tostring(msg), 2))
+    end
+    function love.load(args)
+      require("tests.icon")(args)
+      love.event.quit(0)
+    end
+    return
+  end
   if a == "--test" then
     function love.load(args)
       local filter

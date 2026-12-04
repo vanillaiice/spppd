@@ -379,15 +379,18 @@ function sprites.layout(spec)
   return style.axleShift or 0, style.headlamp or { 0.92, 0.66 }, style.taillamp or { 1, 0.62 }
 end
 
-function sprites.get(spec)
+-- sharpness: canvas px per sprite px, for drawing a car far bigger than a race
+-- does (the app icon). Leave it out in the game.
+function sprites.get(spec, sharpness)
   sprites.cache = sprites.cache or {}
-  local key = spec.id
+  local key = sharpness and spec.id .. "@" .. sharpness or spec.id
   if sprites.cache[key] then return sprites.cache[key] end
+  local sharp = sharpness or SHARPNESS
 
   local style = STYLES[spec.bodyStyle] or STYLES.sedan
   local hl, hw = spec.length * RES / 2, spec.width * RES / 2
   local poly = bodyOutline(style, hl, hw)
-  local width, height = (spec.length * RES + 16) * SHARPNESS, (spec.width * RES + 16) * SHARPNESS
+  local width, height = (spec.length * RES + 16) * sharp, (spec.width * RES + 16) * sharp
 
   local function layer(draw)
     local mipmaps = textures.canMipmap(width, height)
@@ -397,7 +400,7 @@ function sprites.get(spec)
     love.graphics.setCanvas(canvas)
     love.graphics.clear(0, 0, 0, 0)
     love.graphics.translate(width / 2, height / 2)
-    love.graphics.scale(SHARPNESS)
+    love.graphics.scale(sharp)
     draw()
     love.graphics.pop()
     canvas:setFilter("linear", "linear")
@@ -406,9 +409,9 @@ function sprites.get(spec)
   end
 
   local sprite = {
-    scale = 12 / RES / SHARPNESS, -- canvas px to world px (see config.METER)
+    scale = 12 / RES / sharp, -- canvas px to world px (see config.METER)
     ox = width / 2, oy = height / 2,
-    ppm = RES * SHARPNESS, -- canvas px per metre of car
+    ppm = RES * sharp, -- canvas px per metre of car
     paint = layer(function() drawPaint(style, poly, hl, hw) end),
     detail = layer(function() drawDetails(style, hl, hw) end),
     shadow = layer(function()
