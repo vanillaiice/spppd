@@ -19,9 +19,9 @@ local TAKES = {
   -- SMILEY, red on mint.
   smiley = { car = "smiley", bgA = { 0.25, 0.92, 0.72 }, bgB = { 0.05, 0.62, 0.55 }, road = { 0.16, 0.17, 0.24 },
     kerbA = { 0.98, 0.98, 0.96 }, kerbB = { 0.93, 0.13, 0.18 } },
-  -- WEDGE, red on night violet with neon.
+  -- WEDGE, red on night violet.
   wedge = { car = "wedge", bgA = { 0.42, 0.16, 0.86 }, bgB = { 0.12, 0.05, 0.32 }, road = { 0.08, 0.07, 0.14 },
-    kerbA = { 0.98, 0.82, 0.12 }, kerbB = { 0.08, 0.08, 0.10 }, neon = { 0.1, 0.9, 1 } },
+    kerbA = { 0.98, 0.82, 0.12 }, kerbB = { 0.08, 0.08, 0.10 } },
 }
 
 local CAR_ANGLE = -0.45   -- radians: the nose, up and to the right
@@ -164,36 +164,31 @@ end
 
 local TIPS = { none = {}, center = { 0 }, corner = { 0.55 }, split = { -0.6, 0.6 }, quad = { -0.74, -0.5, 0.5, 0.74 } }
 
--- Boost fire from each tailpipe: soft and white hot at the pipe, orange at the tip.
--- On a clear canvas (the adaptive icon's car layer) adding light adds nothing to
--- alpha, so there it's painted over instead.
-local function drawFlames(spec, clear)
+-- Boost as the game shows it (src/vfx_manager.lua's air): a short jet of pale
+-- air from each tailpipe, swelling and fading as it leaves. No fire: that's a
+-- cheat, and the icon shows what every player sees.
+local function drawAir(spec)
   local tips = TIPS[spec.exhaust] or TIPS.split
-  local blob = textures.blob
+  local blob = textures.smoke
   local size = blob:getWidth()
   local back = CAR_ANGLE + math.pi
-  love.graphics.setBlendMode(clear and "alpha" or "add")
+  local rng = love.math.newRandomGenerator(11)
   for _, share in ipairs(tips) do
     local x, y = toWorld(-spec.length / 2 + 0.1, share * spec.width / 2)
-    local layers = {
-      { len = 2.6, wide = 0.75, c = { 1, 0.3, 0.05, 0.9 } },
-      { len = 1.8, wide = 0.5, c = { 1, 0.62, 0.12, 0.9 } },
-      { len = 1.0, wide = 0.3, c = { 1, 0.95, 0.75, 1 } },
-    }
-    for _, l in ipairs(layers) do
-      love.graphics.setColor(l.c)
-      for k = 0, 4 do
-        local d = l.len * (0.15 + k * 0.17)
-        local w = l.wide * (1 - k * 0.16)
-        love.graphics.draw(blob, x + math.cos(back) * d, y + math.sin(back) * d, back,
-          l.len * 0.55 / size, w / size, size / 2, size / 2)
-      end
+    for k = 0, 6 do
+      local t = k / 6
+      local d = 0.1 + t * 1.6
+      local r = 0.14 + t * 0.4
+      local side = (rng:random() - 0.5) * 0.25 * t
+      local px = x + math.cos(back) * d - math.sin(back) * side
+      local py = y + math.sin(back) * d + math.cos(back) * side
+      love.graphics.setColor(0.9, 0.94, 1, 0.55 * (1 - t) + 0.06)
+      love.graphics.draw(blob, px, py, rng:random() * 6, r * 2 / size, r * 2 / size, size / 2, size / 2)
     end
   end
-  love.graphics.setBlendMode("alpha")
 end
 
-local function drawCar(spec, take, mono, clear)
+local function drawCar(spec, mono)
   local sprite = sprites.get(spec, 8)
   local scale = sprite.scale / M
   love.graphics.push()
@@ -203,14 +198,6 @@ local function drawCar(spec, take, mono, clear)
     -- Shadow thrown down and right, as by the game's day sun.
     love.graphics.setColor(0, 0, 0, 0.38)
     love.graphics.draw(sprite.shadow, 0.28, 0.42, 0, scale * 1.05, scale * 1.05, sprite.ox, sprite.oy)
-    if take.neon then
-      local blob = textures.blob
-      love.graphics.setBlendMode(clear and "alpha" or "add")
-      love.graphics.setColor(take.neon[1], take.neon[2], take.neon[3], clear and 0.6 or 0.9)
-      love.graphics.draw(blob, 0, 0, 0, spec.length * 2.3 / blob:getWidth(), spec.width * 4.6 / blob:getHeight(),
-        blob:getWidth() / 2, blob:getHeight() / 2)
-      love.graphics.setBlendMode("alpha")
-    end
   end
   for _, w in ipairs(wheels(spec)) do
     love.graphics.push()
@@ -232,7 +219,7 @@ end
 
 -- size: pixels. zoom: 1 fills the icon with the car; less leaves room round it,
 -- as an adaptive icon's mask needs. layer: "full", "back" (no car), "car"
--- (only the car and its fire, on clear) or "mono" (a white silhouette).
+-- (only the car and its boost air, on clear) or "mono" (a white silhouette).
 local function render(name, size, zoom, layer)
   local take = TAKES[name]
   assert(take, "no take " .. tostring(name))
@@ -253,10 +240,10 @@ local function render(name, size, zoom, layer)
     drawSmoke(spec, 1)
   end
   if layer == "full" or layer == "car" then
-    drawFlames(spec, layer == "car")
-    drawCar(spec, take, false, layer == "car")
+    drawAir(spec)
+    drawCar(spec, false)
   end
-  if layer == "mono" then drawCar(spec, take, true) end
+  if layer == "mono" then drawCar(spec, true) end
   love.graphics.pop()
   -- Multisampled canvases can't be read back, so copy it to a plain one.
   local plain = love.graphics.newCanvas(size, size)
