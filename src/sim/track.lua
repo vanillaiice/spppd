@@ -783,6 +783,113 @@ function Track:gridSlot(slot)
   return s.x + s.nx * offset, s.y + s.ny * offset, math.atan2(ty, tx), s.index
 end
 
+-- The corners as a co-driver would call them: which way each bends and how far it
+-- turns. A corner is a run of the racing line bending tighter than CORNER_RADIUS
+-- one way, counted out to where the line is nearly straight again, so its way in
+-- and out add to how far it turns; two runs the same way with a short straight
+-- between are one corner, like a double-apex bend; less than CORNER_MIN is a kink,
+-- not a corner. After the xoroz fork. Returns the list in lap order, and a table from sample index to
+-- its corner. Worked out once per track, when first asked.
+local CORNER_RADIUS = 150  -- m
+local CORNER_GAP = 10      -- m of straight that still joins two runs
+local CORNER_MIN = 25      -- degrees
+
+function Track:corners()
+  if self.cornerList then return self.cornerList, self.cornerAt end
+  local samples, n = self.samples, self.count
+  local ds = self.length / n
+  local tight = 1 / (CORNER_RADIUS * M)
+  local function k(i) return samples[wrap(i, n)].lineK end
+
+  -- Start on a sample in no corner, so none is cut in two.
+  local first = 1
+  for i = 1, n do
+    if abs(k(i)) < tight * 0.3 then
+      first = i
+      break
+    end
+  end
+
+  local runs = {}
+  local i, stop = first, first + n
+  local easing = tight * 0.5
+  while i < stop do
+    if abs(k(i)) >= tight then
+      local dir = k(i) > 0 and 1 or -1
+      local function bend(j) return k(j) * dir end
+      -- In from where the line was nearly straight, but not into the last corner.
+      local a = i
+      local floor_ = runs[#runs] and runs[#runs].b or first - 1
+      while a - 1 > floor_ and bend(a - 1) >= easing do a = a - 1 end
+      local core, b = i, nil
+      while not b do
+        while core + 1 < stop and bend(core + 1) >= tight do core = core + 1 end
+        -- Out to where it's nearly straight again, unless it tightens first.
+        local j, low, lowAt = core, math.huge, core
+        while j + 1 < stop and bend(j + 1) >= easing and bend(j + 1) < tight do
+          j = j + 1
+          if bend(j) < low then low, lowAt = bend(j), j end
+        end
+        if j + 1 < stop and bend(j + 1) >= tight then
+          if (j + 1 - core) * ds <= CORNER_GAP * M then
+            core = j + 1  -- close enough to be one corner, like a double apex
+          else
+            b = lowAt - 1  -- two corners: split where it's straightest
+            if b < core then b = core end
+          end
+        else
+          b = j
+        end
+      end
+      runs[#runs + 1] = { a = a, b = b, dir = dir }
+      i = b + 1
+    else
+      i = i + 1
+    end
+  end
+
+  -- How far the racing line itself turns from a to b, in radians.
+  local function heading(j)
+    local p, q = samples[wrap(j, n)], samples[wrap(j + 1, n)]
+    return math.atan2(q.lineY - p.lineY, q.lineX - p.lineX)
+  end
+  local function turned(a, b)
+    local total, prev = 0, heading(a - 1)
+    for j = a, b do
+      local h = heading(j)
+      local d = (h - prev + math.pi) % (2 * math.pi) - math.pi
+      total, prev = total + d, h
+    end
+    return total
+  end
+
+  local list, at = {}, {}
+  for _, run in ipairs(runs) do
+    local degrees = abs(turned(run.a, run.b)) * 180 / math.pi
+    if degrees >= CORNER_MIN then
+      -- To the nearest 15 degrees: a call, not a survey.
+      local corner = { first = wrap(run.a, n), last = wrap(run.b, n), direction = run.dir,
+        degrees = floor(degrees / 15 + 0.5) * 15 }
+      list[#list + 1] = corner
+      for j = run.a, run.b do at[wrap(j, n)] = at[wrap(j, n)] or corner end
+    end
+  end
+  table.sort(list, function(p, q) return p.first < q.first end)
+  self.cornerList, self.cornerAt = list, at
+  return list, at
+end
+
+-- The corner at sample i, or within a few samples of it: nil on a straight.
+function Track:cornerNear(i)
+  local _, at = self:corners()
+  local n = self.count
+  for d = 0, 12 do
+    local c = at[wrap(i + d, n)] or at[wrap(i - d, n)]
+    if c then return c end
+  end
+  return nil
+end
+
 -- Maximum corner speed around the lap (m/s) with brake and traction limits
 -- applied. Returned as a plain array aligned with the samples.
 function Track:speedProfile(opts)

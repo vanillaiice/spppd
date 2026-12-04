@@ -214,10 +214,27 @@ function hud.lightsOn(race)
   return math.max(0, math.min(5, math.floor(race.timer / (race.startDelay / 6))))
 end
 
+-- A number of degrees, with a small ring for the sign: the font has no °.
+local function drawDegrees(degrees, x, y, size, color)
+  local text = tostring(degrees)
+  ui.text(text, x, y, size, color)
+  local font = ui.font(size)
+  love.graphics.setColor(color)
+  love.graphics.setLineWidth(math.max(1, size * 0.14))
+  love.graphics.circle("line", x + font:getWidth(text) + size * 0.32, y + size * 0.2, size * 0.2)
+end
+
+-- The corner coming: an arrow, its grade and BRAKE or LIFT, then how far it turns.
 local function drawPaceNote(view, sw, s)
   local pace = view.pace
   if not pace then return end
   local w, h = 58 * s, 26 * s
+  local label = pace.degrees and (pace.degrees >= 150 and "HAIRPIN" or "TURN")
+  if label then
+    local big, small = ui.font(8 * s), ui.font(5 * s)
+    local degreesW = big:getWidth(tostring(pace.degrees)) + 8 * s * 0.55
+    w = 61 * s + math.max(degreesW, small:getWidth(label)) + 6 * s
+  end
   local x, y = (sw - w) / 2, 8 * s
   ui.panel(x, y, w, h, 0.8)
 
@@ -242,6 +259,12 @@ local function drawPaceNote(view, sw, s)
 
   ui.text(tostring(pace.grade), x + 27 * s, y + 5 * s, 8 * s, colors.paint)
   ui.text(pace.brake and "BRAKE" or "LIFT", x + 27 * s, y + 16 * s, 5 * s, c)
+  if label then
+    love.graphics.setColor(colors.muted)
+    love.graphics.rectangle("fill", x + 57 * s, y + 5 * s, 1 * s, 16 * s)
+    drawDegrees(pace.degrees, x + 61 * s, y + 5 * s, 8 * s, colors.paint)
+    ui.text(label, x + 61 * s, y + 16 * s, 5 * s, colors.muted)
+  end
 end
 
 local function drawToast(view, sw, sh, s)
