@@ -133,7 +133,7 @@ clean:
 zip:
 	mkdir -p dist/
 	rm -f dist/${name}-${ver}.love
-	zip -q -9 -r dist/${name}-${ver}.love main.lua conf.lua LICENSE assets src
+	zip -q -9 -r dist/${name}-${ver}.love main.lua conf.lua LICENSE CHANGELOG.md assets src
 
 # The phone build. See android/apk.sh for what it needs; F-Droid builds its own
 # from source (android/fdroid.yml).
@@ -148,7 +148,7 @@ aab: zip
 # adb logcat | grep PERF. It shares the game's save folder but changes nothing in it.
 apk-perf:
 	rm -rf dist/perf && mkdir -p dist/perf
-	cp -r main.lua conf.lua LICENSE assets src tests dist/perf/
+	cp -r main.lua conf.lua LICENSE CHANGELOG.md assets src tests dist/perf/
 	printf 'local load = love.load\nlove.load = function(args) args[#args + 1] = "--perf" load(args) end\n' >> dist/perf/main.lua
 	cd dist/perf && zip -q -9 -r ../spppd-${ver}-perf.love .
 	GAME=dist/spppd-${ver}-perf.love OUTPUT=dist/spppd-${ver}-perf.apk ./android/apk.sh

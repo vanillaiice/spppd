@@ -97,7 +97,33 @@ local function steps()
   end)
   step(2, function()
     expect(ui.focus.main == 1, "up moves it back")
+    for i, row in ipairs(menu.rows("main")) do
+      if row.label == "CHANGELOG" then ui.focus.main = i end
+    end
+    press("return")
+  end)
+  step(3, function()
+    expect(menu.screen == "changelog", "CHANGELOG opens from the main menu")
+    expect(menu.changelogScroll == 0, "at the top")
+    press("down")
+  end)
+  step(2, function()
+    flow.scrolled = menu.changelogScroll
+    expect(flow.scrolled > 0, "down scrolls it")
+    -- A finger on the text, dragged up the screen.
+    love.mousemoved(200, 400, 0, 0)
+    love.mousepressed(200, 400, 1)
+  end)
+  step(2, function() love.mousemoved(200, 250, 0, -150) end)
+  step(2, function()
+    expect(menu.changelogScroll > flow.scrolled + 100, "dragging it scrolls it further")
+    love.mousereleased(200, 250, 1)
+    press("escape")
+  end)
+  step(2, function()
+    expect(menu.screen == "main", "and back to the main menu")
     -- QUICK RACE is first; RACE is next.
+    ui.focus.main = 1
     press("down")
   end)
   step(2, function() press("return") end)

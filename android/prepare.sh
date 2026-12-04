@@ -63,6 +63,6 @@ rm -f "$assets/game.love"
 if [ $# -gt 0 ]; then
   cp "$1" "$assets/game.love"
 else
-  (cd "$repo" && zip -q -9 -r -X "$assets/game.love" main.lua conf.lua LICENSE assets src)
+  (cd "$repo" && zip -q -9 -r -X "$assets/game.love" main.lua conf.lua LICENSE CHANGELOG.md assets src)
 fi
 echo "love-android ready: SPPPD $ver ($code)"

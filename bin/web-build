@@ -18,7 +18,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 mkdir "$work/game"
-cp -r main.lua conf.lua LICENSE assets src "$work/game/"
+cp -r main.lua conf.lua LICENSE CHANGELOG.md assets src "$work/game/"
 sed -i 's/t.window.highdpi = true/t.window.highdpi = false/' "$work/game/conf.lua"
 grep -q 't.window.highdpi = false' "$work/game/conf.lua" || { echo "couldn't patch conf.lua's highdpi" >&2; exit 1; }
 # The browser has no threads, so a first visit would spend most of a minute on a

@@ -165,6 +165,13 @@ local function editorSend()
 end
 
 local SCENES = {
+  -- SPPPD_SCROLL=px down the file.
+  changelog = function()
+    menu.enter() menu.go("changelog") menu.changelogScroll = tonumber(os.getenv("SPPPD_SCROLL") or "0")
+  end,
+  phonechangelog = function()
+    phone() menu.enter() menu.go("changelog") menu.changelogScroll = tonumber(os.getenv("SPPPD_SCROLL") or "0")
+  end,
   tracks = tracksOnline,
   phonetracks = function() phone() tracksOnline() end,
   mytracks = myTracks,
