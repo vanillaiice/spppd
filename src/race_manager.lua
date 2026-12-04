@@ -2,7 +2,7 @@
 -- simulation at a fixed rate and draws each frame.
 local config = require("src.config")
 local Race = require("src.sim.race")
-local Track = require("src.sim.track")
+local trackStore = require("src.sim.track_store")
 local dynamics = require("src.sim.dynamics")
 local world = require("src.world")
 local input = require("src.input")
@@ -162,7 +162,7 @@ end
 
 function rm.start(opts)
   rm.stop()
-  local track = opts.track or (opts.entry and Track.new(opts.entry.def))
+  local track = opts.track or (opts.entry and trackStore.entry(opts.entry))
   -- So a restart drives the same Track, and keeps its scene.
   opts.track = track
   -- Two at a screen need hands for the second: a pad. Without one, as on a RACE

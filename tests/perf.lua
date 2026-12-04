@@ -151,10 +151,13 @@ local function measureLoads()
     end
     local track
     local byPart = {}
+    local store = require("src.sim.track_store")
+    store.entry(entry)  -- kept, as the game keeps it on the first start
     for _ = 1, LOAD_GOES do
+      go("stored", function() store.entry(entry) end)
       go("track", function() track = Track.new(entry.def) end)
       parts = {}
-      go("start", function() rm.start(opts(entry, track)) end)
+      go("start", function() rm.start(opts(entry, store.entry(entry))) end)
       for label, t in pairs(parts) do
         byPart[label] = byPart[label] or {}
         table.insert(byPart[label], t)
@@ -162,7 +165,7 @@ local function measureLoads()
       go("restart", function() rm.restart() end)
     end
     local line = {}
-    for _, label in ipairs({ "track", "start", "restart" }) do
+    for _, label in ipairs({ "track", "stored", "start", "restart" }) do
       local ms = median(runs[label]) * 1000
       line[#line + 1] = string.format("%s=%.0f", label, ms)
       totals[label] = (totals[label] or 0) + ms
@@ -173,8 +176,8 @@ local function measureLoads()
     print(string.format("PERF load %s samples=%d %s", entry.name, track.count, table.concat(line, " ")))
   end
   local n = #catalog.builtin()
-  print(string.format("PERF load mean track=%.0f start=%.0f restart=%.0f ms",
-    totals.track / n, totals.start / n, totals.restart / n))
+  print(string.format("PERF load mean track=%.0f stored=%.0f start=%.0f restart=%.0f ms",
+    totals.track / n, totals.stored / n, totals.start / n, totals.restart / n))
   for _, u in ipairs(undo) do u() end
   rm.stop()
 end

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Makes everything the game would otherwise make on its first launch or race
+# start (sounds, songs, textures, car sprites, the built-in tracks built) and
+# copies it to <out>, laid out as the game's own files: soundcache/,
+# musiccache/, imagecache/, trackcache/. The builds pack <out> next to
+# src/, and LÖVE reads a file from the game when the save folder hasn't got it,
+# so a new player starts with all of it made. Each folder is named after a hash
+# of the code that makes it, so a stale one is ignored, never used.
+#   bin/bake <out>
+set -eu
+out=${1:?usage: bin/bake <out>}
+repo=$(cd "$(dirname "$0")/.." && pwd)
+save=$(${LOVE:-love} "$repo" --bake | tail -n 1)
+case $save in
+  */spppd-bake) ;;
+  *) echo "bake failed: $save" >&2; exit 1 ;;
+esac
+# The game empties its bake folder first, so only this run's files are there.
+[ -f "$save"/soundcache/*/complete ] || { echo "the sound cache isn't complete" >&2; exit 1; }
+rm -rf "$out"
+mkdir -p "$out"
+for kind in soundcache musiccache imagecache trackcache; do
+  cp -r "$save/$kind" "$out/"
+done
+du -sh "$out" | sed 's/^/baked: /'

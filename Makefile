@@ -129,11 +129,14 @@ itch: release-files
 clean:
 	rm -rf dist/
 
-# Tests stay out of the build.
+# Tests stay out of the build. bin/bake makes what a first launch would (sounds,
+# songs, textures, car sprites) so every build ships it made.
 zip:
 	mkdir -p dist/
 	rm -f dist/${name}-${ver}.love
+	./bin/bake dist/baked
 	zip -q -9 -r dist/${name}-${ver}.love main.lua conf.lua LICENSE assets src
+	cd dist/baked && zip -q -9 -r ../${name}-${ver}.love .
 
 # The phone build. See android/apk.sh for what it needs; F-Droid builds its own
 # from source (android/fdroid.yml).
@@ -149,6 +152,7 @@ aab: zip
 apk-perf:
 	rm -rf dist/perf && mkdir -p dist/perf
 	cp -r main.lua conf.lua LICENSE assets src tests dist/perf/
+	./bin/bake dist/baked && cp -r dist/baked/. dist/perf/
 	printf 'local load = love.load\nlove.load = function(args) args[#args + 1] = "--perf" load(args) end\n' >> dist/perf/main.lua
 	cd dist/perf && zip -q -9 -r ../spppd-${ver}-perf.love .
 	GAME=dist/spppd-${ver}-perf.love OUTPUT=dist/spppd-${ver}-perf.apk ./android/apk.sh

@@ -2474,7 +2474,7 @@ exports `FS.syncfs` from `love.js` for that, a one-line patch it checks.
 
 Without threads, rendering the sounds took 11 s on a desktop, and 39 s and 56 s with
 Chrome's CPU slowed four and six times, so the build renders them with
-`love . --sound-cache` (`audio.buildCache`, its own save folder) and packs the
+`bin/bake` (`love . --bake`, its own save folder) and packs the
 finished cache into the game. LÖVE reads a file from the game when the save folder
 hasn't got it, so the browser finds a complete cache: 4, 10 and 14 s to the menu. It
 adds 4.8 MB; the whole page is about 7 MB over the wire, the WebAssembly compressed.
@@ -2566,3 +2566,24 @@ minimap 0.3–0.5), glow 1.6–2.4 ms, ground 0.8 ms.
 
 The choices that matter most: the static world baked into meshes, a single skid mesh,
 and half-size lightmap and glow canvases with a quarter-size blur.
+
+## Prebaked files
+
+Everything the game makes for itself is kept in the save folder once made, and
+`bin/bake` makes all of it ahead for the builds (`make zip`, which every desktop
+build, the APK and the AAB pack, the perf APK and `bin/web-build`): the sounds
+(`soundcache/`), the three songs (`musiccache/`), the textures and every car's
+sprites as PNGs (`imagecache/`, `src/image_cache.lua`), and the built-in tracks
+built, with their scenery placed (`trackcache/`, `src/sim/track_store.lua`). LÖVE
+reads a file from the game when the save folder hasn't got it, so a new player
+starts with all of it. Each folder is named after a hash of the code that makes
+what's in it, so a stale one is never read. F-Droid builds from source without a
+display, so its builds make these on the first launch instead, as before.
+
+A Track is written out as a Lua chunk, exactly (numbers to 17 digits), with lists
+of samples as one list per field, which loads in a tenth of the time it takes to
+build. The textures are made from one random seed in a fixed order, so they're
+read all from the cache or all made afresh. On a desktop with the JIT off, a new
+player's first launch went from 807 to 68 ms, and a race's first start on a
+built-in track from about 90 to 31 ms.
+
