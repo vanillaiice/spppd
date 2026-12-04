@@ -586,8 +586,11 @@ local function updatePaceNote(view)
   end
   if not at or slowest > speed * 0.9 then return end
 
+  local corner = track:cornerNear(at)
   view.pace = {
     direction = samples[at].lineK > 0 and 1 or -1,
+    -- How far it turns, as 90 or a 180 hairpin; nil for a kink.
+    degrees = corner and corner.degrees,
     -- Tightness runs 1 (hairpin) to 4 (fast kink), like a rally note.
     grade = slowest < 18 and 1 or (slowest < 28 and 2 or (slowest < 40 and 3 or 4)),
     brake = profile[index] < speed - 1,

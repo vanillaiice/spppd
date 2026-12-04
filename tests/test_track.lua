@@ -166,6 +166,49 @@ h.describe("track", function()
     h.assertTrue(wraps <= 1, "distance went backwards " .. wraps .. " times")
   end)
 
+  h.it("a rounded rectangle is four 90 degree corners, all one way", function()
+    -- 400 m sides, 50 m corners, in track units (4 a metre), with nodes spaced
+    -- evenly, as a spline wants them.
+    local nodes = {}
+    local half, r = 800, 200
+    local centres = { { half, half }, { -half, half }, { -half, -half }, { half, -half } }
+    for c, centre in ipairs(centres) do
+      local a0 = (c - 1) * math.pi / 2
+      for k = 0, 4 do
+        local a = a0 + k / 4 * math.pi / 2
+        nodes[#nodes + 1] = { x = centre[1] + math.cos(a) * r, y = centre[2] + math.sin(a) * r, wl = 30, wr = 30 }
+      end
+      -- And along the straight to the next corner.
+      local nx, ny = centre[1] + math.cos(a0 + math.pi / 2) * r, centre[2] + math.sin(a0 + math.pi / 2) * r
+      local tx, ty = -math.sin(a0 + math.pi / 2), math.cos(a0 + math.pi / 2)
+      for k = 1, 19 do nodes[#nodes + 1] = { x = nx + tx * k * 80, y = ny + ty * k * 80, wl = 30, wr = 30 } end
+    end
+    local t = Track.new({ nodes = nodes, startPoint = { x = half + r, y = 0, angle = math.pi / 2 } })
+    local list = t:corners()
+    h.assertEq(#list, 4, "four corners")
+    for _, c in ipairs(list) do
+      h.assertEq(c.degrees, 90, "a right angle")
+      h.assertEq(c.direction, list[1].direction, "all the same way")
+    end
+    -- Mid-straight there's no corner to call.
+    local i = t:locate(half + r, 0)
+    h.assertEq(t:cornerNear(i), nil, "none on the straight")
+  end)
+
+  for _, entry in ipairs(catalog.builtin()) do
+    h.it(entry.name .. "'s corners read as a co-driver would call them", function()
+      local t = Track.new(entry.def)
+      local list, at = t:corners()
+      h.assertTrue(#list >= 2, "corners found")
+      for k, c in ipairs(list) do
+        h.assertTrue(c.degrees >= 30 and c.degrees % 15 == 0, "degrees " .. c.degrees)
+        h.assertTrue(c.direction == 1 or c.direction == -1, "a way")
+        if k > 1 then h.assertTrue(c.first > list[k - 1].first, "in lap order") end
+        h.assertTrue(at[c.first] == c and t:cornerNear(c.first) == c, "found from its own samples")
+      end
+    end)
+  end
+
   h.it("a spline definition honours its node widths", function()
     local nodes = {}
     for i = 0, 15 do
