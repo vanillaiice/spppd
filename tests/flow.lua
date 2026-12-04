@@ -690,10 +690,12 @@ local function steps()
   step(3, function()
     expect(rm.isPaused(), "pulling out the second driver's pad pauses")
     input.gamepads = function() return {} end
+    flow.sceneBefore = rm.scene()
     rm.restart()
   end)
   step(3, function()
     expect(rm.race() and not rm.isSplit() and #rm.race().players == 1, "a restart with no pad left races alone")
+    expect(rm.scene() == flow.sceneBefore, "a restart keeps the scene it had")
     rm.stop()
     input.gamepads = flow.gamepads
     settings.players, settings.gearbox2 = 1, "auto"

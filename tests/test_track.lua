@@ -131,6 +131,26 @@ h.describe("track", function()
     end
   end)
 
+  h.it("the nearest sample is found as looking at every one would", function()
+    for _, entry in ipairs(catalog.builtin()) do
+      local t = Track.new(entry.def)
+      local b = t.bounds
+      local rng = love.math.newRandomGenerator(9)
+      for _ = 1, 600 do
+        -- On the road, beside it, and far out past the fences.
+        local x = rng:random(b.minX - 300 * M, b.maxX + 300 * M)
+        local y = rng:random(b.minY - 300 * M, b.maxY + 300 * M)
+        local want, wantD = 1, math.huge
+        for i = 1, t.count do
+          local s = t.samples[i]
+          local d = (x - s.x) ^ 2 + (y - s.y) ^ 2
+          if d < wantD then want, wantD = i, d end
+        end
+        h.assertEq(t:nearest(x, y), want, entry.name .. " nearest sample")
+      end
+    end
+  end)
+
   h.it("locate is stable around the lap", function()
     local t = Track.new(catalog.builtin()[1].def)
     local hint

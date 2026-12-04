@@ -47,6 +47,7 @@ local CASES = {
 }
 
 -- SPPPD_PERF=split runs only the cases whose names have that in them.
+-- SPPPD_PERF=load times starting a race on every built-in track instead.
 local only = os.getenv("SPPPD_PERF")
 if only then
   for i = #CASES, 1, -1 do
@@ -105,7 +106,82 @@ local function report(case, frames, drawcalls, switches, garbage)
   touches = {}
 end
 
+-- What pressing START costs, a part at a time, on every built-in track: the
+-- track itself, then rm.start given that track, then RESTART. Each is the median
+-- of a few goes. The first start also compiles the track shaders, so it's left out.
+local LOAD_GOES = 5
+
+local function measureLoads()
+  local Track = require("src.sim.track")
+  local boards = require("src.render.boards")
+  local parts = {}
+  local function clocked(owner, key, label)
+    local fn = owner[key]
+    owner[key] = function(...)
+      local start = love.timer.getTime()
+      local a, b, c = fn(...)
+      parts[label] = (parts[label] or 0) + love.timer.getTime() - start
+      return a, b, c
+    end
+    return function() owner[key] = fn end
+  end
+  local undo = {
+    clocked(Race, "new", "race"), clocked(world, "load", "box2d"), clocked(AI, "new", "ai"),
+    clocked(renderer, "load", "scene"), clocked(renderer, "boardSpots", "boardspots"),
+    clocked(boards, "build", "boardmesh"), clocked(minimap, "load", "minimap"),
+  }
+  local function median(list)
+    table.sort(list)
+    return list[math.ceil(#list / 2)]
+  end
+  local function opts(entry, track)
+    return { mode = "race", entry = entry, track = track, spec = garage[3], laps = 3, opponents = 5,
+      difficulty = "pro", time = "night", startDelay = 3, seed = 3, assist = "arcade" }
+  end
+  local first = catalog.builtin()[1]
+  rm.start(opts(first, Track.new(first.def)))
+  local totals = {}
+  for _, entry in ipairs(catalog.builtin()) do
+    local runs = {}
+    local function go(label, fn)
+      local start = love.timer.getTime()
+      fn()
+      runs[label] = runs[label] or {}
+      table.insert(runs[label], love.timer.getTime() - start)
+    end
+    local track
+    local byPart = {}
+    for _ = 1, LOAD_GOES do
+      go("track", function() track = Track.new(entry.def) end)
+      parts = {}
+      go("start", function() rm.start(opts(entry, track)) end)
+      for label, t in pairs(parts) do
+        byPart[label] = byPart[label] or {}
+        table.insert(byPart[label], t)
+      end
+      go("restart", function() rm.restart() end)
+    end
+    local line = {}
+    for _, label in ipairs({ "track", "start", "restart" }) do
+      local ms = median(runs[label]) * 1000
+      line[#line + 1] = string.format("%s=%.0f", label, ms)
+      totals[label] = (totals[label] or 0) + ms
+    end
+    for _, label in ipairs({ "race", "box2d", "ai", "scene", "boardspots", "boardmesh", "minimap" }) do
+      if byPart[label] then line[#line + 1] = string.format("%s=%.0f", label, median(byPart[label]) * 1000) end
+    end
+    print(string.format("PERF load %s samples=%d %s", entry.name, track.count, table.concat(line, " ")))
+  end
+  local n = #catalog.builtin()
+  print(string.format("PERF load mean track=%.0f start=%.0f restart=%.0f ms",
+    totals.track / n, totals.start / n, totals.restart / n))
+  for _, u in ipairs(undo) do u() end
+  rm.stop()
+end
+
 function perf.start()
+  -- SPPPD_JIT=off runs a desktop like a phone, with LuaJIT's compiler off.
+  if os.getenv("SPPPD_JIT") == "off" and jit then jit.off() end
   print("PERF os=" .. love.system.getOS() .. " jit=" .. tostring(jit and jit.status())
     .. " size=" .. love.graphics.getWidth() .. "x" .. love.graphics.getHeight())
   timed(love, "update", "update")
@@ -150,6 +226,13 @@ function perf.start()
   -- CPU time since launch. Everything has loaded by now, so this covers rendering
   -- the sounds on a first launch, and reading them from the cache after that.
   print(string.format("PERF loaded after %.1f s", os.clock()))
+
+  if only == "load" then
+    measureLoads()
+    print("PERF done")
+    love.event.quit()
+    return
+  end
 
   local index, clock, last = 0, 0, nil
   local frames, gcStart, draws, switches = {}, 0, 0, 0

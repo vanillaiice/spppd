@@ -197,7 +197,7 @@ function menu.enter()
     local entry = list[love.math.random(1, #list)]
     menu.demoRunning = true
     rm.start({
-      demo = true, mode = "race", entry = entry, laps = 999, opponents = 3,
+      demo = true, mode = "race", entry = entry, track = cachedTrack(entry).track, laps = 999, opponents = 3,
       spec = garage[love.math.random(1, #garage)], time = "dusk", assist = "full",
       difficulty = "pro", startDelay = 0.1, seed = love.math.random(1, 100000),
     })
