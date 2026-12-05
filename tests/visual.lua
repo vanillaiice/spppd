@@ -268,6 +268,32 @@ local SCENES = {
     rm.syncCamera(1)
     r.player.driver = { update = function(_, c) c.input.throttle, c.input.handbrake = 0, true end }
   end,
+  -- A city map in free roam: SPPPD_MAP (downtown), SPPPD_TIME, and SPPPD_DRIVE=1
+  -- to drive off round the block instead of sitting at the start.
+  city = function()
+    local maps = require("src.maps.catalog")
+    local entry = maps.find(os.getenv("SPPPD_MAP") or "downtown")
+    rm.start({
+      mode = "freestyle", map = maps.build(entry), spec = garage[3], color = { 0.78, 0.07, 0.09 },
+      laps = 9999, opponents = 0, time = os.getenv("SPPPD_TIME") or "day", startDelay = 0.2, seed = 3,
+      assist = "sport",
+    })
+    state.screen = "race"
+    local drive = os.getenv("SPPPD_DRIVE")
+    rm.race().player.driver = { update = function(_, c)
+      c.input.throttle = drive and 0.55 or 0
+      c.input.steer = drive and ((love.timer.getTime() % 6) < 3 and 0 or 0.35) or 0
+      c.input.handbrake = not drive
+    end }
+  end,
+  -- The editor's MAP mode on DOWNTOWN: SPPPD_BRUSH picks the brush lit in the bar.
+  editormap = function()
+    local em = require("src.editor_model")
+    local doc = em.mapFromEntry(require("src.maps.catalog").find("downtown"))
+    require("src.editor").open(doc)
+    require("src.editor_map").select(os.getenv("SPPPD_BRUSH") or "road")
+    state.screen = "editor"
+  end,
   editor = function()
     local em = require("src.editor_model")
     local doc = em.fromEntry(catalog.find("highlands"))

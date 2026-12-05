@@ -135,6 +135,11 @@ src/
   render/boards.lua       Sponsor boards along the fences: placement, meshes
   sponsors.lua            Who is on the boards: the pool and sold spots
   sim/lot.lua             Freestyle's playground layout, as data
+  sim/props.lua           Props placed on a city map: cones, tyres, containers, trees
+  maps/map.lua            City maps: the grid, its text, and building it (pure)
+  maps/catalog.lua        Built-in maps (maps/builtin/*.map) and saved ones
+  render/map_renderer.lua A city map to meshes, in chunks
+  editor_map.lua          The editor's MAP mode: brushes and the painted grid
   render/car_view.lua     Draws cars, spawns tyre smoke and marks
   render/car_sprites.lua  Generates car sprites
   render/car_plans.lua    Hand-drawn top views of the cars
@@ -814,6 +819,44 @@ desktop. The Galaxy A04 runs with the JIT off.
 
 ---
 
+### City maps
+
+A city map is a different thing from a track. There's no ribbon and no lap: it's a
+grid of 40 m cells, each one road `#`, building `B`, park `.` or plaza `=`, and it's
+driven in free roam. `src/maps/map.lua` is pure, like `sim/track`.
+
+- **Roads join up by themselves.** A road cell's mask says which of its four
+  neighbours are road too (N 1, E 2, S 4, W 8), and the mask picks its shape: a
+  dead end, a straight, a corner, a T or a crossing. So a map is painted, never
+  pieced together, and nothing has to close.
+- **The text.** `map 1`, then `title`, `size W H`, `start CX CY HEADING` (quarter
+  turns clockwise from east), one `row` line per row of cells, and `prop KIND X Y
+  ROT` lines in metres. Lines it doesn't know are skipped. `map.parse` holds a map to
+  4 to 64 cells a side, 80 KB and 200 props, and the start must be in the map.
+  `map.check` also wants the start on a road.
+- **`map.build`** returns what a race and the renderer need, in world px:
+  - the buildings merged into as few rectangles as it takes, which are the walls
+  - the road cells with their masks and shapes
+  - a street lamp per road cell, and park trees (two to four per cell, seeded)
+  - the props in `world.addLot`'s shapes, from `sim/props.lua`
+  - the spawn, in the right-hand lane of the start cell
+  - `surfaceAt`, which has the same signature as `Track:surfaceAt`: grass in a park,
+    asphalt anywhere else. Road and pavement drive alike, which is arcade and costs
+    one table lookup.
+
+A race on a map is freestyle with `opts.map` and no track. `world.addMap` builds a
+static polygon per block, a fence round the map's edge, a static circle per tree
+trunk and the props. Cars step with `self.track or self.map` for their surfaces,
+and every other `self.track` check stays false, so laps, AI and wrong-way are off,
+as on the lot. A wreck restarts out from the wall it hit, and a respawn goes back to
+the start, facing the start's way. The minimap shows the streets within 260 m of the
+car, north up; two at a screen get the whole map.
+
+Maps are built in only for now (`src/maps/builtin/*.map`, DOWNTOWN), plus whatever
+the editor saves to the save folder's `maps/`. They aren't shared, uploaded or
+raced online yet. Freestyle's TRACK row lists THE LOT, then the maps
+(`settings.freestyleTrack = "map:<name>"`), then the circuits.
+
 ## 8. AI drivers
 
 `AI.new` builds a speed profile for the car, and `AI:update` fills `car.input` each
@@ -1158,6 +1201,21 @@ middle. The playground is a donut pad around a tyre stack, a slalom of cones, an
 of wall to slide along and two blocks of containers for figure eights. The wall
 and containers are baked meshes. The cones move, so they're drawn each frame,
 only near the screen.
+
+A city map's scene is `map_renderer.load`. Everything is baked in chunks of 8 by 8
+cells, and only the chunks on screen are drawn. Each chunk has three meshes: the
+ground (pavement, grass stripes, paving slabs, then the roads' ink, asphalt and
+paint), the buildings' shadows, and their roofs. Each layer is drawn across every
+visible chunk before the next starts, so a shadow is never cut off at a chunk's edge.
+A road cell's shape comes from its mask: a straight is one band, a corner is a
+quarter ring round the cell's corner (radii 10 to 30 m), and dead ends, T's and
+crossings are arms out from a square or a round middle. Junction arms get a stop
+line. The dashes keep to a 5 m beat from each cell's edge, so they run unbroken from
+cell to cell. Buildings split into one, two or four lots with seeded heights,
+colours and rooftop boxes. Park trees are drawn over the cars. At night, a pool of
+light under each street lamp goes into the lightmap and its head glows. DOWNTOWN at
+night on high drew in 5.4 ms with 34 draw calls on the desktop, against 4.0 ms for
+the lot and 6.7 ms for HARBOUR.
 
 In physics, the wall, containers and tyre stack are barriers, so a hard hit
 wrecks the car as a fence does. With no road to go back to, the car restarts
@@ -1603,6 +1661,27 @@ a local address (`net.isLocal`: loopback, private, link-local, 100.64/10 and `.l
 plain HTTP to work at all, the Android manifest sets `usesCleartextTraffic`
 (`android/noRecord/AndroidManifest.xml`) and the macOS app `NSAllowsLocalNetworking`
 (`bin/mac-plist`).
+
+### MAP mode
+
+NEW asks CIRCUIT or CITY MAP, and OPEN lists maps above the circuits. A map
+document holds a map definition in place of nodes, and the same undo stack snapshots
+a copy of it. `editor_map.lua` draws the grid with each road already joined up, and
+a bar of brushes along the bottom: ROAD, BLOCK, PARK, PLAZA, CONES, TYRES, BOXES,
+TREE and START, also on the keys 1 to 9.
+
+- A click or a drag paints cells, with one checkpoint for the whole stroke.
+- A prop brush places a prop; clicking a prop already there turns it a quarter.
+- Right click removes a prop, or drags the map.
+- START puts the start on a road; clicking the same cell turns it to the next way
+  the road goes.
+- SIZE steps through 16, 24, 32, 48 and 64 cells a side. New cells are buildings.
+- T drives the map as it stands, in free roam, and comes back to it.
+
+SAVE writes `maps/<name>.map`. A built-in is never replaced: saving one makes an
+`_edit` copy. EXPORT, COPY CODE and SEND ONLINE aren't offered for maps. To ship a
+map, paint it, then copy the file into `src/maps/builtin/` and add its name to
+`BUILTIN` in `src/maps/catalog.lua`.
 
 ### Catalogue
 

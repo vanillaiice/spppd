@@ -417,6 +417,7 @@ local function steps()
     expect(love.system.getClipboardText():sub(1, 12) == "SPPPD-TRACK:", "COPY CODE puts a track code on the clipboard")
     flow.clickTool(4)  -- NEW
   end)
+  step(3, function() press("return") end)  -- CIRCUIT
   local function sameTrack(what)
     local doc, old = require("src.editor").currentDoc(), flow.exported
     expect(doc ~= old and doc.title == old.title and #doc.nodes == #old.nodes, what)
@@ -434,6 +435,7 @@ local function steps()
     sameTrack("a track file dropped on the editor opens")
     flow.clickTool(4)  -- NEW
   end)
+  step(3, function() press("return") end)  -- CIRCUIT
   step(3, function() flow.clickTool(5) end)  -- IMPORT
   step(3, function()
     -- The dialog lists the shared folder's files, then PASTE FROM CLIPBOARD.
@@ -469,6 +471,42 @@ local function steps()
     expect(state.screen == "editor", "the test drive returns to the editor")
     expect(not music.isPlaying(), "no music in the editor")
     expect(require("src.editor").currentDoc() ~= nil, "with the track still open")
+    flow.clickTool(4)  -- NEW
+  end)
+  step(3, function()
+    ui.focus["editor-new"] = 2  -- CITY MAP
+    press("return")
+  end)
+  step(3, function()
+    local editor = require("src.editor")
+    local doc = editor.currentDoc()
+    expect(doc.map and doc.def.w == 24, "NEW can start a city map")
+    expect(doc.def.cells[2 * 24 + 2] == "B", "a new map's blocks are buildings")
+    -- With the ROAD brush, a click on a block's cell makes it road.
+    local cell = require("src.maps.map").CELL
+    local x, y = editor.screenOf(2.5 * cell, 1.5 * cell)
+    click(x, y)
+  end)
+  step(3, function()
+    local doc = require("src.editor").currentDoc()
+    expect(doc.def.cells[1 * 24 + 3] == "#", "a click paints road")
+    expect(doc.dirty, "and the map waits to be saved")
+    press("t")
+  end)
+  step(4, function()
+    local race = rm.race()
+    expect(state.screen == "race" and race.map and not race.track, "T drives the map, in free roam")
+    expect(rm.opts().fromEditor, "from the editor")
+    press("escape")
+  end)
+  step(3, function()
+    -- RESUME, RESTART, CAR, PAINT, BACK TO EDITOR.
+    ui.focus.pause = 5
+    press("return")
+  end)
+  step(4, function()
+    expect(state.screen == "editor", "the map's test drive returns to the editor")
+    expect(require("src.editor").currentDoc().map, "with the map still open")
     press("escape")
   end)
   -- An undone edit still counts as a change, so it should ask first:

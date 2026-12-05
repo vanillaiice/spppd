@@ -1,0 +1,35 @@
+map 1
+title DOWNTOWN
+size 24 24
+start 12 18 3
+row ########################
+row #BBB#BBB#BBB#B........B#
+row #BBB#BBB#BBB#B.######.B#
+row #BBB#BBB#BBB#B.#====#.B#
+row ################====#.B#
+row #BBB#BBBBBBB#B.#====#.B#
+row #BBB#BBBBBBB#B.######..#
+row #BBB#BBBBBBB#B......#..#
+row #############BBBB...####
+row #BBB#BBB#BBB#BBBB.....B#
+row #BBB#BBB#BBB#BBBB.....B#
+row #BBB#BBB#BBB#BBBB.....B#
+row ########################
+row #BBBBB#BBBBB#BBBBB=====#
+row #BBBBB#BBBBB###BBB=====#
+row #BBBBB#BBBBB#B#BBB=====#
+row #BBBBB#######B###B=====#
+row #BBBBBB#BBBB#BBB#BBBBBB#
+row ####...#BBBB#BBB###BBBB#
+row #BBB...#BBBB#BBBBB#BBBB#
+row #BBB####BBBB#....B###BB#
+row #BBBBBB#BBBB#....BBB#BB#
+row #BBBBBB#BBBB#....BBB#BB#
+row ########################
+prop cones 760.0 560.0 0
+prop cones 840.0 600.0 0
+prop cones 800.0 640.0 1
+prop tyres 880.0 540.0 0
+prop tyres 720.0 180.0 0
+prop containers 220.0 760.0 1
+prop tree 640.0 60.0 0

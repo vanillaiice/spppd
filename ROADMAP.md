@@ -4,13 +4,17 @@ What's planned for SPPPD after the next release, in no particular order. Nothing
 has a date: each thing ships when it's ready, and the [changelog](CHANGELOG.md) says
 when it does.
 
-Last updated 2026-11-07.
+Last updated 2026-12-05.
 
 ## Planned
 
 - **Elimination races:** last place drops out at the end of every lap.
-- **Sprint races:** point to point instead of laps. These need new tracks, because
-  every track today is a loop.
+- **Sprint races:** point to point instead of laps. City maps (free roam today)
+  are where these go: a route through the streets, from start to finish.
+- **Street circuits:** a lap picked through a city map's streets, with the side
+  streets closed off, for the AI and online.
+- **Sharing city maps:** codes, files, the track server and online rooms, as
+  circuits have.
 - **Career:** a chain of events that earn cash or stars, which unlock cars and paint.
 - **Cop chases:** a pursuit mode with roadblocks and a heat level that rises the
   longer you run. It's the biggest job on this list, because the cops have to drive
