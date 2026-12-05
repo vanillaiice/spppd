@@ -13,6 +13,9 @@ local settings = require("src.settings")
 local account = require("src.account")
 local online = require("src.tracks.online")
 local net = require("src.net_http")
+local mapEd = require("src.editor_map")
+local cityMap = require("src.maps.map")
+local mapCatalog = require("src.maps.catalog")
 
 local editor = {}
 
@@ -30,6 +33,7 @@ local status, statusTime = "", 0
 local overlay
 local rebuildTimer = 0
 local ribbon, centerLine, lineStrip
+local barTop = math.huge  -- where map mode's bar of brushes starts, down the screen
 
 local function say(message)
   status, statusTime = message, 3
@@ -81,6 +85,13 @@ local function rebuildMeshes()
 end
 
 local function rebuild()
+  if doc.map then
+    track, stats = nil, nil
+    local problem = cityMap.check(doc.def)
+    issues = problem and { problem } or {}
+    rebuildMeshes()
+    return
+  end
   track, issues, stats = model.build(doc)
   rebuildMeshes()
 end
@@ -91,18 +102,26 @@ end
 
 local function fitView()
   local minX, minY, maxX, maxY = math.huge, math.huge, -math.huge, -math.huge
-  for _, n in ipairs(doc.nodes) do
-    minX, minY = math.min(minX, n.x), math.min(minY, n.y)
-    maxX, maxY = math.max(maxX, n.x), math.max(maxY, n.y)
+  local pad = 140
+  if doc.map then
+    minX, minY = 0, 0
+    maxX, maxY = doc.def.w * cityMap.CELL, doc.def.h * cityMap.CELL
+    pad = cityMap.CELL
+  else
+    for _, n in ipairs(doc.nodes) do
+      minX, minY = math.min(minX, n.x), math.min(minY, n.y)
+      maxX, maxY = math.max(maxX, n.x), math.max(maxY, n.y)
+    end
   end
   local sw, sh = love.graphics.getDimensions()
   local panel = panelWidth()
-  local pad = 140
+  -- A map keeps clear of the bar of brushes and the text over it.
+  local bottom = doc.map and 60 * ui.scale() or 0
   local zx = (sw - panel) / (maxX - minX + pad * 2)
-  local zy = sh / (maxY - minY + pad * 2)
+  local zy = (sh - bottom) / (maxY - minY + pad * 2)
   cam.zoom = math.min(zx, zy)
   cam.x = (minX + maxX) / 2 - panel / 2 / cam.zoom
-  cam.y = (minY + maxY) / 2
+  cam.y = (minY + maxY) / 2 + bottom / 2 / cam.zoom
 end
 
 -- New tracks never take a name that's already in use.
@@ -111,6 +130,15 @@ local function freshName()
   while catalog.find(name) do
     n = n + 1
     name = "my_track_" .. n
+  end
+  return name
+end
+
+local function freshMapName()
+  local name, n = "my_map", 1
+  while mapCatalog.find(name) do
+    n = n + 1
+    name = "my_map_" .. n
   end
   return name
 end
@@ -126,12 +154,31 @@ end
 
 local function setDocument(newDoc)
   doc = newDoc
+  mapEd.reset()
   selected, drag, overlay = nil, nil, nil
   rebuild()
   fitView()
 end
 
+local function saveMap()
+  -- Built-in maps are never replaced either.
+  local existing = mapCatalog.find(doc.name)
+  if doc.builtin or (existing and existing.builtin) then
+    doc.name = doc.name .. "_edit"
+    doc.title = doc.title .. " EDIT"
+    doc.builtin = false
+  end
+  doc.def.title = cityMap.cleanTitle(doc.title)
+  if mapCatalog.save(doc.name, doc.def) then
+    doc.dirty = false
+    say("Saved " .. doc.title)
+  else
+    say("Couldn't save the map")
+  end
+end
+
 local function saveTrack()
+  if doc.map then return saveMap() end
   -- Built-in tracks are never replaced: saving makes your own copy.
   local existing = catalog.find(doc.name)
   if doc.builtin or (existing and existing.builtin) then
@@ -148,6 +195,15 @@ local function saveTrack()
 end
 
 local function testDrive()
+  if doc.map then
+    local problem = cityMap.check(doc.def)
+    if problem then
+      say(problem)
+      return
+    end
+    require("src.menu").testDriveMap(doc)
+    return
+  end
   if not track then
     say("Fix the layout before driving it")
     return
@@ -329,15 +385,33 @@ local function cycleTheme()
   doc.theme = model.THEMES[1]
 end
 
+-- A map has cells and props, not nodes: its own rows.
+local function mapRows()
+  return {
+    { label = "TEST DRIVE", value = "T", activate = testDrive },
+    { label = "SAVE", value = "CTRL S", activate = saveTrack },
+    { label = "OPEN", activate = function() overlay = "open" end },
+    { label = "NEW", activate = function() overlay = "new" end },
+    { label = "NAME", activate = rename },
+    { label = "SIZE", value = function() return doc.def.w .. "X" .. doc.def.h end, activate = function()
+        model.resizeMap(doc)
+        changed()
+        fitView()
+      end },
+    { label = "UNDO", value = "CTRL Z", activate = undo },
+    { label = "REDO", value = "CTRL Y", activate = redo },
+    { label = "FIT VIEW", value = "F", activate = fitView },
+    { label = "BACK", value = "ESC", activate = requestBack },
+  }
+end
+
 local function toolRows()
+  if doc.map then return mapRows() end
   local rows = {
     { label = "TEST DRIVE", value = "T", activate = testDrive },
     { label = "SAVE", value = "CTRL S", activate = saveTrack },
     { label = "OPEN", activate = function() overlay = "open" end },
-    { label = "NEW", activate = function()
-        setDocument(model.new(freshName()))
-        say("New track")
-      end },
+    { label = "NEW", activate = function() overlay = "new" end },
     { label = "IMPORT", activate = editor.openImport, sharing = true },
     { label = "EXPORT", activate = exportFile, sharing = true },
     { label = "COPY CODE", activate = copyCode, sharing = true },
@@ -402,6 +476,14 @@ function editor.mousepressed(x, y, button)
   if overlay or ui.editing then return end
   if overPanel(x) then return end
   local wx, wy = toWorld(x, y)
+  if doc.map then
+    -- The bar of brushes takes its own clicks.
+    if y >= barTop then return end
+    if not mapEd.mousepressed(doc, wx, wy, button, changed, say) and button ~= 1 then
+      drag = { kind = "pan", x = x, y = y, camX = cam.x, camY = cam.y }
+    end
+    return
+  end
   local radius = (NODE_R + 5) / cam.zoom
 
   if button == 1 then
@@ -442,10 +524,20 @@ end
 function editor.mousereleased()
   if drag and drag.kind ~= "pan" then rebuildTimer = 0.01 end
   drag = nil
+  mapEd.mousereleased()
 end
 
 function editor.mousemoved(x, y)
   local wx, wy = toWorld(x, y)
+  if doc.map then
+    if drag and drag.kind == "pan" then
+      cam.x = drag.camX - (x - drag.x) / cam.zoom
+      cam.y = drag.camY - (y - drag.y) / cam.zoom
+    else
+      mapEd.mousemoved(doc, wx, wy, changed)
+    end
+    return
+  end
   hovered = not overlay and not overPanel(x) and model.nodeAt(doc, wx, wy, (NODE_R + 5) / cam.zoom) or nil
   if not drag then return end
   if drag.kind == "pan" then
@@ -477,7 +569,7 @@ end
 
 function editor.keypressed(key)
   if ui.editing or overlay then
-    if not ui.editing and (overlay == "open" or overlay == "import" or overlay == "send") and key == "escape" then
+    if not ui.editing and (overlay == "open" or overlay == "import" or overlay == "send" or overlay == "new") and key == "escape" then
       overlay = nil
       return
     end
@@ -492,8 +584,10 @@ function editor.keypressed(key)
   elseif key == "y" and ctrl then redo()
   elseif key == "t" then testDrive()
   elseif key == "f" then fitView()
-  elseif key == "g" then snapGrid = not snapGrid
+  elseif key == "g" and not doc.map then snapGrid = not snapGrid
   elseif key == "escape" then requestBack()
+  elseif doc.map then
+    mapEd.keypressed(key)
   elseif key == "delete" and selected then
     if model.removeNode(doc, selected) then selected = nil changed() end
   elseif key == "return" and selected then
@@ -609,8 +703,12 @@ end
 
 local function drawStats(sw, sh, s)
   local x = panelWidth() + 8 * s
-  local y = sh - 12 * s
-  if track then
+  local y = math.min(sh, barTop) - 12 * s
+  if doc.map then
+    local def = doc.def
+    ui.text(string.format("%dX%d CELLS   %.2f KM ACROSS   %d PROPS", def.w, def.h,
+      def.w * cityMap.CELL / 1000, #def.props), x, y, 6 * s, colors.paint)
+  elseif track then
     ui.text(string.format("%.2f KM   NARROWEST %.1f M", track.length / config.METER / 1000, stats.narrowest),
       x, y, 6 * s, colors.paint)
   end
@@ -632,6 +730,16 @@ local function drawOpen(sw, sh, s)
   ui.kerb(x, y, w, 3 * s, s)
   ui.text("OPEN A TRACK", x + 10 * s, y + 10 * s, 7 * s, colors.marshal)
   local rows = {}
+  for _, entry in ipairs(mapCatalog.all()) do
+    rows[#rows + 1] = {
+      label = entry.title,
+      value = entry.builtin and "CITY MAP" or "YOUR MAP",
+      activate = function()
+        setDocument(model.mapFromEntry(entry))
+        say("Opened " .. entry.title)
+      end,
+    }
+  end
   for _, entry in ipairs(catalog.all()) do
     rows[#rows + 1] = {
       label = entry.title,
@@ -644,6 +752,29 @@ local function drawOpen(sw, sh, s)
   end
   rows[#rows + 1] = { label = "CANCEL", activate = function() overlay = nil end }
   ui.list("editor-open", rows, x + 6 * s, y + 26 * s, w - 18 * s, 14 * s, 6 * s, s)
+end
+
+-- NEW: a circuit to race, or a city map to roam.
+local function drawNew(sw, sh, s)
+  love.graphics.setColor(0, 0, 0, 0.6)
+  love.graphics.rectangle("fill", 0, 0, sw, sh)
+  local w, h = 230 * s, 90 * s
+  local x, y = (sw - w) / 2, (sh - h) / 2
+  ui.panel(x, y, w, h, 0.97)
+  ui.kerb(x, y, w, 3 * s, s)
+  ui.text("NEW", x + 10 * s, y + 10 * s, 7 * s, colors.marshal)
+  local rows = {
+    { label = "CIRCUIT", value = "A LAP TO RACE", activate = function()
+        setDocument(model.new(freshName()))
+        say("New track")
+      end },
+    { label = "CITY MAP", value = "STREETS TO ROAM", activate = function()
+        setDocument(model.newMap(freshMapName()))
+        say("New map. Pick a brush below, then paint")
+      end },
+    { label = "CANCEL", activate = function() overlay = nil end },
+  }
+  ui.list("editor-new", rows, x + 6 * s, y + 28 * s, w - 18 * s, 15 * s, 6 * s, s)
 end
 
 local function drawImport(sw, sh, s)
@@ -755,12 +886,20 @@ function editor.draw(sw, sh)
   love.graphics.translate(sw / 2, sh / 2)
   love.graphics.scale(cam.zoom)
   love.graphics.translate(-cam.x, -cam.y)
-  drawGrid(sw, sh)
-  drawTrackShape()
+  if doc.map then
+    local mx, my
+    if not overlay then mx, my = toWorld(love.mouse.getPosition()) end
+    mapEd.drawWorld(doc, cam, mx, my)
+  else
+    drawGrid(sw, sh)
+    drawTrackShape()
+  end
   love.graphics.pop()
 
-  drawStart()
-  drawNodes()
+  if not doc.map then
+    drawStart()
+    drawNodes()
+  end
 
   local w = panelWidth()
   ui.panel(0, 0, w, sh, 0.95)
@@ -776,8 +915,17 @@ function editor.draw(sw, sh)
   ui.list("editor-tools", rows, 2 * s, 28 * s, w - 8 * s, rowH, 5 * s, s)
   if modal then ui.nav, ui.clicked, ui.press = nav, clicked, press end
 
+  barTop = math.huge
+  if doc.map then
+    if modal then ui.nav, ui.clicked, ui.press = {}, false, nil end
+    barTop = sh - mapEd.drawBar(w + s, sh, sw - w - s, s)
+    if modal then ui.nav, ui.clicked, ui.press = nav, clicked, press end
+  end
   if ui.editing and overlay ~= "send" then
     ui.text("NAME: " .. ui.editing.value .. "_", 0, 24 * s, 8 * s, colors.paint, "center", sw + w)
+  elseif doc.map then
+    ui.text("Click or drag paints. Click a prop to turn it. Right click removes one, or drags. 1-9 brushes.",
+      w + 8 * s, math.min(sh, barTop) - 23 * s, 5 * s, colors.muted)
   else
     ui.text("Click adds. Drag moves. Right click deletes. Wheel zooms.",
       w + 8 * s, sh - 23 * s, 5 * s, colors.muted)
@@ -787,11 +935,17 @@ function editor.draw(sw, sh)
   if overlay == "open" then drawOpen(sw, sh, s)
   elseif overlay == "import" then drawImport(sw, sh, s)
   elseif overlay == "send" then drawSend(sw, sh, s)
-  elseif overlay == "leave" then drawLeave(sw, sh, s) end
+  elseif overlay == "leave" then drawLeave(sw, sh, s)
+  elseif overlay == "new" then drawNew(sw, sh, s) end
 end
 
 function editor.currentDoc()
   return doc
+end
+
+-- Where a point of the document is on the screen, for the tests.
+function editor.screenOf(x, y)
+  return toScreen(x, y)
 end
 
 return editor

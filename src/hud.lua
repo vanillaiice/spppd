@@ -363,7 +363,7 @@ local function drawDriving(sw, sh, race, ctx, view, s)
     drawDrift(view, sw, s)
   end
 
-  if settings.minimap and race.track then
+  if settings.minimap and (race.track or race.map) then
     local size = 84 * s
     local x, y = 8 * s, sh - size - 16 * s
     -- The left thumb lives bottom left, so the map moves under the top buttons.
@@ -501,7 +501,7 @@ function hud.drawShared(sw, sh, race, ctx)
     drawTower(race, s, mid - hud.TOWER_W * s / 2, 8 * s, focus)
   end
 
-  if settings.minimap and race.track and not results then
+  if settings.minimap and (race.track or race.map) and not results then
     local size = 84 * s
     local x, y = mid - (size + 8 * s) / 2, sh - size - 16 * s
     ui.panel(x, y, size + 8 * s, size + 8 * s, 0.55)

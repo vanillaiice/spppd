@@ -2,6 +2,8 @@
 -- Keeping this apart from the screen code means it can be tested directly.
 local Track = require("src.sim.track")
 local config = require("src.config")
+local map = require("src.maps.map")
+local props = require("src.sim.props")
 
 local model = {}
 
@@ -17,6 +19,7 @@ local function copyNodes(nodes)
 end
 
 local function snapshot(doc)
+  if doc.map then return { def = map.copy(doc.def) } end
   local start = doc.startPoint
   return {
     nodes = copyNodes(doc.nodes),
@@ -25,6 +28,10 @@ local function snapshot(doc)
 end
 
 local function restore(doc, snap)
+  if doc.map then
+    doc.def = map.copy(snap.def)
+    return
+  end
   doc.nodes = copyNodes(snap.nodes)
   local start = snap.startPoint
   doc.startPoint = start and { x = start.x, y = start.y, angle = start.angle } or nil
@@ -180,6 +187,82 @@ function model.setStart(doc, index)
   local a, b = doc.nodes[(index - 2) % n + 1], doc.nodes[index % n + 1]
   local node = doc.nodes[index]
   doc.startPoint = { x = node.x, y = node.y, angle = math.atan2(b.y - a.y, b.x - a.x) }
+end
+
+-- City maps ------------------------------------------------------------------------
+-- A map document holds a map definition (src/maps/map.lua) in place of nodes.
+-- Positions are metres; cells are map.CELL across.
+
+model.MAP_SIZES = { 16, 24, 32, 48, 64 }
+
+function model.newMap(name)
+  local title = (name or "my map"):gsub("_", " "):upper()
+  return { map = true, name = name or "my_map", title = title, def = map.new(nil, nil, title),
+    undo = {}, redo = {}, dirty = false }
+end
+
+function model.mapFromEntry(entry)
+  return { map = true, name = entry.name, title = entry.title, def = map.copy(entry.def),
+    builtin = entry.builtin, undo = {}, redo = {}, dirty = false }
+end
+
+-- Paints one cell. The caller checkpoints once for a whole stroke.
+function model.paint(doc, cx, cy, kind)
+  local changed = map.set(doc.def, cx, cy, kind)
+  if changed then doc.dirty = true end
+  return changed
+end
+
+-- Puts the start in this cell; tapping the cell it's already in turns it to the
+-- next way the road goes.
+function model.setMapStart(doc, cx, cy)
+  local def = doc.def
+  if not map.isRoad(def, cx, cy) then return false end
+  model.checkpoint(doc)
+  local s = def.start
+  if s.cx == cx and s.cy == cy then
+    s.heading = map.nextHeading(def, cx, cy, s.heading)
+  else
+    def.start = { cx = cx, cy = cy, heading = map.roadHeading(def, cx, cy) }
+  end
+  return true
+end
+
+function model.addProp(doc, kind, x, y)
+  local list = doc.def.props
+  if #list >= props.MAX then return false end
+  local def = doc.def
+  if x < 0 or y < 0 or x > def.w * map.CELL or y > def.h * map.CELL then return false end
+  model.checkpoint(doc)
+  list[#list + 1] = { kind = kind, x = math.floor(x * 10 + 0.5) / 10, y = math.floor(y * 10 + 0.5) / 10, rot = 0 }
+  return true
+end
+
+function model.removeProp(doc, i)
+  if not doc.def.props[i] then return false end
+  model.checkpoint(doc)
+  table.remove(doc.def.props, i)
+  return true
+end
+
+function model.turnProp(doc, i)
+  local p = doc.def.props[i]
+  if not p then return false end
+  model.checkpoint(doc)
+  p.rot = ((p.rot or 0) + 1) % 4
+  return true
+end
+
+-- The next size up, round to the smallest after the biggest.
+function model.resizeMap(doc)
+  local def = doc.def
+  local next = model.MAP_SIZES[1]
+  for _, size in ipairs(model.MAP_SIZES) do
+    if size > def.w then next = size break end
+  end
+  model.checkpoint(doc)
+  map.resize(def, next, next)
+  return next
 end
 
 -- Returns a built Track and any problems. A failed build is reported, never thrown.

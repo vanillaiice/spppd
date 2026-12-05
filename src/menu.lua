@@ -7,6 +7,7 @@ local config = require("src.config")
 local settings = require("src.settings")
 local garage = require("src.entities.garage")
 local catalog = require("src.tracks.catalog")
+local mapCatalog = require("src.maps.catalog")
 local trackStore = require("src.sim.track_store")
 local rm = require("src.race_manager")
 local minimap = require("src.minimap")
@@ -118,8 +119,15 @@ end
 -- Freestyle keeps its own track, so a drive round a circuit doesn't change the
 -- race's. The lot is nil, and so is a track that's gone.
 local LOT = "lot"
+local MAP_PREFIX = "map:"
+local function freestyleMap()
+  local name = settings.freestyleTrack:match("^map:(.+)$")
+  return name and mapCatalog.find(name) or nil
+end
+menu.freestyleMap = freestyleMap
+
 local function freestyleEntry()
-  if settings.freestyleTrack == LOT then return nil end
+  if settings.freestyleTrack == LOT or freestyleMap() then return nil end
   return catalog.find(settings.freestyleTrack)
 end
 
@@ -237,8 +245,14 @@ function menu.startRace(extra)
   local spec = extra.spec or currentCar()
   menu.demoRunning = false
   local mode = extra.online and "race" or settings.mode
-  local entry
-  if mode == "freestyle" then entry = freestyleEntry() else entry = extra.entry or currentEntry() end
+  local entry, cityMap
+  if mode == "freestyle" then
+    entry = freestyleEntry()
+    local m = not entry and not extra.online and freestyleMap()
+    cityMap = m and mapCatalog.build(m) or nil
+  else
+    entry = extra.entry or currentEntry()
+  end
   local player2, playerName
   if not extra.online and not extra.fromEditor and splitting(mode) then
     local spec2, color2 = driverCar(2)
@@ -252,6 +266,7 @@ function menu.startRace(extra)
     mode = mode,
     entry = entry,
     track = entry and cachedTrack(entry).track,
+    map = cityMap,
     spec = spec,
     color = extra.spec and spec.color or currentColor(spec),
     laps = extra.laps or (mode == "race" and settings.laps or 9999),
@@ -360,11 +375,18 @@ end
 
 local function freestyleTrackRow()
   local names, titles = { LOT }, { [LOT] = "THE LOT" }
+  -- City maps, to roam, then every circuit.
+  for _, e in ipairs(mapCatalog.all()) do
+    names[#names + 1] = MAP_PREFIX .. e.name
+    titles[MAP_PREFIX .. e.name] = e.title
+  end
   for _, e in ipairs(catalog.all()) do
     names[#names + 1] = e.name
     titles[e.name] = e.title
   end
-  return stepper("TRACK", function() return freestyleEntry() and settings.freestyleTrack or LOT end,
+  return stepper("TRACK", function()
+      return (freestyleEntry() or freestyleMap()) and settings.freestyleTrack or LOT
+    end,
     function(v) settings.freestyleTrack = v end, names, titles)
 end
 
@@ -1234,6 +1256,17 @@ function menu.testDrive(doc, track)
   state.screen = "race"
 end
 
+-- A city map from the editor, driven as it stands, saved or not.
+function menu.testDriveMap(doc)
+  local spec = currentCar()
+  menu.demoRunning = false
+  rm.start({
+    mode = "freestyle", map = require("src.maps.map").build(doc.def), spec = spec, color = currentColor(spec),
+    laps = 9999, opponents = 0, time = settings.time, fromEditor = true,
+  })
+  state.screen = "race"
+end
+
 function menu.openEditor()
   require("src.editor").open()
   rm.stop()
@@ -1409,6 +1442,14 @@ local function drawSetupPreview(sw, sh, boardW, s, carOnly, entry)
 
   if not carOnly and not entry then
     if settings.mode == "freestyle" then entry = freestyleEntry() else entry = currentEntry() end
+  end
+  local cityEntry = not carOnly and not entry and settings.mode == "freestyle" and freestyleMap()
+  if cityEntry then
+    local size = math.min(w, sh * 0.5, sh - 166 * s)
+    ui.panel(x, 14 * s, w, size + 34 * s, 0.82)
+    minimap.drawCity(mapCatalog.build(cityEntry), x + (w - size) / 2 + 10 * s, 20 * s, size - 20 * s)
+    ui.text(cityEntry.title, x + 6 * s, 14 * s + size + 8 * s, 8 * s, colors.marshal)
+    ui.text("CITY MAP", x, 14 * s + size + 8 * s, 6 * s, colors.paint, "right", w - 6 * s)
   end
   if entry then
     local data = cachedTrack(entry)

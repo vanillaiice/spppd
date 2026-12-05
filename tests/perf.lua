@@ -41,6 +41,8 @@ local CASES = {
   { name = "mirage-night-boost-high", track = "mirage", time = "night", quality = "high", boost = true, sample = 60 },
   -- Freestyle's lot: lapping the slalom, through the cones.
   { name = "lot-night-high", lot = true, time = "night", quality = "high" },
+  -- A city map: up DOWNTOWN's boulevard past the blocks, under the street lamps.
+  { name = "city-night-high", city = "downtown", time = "night", quality = "high" },
   -- Two at one screen: the same race drawn twice, a half each.
   { name = "split-mirage-day-high", track = "mirage", time = "day", quality = "high", split = true },
   { name = "split-harbour-night-high", track = "harbour", time = "night", quality = "high", split = true },
@@ -251,9 +253,12 @@ function perf.start()
     settings.quality = case.quality
     post.quality = case.quality
     settings.time = case.time
+    local maps = require("src.maps.catalog")
+    local free = case.lot or case.city
     rm.start({
-      mode = case.lot and "freestyle" or "race", entry = case.track and catalog.find(case.track), spec = garage[3],
-      laps = 99, opponents = case.lot and 0 or 5,
+      mode = free and "freestyle" or "race", entry = case.track and catalog.find(case.track), spec = garage[3],
+      map = case.city and maps.build(maps.find(case.city)) or nil,
+      laps = 99, opponents = free and 0 or 5,
       difficulty = "pro", time = case.time, startDelay = 0.2, seed = 3, assist = "arcade",
       player2 = case.split and { spec = garage[6], name = "P2" } or nil,
       readers = case.split and { input.reader(true, nil), input.reader(false, idlePad) } or nil,
@@ -264,6 +269,8 @@ function perf.start()
       local M = require("src.config").METER
       race.player:teleport(40 * M, -50 * M, -math.pi / 2)
       race.player.driver = { update = function(_, c) c.input.throttle, c.input.steer = 0.75, 0.3 end }
+    elseif case.city then
+      race.player.driver = { update = function(_, c) c.input.throttle, c.input.steer = 0.6, 0 end }
     else
       race.player.driver = AI.new(race.track, race.player, { skill = 0.92 })
     end

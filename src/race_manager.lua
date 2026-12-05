@@ -18,6 +18,7 @@ local sprites = require("src.render.car_sprites")
 local hud = require("src.hud")
 local ui = require("src.ui")
 local minimap = require("src.minimap")
+local map_renderer = require("src.render.map_renderer")
 local audio = require("src.audio")
 local radio = require("src.radio")
 local colors = require("src.colors")
@@ -146,23 +147,28 @@ end
 -- the same Track. Nothing draws into a scene once it's built.
 local kept
 
-local function sceneFor(track, timeName, boardName)
-  if kept and kept.track == track and kept.time == timeName and kept.boards == boardName then
+local function sceneFor(track, timeName, boardName, cityMap)
+  local key = track or cityMap
+  if kept and kept.track == key and kept.time == timeName and kept.boards == boardName then
     return kept.scene
   end
   local scene
   if track then
     scene = track_renderer.load(track, timeName, boardName)
+  elseif cityMap then
+    scene = map_renderer.load(cityMap, timeName)
   else
     scene = track_renderer.loadApron(timeName)
   end
-  kept = { track = track, time = timeName, boards = boardName, scene = scene }
+  kept = { track = key, time = timeName, boards = boardName, scene = scene }
   return scene
 end
 
 function rm.start(opts)
   rm.stop()
   local track = opts.track or (opts.entry and trackStore.entry(opts.entry))
+  -- A city map, built: free roam, never a circuit.
+  local cityMap = not track and opts.map or nil
   -- So a restart drives the same Track, and keeps its scene.
   opts.track = track
   -- Two at a screen need hands for the second: a pad. Without one, as on a RACE
@@ -184,6 +190,7 @@ function rm.start(opts)
     player2 = player2,
     playerName = player2 and opts.playerName or nil,
     lot = opts.mode == "freestyle" and not opts.demo,
+    map = cityMap,
     manualGearbox = settings.gearbox == "manual",
     onLap = function(car, time, clean) rm.onLap(car, time, clean) end,
     onCrash = function(car, hit) rm.onCrash(car, hit) end,
@@ -193,8 +200,8 @@ function rm.start(opts)
 
   local timeName = opts.time or "day"
   local env = environment.time(timeName)
-  local scene = sceneFor(track, timeName, opts.entry and opts.entry.builtin and opts.entry.name or nil)
-  if track then minimap.load(track) end
+  local scene = sceneFor(track, timeName, opts.entry and opts.entry.builtin and opts.entry.name or nil, cityMap)
+  if track then minimap.load(track) elseif cityMap then minimap.loadMap(cityMap) end
 
   vfx.load(scene.theme.dust)
   vfx.density = settings.quality == "low" and 0.5 or 1

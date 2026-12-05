@@ -73,8 +73,12 @@ function Race.new(opts)
   self.onSpoil = opts.onSpoil
 
   world.load(self.track)
+  -- A city map (src/maps/map.lua): free roam, with no laps to count.
+  self.map = not self.track and opts.map or nil
+  if self.map then
+    self.cones = world.addMap(self.map, lot.CONE_RADIUS, lot.CONE_MASS)
   -- Freestyle's playground, when it isn't on a circuit.
-  if opts.lot and not self.track then
+  elseif opts.lot and not self.track then
     self.cones = world.addLot(lot.layout(), lot.CONE_RADIUS, lot.CONE_MASS)
   end
 
@@ -95,6 +99,11 @@ function Race.new(opts)
   local x, y, angle, index = 0, 0, -math.pi / 2, nil
   if self.track then
     x, y, angle, index = self.track:gridSlot(slot)
+  elseif self.map then
+    local sp = self.map.spawn
+    x, y, angle = sp.x, sp.y, sp.angle
+    -- A second driver starts a car's length behind.
+    if second then x, y = x + math.cos(angle) * 4 * M, y + math.sin(angle) * 4 * M end
   elseif second then
     x = -LOT_PAIR
   end
@@ -107,14 +116,19 @@ function Race.new(opts)
   })
   self.player.input.manual = opts.manualGearbox or false
   self.player.trackIndex = index
-  self.player.homeX, self.player.homeY = x, y
+  self.player.homeX, self.player.homeY, self.player.homeA = x, y, angle
   self.cars[1] = self.player
   -- Everyone driven by someone here, P1 first.
   self.players = { self.player }
 
   if second then
     local sx, sy, sa, si = LOT_PAIR, 0, -math.pi / 2, nil
-    if self.track then sx, sy, sa, si = self.track:gridSlot(slot + 1) end
+    if self.track then
+      sx, sy, sa, si = self.track:gridSlot(slot + 1)
+    elseif self.map then
+      local sp = self.map.spawn
+      sx, sy, sa = sp.x - math.cos(sp.angle) * 4 * M, sp.y - math.sin(sp.angle) * 4 * M, sp.angle
+    end
     local car = Car.new(second.spec or garage[1], sx, sy, sa, {
       isPlayer = true,
       color = second.color,
@@ -124,7 +138,7 @@ function Race.new(opts)
     })
     car.input.manual = second.manualGearbox or false
     car.trackIndex = si
-    car.homeX, car.homeY = sx, sy
+    car.homeX, car.homeY, car.homeA = sx, sy, sa
     self.cars[2] = car
     self.players[2] = car
   end
@@ -273,7 +287,7 @@ end
 function Race:respawn(car)
   local track = self.track
   if not track then
-    car:teleport(car.homeX or 0, car.homeY or 0, -math.pi / 2)
+    car:teleport(car.homeX or 0, car.homeY or 0, car.homeA or -math.pi / 2)
     if car.isPlayer then self:resetCones(true) end
     return
   end
@@ -512,7 +526,7 @@ function Race:step(dt)
   for _, car in ipairs(self.cars) do
     -- A remote car's own game works out its slipstream.
     if not car.remote then slipstream.update(car, self.cars, dt) end
-    car:step(dt, self.track)
+    car:step(dt, self.track or self.map)
   end
   world.step(dt)
   for _, car in ipairs(self.cars) do

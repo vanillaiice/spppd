@@ -130,6 +130,24 @@ function world.addLot(layout, coneRadius, coneMass)
   return cones
 end
 
+-- A city map (src/maps/map.lua, built): its buildings, a fence round its edge,
+-- tree trunks, and its props. Returns the cones, as addLot does.
+function world.addMap(built, coneRadius, coneMass)
+  local b = built.bounds
+  addBarrier({
+    { x = b.minX, y = b.minY }, { x = b.maxX, y = b.minY },
+    { x = b.maxX, y = b.maxY }, { x = b.minX, y = b.maxY },
+  }, false)
+  for _, r in ipairs(built.blocks) do
+    staticFixture("Polygon", r.x, r.y, r.x + r.w, r.y, r.x + r.w, r.y + r.h, r.x, r.y + r.h)
+  end
+  for _, t in ipairs(built.trees) do
+    local body = staticFixture("Circle", built.trunk)
+    body:setPosition(t.x, t.y)
+  end
+  return world.addLot(built.props, coneRadius, coneMass)
+end
+
 function world.load(track)
   if world.physics then world.physics:destroy() end
   love.physics.setMeter(M)

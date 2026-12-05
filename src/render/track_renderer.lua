@@ -620,6 +620,33 @@ local function drawPillars(layout, env)
   end
 end
 
+-- Cones move, so they're drawn where they are, and only near the screen.
+function renderer.drawCones(self, cones)
+  local sw, sh = viewSize()
+  local cx, cy = love.graphics.inverseTransformPoint(sw / 2, sh / 2)
+  local ex, ey = love.graphics.inverseTransformPoint(0, 0)
+  local reach = (ex - cx) ^ 2 + (ey - cy) ^ 2 + (4 * M) ^ 2
+  local env = self.env
+  local sx, sy = env.sun[1] * env.shadowLength * 0.8, env.sun[2] * env.shadowLength * 0.8
+  local r = lot.CONE_RADIUS
+  for _, cone in ipairs(cones) do
+    local x, y = cone.body:getPosition()
+    if (x - cx) ^ 2 + (y - cy) ^ 2 < reach then
+      love.graphics.setColor(0, 0, 0, env.shadowAlpha)
+      -- Drawn bigger than it is to hit, so it reads from the chase camera.
+      love.graphics.circle("fill", x + sx, y + sy, r * 2)
+      love.graphics.setColor(INK)
+      love.graphics.circle("fill", x, y, r * 2 + 2)
+      love.graphics.setColor(1, 0.45, 0.08)
+      love.graphics.circle("fill", x, y, r * 2)
+      love.graphics.setColor(0.98, 0.98, 0.96)
+      love.graphics.circle("fill", x, y, r * 1.3)
+      love.graphics.setColor(1, 0.45, 0.08)
+      love.graphics.circle("fill", x, y, r * 0.75)
+    end
+  end
+end
+
 -- Freestyle has no circuit: just a huge concrete apron with worn paint, and the
 -- playground in the middle of it.
 function renderer.loadApron(timeName)
@@ -678,32 +705,7 @@ function renderer.loadApron(timeName)
     drawPillars(self.layout, self.env)
   end
 
-  -- Cones move, so they're drawn where they are, and only near the screen.
-  function self:drawCones(cones)
-    local sw, sh = viewSize()
-    local cx, cy = love.graphics.inverseTransformPoint(sw / 2, sh / 2)
-    local ex, ey = love.graphics.inverseTransformPoint(0, 0)
-    local reach = (ex - cx) ^ 2 + (ey - cy) ^ 2 + (4 * M) ^ 2
-    local env = self.env
-    local sx, sy = env.sun[1] * env.shadowLength * 0.8, env.sun[2] * env.shadowLength * 0.8
-    local r = lot.CONE_RADIUS
-    for _, cone in ipairs(cones) do
-      local x, y = cone.body:getPosition()
-      if (x - cx) ^ 2 + (y - cy) ^ 2 < reach then
-        love.graphics.setColor(0, 0, 0, env.shadowAlpha)
-        -- Drawn bigger than it is to hit, so it reads from the chase camera.
-        love.graphics.circle("fill", x + sx, y + sy, r * 2)
-        love.graphics.setColor(INK)
-        love.graphics.circle("fill", x, y, r * 2 + 2)
-        love.graphics.setColor(1, 0.45, 0.08)
-        love.graphics.circle("fill", x, y, r * 2)
-        love.graphics.setColor(0.98, 0.98, 0.96)
-        love.graphics.circle("fill", x, y, r * 1.3)
-        love.graphics.setColor(1, 0.45, 0.08)
-        love.graphics.circle("fill", x, y, r * 0.75)
-      end
-    end
-  end
+  self.drawCones = renderer.drawCones
   function self:drawOverhead() end
   function self:drawGlow() end
   self.drawLights = renderer.drawLights
@@ -819,5 +821,9 @@ function renderer:drawLights()
   love.graphics.draw(lampBatch(self))
   if not self.env.floodlit and self.studs then love.graphics.draw(self.studs) end
 end
+
+renderer.viewSize = viewSize
+renderer.drawPillars = drawPillars
+renderer.INK = INK
 
 return renderer
