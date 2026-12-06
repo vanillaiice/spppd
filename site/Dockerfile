@@ -1,6 +1,6 @@
 # The website, built from the repository root (see the root .dockerignore):
 #   docker build -f site/Dockerfile .
-# It reads README.md, CHANGELOG.md, ROADMAP.md, PRIVACY.md, TERMS.md and src/config.lua from the repository,
+# It reads README.md, CHANGELOG.md, ROADMAP.md, CONTRIBUTING.md, PRIVACY.md, TERMS.md and src/config.lua from the repository,
 # and links the release builds on GitHub, with the sizes `make site-downloads` put in
 # site/src/downloads.json.
 FROM node:24-alpine AS build
