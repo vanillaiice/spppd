@@ -1659,7 +1659,7 @@ local function drawBoardLap(lap, sw, sh, boardW, s)
   ui.text((SETUP_NAMES[lap.handling] or "") .. "  " .. (SETUP_NAMES[lap.gearbox] or ""), tx, y + 33 * s, 6 * s,
     colors.muted)
   if lap.date then ui.text(lap.date, x, y + 33 * s, 6 * s, colors.muted, "right", w - 6 * s) end
-  ui.text("PRESS TO RACE THIS GHOST", x + 6 * s, y + h - 16 * s, 5 * s, colors.muted, "left", w - 12 * s)
+  ui.text(ui.mobile and "TAP TO RACE THIS GHOST" or "PRESS TO RACE THIS GHOST", x + 6 * s, y + h - 16 * s, 5 * s, colors.muted, "left", w - 12 * s)
 end
 
 -- Who's in the room and what they're racing for, down the side of the lobby.

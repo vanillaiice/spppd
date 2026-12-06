@@ -140,6 +140,54 @@ local function tracksOnline()
   ui.focus.tracks = tonumber(os.getenv("SPPPD_FOCUS")) or 12
 end
 
+-- A lap board for BOAT, made up, with nothing fetched. SPPPD_FOCUS picks a row.
+local BOARD_NAMES = { "SPEED_DEMON1", "XOROZ", "ALICE", "BOB", "TOFU_KING", "ZOOMER", "DRIFTA", "NOVA", "K1", "LATEBRAKER",
+  "SUNDAY", "RX7FAN" }
+local function lapBoard()
+  local laps = require("src.laps")
+  laps.board = function(_, car, done)
+    local rows = {}
+    for i, name in ipairs(BOARD_NAMES) do
+      local spec = garage[(i * 5) % #garage + 1]
+      rows[i] = { id = i, place = i, name = name, car = car ~= "" and car or spec.id, ms = 38000 + i * 731,
+        time = (38000 + i * 731) / 1000, handling = i % 3 == 0 and "sim" or "arcade",
+        gearbox = i % 2 == 0 and "manual" or "auto", date = "2026-12-0" .. (i % 6 + 1) }
+    end
+    done({ rows = rows, drivers = 31 })
+    return function() end
+  end
+  require("src.net_http").available = function() return true end
+  settings.mode, settings.track, settings.trialRules = "trial", "boat", "clean"
+  menu.enter()
+  menu.openBoard(catalog.find("boat"))
+  ui.focus.board = tonumber(os.getenv("SPPPD_FOCUS")) or 3
+end
+
+-- A ghost round BOAT a little ahead of the car: its line, at a steady pace.
+local function boardGhost()
+  local track = require("src.sim.track_store").entry(catalog.find("boat"))
+  local frames, step = {}, 20 * 12 / 15  -- 20 m/s
+  local s, n = 0, #track.samples
+  for _ = 1, 15 * 30 do
+    local i = math.floor(s / track.length * n) % n + 1
+    local p, q = track.samples[i], track.samples[i % n + 1]
+    frames[#frames + 1] = p.x
+    frames[#frames + 1] = p.y
+    frames[#frames + 1] = math.atan2(q.y - p.y, q.x - p.x)
+    s = s + step
+  end
+  return { track = "boat", name = "XOROZ", frames = frames, hz = 15, car = "wedge", time = 30 }
+end
+
+local function trialSetupWithGhost()
+  lapBoard()
+  local laps = require("src.laps")
+  laps.ghost = function(_, done) local g = boardGhost() done(g.frames, g.hz, g.car) return function() end end
+  -- As if XOROZ's lap was picked off the board.
+  menu.rows("board")[3].activate()
+  ui.focus.setup = 5
+end
+
 -- MY TRACKS with two saved tracks, the second waiting for its second press.
 -- Writes them to the test save folder; delete tracks/visual_*.lua after.
 local function myTracks()
@@ -174,6 +222,17 @@ local SCENES = {
   end,
   tracks = tracksOnline,
   phonetracks = function() phone() tracksOnline() end,
+  board = lapBoard,
+  phoneboard = function() phone() lapBoard() end,
+  trialsetup = trialSetupWithGhost,
+  phonetrialsetup = function() phone() trialSetupWithGhost() end,
+  -- Time trial on BOAT against XOROZ's ghost in a WEDGE.
+  ghostrace = function()
+    rm.start({ mode = "trial", entry = catalog.find("boat"), spec = garage[3], laps = 9999, opponents = 0,
+      time = "day", startDelay = 0.2, seed = 3, assist = "arcade", rules = "clean", ghost = boardGhost() })
+    state.screen = "race"
+    autopilot()
+  end,
   mytracks = myTracks,
   phonemytracks = function() phone() myTracks() end,
   split = split,

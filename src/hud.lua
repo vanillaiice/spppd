@@ -85,7 +85,9 @@ local function drawTrialPanel(race, ctx, s)
   local rowH, size = 11 * s, 6 * s
   local w = 118 * s
   local car = race.player
-  ui.panel(x, y, w, rowH * 3, 0.8)
+  -- A lap off the board, being chased: whose, and the time to beat.
+  local chase = ctx.boardGhost
+  ui.panel(x, y, w, rowH * (chase and 4 or 3), 0.8)
   local current = race.phase == "racing" and race.time - car.lapStart or 0
   ui.text("NOW", x + 4 * s, y + 3 * s, size, colors.muted)
   ui.text(hud.formatTime(current), x, y + 3 * s, size, car.lapClean and colors.paint or colors.kerb, "right", w - 4 * s)
@@ -95,6 +97,10 @@ local function drawTrialPanel(race, ctx, s)
   -- Each rule keeps its own best, so say whose this is.
   ui.text(race.rules == "open" and "OPEN" or "CLEAN", x + 31 * s, y + rowH * 2 + 4 * s, 4 * s, colors.muted)
   ui.text(hud.formatTime(ctx.bestLap), x, y + rowH * 2 + 3 * s, size, colors.sectorPurple, "right", w - 4 * s)
+  if chase then
+    ui.text(chase.name, x + 4 * s, y + rowH * 3 + 3 * s, size, colors.marshal, "left", w - 8 * s)
+    ui.text(hud.formatTime(chase.time), x, y + rowH * 3 + 3 * s, size, colors.marshal, "right", w - 4 * s)
+  end
 end
 
 local function drawDrift(view, sw, s)
