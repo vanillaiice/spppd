@@ -25,6 +25,22 @@ Last updated 2026-12-06.
   for each car.
 - **More to change mid-drive in freestyle:** time of day and handling from the pause
   menu, as car and paint already are.
+- **Pass battles:** a 1v1 in two runs, the leader and the chaser swapping places. The
+  chaser wins a run by getting past, the leader by pulling out a set gap, and if neither
+  happens they go again. Against the AI and in online rooms.
+- **Drag races:** a straight, a launch on the lights as now, shift lights, and a bonus
+  for every upshift in the sweet spot.
+- **Distance duels:** on a city map's open roads, pull a set distance clear of a rival,
+  or be in front when the clock runs out.
+- **Challenges in free roam:** drive up behind a car on a city map and flash your
+  lights to race it, a sprint or a duel from wherever you are.
+- **Traffic:** everyday cars on a city map's streets. Cop chases need it too, so it
+  comes first.
+- **Replays:** a whole race again, from more than one camera, built on the ghosts that
+  are already recorded.
+- **Looks:** vinyls, underglow and liveries, for looks only, as career rewards.
+- **Hills:** slopes painted on a track, so a car speeds up going down and slows going
+  up, and braking downhill leans harder on the front tyres.
 
 ## Not planned
 
