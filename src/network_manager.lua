@@ -33,6 +33,7 @@ local network = {
   lost = nil,       -- why the connection went, if it went during a race
   vote = 0,         -- the round this player asked for from the results
   match = nil,      -- the relay's race, in a room it made
+  rated = nil,      -- a ranked race's result, once the relay has decided it
 }
 
 -- Changes only for a break, which the relay refuses to mix in one room. All of
@@ -40,8 +41,9 @@ local network = {
 network.PROTOCOL = 5
 -- What this game can do on top of protocol 5. A 3.x release that adds something
 -- older 3.x games can't follow raises it, and a race that needs it says so in
--- the setup's `needs`, so the host only starts it when everyone can.
-network.FEATURES = 1
+-- the setup's `needs`, so the host only starts it when everyone can. 2 adds the
+-- race clock to sync, which ranked races need.
+network.FEATURES = 2
 network.MAX_PLAYERS = 4
 
 local RESEND = 0.25
@@ -110,9 +112,11 @@ function network.packState(s)
   local flags = (s.horn and FLAG_HORN or 0) + (s.reverse and FLAG_REVERSE or 0) + (s.boost and FLAG_BOOST or 0)
     + (s.lowBeam and FLAG_LOW or 0) + (s.highBeam and FLAG_HIGH or 0) + (s.ghost and FLAG_GHOST or 0)
     + (s.wreck and FLAG_WRECK or 0)
-  return string.format("sync|%d|%d|%.1f|%.1f|%.3f|%.1f|%.1f|%.3f|%d|%.2f|%.2f|%d|%d|%.2f|%.0f|%.3f",
+  -- CLOCK, last, came with FEATURES 2: the shared race clock when it was sent, for
+  -- a ranked race's referee. Earlier readers stop before it.
+  return string.format("sync|%d|%d|%.1f|%.1f|%.3f|%.1f|%.1f|%.3f|%d|%.2f|%.2f|%d|%d|%.2f|%.0f|%.3f|%.3f",
     s.round or 0, s.seq or 0, s.x, s.y, s.a, s.vx, s.vy, s.steer, s.rpm, s.throttle, s.brake, s.gear, flags,
-    s.slide or 0, s.distance or 0, s.finish or 0)
+    s.slide or 0, s.distance or 0, s.finish or 0, s.clock or 0)
 end
 
 local STATE_FIELDS = { "round", "seq", "x", "y", "a", "vx", "vy", "steer", "rpm", "throttle", "brake", "gear",
@@ -520,9 +524,29 @@ function network.raceConfig()
   }
 end
 
--- A rematch needs someone to race, and everyone still here to agree to it.
+-- Whether this room is a ranked race.
+function network.isRanked()
+  return network.match ~= nil and network.match.kind == "ranked"
+end
+
+-- The relay's verdict on a ranked race: event|rated|ROUND|seat:place:rating:delta:outcome,…|NOTE.
+-- NOTE says why it didn't count, or is empty.
+function network.unpackRated(rest)
+  local f = split(rest)
+  local round = tonumber(f[1] or "")
+  if not round or not f[2] then return nil end
+  local seats = {}
+  for seat, place, rating, delta, outcome in f[2]:gmatch("(%d+):(%d+):(%d+):(%-?%d+):(%a+)") do
+    seats[tonumber(seat)] = { place = tonumber(place), rating = tonumber(rating), delta = tonumber(delta), outcome = outcome }
+  end
+  local note = (f[3] or ""):sub(1, 80)
+  return { round = round, seats = seats, note = note ~= "" and note or nil }
+end
+
+-- A rematch needs someone to race, and everyone still here to agree to it. A
+-- ranked race has none: RACE AGAIN looks for another.
 function network.canRematch()
-  return network.status == "racing" and next(network.peers) ~= nil
+  return network.status == "racing" and next(network.peers) ~= nil and not network.isRanked()
 end
 
 function network.voteRematch()
@@ -603,6 +627,7 @@ local function reset()
   network.names = {}
   network.locked = false
   network.myReady = false
+  network.rated = nil
 end
 
 function network.fail(message)
@@ -853,6 +878,9 @@ local function handleEvent(data)
     onRoom(rest)
   elseif kind == "match" then
     onMatch(rest)
+  elseif kind == "rated" then
+    local rated = network.unpackRated(rest)
+    if rated and network.isRanked() then network.rated = rated end
   elseif kind == "cookie" then
     local cookie = rest:match("^[%w_%-]+")
     if not cookie then return end
@@ -1173,6 +1201,7 @@ function network.sendCar(car)
     horn = car.horn, reverse = model.reverse, boost = model.boostState == "active",
     lowBeam = car.lowBeam, highBeam = car.highBeam, ghost = car.ghostTimer > 0, wreck = car.wreck ~= nil,
     slide = slide, distance = car.distance, finish = car.finishTime,
+    clock = network.startLocal and now() - network.startLocal or 0,
   }))
 end
 

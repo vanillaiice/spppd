@@ -133,6 +133,38 @@ h.describe("network", function()
     h.assertTrue(not s.horn and not s.boost and not s.reverse)
   end)
 
+  h.it("sync carries the race clock last, where an older reader stops", function()
+    local text = network.packState(stateOf({ round = 1, distance = 50, finish = 0, clock = 12.3456 }))
+    h.assertTrue(text:find("|12%.346$"), text)
+    local older = text:gsub("|[^|]*$", "")
+    h.assertEq(network.unpackState(older).distance, 50, "a packet without the clock still reads")
+    h.assertEq(network.unpackState(text).distance, 50, "and the clock doesn't trip this reader")
+    h.assertTrue(network.FEATURES >= 2, "ranked needs the clock")
+  end)
+
+  h.it("a ranked race's verdict reads, with or without a reason it didn't count", function()
+    local rated = network.unpackRated("1|1:2:980:-20:flagged,2:1:1020:20:ok|")
+    h.assertEq(rated.round, 1)
+    h.assertEq(rated.seats[1].outcome, "flagged")
+    h.assertEq(rated.seats[1].delta, -20)
+    h.assertEq(rated.seats[2].rating, 1020)
+    h.assertEq(rated.note, nil)
+    local void = network.unpackRated("1||The server restarted during the race")
+    h.assertEq(next(void.seats), nil)
+    h.assertEq(void.note, "The server restarted during the race")
+    h.assertEq(network.unpackRated("x|"), nil)
+  end)
+
+  h.it("a ranked room has no rematch, and hears its verdict", function()
+    local c = freshClient()
+    c.status, c.peers = "racing", { [2] = {} }
+    c.match = { kind = "quick" }
+    h.assertTrue(c.canRematch(), "a quick match can rematch")
+    c.match = { kind = "ranked" }
+    h.assertTrue(c.isRanked())
+    h.assertTrue(not c.canRematch(), "ranked can't")
+  end)
+
   h.it("flags carry what the rival's car is doing", function()
     local s = network.unpackState(network.packState(stateOf({ horn = true, boost = true, highBeam = true, slide = 0.75 })))
     h.assertTrue(s.horn and s.boost and s.highBeam)
@@ -508,7 +540,7 @@ h.describe("network", function()
     h.assertEq(c.status, "connecting")
     h.assertTrue(c.statusText():find("Looking for a race"), c.statusText())
     local asked = quiet:receive()
-    h.assertTrue(asked and asked:find("^event|queue|5||||1|||quick||") and #asked >= 64, tostring(asked))
+    h.assertTrue(asked and asked:find("^event|queue|5||||2|||quick||") and #asked >= 64, tostring(asked))
     c.lastHeard = love.timer.getTime() - 7
     c.update(0.02)
     h.assertEq(c.status, "error")
@@ -1112,6 +1144,81 @@ h.describe("network", function()
       return c[3].status == "lobby" and c[3].roomCode == late.roomCode and c[1].peers[3] == nil
     end), "the one who left joins whoever is looking")
     for _, client in ipairs({ c[1], c[2], c[3], late }) do client.disconnect() end
+  end)
+
+  -- A driver made on the relay from an address of its own, so the sign-up limit
+  -- an address has isn't spent, and a client that races as them.
+  local function rankedClient(host, port, n)
+    local account = require("src.account")
+    local raw = love.data.encode("string", "hex", love.math.random(1, 1e9) .. "k")
+    local key = raw:sub(1, 16)
+    local sock = socket.udp()
+    sock:setsockname("127.0.0." .. (10 + n), 0)
+    sock:settimeout(1)
+    local name = "RANKBOT" .. love.math.random(1000, 9999)
+    local function ask(cookie)
+      local text = string.format("event|signup|5|%s|%s|%s|%s|Linux|", cookie, name, account.base64url(key),
+        account.base64url(raw:sub(17, 32) .. string.rep("r", 16)):sub(1, 22))
+      sock:sendto(text .. string.rep(".", math.max(0, 64 - #text)), host, port)
+      return sock:receive()
+    end
+    local cookie = (ask("") or ""):match("^event|cookie|(.+)$")
+    local answer = cookie and ask(cookie) or ""
+    sock:close()
+    local id = tonumber(answer:match("^event|driver|(%d+)|"))
+    h.assertTrue(id, "signed up: " .. tostring(answer))
+    local fake = setmetatable({
+      seatFields = function(intent, c)
+        if not c then return "", "" end
+        return tostring(id), account.proofOf(key, intent .. "|" .. c)
+      end,
+      renamedTo = function() end,
+    }, { __index = account })
+    package.loaded["src.account"] = fake
+    local client = freshClient()
+    package.loaded["src.account"] = account
+    return client, name
+  end
+
+  h.it("two drivers race ranked, and the relay's referee gives its verdict", function()
+    local host, port = relayAddress()
+    if not host then return end
+    local c = {}
+    for i = 1, 2 do
+      c[i] = rankedClient(host, port, i)
+      c[i].queue(host, port, { car = garage[i].id, paint = i, handling = "arcade", gearbox = "auto" }, "ranked")
+      h.assertTrue(pump(c, 3, function() return c[i].status == "lobby" and c[i].match end),
+        "driver " .. i .. " should get a ranked room: " .. tostring(c[i].message))
+    end
+    h.assertEq(c[2].roomCode, c[1].roomCode, "one room")
+    h.assertTrue(c[1].isRanked() and c[2].isRanked(), "a ranked one")
+    h.assertTrue(not c[1].canRematch(), "with no rematch")
+
+    -- START NOW brings the start forward to when picks close.
+    h.assertTrue(pump(c, 2, function() return c[1].canReady() and c[2].canReady() end), "both can say ready")
+    c[1].setReady(true)
+    c[2].setReady(true)
+    local loaded = loadWhenReady(c)
+    h.assertTrue(pump(c, 8, function() return c[1].startIn() and c[2].startIn() and c[1].locked end, loaded),
+      "the race should start")
+
+    -- Drive into the race, then one leaves and the other claims a finish it didn't drive.
+    local distance = 0
+    h.assertTrue(pump(c, 10, function() return c[1].startIn() < -1.5 end, function()
+      if c[1].startIn() < 0 then distance = distance + 10 end
+      c[1].sendCar(fakeCar(distance))
+      c[2].sendCar(fakeCar(distance))
+    end), "the lights went out")
+    c[2].disconnect()
+    local finish = -c[1].startIn()
+    h.assertTrue(pump({ c[1] }, 5, function() return c[1].rated end, function()
+      c[1].sendCar(fakeCar(distance, finish))
+    end), "the relay should give its verdict")
+    local rated = c[1].rated
+    h.assertEq(rated.seats[1].outcome, "flagged", "a finish far short of the race's distance")
+    h.assertEq(rated.seats[2].outcome, "dnf", "leaving is a dnf")
+    h.assertEq(rated.note, "Not enough drivers finished")
+    c[1].disconnect()
   end)
 
   -- Last: it leaves this address unable to queue for two minutes.

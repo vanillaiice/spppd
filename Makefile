@@ -57,7 +57,7 @@ test-server:
 # Two clients racing through a real relay on this machine.
 test-online:
 	cd server && go build -o ../dist/relay .
-	./dist/relay -addr 127.0.0.1:18080 -db= -temp-db= -quick-fill 2s -status 127.0.0.1:18081 -laps & pid=$$!; sleep 0.5; \
+	./dist/relay -addr 127.0.0.1:18080 -db= -temp-db= -quick-fill 2s -status 127.0.0.1:18081 -laps -ranked & pid=$$!; sleep 0.5; \
 	SPPPD_RELAY=127.0.0.1:18080 $(LOVE) . --test network; code=$$?; kill $$pid; exit $$code
 
 # The real game online, through its real input handlers, against three bots and a

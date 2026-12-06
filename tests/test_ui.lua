@@ -236,7 +236,7 @@ h.describe("ui", function()
     for _, size in ipairs({ { 853, 384 }, { 800, 360 } }) do
       local sw, sh = size[1], size[2]
       local s = ui.scale(sw, sh)
-      for _, screen in ipairs({ "setup", "settings", "controls", "pad", "online", "profile", "tracks", "board" }) do
+      for _, screen in ipairs({ "setup", "settings", "controls", "pad", "online", "profile", "tracks", "board", "rankings" }) do
         for _, mode in ipairs(screen == "setup" and { "race", "trial", "freestyle" } or { "race" }) do
           settings.mode = mode
           local list = menu.rows(screen)
@@ -288,7 +288,7 @@ h.describe("ui", function()
     local before = settings.mode
     for _, mobile in ipairs({ false, true }) do
       fresh(mobile)
-      for _, screen in ipairs({ "setup", "settings", "controls", "pad", "keys", "online", "host", "profile", "tracks", "board" }) do
+      for _, screen in ipairs({ "setup", "settings", "controls", "pad", "keys", "online", "host", "profile", "tracks", "board", "rankings" }) do
         local backs = 0
         for _, row in ipairs(menu.rows(screen)) do
           if row.label == "BACK" then backs = backs + 1 end

@@ -17,6 +17,10 @@ local config = {
   -- the same server (server/laps.go), and their page.
   LAPS_API_PATH = "/api/laps",
   LAPS_URL = "https://spppd.xyz/laps/",
+  RANKINGS_API_PATH = "/api/rankings",
+  DRIVERS_API_PATH = "/api/drivers/",
+  RANKINGS_URL = "https://spppd.xyz/rankings/",
+  DRIVER_URL = "https://spppd.xyz/driver/",
 
   -- World units are pixels; the vehicle model works in SI units.
   METER = 12,          -- world px per metre

@@ -278,3 +278,45 @@ h.describe("lap boards over the network", function()
     if not ok then error(err, 0) end
   end)
 end)
+
+h.describe("rankings", function()
+  local rankings = require("src.rankings")
+
+  h.it("says where a driver stands in a few words", function()
+    h.assertEq(rankings.describe({ races = 2, placement = 5, rank = 0, rating = 1000 }), "PLACING 2/5")
+    h.assertEq(rankings.describe({ races = 9, placement = 5, rank = 12, rating = 1032 }), "1032, 12TH")
+    h.assertEq(rankings.describe({ races = 9, placement = 5, rank = 0, rating = 990 }), "990")
+    h.assertEq(rankings.ordinal(1) .. rankings.ordinal(2) .. rankings.ordinal(3) .. rankings.ordinal(11)
+      .. rankings.ordinal(22) .. rankings.ordinal(113), "1ST2ND3RD11TH22ND113TH")
+  end)
+
+  h.it("the results line says what the race did to the rating", function()
+    local menu = require("src.menu")
+    local network = require("src.network_manager")
+    local before = { network.rated, network.slot }
+    network.slot = 2
+    network.rated = nil
+    h.assertTrue(menu.ratingLine():find("WHEN EVERYONE IS IN"))
+    network.rated = network.unpackRated("1|1:2:980:-20:dnf,2:1:1020:20:ok|")
+    h.assertEq(menu.ratingLine(), "RATING 1020 (+20)")
+    h.assertEq(menu.ratedText(network.rated.seats[1], "LEFT THE RACE"), "LEFT THE RACE  -20")
+    network.rated = network.unpackRated("1|1:1:1000:0:ok,2:2:1000:0:flagged|Not enough drivers finished")
+    h.assertEq(menu.ratingLine(), "NOT RATED: NOT ENOUGH DRIVERS FINISHED")
+    h.assertEq(menu.ratedText(network.rated.seats[2], "1:02.000"), "FLAGGED")
+    network.rated, network.slot = before[1], before[2]
+  end)
+
+  h.it("RANKED without a driver name goes to PROFILE first", function()
+    local menu = require("src.menu")
+    local account = require("src.account")
+    local network = require("src.network_manager")
+    local driver = account.driver
+    account.driver = function() return nil end
+    menu.rankedMatch()
+    account.driver = driver
+    h.assertEq(menu.screen, "profile")
+    h.assertTrue(account.message:find("Ranked needs a driver name"), account.message)
+    h.assertEq(network.status, "idle", "nothing was asked of the server")
+    menu.go("main")
+  end)
+end)

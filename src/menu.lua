@@ -26,6 +26,7 @@ local web = require("src.web")
 local net = require("src.net_http")
 local online = require("src.tracks.online")
 local laps = require("src.laps")
+local rankings = require("src.rankings")
 
 local menu = { screen = "main" }
 
@@ -74,7 +75,7 @@ local MUSIC_HINT = "Drop MP3, OGG, " .. (require("src.opus").available and "OPUS
 menu.ONLINE_NOTES = {
   "Online is new, so expect rough edges.",
   "Lose the connection, or leave the game for a moment, and it gets you back in. Away for over 30 seconds, there's no way back in.",
-  "Nobody checks results, so a changed game can cheat. Race people you trust.",
+  "Ranked catches impossible driving, not every cheat. Elsewhere nobody checks results: race people you trust.",
   "A slow connection makes cars look late, and contact can look wrong.",
   "Everyone drives with their own handling. ARCADE grips the most.",
   "Everyone in a room needs the same version of the game.",
@@ -851,6 +852,69 @@ local function boardRows()
   return rows
 end
 
+-- RANKINGS: the top of the ranked board, and where this driver stands.
+local ranks = { status = "idle", rows = {}, drivers = 0 }
+-- This driver's standing, for PROFILE and RANKINGS, once the server has said it.
+menu.standing = nil
+
+local function fetchStanding()
+  local driver = account.driver()
+  if not driver or not net.available() then return end
+  local asked = driver.name
+  rankings.driver(asked, function(got)
+    local now = account.driver()
+    if got and now and now.name == asked then menu.standing = got end
+  end)
+end
+
+local function fetchRankings()
+  if ranks.cancel then ranks.cancel() end
+  ranks.status, ranks.message = "loading", nil
+  ranks.cancel = rankings.top(function(got, why)
+    ranks.cancel = nil
+    if got then
+      ranks.status, ranks.rows, ranks.drivers = "ready", got.rows, got.drivers
+    else
+      ranks.status, ranks.message = "error", why
+    end
+  end)
+  fetchStanding()
+end
+
+function menu.openRankings()
+  if not net.available() then
+    love.system.openURL(config.RANKINGS_URL)
+    return
+  end
+  ranks.rows = {}
+  fetchRankings()
+  menu.go("rankings")
+end
+
+local function rankingsRows()
+  local rows = {}
+  if ranks.status == "ready" then
+    for _, row in ipairs(ranks.rows) do
+      rows[#rows + 1] = { label = row.rank .. "  " .. row.name, value = tostring(row.rating), disabled = true,
+        ranked = row }
+    end
+    if #ranks.rows == 0 then rows[#rows + 1] = { label = "NOBODY RANKED YET", disabled = true } end
+  elseif ranks.status == "error" then
+    rows[#rows + 1] = { label = "TRY AGAIN", activate = fetchRankings }
+  else
+    rows[#rows + 1] = { label = "LOADING...", disabled = true }
+  end
+  local driver = account.driver()
+  rows[#rows + 1] = { label = driver and driver.name or "YOU", disabled = true, value = function()
+      if not driver then return "NO NAME" end
+      return menu.standing and rankings.describe(menu.standing) or "..."
+    end }
+  rows[#rows + 1] = { label = "ON THE WEB", activate = function() love.system.openURL(config.RANKINGS_URL) end }
+  rows[#rows + 1] = { label = "BACK", activate = function() menu.go("online") end }
+  return rows
+end
+menu.rankingsRows = rankingsRows
+
 -- MY TRACKS: the saved ones, got online or made in the editor, to delete. The
 -- built-ins aren't listed. A track asks for a second press before it goes.
 local doomed = nil  -- the name waiting for its second press
@@ -1201,6 +1265,8 @@ local function onlineRows()
   }
   local actions = {
     { label = "QUICK MATCH", activate = function() menu.quickMatch() end },
+    { label = "RANKED", activate = function() menu.rankedMatch() end },
+    { label = "RANKINGS", activate = function() menu.openRankings() end },
     { label = "HOST A ROOM", activate = function() menu.go("host") end },
     room,
     -- A code typed but not entered counts: tapping JOIN takes it.
@@ -1229,7 +1295,10 @@ local confirming = nil   -- a row waiting for its second press
 function menu.openProfile()
   confirming, menu.showCode = nil, false
   account.message = ""
-  if account.driver() then account.refresh() end
+  if account.driver() then
+    account.refresh()
+    fetchStanding()
+  end
   menu.go("profile")
 end
 
@@ -1286,6 +1355,9 @@ local function profileRows()
       love.system.setClipboardText(account.recoveryCode())
       account.message = "Copied. Keep it somewhere safe."
     end },
+    { label = "RANKED", value = function()
+        return menu.standing and rankings.describe(menu.standing) or "..."
+      end, activate = function() love.system.openURL(config.DRIVER_URL .. "?name=" .. driver.name) end },
     toggle("SEND MY LAPS", "sendLaps"),
     confirmRow("SIGN OUT OF THIS DEVICE", "PRESS AGAIN TO SIGN OUT", account.signOut),
     confirmRow("DELETE DRIVER", "PRESS AGAIN TO DELETE", account.forget),
@@ -1355,6 +1427,19 @@ function menu.quickMatch()
   ui.focus.online = 1  -- CANCEL
 end
 
+-- RANKED: a quick match for drivers with a name, rated by the server.
+function menu.rankedMatch()
+  if not account.driver() then
+    menu.openProfile()
+    account.message = "Ranked needs a driver name. Pick one, then RANKED again."
+    return
+  end
+  local host, port = settings.serverAddress()
+  network.queue(host, port, onlineSelf(), "ranked")
+  menu.go("online")
+  ui.focus.online = 1  -- CANCEL
+end
+
 function menu.testDrive(doc, track)
   local spec = currentCar()
   menu.demoRunning = false
@@ -1398,6 +1483,7 @@ local SCREENS = {
   tracks = { rows = tracksRows },
   mytracks = { rows = myTracksRows },
   board = { rows = boardRows },
+  rankings = { rows = rankingsRows },
 }
 
 -- A phone's rows are a thumb's height, about 6 mm on the A04, the same as its
@@ -1677,7 +1763,7 @@ local function drawLobby(sw, sh, boardW, s)
     laps = laps == 1 and "1 LAP" or laps .. " LAPS"
     ui.text(laps .. "  " .. (TIME_NAMES[time] or "DAY"), x + 6 * s, 35 * s, 6 * s, colors.paint)
   end
-  if match then ui.text("QUICK MATCH", x, 35 * s, 6 * s, colors.kerb, "right", w - 6 * s) end
+  if match then ui.text(network.isRanked() and "RANKED" or "QUICK MATCH", x, 35 * s, 6 * s, colors.kerb, "right", w - 6 * s) end
 
   local drivers = network.peerList()
   local me = network.me
@@ -1851,7 +1937,7 @@ function menu.listLayout(screen, count, sh, s)
     return y, rowH, math.max(3, math.floor((bottom - y) / rowH))
   end
   -- The track list can be long, so it keeps its rows a thumb's height and scrolls.
-  if screen == "tracks" or screen == "mytracks" or screen == "board" then
+  if screen == "tracks" or screen == "mytracks" or screen == "board" or screen == "rankings" then
     local y, rowH = 72 * s, 15 * s
     return y, rowH, math.max(3, math.floor((sh - y - 24 * s) / rowH))
   end
@@ -1883,7 +1969,7 @@ function drawScreen(sw, sh)
     setup = MODES[settings.mode], settings = "SETTINGS", online = "ONLINE", host = "HOST A ROOM", profile = "PROFILE",
     controls = "CONTROLS", buttons = "BUTTON LIST", credits = "CREDITS", changelog = "CHANGELOG", keys = "KEYBOARD",
     pad = "PAD",
-    tracks = "TRACKS ONLINE", mytracks = "MY TRACKS", board = "LAP BOARD",
+    tracks = "TRACKS ONLINE", mytracks = "MY TRACKS", board = "LAP BOARD", rankings = "RANKINGS",
   }
   local title, titleColor = titles[menu.screen], nil
   if menu.screen == "board" then title = "LAP BOARD  " .. (board.title or "") end
@@ -1908,6 +1994,9 @@ function drawScreen(sw, sh)
   if menu.screen == "board" and board.status == "error" and board.message then
     ui.text(board.message, 14 * s, 64 * s - drop, 5 * s, colors.kerb, "left", w - 28 * s)
   end
+  if menu.screen == "rankings" and ranks.status == "error" and ranks.message then
+    ui.text(ranks.message, 14 * s, 64 * s - drop, 5 * s, colors.kerb, "left", w - 28 * s)
+  end
   local x = 8 * s
   local listW = w - 22 * s
   local size = 7 * s
@@ -1929,7 +2018,7 @@ function drawScreen(sw, sh)
         return
       end
       local up = { host = "online", profile = "online", buttons = "controls", keys = "controls", pad = "controls",
-        mytracks = "tracks", board = "setup" }
+        mytracks = "tracks", board = "setup", rankings = "online" }
       menu.go(up[menu.screen] or "main")
     end
   end
@@ -2167,6 +2256,26 @@ function menu.drawPause(sw, sh)
   end
 end
 
+-- A car's line in a rated race: its time, or why it has none, and its rating's move.
+function menu.ratedText(seat, time)
+  if seat.outcome == "flagged" then return "FLAGGED" end
+  if network.rated.note then return time end
+  return string.format("%s  %+d", time, seat.delta)
+end
+
+-- What the ranked race did to this driver's rating, or why it did nothing yet.
+function menu.ratingLine()
+  local rated = network.rated
+  if not rated then return "RATING WHEN EVERYONE IS IN", colors.muted end
+  if rated.note then return "NOT RATED: " .. rated.note:upper(), colors.muted end
+  local mine = rated.seats[network.slot]
+  if not mine then return "NOT RATED", colors.muted end
+  if mine.outcome == "flagged" then
+    return string.format("RATING %d (%+d)  THE REFEREE FLAGGED THIS RACE", mine.rating, mine.delta), colors.kerb
+  end
+  return string.format("RATING %d (%+d)", mine.rating, mine.delta), mine.delta >= 0 and colors.marshal or colors.paint
+end
+
 function menu.drawResults(sw, sh)
   local s = ui.scale(sw, sh)
   local race = rm.race()
@@ -2212,7 +2321,8 @@ function menu.drawResults(sw, sh)
   end
   if not panel then
     if rm.isOnline() and network.isMatch() then
-      rows[#rows + 1] = { label = "FIND ANOTHER", activate = findAnother }
+      -- A ranked race has no rematch, so racing again is finding another.
+      rows[#rows + 1] = { label = network.isRanked() and "RACE AGAIN" or "FIND ANOTHER", activate = findAnother }
     end
     -- Between races: the next one goes on the new car, or the host's new track.
     if rm.isOnline() and network.canChangeCar() and next(network.peers) then
@@ -2230,8 +2340,10 @@ function menu.drawResults(sw, sh)
   -- finishing order closes up before the buttons shrink.
   local buttonH = ui.mobile and PHONE_ROW * s or 15 * s
   local buttons = #rows * buttonH + 6 * s
-  local rowH = math.min(13 * s, (sh - 8 * s - 52 * s - buttons) / #order)
-  local h = 52 * s + rowH * #order + buttons
+  local ranked = rm.isOnline() and network.isRanked()
+  local ratingH = ranked and 11 * s or 0
+  local rowH = math.min(13 * s, (sh - 8 * s - 52 * s - ratingH - buttons) / #order)
+  local h = 52 * s + rowH * #order + ratingH + buttons
   local x, y = (sw - w) / 2, sh + ((sh - h) / 2 - sh) * ease
   ui.panel(x, y, w, h, 0.95)
   ui.kerb(x, y, w, 3 * s, s)
@@ -2253,7 +2365,13 @@ function menu.drawResults(sw, sh)
     local t = car.finished and hud.formatTime(car.finishTime)
       or (car.retired and "LEFT THE RACE")
       or (race.phase == "finished" and "DID NOT FINISH" or "RACING")
+    local seat = ranked and network.rated and network.rated.seats[car == race.player and network.slot or car.slot]
+    if seat then t = menu.ratedText(seat, t) end
     ui.text(t, x, ry, 6 * s, colors.muted, "right", w - 10 * s)
+  end
+  if ranked then
+    local line, color = menu.ratingLine()
+    ui.text(line, x + 8 * s, listY + rowH * #order + 2 * s, 6 * s, color, "center", w - 16 * s)
   end
 
   -- No buttons until it lands, so a press meant for the car can't hit one.

@@ -123,7 +123,7 @@ function laps.post(lap, done)
   return function() net.cancel(id) end
 end
 
-local function fetch(path, done)
+function laps.fetch(path, done)
   local id
   local host = settings.serverAddress()
   local asking = online.resolve(function(base, problem)
@@ -153,7 +153,7 @@ end
 function laps.board(track, car, done)
   local path = config.LAPS_API_PATH .. "/" .. track
   if car and car ~= "" then path = path .. "?car=" .. car end
-  return fetch(path, function(data, why)
+  return laps.fetch(path, function(data, why)
     if not data then return done(nil, why) end
     local rows = {}
     if type(data.laps) == "table" then
@@ -168,7 +168,7 @@ end
 
 -- A lap's ghost: done(frames, hz, car) or done(nil, why).
 function laps.ghost(id, done)
-  return fetch(config.LAPS_API_PATH .. "/ghost/" .. tostring(id), function(data, why)
+  return laps.fetch(config.LAPS_API_PATH .. "/ghost/" .. tostring(id), function(data, why)
     if not data then return done(nil, why) end
     local frames, hz = ghostCode.decode(data.ghost)
     if not frames then return done(nil, "That ghost can't be read") end
