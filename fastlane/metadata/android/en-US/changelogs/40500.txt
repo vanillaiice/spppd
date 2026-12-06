@@ -1,0 +1,1 @@
+Support SPPPD by putting your name on a board along the fences, by the month, at spppd.xyz/support. The game fetches the boards when it starts and keeps them for offline.

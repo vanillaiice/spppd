@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 4.5.0 (2026-12-06)
 
-Needs a relay with `-boards` for the supporters' boards; races 4.1 and later online.
+Races 4.1 and later online. The server now keeps supporters' boards.
 
 - Support SPPPD at [spppd.xyz/support](https://spppd.xyz/support/): put your name on a
   board along the fences, by the month. The game fetches the boards when it starts and
