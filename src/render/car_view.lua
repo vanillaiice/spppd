@@ -14,6 +14,11 @@ local FLAME_RATE = 80      -- particles a second from each pipe at full strength
 local FLAME_JET = 260      -- px/s the fire leaves the exhaust, on top of the car's speed
 local FLAME_TAPER = 0.4    -- seconds it takes to die away at the end
 local FLAME_CRACKLE = 6    -- pops a second, on average
+-- Into top gear, or flat out with nowhere left to go, the pop lights the pipes
+-- for a moment: the flame cheat's fire, out of the car's own tailpipes.
+local BURST_TIME = 0.7     -- seconds of fire
+local BURST_REARM = 4      -- seconds before top speed can light it again
+local TOP_HOLD = 0.5       -- seconds of flat-out, not gaining, that is top speed
 -- The two pipes the flame cheat puts out the back: how far past the bumper they
 -- reach, where they start under it, how far apart and how wide, in metres.
 local PIPE_OUT, PIPE_IN, PIPE_SPREAD, PIPE_WIDTH = 0.45, 0.25, 0.32, 0.3
@@ -241,39 +246,71 @@ function view.updateFx(car, dt)
   local a = car.body:getAngle()
   local back = a + math.pi
 
+  local ca, sa = math.cos(a), math.sin(a)
+  local tips = exhaustTips(car, fx)
+  local function pop()
+    for _, tip in ipairs(tips) do
+      vfx.backfire(x + tip[1] * ca - tip[2] * sa, y + tip[1] * sa + tip[2] * ca, back, #tips > 1 and 3 or 4)
+    end
+  end
+  local topGear = model.gear == #car.spec.gears
+
   -- An upshift at high revs pops out of every tailpipe, where boost's air comes
-  -- from. A car with none, the electric one, doesn't pop.
+  -- from. A car with none, the electric one, doesn't pop. Into top gear, fire follows.
   fx.popTimer = fx.popTimer - dt
+  fx.burstRearm = math.max(0, (fx.burstRearm or 0) - dt)
   if model.gear ~= fx.gear then
-    if model.gear > fx.gear and model.rpm > car.spec.redline * 0.75 and fx.popTimer <= 0 then
-      local tips = exhaustTips(car, fx)
-      local ca, sa = math.cos(a), math.sin(a)
-      for _, tip in ipairs(tips) do
-        vfx.backfire(x + tip[1] * ca - tip[2] * sa, y + tip[1] * sa + tip[2] * ca, back, #tips > 1 and 3 or 4)
-      end
+    if model.gear > fx.gear and model.rpm > car.spec.redline * 0.75 and fx.popTimer <= 0 and #tips > 0 then
+      pop()
       fx.popTimer = 0.3
+      if topGear then
+        fx.burst, fx.burstRearm = BURST_TIME, BURST_REARM
+      end
     end
     fx.gear = model.gear
   end
 
-  -- The flame cheat: a jet of fire, strongest at first and dying off at the end.
-  if fx.flameTime and fx.flameTime > 0 then
-    fx.flameTime = math.max(0, fx.flameTime - dt)
-    local strength = math.min(1, fx.flameTime / FLAME_TAPER) * (0.75 + 0.25 * love.math.random())
-    local vx, vy = car.body:getLinearVelocity()
+  -- Top speed: top gear, foot down, and not gaining any more. Lights once, then
+  -- again only after the foot comes up or the speed falls away.
+  local flatOut = topGear and (car.input.throttle or 0) > 0.9 and speed > 20 and not model.reverse
+  if flatOut and model.ax < 0.4 then
+    fx.topHeld = (fx.topHeld or 0) + dt
+  else
+    fx.topHeld = 0
+  end
+  if not flatOut or speed < (fx.topSpeed or 0) * 0.9 then fx.topSpeed = nil end
+  if fx.topHeld >= TOP_HOLD and not fx.topSpeed and fx.burstRearm <= 0 and #tips > 0 then
+    pop()
+    fx.burst, fx.burstRearm, fx.topSpeed = BURST_TIME, BURST_REARM, speed
+  end
+
+  local vx, vy = car.body:getLinearVelocity()
+  -- A jet of fire out of each of points (in the car's frame), strongest at first
+  -- and dying off at the end, crackling as it goes.
+  local function fire(left, points)
+    local strength = math.min(1, left / FLAME_TAPER) * (0.75 + 0.25 * love.math.random())
     local jet = FLAME_JET * (0.6 + 0.4 * strength)
     fx.flameCarry = (fx.flameCarry or 0) + FLAME_RATE * strength * vfx.density * dt
     local count = math.floor(fx.flameCarry)
     fx.flameCarry = fx.flameCarry - count
-    local ca, sa = math.cos(a), math.sin(a)
-    for side = -1, 1, 2 do
-      local px, py = pipeTip(car, side)
-      local tx, ty = x + px * ca - py * sa, y + px * sa + py * ca
+    for _, p in ipairs(points) do
+      local tx, ty = x + p[1] * ca - p[2] * sa, y + p[1] * sa + p[2] * ca
       if count > 0 then
         vfx.flame(tx, ty, vx + math.cos(back) * jet, vy + math.sin(back) * jet, count)
       end
-      if love.math.random() < dt * FLAME_CRACKLE / 2 then vfx.backfire(tx, ty, back) end
+      if love.math.random() < dt * FLAME_CRACKLE / #points then vfx.backfire(tx, ty, back) end
     end
+  end
+
+  -- The flame cheat, out of its own pipes.
+  if fx.flameTime and fx.flameTime > 0 then
+    fx.flameTime = math.max(0, fx.flameTime - dt)
+    local lx, ly = pipeTip(car, -1)
+    local rx, ry = pipeTip(car, 1)
+    fire(fx.flameTime, { { lx, ly }, { rx, ry } })
+  elseif fx.burst and fx.burst > 0 then
+    fx.burst = math.max(0, fx.burst - dt)
+    fire(fx.burst / BURST_TIME * FLAME_TAPER, tips)
   end
 
   -- A wreck pours smoke from where it folded in until it's put back on the road,
@@ -468,6 +505,11 @@ function view.drawLamps(car, x, y, angle)
       local px, py = pipeTip(car, side)
       local flicker = 0.6 + 0.4 * love.math.random()
       lamp(x, y, angle, px, py, 1, 0.45, 0.1, flicker * 0.5, 2.2 * M)
+    end
+  elseif car.fx and car.fx.burst and car.fx.burst > 0 and car.fx.tips then
+    for _, tip in ipairs(car.fx.tips) do
+      local flicker = 0.6 + 0.4 * love.math.random()
+      lamp(x, y, angle, tip[1], tip[2], 1, 0.45, 0.1, flicker * 0.5 / math.sqrt(#car.fx.tips), 2.2 * M)
     end
   end
 end
