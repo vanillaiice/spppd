@@ -721,17 +721,26 @@ local function drawStats(sw, sh, s)
   end
 end
 
+-- A dialog over the editor: a sheet with a title, a note under it if any, and its
+-- rows. Sized to them, up to the screen's height.
+local function dialog(id, sw, sh, s, width, title, note, rows, noteColor)
+  local kit, theme = require("src.ui.kit"), require("src.ui.theme")
+  local common = require("src.menus.common")
+  local pad = theme.gap("lg", s)
+  local w = math.min(sw - 2 * pad, width * s)
+  local noteH = note and kit.wrapHeight("caption", s, note, w - 2 * pad) + theme.gap("md", s) or 0
+  local titleH = 3 * s + pad + theme.textSize("title", s) + theme.gap("lg", s)
+  local h = math.min(sh - 2 * pad, titleH + noteH + #rows * theme.rowH(s) + pad)
+  local ix, iy, iw, ih = kit.sheet((sw - w) / 2, (sh - h) / 2, w, h, s, title)
+  if note then kit.text("caption", s, note, ix, iy, noteColor or "dim", "left", iw) end
+  common.rows(id, rows, ix, iy + noteH, iw, ih - noteH, s, { bare = true })
+end
+
 local function drawOpen(sw, sh, s)
-  love.graphics.setColor(0, 0, 0, 0.6)
-  love.graphics.rectangle("fill", 0, 0, sw, sh)
-  local w, h = 240 * s, 220 * s
-  local x, y = (sw - w) / 2, (sh - h) / 2
-  ui.panel(x, y, w, h, 0.97)
-  ui.kerb(x, y, w, 3 * s, s)
-  ui.text("OPEN A TRACK", x + 10 * s, y + 10 * s, 7 * s, colors.marshal)
   local rows = {}
   for _, entry in ipairs(mapCatalog.all()) do
     rows[#rows + 1] = {
+      id = "map:" .. entry.name,
       label = entry.title,
       value = entry.builtin and "CITY MAP" or "YOUR MAP",
       activate = function()
@@ -742,6 +751,7 @@ local function drawOpen(sw, sh, s)
   end
   for _, entry in ipairs(catalog.all()) do
     rows[#rows + 1] = {
+      id = entry.name,
       label = entry.title,
       value = entry.author or "YOURS",
       activate = function()
@@ -751,18 +761,11 @@ local function drawOpen(sw, sh, s)
     }
   end
   rows[#rows + 1] = { label = "CANCEL", activate = function() overlay = nil end }
-  ui.list("editor-open", rows, x + 6 * s, y + 26 * s, w - 18 * s, 14 * s, 6 * s, s)
+  dialog("editor-open", sw, sh, s, 300, "OPEN A TRACK", nil, rows)
 end
 
 -- NEW: a circuit to race, or a city map to roam.
 local function drawNew(sw, sh, s)
-  love.graphics.setColor(0, 0, 0, 0.6)
-  love.graphics.rectangle("fill", 0, 0, sw, sh)
-  local w, h = 230 * s, 90 * s
-  local x, y = (sw - w) / 2, (sh - h) / 2
-  ui.panel(x, y, w, h, 0.97)
-  ui.kerb(x, y, w, 3 * s, s)
-  ui.text("NEW", x + 10 * s, y + 10 * s, 7 * s, colors.marshal)
   local rows = {
     { label = "CIRCUIT", value = "A LAP TO RACE", activate = function()
         setDocument(model.new(freshName()))
@@ -774,24 +777,16 @@ local function drawNew(sw, sh, s)
       end },
     { label = "CANCEL", activate = function() overlay = nil end },
   }
-  ui.list("editor-new", rows, x + 6 * s, y + 28 * s, w - 18 * s, 15 * s, 6 * s, s)
+  dialog("editor-new", sw, sh, s, 280, "NEW", nil, rows)
 end
 
 local function drawImport(sw, sh, s)
-  love.graphics.setColor(0, 0, 0, 0.6)
-  love.graphics.rectangle("fill", 0, 0, sw, sh)
-  local w, h = 260 * s, 230 * s
-  local x, y = (sw - w) / 2, (sh - h) / 2
-  ui.panel(x, y, w, h, 0.97)
-  ui.kerb(x, y, w, 3 * s, s)
-  ui.text("IMPORT A TRACK", x + 10 * s, y + 10 * s, 7 * s, colors.marshal)
-  ui.text("Or drop a track file on this window.", x + 10 * s, y + 22 * s, 5 * s, colors.muted)
   local rows = {}
-  -- The newest files, as many as fit over the four rows below them.
-  local room = math.floor((h - 40 * s) / (14 * s)) - 4
+  -- The newest files; the sheet scrolls when there are more than fit.
   for i, file in ipairs(sharedFiles()) do
-    if i > room then break end
+    if i > 20 then break end
     rows[#rows + 1] = {
+      id = "file:" .. file.name,
       label = file.name:upper(),
       activate = function()
         if importText(love.filesystem.read(SHARED .. "/" .. file.name), file.name) then overlay = nil end
@@ -808,7 +803,7 @@ local function drawImport(sw, sh, s)
     end }
   rows[#rows + 1] = { label = "OPEN SHARED FOLDER", activate = openShared }
   rows[#rows + 1] = { label = "CANCEL", activate = function() overlay = nil end }
-  ui.list("editor-import", rows, x + 6 * s, y + 34 * s, w - 18 * s, 14 * s, 6 * s, s)
+  dialog("editor-import", sw, sh, s, 320, "IMPORT A TRACK", "Or drop a track file on this window.", rows)
 end
 
 -- A field in the SEND dialog: what's typed while it's being edited, else its value.
@@ -833,16 +828,7 @@ local function editSendField(key, pattern, maxLength)
 end
 
 local function drawSend(sw, sh, s)
-  love.graphics.setColor(0, 0, 0, 0.6)
-  love.graphics.rectangle("fill", 0, 0, sw, sh)
-  local w, h = 270 * s, 136 * s
-  local x, y = (sw - w) / 2, (sh - h) / 2
-  ui.panel(x, y, w, h, 0.97)
-  ui.kerb(x, y, w, 3 * s, s)
   local host = settings.serverAddress()
-  ui.text("SEND " .. doc.title, x + 10 * s, y + 10 * s, 7 * s, colors.marshal, "left", w - 20 * s)
-  ui.text("To " .. host .. ". It shows in TRACKS ONLINE once it's been checked.",
-    x + 10 * s, y + 22 * s, 5 * s, colors.muted, "left", w - 20 * s)
   local busy = sending.state == "sending"
   local rows = {
     { label = "YOUR NAME", value = sendField("trackAuthor", "NONE"),
@@ -853,29 +839,22 @@ local function drawSend(sw, sh, s)
       disabled = busy or sending.state == "sent", activate = sendTrack },
     { label = sending.state == "sent" and "DONE" or "CANCEL", activate = closeSend },
   }
-  ui.list("editor-send", rows, x + 6 * s, y + 40 * s, w - 18 * s, 14 * s, 6 * s, s)
-  local note = "Your email only goes to whoever runs the server, to reach you about it."
-  local color = colors.muted
+  local note = "To " .. host .. ". It shows in TRACKS ONLINE once it's been checked. "
+    .. "Your email only goes to whoever runs the server, to reach you about it."
+  local color = "dim"
   if sending.message then
-    note, color = sending.message, sending.state == "failed" and colors.kerb or colors.paint
+    note, color = sending.message, sending.state == "failed" and "danger" or "text"
   end
-  ui.text(note, x + 10 * s, y + h - 26 * s, 5 * s, color, "left", w - 20 * s)
+  dialog("editor-send", sw, sh, s, 340, "SEND " .. doc.title, note, rows, color)
 end
 
 local function drawLeave(sw, sh, s)
-  love.graphics.setColor(0, 0, 0, 0.6)
-  love.graphics.rectangle("fill", 0, 0, sw, sh)
-  local w, h = 230 * s, 90 * s
-  local x, y = (sw - w) / 2, (sh - h) / 2
-  ui.panel(x, y, w, h, 0.97)
-  ui.kerb(x, y, w, 3 * s, s)
-  ui.text("You have unsaved changes.", x + 10 * s, y + 12 * s, 6 * s, colors.paint)
   local rows = {
     { label = "SAVE AND LEAVE", activate = function() saveTrack() goBack() end },
     { label = "LEAVE WITHOUT SAVING", activate = goBack },
     { label = "KEEP EDITING", activate = function() overlay = nil end },
   }
-  ui.list("editor-leave", rows, x + 6 * s, y + 28 * s, w - 18 * s, 15 * s, 6 * s, s)
+  dialog("editor-leave", sw, sh, s, 280, "LEAVE?", "You have unsaved changes.", rows)
 end
 
 function editor.draw(sw, sh)

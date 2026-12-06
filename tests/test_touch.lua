@@ -60,18 +60,6 @@ h.describe("touch", function()
     love.filesystem.remove("settings.lua")
   end)
 
-  h.it("a phone's main menu is big enough for a thumb", function()
-    local menu = require("src.menu")
-    local mobile = ui.mobile
-    ui.mobile = true
-    -- What LÖVE reports on a 1600x720 phone, in its density-independent units.
-    local s = ui.scale(853, 384)
-    local y, rowH = menu.listLayout("main", 8, 384, s)
-    ui.mobile = mobile
-    h.assertTrue(rowH >= 34, "row height " .. rowH)
-    h.assertTrue(y + rowH * 8 <= 384 - 12 * s, "rows reach the version label")
-  end)
-
   h.it("menus go up a size on a phone", function()
     h.assertEq(ui.scale(800, 360), 1)
     ui.mobile = true

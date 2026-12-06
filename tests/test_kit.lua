@@ -53,11 +53,22 @@ local function grid(log)
 end
 
 h.describe("design kit", function()
-  h.it("the first key shows the focus where it starts, and moves nothing", function()
+  h.it("with keys, the focus starts where the screen says", function()
     fake.around(function()
       fresh()
       local log = {}
       frame(function() grid(log) end)
+      h.assertEq(ui.focusId, "A")
+    end)
+  end)
+
+  h.it("after a finger, the first key shows the focus where it starts, and moves nothing", function()
+    fake.around(function()
+      fresh()
+      ui.usingMouse, ui.usingTouch = true, true
+      local log = {}
+      frame(function() grid(log) end)
+      h.assertEq(ui.focusId, nil, "nothing focused under a finger")
       key("down")
       frame(function() grid(log) end)
       h.assertEq(ui.focusId, "A")
@@ -363,3 +374,108 @@ h.describe("design kit", function()
     end)
   end)
 end)
+
+-- Every menu screen, drawn at phone sizes into the stand-in, with the pictures
+-- (cars, outlines, the race behind) left out: what a finger can press.
+h.describe("menu screens", function()
+  local menu = require("src.menu")
+  local settings = require("src.settings")
+  local common = require("src.menus.common")
+  local minimap = require("src.minimap")
+  local rm = require("src.race_manager")
+  local network = require("src.network_manager")
+
+  local function withStubs(fn)
+    local car, outline, city, scene, card = common.car, minimap.drawOutline, minimap.drawCity, rm.drawScene,
+      common.carStats
+    common.car, minimap.drawOutline, minimap.drawCity, rm.drawScene = function() end, function() end,
+      function() end, function() end
+    common.carStats = function() return 0 end
+    local saved = { mode = settings.mode, seen = settings.seenOnlineNotes, screen = menu.screen }
+    settings.seenOnlineNotes = true
+    local ok, err = pcall(fn)
+    common.car, minimap.drawOutline, minimap.drawCity, rm.drawScene, common.carStats = car, outline, city, scene, card
+    settings.mode, settings.seenOnlineNotes = saved.mode, saved.seen
+    menu.screen = saved.screen
+    fresh()
+    if not ok then error(err, 0) end
+  end
+
+  local SCREENS = { "main", "setup", "settings", "keys", "pad", "buttons", "online", "host", "profile", "tracks",
+    "mytracks", "board", "rankings", "changelog", "credits" }
+
+  h.it("on a phone, everything a finger presses is at least the platforms' minimum, on the screen", function()
+    for _, size in ipairs({ { 853, 384 }, { 852, 393 }, { 667, 375 } }) do
+      local sw, sh = size[1], size[2]
+      fake.around(function()
+        withStubs(function()
+          for _, screen in ipairs(SCREENS) do
+            for _, mode in ipairs(screen == "setup" and { "race", "trial", "freestyle" } or { "race" }) do
+              fresh(true)
+              settings.mode = mode
+              menu.screen = screen
+              ui.newScreen()
+              for _ = 1, 2 do
+                menu.draw(sw, sh)
+                ui.endFrame()
+              end
+              local where = string.format("%s %s %dx%d", screen, mode, sw, sh)
+              local count = 0
+              for _, f in ipairs(ui.focusables()) do
+                count = count + 1
+                h.assertTrue(f.h >= theme.TOUCH - 0.5, where .. ": " .. f.id .. " is " .. f.h .. " tall")
+                h.assertTrue(f.w >= theme.TOUCH - 0.5, where .. ": " .. f.id .. " is " .. f.w .. " wide")
+                if not f.scroll then
+                  h.assertTrue(f.x >= -0.5 and f.x + f.w <= sw + 0.5 and f.y >= -0.5 and f.y + f.h <= sh + 0.5,
+                    where .. ": " .. f.id .. " is off the screen")
+                end
+              end
+              if screen ~= "buttons" and screen ~= "changelog" and screen ~= "credits" and screen ~= "rankings"
+                and screen ~= "mytracks" then
+                h.assertTrue(count > 0, where .. ": nothing to press")
+              end
+            end
+          end
+        end)
+      end, sw, sh)
+    end
+  end)
+
+  h.it("race setup keeps START on the screen, whatever the mode", function()
+    fake.around(function()
+      withStubs(function()
+        for _, mode in ipairs({ "race", "trial", "freestyle" }) do
+          fresh(true)
+          settings.mode = mode
+          menu.screen = "setup"
+          menu.draw(853, 384)
+          ui.endFrame()
+          local start
+          for _, f in ipairs(ui.focusables()) do
+            if f.id == "setup/go" then start = f end
+          end
+          h.assertTrue(start ~= nil, mode .. ": no START")
+          h.assertTrue(start.y + start.h <= 384, mode .. ": START is off the screen")
+        end
+      end)
+    end, 853, 384)
+  end)
+
+  h.it("BACK on a screen goes where it went before", function()
+    fake.around(function()
+      withStubs(function()
+        for screen, up in pairs({ setup = "main", host = "online", keys = "settings", pad = "settings",
+          rankings = "online", changelog = "main" }) do
+          fresh(true)
+          menu.screen = screen
+          ui.nav.back = true
+          menu.draw(853, 384)
+          ui.endFrame()
+          h.assertEq(menu.screen, up, screen)
+        end
+        network.disconnect()
+      end)
+    end, 853, 384)
+  end)
+end)
+

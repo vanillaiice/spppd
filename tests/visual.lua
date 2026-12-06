@@ -8,6 +8,14 @@ local settings = require("src.settings")
 local input = require("src.input")
 local ui = require("src.ui")
 
+-- Focuses the nth row of a screen's list, as keys would.
+local function focusNth(screen, n)
+  local menu = require("src.menu")
+  local rows = menu.rows(screen)
+  local row = rows[math.min(n, #rows)]
+  if row then ui.setFocus(require("src.menus.common").rowId(screen, row)) end
+end
+
 local visual = {}
 
 local function race(opts)
@@ -81,7 +89,7 @@ local function splitSetup()
   menu.go("setup")
   -- Whose rows show: SPPPD_DRIVER=2 for P2's.
   menu.driver = tonumber(os.getenv("SPPPD_DRIVER")) or 1
-  ui.focus.setup = 2
+  ui.setFocus("setup/DRIVER")
 end
 
 -- PROFILE without a driver, or with one, its recovery code showing and just copied
@@ -137,7 +145,7 @@ local function tracksOnline()
   require("src.net_http").available = function() return true end
   menu.enter()
   menu.openTracks()
-  ui.focus.tracks = tonumber(os.getenv("SPPPD_FOCUS")) or 12
+  focusNth("tracks", tonumber(os.getenv("SPPPD_FOCUS")) or 12)
 end
 
 -- A lap board for BOAT, made up, with nothing fetched. SPPPD_FOCUS picks a row.
@@ -160,7 +168,7 @@ local function lapBoard()
   settings.mode, settings.track, settings.trialRules = "trial", "boat", "clean"
   menu.enter()
   menu.openBoard(catalog.find("boat"))
-  ui.focus.board = tonumber(os.getenv("SPPPD_FOCUS")) or 3
+  focusNth("board", tonumber(os.getenv("SPPPD_FOCUS")) or 3)
 end
 
 -- A ghost round BOAT a little ahead of the car: its line, at a steady pace.
@@ -185,7 +193,7 @@ local function trialSetupWithGhost()
   laps.ghost = function(_, done) local g = boardGhost() done(g.frames, g.hz, g.car) return function() end end
   -- As if XOROZ's lap was picked off the board.
   menu.rows("board")[3].activate()
-  ui.focus.setup = 5
+  ui.setFocus("setup/LAPS")
 end
 
 -- RANKINGS, made up, with nothing fetched, as RACER7 placed 23rd.
@@ -645,15 +653,17 @@ function visual.start(args)
     end
     if PAUSED[scene] and frame == waitFrames - 2 then rm.setPaused(true) end
     if scene == "phoneheld" and frame == waitFrames - 10 then
+      -- A finger on SETTINGS' second row, or on the first row's slider with SPPPD_HOLD=arrow.
       local sw, sh = love.graphics.getDimensions()
-      local s = ui.scale(sw, sh)
-      local y, rowH = menu.listLayout("settings", 13, sh, s)
+      local ox, oy, w, h = ui.safeArea(sw, sh)
+      local s = ui.scale(w, h)
+      local theme = require("src.ui.theme")
+      local top = theme.headerH(s) + theme.gap("lg", s)
       local arrow = os.getenv("SPPPD_HOLD") == "arrow"
-      local x = arrow and menu.boardWidth(sw, sh, s) - 14 * s - rowH / 2 or 60 * s
-      local row = arrow and 0 or 1
-      local ox, oy = ui.safeArea(sw, sh)
-      ui.mousemoved(ox + x, oy + y + rowH * (row + 0.5))
-      ui.mousepressed(ox + x, oy + y + rowH * (row + 0.5), 1)
+      local x = arrow and w * 0.6 or w * 0.2
+      local y = top + theme.rowH(s) * (arrow and 0.5 or 1.5)
+      ui.mousemoved(ox + x, oy + y)
+      ui.mousepressed(ox + x, oy + y, 1)
     end
   end
   love.draw = function()
