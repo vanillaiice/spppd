@@ -369,6 +369,8 @@ function kit.header(id, x, y, w, s, opts)
   end
   if opts.title then
     local role = opts.titleRole or "title"
+    -- The logo lines up with the page's margin, not the BACK button's.
+    if opts.back == false and role == "display" then left = x + theme.gap("lg", s) end
     kit.label(role, s, opts.title, left, y, w, h - 2 * s, opts.titleColor or "accent")
     left = left + kit.width(role, s, opts.title) + 2 * pad
   end

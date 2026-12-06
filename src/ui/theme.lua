@@ -50,7 +50,7 @@ theme.FACES = {
 
 -- size: in s. min: the smallest it goes on a phone, in dp/pt.
 theme.type = {
-  display = { face = "pixel", size = 22, min = 30 },  -- the logo
+  display = { face = "pixel", size = 16, min = 24 },  -- the logo, two thirds of the header
   title = { face = "pixel", size = 8, min = 12 },     -- screen and card titles
   number = { face = "pixel", size = 10, min = 14 },   -- times, positions, counts
   small = { face = "pixel", size = 6, min = 9 },      -- pixel print in tight spots
