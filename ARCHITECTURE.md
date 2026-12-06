@@ -2700,7 +2700,8 @@ under a camera notch. `ui.safeArea` reads `love.window.getSafeArea()`, and the H
 the touch controls and the menus are drawn inside it while the race and the menu's
 backdrop fill the screen. Touches are moved into the same space in `main.lua`. On the
 A04 the notch takes 24 units on one side. `SPPPD_SAFE=left,top,right,bottom` fakes one
-on a desktop.
+on a desktop. `make run-phone` (`SPPPD_PHONE=1` and `SPPPD_SIZE=853x384`) plays the
+phone game on a desktop, with the mouse as one finger on the touch controls.
 
 The version lives in `config.lua`, and `Makefile` and `android/prepare.sh` read it from
 there. `VERSION_CODE` beside it is the Android version code, major * 10000 +

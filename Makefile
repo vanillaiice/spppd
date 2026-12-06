@@ -1,4 +1,4 @@
-.PHONY: run car-stats lap-data test test-serial test-visual test-server test-online test-online-visual listen sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: run run-phone car-stats lap-data test test-serial test-visual test-server test-online test-online-visual listen sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -12,6 +12,12 @@ export LOVE
 
 run:
 	$(LOVE) .
+
+# The phone game on the desktop, at the A04's size: phone menus, and the touch
+# controls worked by the mouse as one finger (auto gas helps). A notch with
+# SAFE=left,top,right,bottom, another size with SIZE=852x393.
+run-phone:
+	SPPPD_PHONE=1 SPPPD_SIZE=$(or $(SIZE),853x384) SPPPD_SAFE=$(SAFE) $(LOVE) .
 
 # The race setup's car stats, measured through the real dynamics. Rerun after
 # changing a car or the handling; a test fails until you do.

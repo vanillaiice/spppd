@@ -14,7 +14,8 @@ local ui = {
   usingMouse = false,
   -- The pointer last used was a finger, not a mouse: nothing hovers.
   usingTouch = false,
-  mobile = love._os == "Android" or love._os == "iOS",
+  -- SPPPD_PHONE=1 makes a desktop play the phone game (make run-phone).
+  mobile = love._os == "Android" or love._os == "iOS" or os.getenv("SPPPD_PHONE") == "1",
   -- Above zero, widgets draw but take no input: a sheet is open over them.
   blocked = 0,
   -- What the focused thing says about itself, for the help bar.
