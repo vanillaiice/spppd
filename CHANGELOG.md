@@ -1,5 +1,42 @@
 # Changelog
 
+## 4.2.0 (2026-12-06)
+
+Races 4.1 online. Nothing changes on the server.
+
+### City maps
+
+- DOWNTOWN, a city to drive around: streets that don't have to close into a loop, with
+  blocks of buildings, parks with trees to hit, a fence around the edge and street
+  lamps at night. Pick it on freestyle's TRACK row after THE LOT. Hit a building hard
+  and you wreck and restart off the wall, and the minimap follows you through the
+  streets.
+- The editor's NEW asks CIRCUIT or CITY MAP. A city map is painted on a grid of 40 m
+  cells: ROAD, BLOCK, PARK and PLAZA, plus cones, tyres, boxes, trees and the START
+  (keys 1-9). Painted roads join up by themselves into corners, tees and crossings.
+  T test drives it, and it saves with your tracks. The editor is desktop only, and
+  city maps aren't shared online yet.
+
+### Faster
+
+- Every build ships the sounds, songs, textures, car pictures and built-in tracks
+  already made, so a first launch no longer makes them: about 0.8 s down to under
+  0.1 s on a desktop, and far more on a phone. The game is about 11 MB bigger.
+- Races start faster: building a track takes less than half as long, and RESTART and
+  RACE AGAIN keep the scene, so they're almost instant.
+
+### Also
+
+- Pace notes say how far a corner turns, to the nearest 15 degrees: 90, or a 180
+  HAIRPIN.
+- CHANGELOG in the main menu: what's new, readable on a phone. Scroll with a finger,
+  the mouse or the wheel.
+- A new app icon: a drifting WEDGE, drawn by the game, on Android, Windows, macOS,
+  Linux and the website.
+
+Thanks to [@xoroz](https://github.com/xoroz), whose fork had the corner angles and
+the in-game changelog.
+
 ## 4.1.0 (2026-11-28)
 
 Races 4.0 online. The track vote and START NOW need the updated server; on an older
