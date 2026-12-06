@@ -1654,7 +1654,10 @@ the settings. Without lua-https (the browser build, LÖVE 11.x), BROWSE opens
 `config.TRACKS_URL` instead, and SEND copies the code and opens the same page.
 
 Requests run on a thread (`src/https_worker.lua`, driven by `src/net_http.lua`), as
-lua-https blocks until the whole reply is in. The track server is on whichever server
+lua-https blocks until the whole reply is in. So do name lookups (`net.lookup`), which
+wait on DNS: joining online and the driver requests look the server's name up there,
+and open their socket on the number it gives, kept five minutes. A lookup used to stop
+the game, the race behind the menu with it, for as long as DNS took. The track server is on whichever server
 SETTINGS names, but SERVER is the relay's UDP address, and the web side may be
 elsewhere: on spppd.xyz it's HTTPS on 443 through Caddy, on a relay run at home plain
 HTTP on its `-status` port. So the game first asks the relay, on the same thread:

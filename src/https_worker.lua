@@ -3,6 +3,7 @@
 -- Takes jobs off requests and puts replies on them:
 --   { id, url, agent, method, body, type } -> { id, code, body } or { id, err }
 --   { id, ask = "web", host, port }        -> { id, web } or { id, err }
+--   { id, ask = "ip", host, port }         -> { id, ip } or { id, err }
 require("love.thread")
 
 local requests, replies = ...
@@ -36,6 +37,18 @@ local function askWeb(job)
   return { id = job.id, err = "no answer" }
 end
 
+-- The address a UDP socket would reach host at, as a number. Looking a name up waits
+-- on DNS, which can take seconds, so it's done here and not on the game's thread.
+local function lookUp(job)
+  if not hasSocket then return { id = job.id, err = "no sockets" } end
+  local udp = socket.udp()
+  local fine, why = udp:setpeername(job.host, job.port)
+  local ip = fine and udp:getpeername()
+  udp:close()
+  if not ip then return { id = job.id, err = tostring(why or "no address") } end
+  return { id = job.id, ip = ip }
+end
+
 local function fetch(job)
   if not ok then return { id = job.id, err = "no https" } end
   local headers = { ["User-Agent"] = job.agent }
@@ -50,5 +63,11 @@ end
 while true do
   local job = requests:demand()
   if job == "stop" then break end
-  replies:push(job.ask == "web" and askWeb(job) or fetch(job))
+  if job.ask == "web" then
+    replies:push(askWeb(job))
+  elseif job.ask == "ip" then
+    replies:push(lookUp(job))
+  else
+    replies:push(fetch(job))
+  end
 end

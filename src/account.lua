@@ -14,6 +14,7 @@ if not hasSocket then socket = nil end
 local bit = require("src.lib.bit")
 local settings = require("src.settings")
 local compat = require("src.compat")
+local net = require("src.net_http")
 
 local account = {
   FILE = "account.lua",
@@ -238,18 +239,23 @@ end
 local function request(intent, fields, onDriver)
   if account.busy then return end
   if not socket then return end
-  local udp = socket.udp()
-  udp:settimeout(0)
-  local host, port = settings.serverAddress()
-  if not udp:setpeername(host, port) then
-    udp:close()
-    account.message = "Can't reach the server. Check the address on the ONLINE screen."
-    return
-  end
-  account.udp = udp
-  account.busy = { intent = intent, fields = fields, onDriver = onDriver, since = love.timer.getTime(), resend = RESEND }
+  local busy = { intent = intent, fields = fields, onDriver = onDriver, since = love.timer.getTime(), resend = RESEND }
+  account.busy = busy
   account.message = ""
-  send()
+  local host, port = settings.serverAddress()
+  -- The name is looked up on a thread, so the game doesn't stop for DNS.
+  net.lookup(host, port, function(ip)
+    if account.busy ~= busy then return end
+    local udp = ip and socket.udp()
+    if udp then udp:settimeout(0) end
+    if not udp or not udp:setpeername(ip, port) then
+      if udp then udp:close() end
+      finish("Can't reach the server. Check the address on the ONLINE screen.")
+      return
+    end
+    account.udp = udp
+    send()
+  end)
 end
 
 local function onAnswer(data)
@@ -289,7 +295,7 @@ end
 
 function account.update(dt)
   local busy = account.busy
-  if not busy or not account.udp then return end
+  if not busy then return end
   while account.udp do
     local data = account.udp:receive()
     if not data then break end
@@ -301,7 +307,7 @@ function account.update(dt)
     return
   end
   busy.resend = busy.resend - dt
-  if busy.resend <= 0 then
+  if busy.resend <= 0 and account.udp then
     busy.resend = RESEND
     send()
   end

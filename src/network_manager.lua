@@ -19,6 +19,7 @@ local compat = require("src.compat")
 local catalog = require("src.tracks.catalog")
 local wire = require("src.tracks.wire")
 local account = require("src.account")
+local net = require("src.net_http")
 
 local network = {
   status = "idle",  -- idle | connecting | lobby | loading | racing | error
@@ -628,6 +629,7 @@ local function reset()
   network.locked = false
   network.myReady = false
   network.rated = nil
+  network.lookup = nil
 end
 
 function network.fail(message)
@@ -696,24 +698,37 @@ function network.connect(host, port, role, code, me, race, mode)
     network.fail("Online play needs the downloaded game")
     return
   end
-  local udp = socket.udp()
-  udp:settimeout(0)
-  local ok, err = udp:setpeername(host, port)
-  if not ok then
-    network.fail("Can't reach " .. tostring(host) .. ": " .. tostring(err))
-    return
-  end
-  network.udp = udp
-  -- Kept as a number, so getting back in never waits on a name lookup.
-  network.address = { (udp:getpeername()) or host, port }
   network.role = role
   network.roomCode = code
   network.me = me
   network.status = "connecting"
-  network.lastHeard = now()
   network.queuedAt = now()
-  network.resendTimer = 0
-  register(role)
+  -- The name is looked up on a thread, so the game doesn't stop for DNS. Until the
+  -- answer there's no socket, and update waits; disconnect or another connect
+  -- drops it.
+  local lookup = {}
+  network.lookup = lookup
+  net.lookup(host, port, function(ip, why)
+    if network.lookup ~= lookup then return end
+    network.lookup = nil
+    local udp = ip and socket.udp()
+    local ok, err = false, why
+    if udp then
+      udp:settimeout(0)
+      ok, err = udp:setpeername(ip, port)
+    end
+    if not ok then
+      if udp then udp:close() end
+      network.fail("Can't reach " .. tostring(host) .. ": " .. tostring(err))
+      return
+    end
+    network.udp = udp
+    -- Kept as a number, so getting back in never waits on a name lookup.
+    network.address = { ip, port }
+    network.lastHeard = now()
+    network.resendTimer = 0
+    register(role)
+  end)
 end
 
 -- Looks for a race with whoever else is looking. The relay picks the room and

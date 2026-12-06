@@ -196,3 +196,50 @@ h.describe("tracks online", function()
     h.assertEq(online.message, "This version can't fetch tracks")
   end)
 end)
+
+h.describe("name lookups", function()
+  local net = require("src.net_http")
+  local network = require("src.network_manager")
+  local socket = require("socket")
+
+  local function pump(until_, seconds)
+    local deadline = socket.gettime() + (seconds or 3)
+    while not until_() and socket.gettime() < deadline do
+      net.update()
+      socket.sleep(0.005)
+    end
+  end
+
+  h.it("an address answers at once, without the thread", function()
+    local got
+    net.lookup("127.0.0.1", 8080, function(ip) got = ip end)
+    h.assertEq(got, "127.0.0.1")
+  end)
+
+  h.it("a name is looked up on the thread, so nothing waits for DNS", function()
+    if not net.available() then return end
+    local got, why
+    net.lookup("localhost", 8080, function(ip, problem) got, why = ip, problem end)
+    pump(function() return got or why end)
+    h.assertTrue(got == "127.0.0.1" or got == "::1", "localhost: " .. tostring(got or why))
+    local again
+    net.lookup("localhost", 8080, function(ip) again = ip end)
+    h.assertEq(again, got, "and kept for the next ask")
+  end)
+
+  h.it("joining by name opens the socket when the answer comes, and leaving drops it", function()
+    if not net.available() then return end
+    network.connect("localhost", 9, "join", "ABCD", { car = "rocket", paint = 1 })
+    h.assertEq(network.status, "connecting")
+    pump(function() return network.udp ~= nil or network.status == "error" end)
+    h.assertTrue(network.udp ~= nil, "a socket once it's known: " .. tostring(network.message))
+    h.assertTrue(network.address[1] == "127.0.0.1" or network.address[1] == "::1", "kept as a number")
+    network.disconnect()
+    -- A name not looked up yet, then leaving before the answer.
+    network.connect("ip6-localhost.invalid", 9, "join", "ABCD", { car = "rocket", paint = 1 })
+    network.disconnect()
+    pump(function() return false end, 0.5)
+    h.assertEq(network.status, "idle", "the late answer changes nothing")
+    h.assertTrue(network.udp == nil)
+  end)
+end)

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Sending a driver name, opening PROFILE or joining online no longer stops the game,
+  and the race behind the menu, while the server's address is looked up. On a slow
+  network that could take seconds.
+
 ## 4.3.0 (2026-12-06)
 
 Races 4.1 and 4.2 online, except RANKED, which needs 4.3 on both ends.
