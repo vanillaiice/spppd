@@ -388,6 +388,8 @@ h.describe("menu screens", function()
   local function withStubs(fn)
     local touchDraw = require("src.touch").drawLayout
     require("src.touch").drawLayout = function() end
+    local art, arts = require("src.menus.art"), {}
+    for k, f in pairs(art) do arts[k], art[k] = f, function() end end
     local car, outline, city, scene, card = common.car, minimap.drawOutline, minimap.drawCity, rm.drawScene,
       common.carStats
     common.car, minimap.drawOutline, minimap.drawCity, rm.drawScene = function() end, function() end,
@@ -398,6 +400,7 @@ h.describe("menu screens", function()
     local ok, err = pcall(fn)
     common.car, minimap.drawOutline, minimap.drawCity, rm.drawScene, common.carStats = car, outline, city, scene, card
     require("src.touch").drawLayout = touchDraw
+    for k, f in pairs(arts) do art[k] = f end
     settings.mode, settings.seenOnlineNotes = saved.mode, saved.seen
     menu.screen = saved.screen
     fresh()
