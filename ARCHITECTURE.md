@@ -34,7 +34,7 @@ SPPPD has two programs:
 
 | Program | Language | Runs as | License |
 | --- | --- | --- | --- |
-| The game | Lua on LÖVE 11.5 (LuaJIT, Box2D, OpenAL) | Desktop, Windows zip, Android APK | GPLv3 |
+| The game | Lua on LÖVE 12 (LuaJIT, Box2D, OpenAL) | Desktop, Windows zip, Android APK | GPLv3 |
 | The relay | Go 1.21, standard library only | One binary, UDP plus an optional HTTP dashboard | AGPLv3 |
 
 The game ships almost no assets. The only binary in the repository is one font.
@@ -159,8 +159,10 @@ src/
   rumble.lua              Pad motors and phone buzzer
 
   input.lua, touch.lua    Keyboard, pad, on-screen controls
-  ui.lua                  Immediate-mode list widget and text
-  menu.lua, splash.lua    Screens
+  ui.lua                  Input: taps, drags, focus, fonts, safe area
+  ui/theme.lua, ui/kit.lua  Design tokens and the components screens are built of
+  menu.lua, splash.lua    Menu rows, what they do, and the router
+  menus/*.lua             Each menu screen drawn with the kit, and TOUCH LAYOUT
   editor.lua              Track editor screen
   editor_model.lua        Track editing with no drawing
   tracks/manifest.lua     The ten built-in track definitions
@@ -1494,9 +1496,10 @@ name, anything else Xbox), or both without one.
 
 ### Touch
 
-`touch.lua` layers over `input`. A touch on the left half places a stick under the
-thumb, and the base follows a thumb dragged past the edge, so turning back acts at
-once. Each axis is independent, so full lock costs no brake.
+`touch.lua` layers over `input`. The stick's box stays in its corner, so the thumb has
+one place to find. A thumb landing in or near it (up to `STICK_REACH` radii) takes it,
+off centre steers at once, and past the edge it holds full lock. Each axis is
+independent, so full lock costs no brake.
 
 The on-screen buttons press keys of their own (`touch:<action>`) through
 `input.press`, so a touch is just another pair of hands, whatever keys the player has
@@ -1506,8 +1509,8 @@ opacity) is drawn once into a canvas and kept, because redrawing the circles eac
 frame cost the A04 more than the rest of the HUD.
 
 With AUTO GAS on, the car accelerates by itself and the stick only brakes. Stick up
-revs at the lights, past a deadzone of 0.3. Touch always forces the automatic gearbox,
-because there are no shift buttons.
+revs at the lights, past a deadzone of 0.3. With the manual gearbox, DOWN sits on the
+left above the steering and UP on the right above the buttons, like paddles.
 
 TOUCH STEERING (`settings.touchSteer`) swaps the stick for buttons. The left and right
 arrows press the steering actions as keys do, so they wind on through the same filter
@@ -1516,7 +1519,19 @@ line between the arrows, and can rock across without lifting. BRAKE sits above D
 out of the dash's row, which is too narrow on 16:9 phones. Without AUTO GAS, GAS takes
 the corner and BOOST moves beside BRAKE. An action held by two fingers is let go only
 when the last one lifts. `layout.buttons[1..5]` keep their order in both layouts
-(boost, drift, pause, reset, horn), because `tests/flow.lua` picks them by index.
+(boost, drift, pause, reset, horn), because `tests/flow.lua` picks them by index. HORN
+starts hidden (`touch.HIDDEN`): it keeps its slot, with `hidden` set, and takes no thumb.
+
+**TOUCH LAYOUT** (`src/menus/touch_layout.lua`) lets a player move, size and hide them.
+`settings.touchLayout[name]` (name is the action, or `stick`) holds `corner` (`tl`,
+`tr`, `bl`, `br`), `x` and `y` (in from that corner, in `s` units), `k` (a size, 0.7 to
+1.4, times TOUCH SIZE) and `hidden`. `touch.layout(sw, sh, own)` builds the default
+layout and lays `own` over it, clamped on the screen, so every default and every test
+stands. Keeping places from the nearest corner lets a layout made on one phone sit
+the same on another shape, or a tablet. The editor works on a copy, outlines in red
+whatever overlaps another control or `hud.keepOut` (the dash, the race tower and the
+minimap), and keeps SAVE off until nothing does. `tests/test_touch.lua` checks every
+default layout clashes with nothing, rings and all.
 
 STEERING FEEL (`settings.touchFeel`, `touch.FEEL`) sets how sharply touch steers. On
 the stick it's the bend of `input.curve`: 1.0, 0.6 or 0.25 for LOW, MEDIUM and HIGH,
@@ -1582,8 +1597,10 @@ a scrolling area's window, so rows scrolled out of it can't be pressed.
 **Focus.** Every focusable widget registers its rectangle with `ui.focusable`. Up,
 down, left and right move the focus to the nearest widget that way, measured on last
 frame's rectangles. A widget can keep directions for itself: a row with choices keeps
-left and right to change its value. The first key on a screen only shows where the
-focus is. The focus is drawn for keys and pads only. A mouse hovering moves it, and a
+left and right to change its value. With keys or a pad the focus starts on the
+screen's `default`; after a finger or a mouse the first key only shows where it is.
+Focus is by id: `ui.setFocus("main/RACE")`, and a menu row's id is `<list>/<label>` (or
+its `id`). The focus is drawn for keys and pads only. A mouse hovering moves it, and a
 tap sets it, so the help bar shows the hint of whatever was last touched. The shoulder
 buttons, Q/E and Page Up/Down change tabs from anywhere. `ui.newScreen` drops the old
 screen's rectangles.
@@ -1605,15 +1622,24 @@ One-frame input lives in `ui.nav` (up, down, left, right, ok, back, prevTab, nex
 `ui.clicked`, and `ui.endFrame` clears them, so a press can't carry through to a new
 screen. `--visual kit` draws every component in its states: the design reference.
 
-Most screens show a panel down the left with a live demo race behind it.
+A live demo race runs behind every menu. `src/menu.lua` builds each screen's rows
+(label, value, and what pressing it does, plus `choices`, `toggle`, `number`, `slider`
+and `hint` for the kit) and routes: `menu.go`, `menu.back` and the `DRAW` table. The
+screens in `src/menus/` draw those rows with the kit, each inside the safe area with
+BACK in its header:
 
-| Screen | Contents |
-| --- | --- |
-| `main` | QUICK RACE (the last race setup, in one press), RACE, TIME TRIAL, FREESTYLE, ONLINE, TRACK EDITOR (not on phones), SETTINGS, CONTROLS, CREDITS, QUIT |
-| `setup` | Track (THE LOT first in freestyle), PLAYERS (race and freestyle, desktop with a pad plugged in), car, paint, laps, opponents, difficulty, time, handling, radio rows in freestyle, START. With two players, car and paint give way to each driver's car, paint, handling and gearbox, and the shared handling row goes. P1's gearbox is CONTROLS > GEARBOX; P2's are `car2`, `hue2`, `assists2` and `gearbox2` |
-| `settings` | Volume, camera, zoom, gearbox, units, effects, toggles, touch and fullscreen on desktop |
-| `online` | Server, car, paint, HOST A ROOM, room code, JOIN A ROOM, with `menu.ONLINE_NOTES` beside them. Once in a room it shrinks to the code, START RACE for the host and CANCEL, with the race and its drivers beside it |
-| `host` | Track, laps, time, START ROOM |
+| Screen | File | Contents |
+| --- | --- | --- |
+| `main` | `main.lua` | QUICK RACE as a wide tile with its track and car, RACE, TIME TRIAL, FREESTYLE, ONLINE, TRACKS ONLINE, TRACK EDITOR (not on phones) as tiles; CHANGELOG, CREDITS, SETTINGS and QUIT (desktop only) as header icons. Back asks QUIT SPPPD? in a sheet; there's no quitting on iOS or the web |
+| `setup`, `host` | `setup.lua` | Track and car as cards to swipe, the other rows beside them, START pinned bottom right. Also a room's CHANGE CAR and CHANGE TRACK |
+| `settings` | `screens.lua` | Tabs: AUDIO, VIEW, HUD, CONTROLS (with TOUCH LAYOUT, KEYBOARD, PAD, BUTTON LIST), MORE (server, code, changelog, credits, privacy). `menu.go("controls")` opens the CONTROLS tab |
+| `online` | `online.lua` | QUICK MATCH and RANKED, HOST A ROOM, ROOM CODE and JOIN, RANKINGS, PROFILE, and the car you'll bring. BEFORE YOU RACE is a sheet behind the header's info icon, opened by itself on the first visit (`settings.seenOnlineNotes`). In a room: its rows, with the drivers beside them |
+| `tracks`, `mytracks`, `board`, `rankings`, `profile`, `keys`, `pad`, `buttons` | `screens.lua` | A list, with a preview card beside it where there's something to show |
+| `changelog`, `credits` | `screens.lua` | Text on a card; CHANGELOG scrolls by drag, wheel, or up and down |
+| `touchlayout` | `touch_layout.lua` | See Touch, in §13. From pause it draws over the race (`menu.touchEditing`) |
+
+Pause, results and vote-out are sheets drawn by `overlays.lua`, and the track editor's
+dialogs are sheets too.
 
 ### HUD
 
@@ -1627,8 +1653,10 @@ Most screens show a panel down the left with a live demo race behind it.
 | Boost gauge colours | Green ready, purple burning, yellow filling from a slide, grey cooldown |
 | Others | Slipstream meter, pace note, start lights, toast, WRONG WAY, minimap, FPS |
 
-With touch controls up, the dash moves to the centre and the minimap moves to the top
-right, out from under the thumbs.
+With touch controls up, the dash moves to the centre and the minimap comes down a
+size to the top right, out from under the thumbs. The tower shows only the player and
+the cars either side, and FPS sits beside the dash. `hud.keepOut` gives those places to
+TOUCH LAYOUT.
 
 With two at a screen, the HUD comes down a size (`hud.splitScale`). Each half has a tag
 in its outside top corner (name, place, lap), its dash in its outside bottom corner,
