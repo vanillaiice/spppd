@@ -68,6 +68,74 @@ function touch.shifting()
   return settings.gearbox == "manual"
 end
 
+-- A player's own layout, from TOUCH LAYOUT: settings.touchLayout[name], where name
+-- is the control's action, or "stick". Each is { corner = "tl", "tr", "bl" or "br",
+-- x =, y = (how far in from that corner to the middle, in menu units), k = (its size,
+-- times TOUCH SIZE), hidden = }. Positions are kept from the nearest corner so a
+-- layout made on one phone sits the same way on a wider one, or on a tablet.
+touch.K_MIN, touch.K_MAX = 0.7, 1.4
+
+-- Controls that start hidden, and those a player may hide. HORN is for fun, and a
+-- phone's corner is short of room.
+touch.HIDDEN = { horn = true }
+touch.OPTIONAL = { horn = true, respawn = true }
+
+function touch.nameOf(b)
+  return b.action
+end
+
+-- Whether a control is hidden in layout (or the saved one).
+function touch.isHidden(name, layout)
+  local o = (layout or settings.touchLayout or {})[name]
+  if o and o.hidden ~= nil then return o.hidden end
+  return touch.HIDDEN[name] or false
+end
+
+-- Where x, y is from the nearest corner of a sw x sh screen, as layout keeps it.
+function touch.anchor(x, y, sw, sh, s)
+  local right, bottom = x > sw / 2, y > sh / 2
+  return { corner = (bottom and "b" or "t") .. (right and "r" or "l"),
+    x = (right and sw - x or x) / s, y = (bottom and sh - y or y) / s }
+end
+
+local function fromAnchor(o, sw, sh, s)
+  local x = o.corner:sub(2, 2) == "r" and sw - o.x * s or o.x * s
+  local y = o.corner:sub(1, 1) == "b" and sh - o.y * s or o.y * s
+  return x, y
+end
+
+local function clampTo(v, lo, hi)
+  if hi < lo then return (lo + hi) / 2 end
+  return math.max(lo, math.min(hi, v))
+end
+
+-- Puts a player's changes over the layout as it comes.
+local function personalise(layout, sw, sh, own)
+  local s = layout.s
+  for _, b in ipairs(layout.buttons) do
+    local name = touch.nameOf(b)
+    local o = own[name]
+    if o and o.k then
+      b.r, b.size = b.r * o.k, b.size and b.size * o.k
+    end
+    if o and o.corner then b.x, b.y = fromAnchor(o, sw, sh, s) end
+    b.x, b.y = clampTo(b.x, b.r, sw - b.r), clampTo(b.y, b.r, sh - b.r)
+    b.hidden = touch.isHidden(name, own) or nil
+  end
+  local o = own.stick
+  if o and o.k then layout.radius = layout.radius * o.k end
+  if o and o.corner then layout.rest.x, layout.rest.y = fromAnchor(o, sw, sh, s) end
+  local r = layout.radius
+  layout.rest.x, layout.rest.y = clampTo(layout.rest.x, r, sw - r), clampTo(layout.rest.y, r, sh - r)
+  if layout.divide then
+    local left, right
+    for _, b in ipairs(layout.buttons) do
+      if b.action == "steerLeft" then left = b elseif b.action == "steerRight" then right = b end
+    end
+    layout.divide = (left.x + right.x) / 2
+  end
+end
+
 -- Boost sits under the resting right thumb with drift just inside it. Reset, pause
 -- and the horn are up top, where a thumb won't hit them by accident.
 --
@@ -78,7 +146,8 @@ end
 --
 -- With the manual box, DOWN sits on the left above the steering and UP on the
 -- right above the cluster, like paddles behind a wheel.
-function touch.layout(sw, sh)
+-- own: the player's changes, as settings.touchLayout keeps them (the default).
+function touch.layout(sw, sh, own)
   local s = ui.scale(sw, sh)
   local k = touch.size()
   local function at(action, label, size, right, up, r, grow)
@@ -96,11 +165,11 @@ function touch.layout(sw, sh)
     radius = STICK_RADIUS * s * k,
     rest = { x = 62 * s, y = sh - 62 * s },
     buttons = {
-      at("boost", "BOOST", 8, 52, 52, 34),
+      at("boost", "BOOST", 8, 48, 48, 34),
       at("handbrake", "DRIFT", 7, 124, 40, 26),
       top("pause", "II", 7, 24),
-      top("respawn", "RESET", 5, 62),
-      top("horn", "HORN", 5, 100),
+      top("respawn", "RESET", 5, 64),
+      top("horn", "HORN", 5, 104),
     },
   }
   local list = layout.buttons
@@ -111,7 +180,7 @@ function touch.layout(sw, sh)
       list[1] = at("boost", "BOOST", 6, 196, 96, 22)
       list[2] = at("handbrake", "DRIFT", 7, 134, 104, 26)
       list[#list + 1] = at("brake", "BRAKE", 7, 124, 40, 26)
-      list[#list + 1] = at("throttle", "GAS", 8, 52, 52, 34)
+      list[#list + 1] = at("throttle", "GAS", 8, 48, 48, 34)
     end
     local grow = math.min(k, ARROW_MAX)
     local left = { action = "steerLeft", shape = "left", x = 42 * s, y = sh - 46 * s, r = 32 * s * grow }
@@ -121,11 +190,12 @@ function touch.layout(sw, sh)
     layout.divide = (left.x + right.x) / 2
   end
   if touch.shifting() then
-    local down = at("shiftDown", "DOWN", 5, 0, 118, 18)
+    local down = at("shiftDown", "DOWN", 5, 0, 128, 18)
     down.x = 28 * s
     list[#list + 1] = down
     list[#list + 1] = at("shiftUp", "UP", 5, 128, 160, 18)
   end
+  personalise(layout, sw, sh, own or settings.touchLayout or {})
   return layout
 end
 
@@ -160,7 +230,7 @@ function touch.pressed(id, x, y, sw, sh)
   local hit, nearest = nil, math.huge
   for _, b in ipairs(layout.buttons) do
     local d = math.sqrt((x - b.x) ^ 2 + (y - b.y) ^ 2)
-    if d < b.r * HIT_SLOP and d < nearest then hit, nearest = b, d end
+    if not b.hidden and d < b.r * HIT_SLOP and d < nearest then hit, nearest = b, d end
   end
   if hit and ON_LIFT[hit.action] then
     touch.armed[id] = { action = hit.action, x = hit.x, y = hit.y, reach = hit.r * HIT_SLOP, inside = true }
@@ -192,7 +262,7 @@ end
 local function nearestPedal(layout, x, y)
   local best, nearest = nil, math.huge
   for _, b in ipairs(layout.buttons) do
-    if b.action == "throttle" or b.action == "brake" then
+    if (b.action == "throttle" or b.action == "brake") and not b.hidden then
       local d = (x - b.x) ^ 2 + (y - b.y) ^ 2
       if d < nearest then best, nearest = b.action, d end
     end
@@ -319,7 +389,7 @@ end
 
 local function buttonColor(action, car)
   if action == "boost" then
-    local state = car.model.boostState
+    local state = car and car.model.boostState
     if state == "active" then return colors.sectorPurple end
     return state == "cooldown" and colors.muted or colors.sectorGreen
   end
@@ -417,7 +487,7 @@ end
 local function drawButton(b, car, s)
   local c = buttonColor(b.action, car)
   -- Boost stays lit for as long as it's on, not just while it's pressed.
-  local held = input.isDown(b.action) or (b.action == "boost" and car.model.boostState == "active")
+  local held = input.isDown(b.action) or (b.action == "boost" and car and car.model.boostState == "active")
   for _, armed in pairs(touch.armed) do held = held or (armed.action == b.action and armed.inside) end
   local a = held and math.max(opacity(), HELD_FLOOR) or opacity()
   local key = string.format("%s|%s|%.2f|%.2f|%s|%s|%.3f|%.2f", b.action, b.label or b.shape,
@@ -429,7 +499,38 @@ function touch.draw(sw, sh, car)
   if not touch.shown() then return end
   local layout = touch.layout(sw, sh)
   if not layout.divide then drawStick(layout) end
-  for _, b in ipairs(layout.buttons) do drawButton(b, car, layout.s) end
+  for _, b in ipairs(layout.buttons) do
+    if not b.hidden then drawButton(b, car, layout.s) end
+  end
+end
+
+-- For TOUCH LAYOUT: the controls of layout as they'd be at rest, with those in
+-- marked outlined in red, and selected (a name) lit.
+function touch.drawLayout(layout, marked, selected, car)
+  local s = layout.s
+  if not layout.divide then
+    local r = layout.rest
+    drawLook(string.format("stick|%.2f|%.2f|%.3f", layout.radius, s, 0.5), math.ceil(layout.radius + 2 * s + 2),
+      r.x, r.y, paintStickBase, layout.radius, s, 0.5)
+  end
+  for _, b in ipairs(layout.buttons) do
+    if not b.hidden then drawButton(b, car, s) end
+  end
+  local function ring(name, x, y, r, square)
+    local c = marked[name] and colors.kerb or (selected == name and colors.marshal or nil)
+    if not c then return end
+    love.graphics.setColor(c)
+    love.graphics.setLineWidth(3 * s)
+    if square then
+      love.graphics.rectangle("line", x - r - 3 * s, y - r - 3 * s, 2 * r + 6 * s, 2 * r + 6 * s, 12 * s)
+    else
+      love.graphics.circle("line", x, y, r + 3 * s)
+    end
+  end
+  if not layout.divide then ring("stick", layout.rest.x, layout.rest.y, layout.radius, true) end
+  for _, b in ipairs(layout.buttons) do
+    if not b.hidden then ring(touch.nameOf(b), b.x, b.y, b.r) end
+  end
 end
 
 return touch

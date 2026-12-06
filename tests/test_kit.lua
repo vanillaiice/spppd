@@ -386,6 +386,8 @@ h.describe("menu screens", function()
   local network = require("src.network_manager")
 
   local function withStubs(fn)
+    local touchDraw = require("src.touch").drawLayout
+    require("src.touch").drawLayout = function() end
     local car, outline, city, scene, card = common.car, minimap.drawOutline, minimap.drawCity, rm.drawScene,
       common.carStats
     common.car, minimap.drawOutline, minimap.drawCity, rm.drawScene = function() end, function() end,
@@ -395,6 +397,7 @@ h.describe("menu screens", function()
     settings.seenOnlineNotes = true
     local ok, err = pcall(fn)
     common.car, minimap.drawOutline, minimap.drawCity, rm.drawScene, common.carStats = car, outline, city, scene, card
+    require("src.touch").drawLayout = touchDraw
     settings.mode, settings.seenOnlineNotes = saved.mode, saved.seen
     menu.screen = saved.screen
     fresh()
@@ -402,7 +405,7 @@ h.describe("menu screens", function()
   end
 
   local SCREENS = { "main", "setup", "settings", "keys", "pad", "buttons", "online", "host", "profile", "tracks",
-    "mytracks", "board", "rankings", "changelog", "credits" }
+    "mytracks", "board", "rankings", "changelog", "credits", "touchlayout" }
 
   h.it("on a phone, everything a finger presses is at least the platforms' minimum, on the screen", function()
     for _, size in ipairs({ { 853, 384 }, { 852, 393 }, { 667, 375 } }) do
@@ -477,5 +480,111 @@ h.describe("menu screens", function()
       end)
     end, 853, 384)
   end)
-end)
 
+  -- TOUCH LAYOUT at the A04's size, from SETTINGS.
+  local W, H = 853, 384
+  local touch = require("src.touch")
+  local editor = require("src.menus.touch_layout")
+
+  local function draw()
+    menu.draw(W, H)
+    ui.endFrame()
+  end
+
+  local function tapOn(id)
+    for _, f in ipairs(ui.focusables()) do
+      if f.id == id then
+        press(f.x + f.w / 2, f.y + f.h / 2)
+        draw()
+        lift(f.x + f.w / 2, f.y + f.h / 2)
+        draw()
+        return
+      end
+    end
+    error("nothing drawn as " .. id)
+  end
+
+  local function dragBoost(dx, dy)
+    local b
+    for _, c in ipairs(touch.layout(W, H, editor.draft).buttons) do
+      if c.action == "boost" then b = c end
+    end
+    press(b.x, b.y)
+    draw()
+    for i = 1, 4 do
+      move(b.x + dx * i / 4, b.y + dy * i / 4)
+      draw()
+    end
+    lift(b.x + dx, b.y + dy)
+    draw()
+    return b
+  end
+
+  local function opened(fn)
+    fake.around(function()
+      withStubs(function()
+        fresh(true)
+        local saved = { layout = settings.touchLayout, touch = settings.touch, size = settings.touchSize }
+        settings.touchLayout, settings.touch, settings.touchSize = {}, "on", "medium"
+        local save = settings.save
+        settings.save = function() end
+        local ok, err = pcall(function()
+          menu.screen = "settings"
+          menu.openTouchLayout()
+          draw()
+          fn()
+        end)
+        settings.save = save
+        settings.touchLayout, settings.touch, settings.touchSize = saved.layout, saved.touch, saved.size
+        if not ok then error(err, 0) end
+      end)
+    end, W, H)
+  end
+
+  h.it("TOUCH LAYOUT: a dragged control is saved where it was put, from its corner", function()
+    opened(function()
+      local b = dragBoost(-200, -120)
+      h.assertEq(editor.selected, "boost", "dragging it picks it")
+      tapOn("touchlayout/save")
+      h.assertTrue(settings.touchLayout.boost ~= nil, "saved")
+      local moved
+      for _, c in ipairs(touch.layout(W, H).buttons) do
+        if c.action == "boost" then moved = c end
+      end
+      h.assertTrue(math.abs(moved.x - (b.x - 200)) < 0.01 and math.abs(moved.y - (b.y - 120)) < 0.01,
+        "a race puts it where the finger left it")
+      h.assertEq(menu.screen, "settings", "SAVE goes back to SETTINGS")
+      h.assertEq(menu.settingsTab, menu.CONTROLS_TAB, "on CONTROLS")
+    end)
+  end)
+
+  h.it("TOUCH LAYOUT: CANCEL keeps the layout and the size as they were", function()
+    opened(function()
+      dragBoost(-60, -40)
+      settings.touchSize = "large"
+      tapOn("touchlayout/cancel")
+      h.assertTrue(next(settings.touchLayout) == nil, "nothing moved")
+      h.assertEq(settings.touchSize, "medium")
+      h.assertEq(menu.screen, "settings")
+    end)
+  end)
+
+  h.it("TOUCH LAYOUT: a control dragged onto another can't be saved until it's moved off", function()
+    opened(function()
+      local drift
+      for _, c in ipairs(touch.layout(W, H, editor.draft).buttons) do
+        if c.action == "handbrake" then drift = c end
+      end
+      local b = dragBoost(0, 0)
+      dragBoost(drift.x - b.x, drift.y - b.y)
+      h.assertTrue(editor.clashes(touch.layout(W, H, editor.draft), W, H).boost, "BOOST is marked")
+      tapOn("touchlayout/save")
+      h.assertEq(menu.screen, "touchlayout", "SAVE does nothing")
+      h.assertEq(editor.selected, "boost", "and a tap on it lands on nothing under it")
+      tapOn("touchlayout/reset")
+      h.assertTrue(next(editor.clashes(touch.layout(W, H, editor.draft), W, H)) == nil, "RESET clears it")
+      tapOn("touchlayout/save")
+      h.assertEq(menu.screen, "settings")
+    end)
+  end)
+end)

@@ -661,10 +661,8 @@ function menu.settingsTabs()
     hinted(toggle("AUTO GAS", "autoGas"), "ON drives the gas for you. OFF gives you a GAS and a BRAKE pedal."),
     hinted(stepper("GEARBOX", function() return settings.gearbox end, function(v) settings.gearbox = v end,
       { "auto", "manual" }, { auto = "AUTO", manual = "MANUAL" }), "MANUAL adds shift buttons on a touch screen."),
-    stepper("TOUCH SIZE", function() return settings.touchSize end,
-      function(v) settings.touchSize = v end, TOUCH_SIZES, TOUCH_SIZE_NAMES),
-    stepper("TOUCH OPACITY", function() return settings.touchOpacity end,
-      function(v) settings.touchOpacity = v end, OPACITIES, OPACITY_NAMES),
+    hinted({ label = "TOUCH LAYOUT", value = "EDIT", activate = function() menu.openTouchLayout() end },
+      "Move, size and hide the touch controls, and set how big and see-through they are."),
     toggle("VIBRATION", "vibration"),
   }
   if not ui.mobile then controls[#controls + 1] = { label = "KEYBOARD", value = "CHANGE KEYS", activate = function() menu.go("keys") end } end
@@ -688,6 +686,22 @@ end
 
 menu.settingsTab = 1
 menu.CONTROLS_TAB = 4
+
+-- TOUCH LAYOUT's SIZE and OPACITY, for every control at once.
+function menu.touchLookRows()
+  return {
+    stepper("SIZE", function() return settings.touchSize end,
+      function(v) settings.touchSize = v end, TOUCH_SIZES, TOUCH_SIZE_NAMES),
+    stepper("OPACITY", function() return settings.touchOpacity end,
+      function(v) settings.touchOpacity = v end, OPACITIES, OPACITY_NAMES),
+  }
+end
+
+-- TOUCH LAYOUT from SETTINGS: it goes back to CONTROLS.
+function menu.openTouchLayout()
+  require("src.menus.touch_layout").open(function() menu.go("controls", "settings/CONTROLS/TOUCH LAYOUT") end)
+  menu.go("touchlayout")
+end
 
 -- Every row of every tab, as one list, for tests and for anything that looks a
 -- setting up by its label.
@@ -1619,6 +1633,10 @@ local DRAW = {
   rankings = function(...) screens().rankings(...) end,
   changelog = function(...) screens().changelog(...) end,
   credits = function(...) screens().credits(...) end,
+  touchlayout = function(m, w, h, s)
+    local race = rm.race()
+    require("src.menus.touch_layout").draw(m, w, h, s, race and race.player)
+  end,
 }
 
 -- Where BACK goes from each screen; anywhere not listed goes to the main menu.
@@ -1634,6 +1652,10 @@ function menu.back()
     return
   end
   if screen == "online" and require("src.menus.online").back(menu) then return end
+  if screen == "touchlayout" then
+    require("src.menus.touch_layout").cancel()
+    return
+  end
   if screen == "online" then network.disconnect() end
   if screen == "profile" then account.cancel() end
   if screen == "tracks" then
@@ -1819,6 +1841,16 @@ function menu.pauseRows()
     rows[#rows + 1] = { label = "VOTE OUT", activate = function()
       menu.voting = true
       ui.newScreen("vote/" .. (network.peerList()[1] and "1" or "BACK"))
+    end }
+  end
+  -- Offline, where the race waits: the controls can be moved mid-race.
+  if not rm.isOnline() and require("src.touch").shown() then
+    rows[#rows + 1] = { label = "TOUCH LAYOUT", activate = function()
+      menu.touchEditing = true
+      require("src.menus.touch_layout").open(function()
+        menu.touchEditing = false
+        ui.newScreen("pause/TOUCH LAYOUT")
+      end)
     end }
   end
   rows[#rows + 1] = { label = fromEditor and "BACK TO EDITOR" or "QUIT TO MENU", activate = quitRace }

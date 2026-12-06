@@ -45,6 +45,12 @@ end
 function M.pause(menu, fullW, fullH)
   ui.inSafeArea(fullW, fullH, function(w, h)
     local s = ui.scale(w, h)
+    if menu.touchEditing then
+      local layout = require("src.menus.touch_layout")
+      layout.draw(menu, w, h, s, rm.race().player)
+      if menu.touchEditing and ui.consumeBack() then layout.cancel() end
+      return
+    end
     local rows, heading, list = menu.pauseRows()
     local pad = theme.gap("lg", s)
     local sw = math.min(w - 2 * pad, 300 * s)

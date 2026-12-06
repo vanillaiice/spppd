@@ -473,6 +473,18 @@ local SCENES = {
   pad = function() menu.enter() menu.go("pad") end,
   phonepad = function() phone() menu.enter() menu.go("pad") end,
   phoneonline = function() phone() menu.enter() settings.mode = "race" menu.go("online") end,
+  -- TOUCH LAYOUT. SPPPD_DRAG=1 drops BOOST onto DRIFT, to see a clash.
+  phonetouchlayout = function()
+    phone()
+    settings.touch = "on"
+    menu.enter()
+    menu.openTouchLayout()
+    if os.getenv("SPPPD_DRAG") then
+      local editor = require("src.menus.touch_layout")
+      editor.draft.boost = { corner = "br", x = 110, y = 50 }
+      editor.selected = "boost"
+    end
+  end,
   phonehost = function() phone() menu.enter() settings.mode = "race" menu.go("host") end,
   profile = function() profile(false) end,
   profiledriver = function() profile(true) end,

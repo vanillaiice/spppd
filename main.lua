@@ -195,7 +195,12 @@ function love.update(dt)
     menu.update(dt)
   elseif state.screen == "race" then
     if input.consume("pause") and not rm.isFinished() then
-      rm.setPaused(not rm.isPaused())
+      -- In TOUCH LAYOUT from pause, the pause key goes back to the pause menu.
+      if menu.touchEditing then
+        require("src.menus.touch_layout").cancel()
+      else
+        rm.setPaused(not rm.isPaused())
+      end
       -- Esc is also the menu's "back" key and Start its "ok", and the pause
       -- menu draws this same frame: this press has now been used.
       ui.nav.back, ui.nav.ok = nil, nil

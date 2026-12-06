@@ -187,7 +187,11 @@ end
 local function pressable(id, x, y, w, h, opts)
   opts = opts or {}
   local focused = not opts.noFocus and ui.focusable(id, x, y, w, h, opts)
-  if opts.disabled then return false, false, focused end
+  if opts.disabled then
+    -- It still takes a press on it, so the press doesn't land on what's under it.
+    ui.hit(id, "body", x, y, w, h)
+    return false, false, focused
+  end
   local held, fired = ui.hit(id, "body", x, y, w, h)
   if focused and ui.nav.ok then
     ui.nav.ok = nil
