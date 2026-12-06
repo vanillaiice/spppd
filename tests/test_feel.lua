@@ -240,3 +240,63 @@ h.describe("speed cues", function()
     h.assertTrue(low == 0, "none on LOW")
   end)
 end)
+
+-- The pop into top gear, or at top speed, lights the tailpipes for a moment.
+h.describe("top gear flames", function()
+  local car_view = require("src.render.car_view")
+  local vfx = require("src.vfx_manager")
+  local function run(id, fn)
+    local spec = garage.byId(id)
+    local track = Track.new(catalog.find("mirage").def)
+    local race = Race.new({ mode = "race", track = track, laps = 1, opponents = 0, spec = spec,
+      assist = "arcade", seed = 7, startDelay = 0.2 })
+    local car = race.player
+    local saved, pops, density = {}, 0, vfx.density
+    vfx.density = 1
+    for _, k in ipairs({ "backfire", "flame", "exhaustAir", "tyreSmoke", "dust", "scrape", "smokeBurst", "shatter" }) do
+      saved[k] = vfx[k]
+      vfx[k] = function() if k == "backfire" then pops = pops + 1 end end
+    end
+    local ok, err = pcall(fn, car, function() return pops end)
+    for k, f in pairs(saved) do vfx[k] = f end
+    vfx.density = density
+    if not ok then error(err, 0) end
+  end
+
+  h.it("a shift into top gear at high revs pops, then flames", function()
+    run("wedge", function(car, pops)
+      local m = car.model
+      m.gear = #car.spec.gears - 1
+      car_view.updateFx(car, 1 / 60)
+      m.gear, m.rpm = #car.spec.gears, car.spec.redline * 0.9
+      car_view.updateFx(car, 1 / 60)
+      h.assertTrue(pops() >= 4, "a pop from each of the four pipes")
+      h.assertTrue(car.fx.burst > 0, "and the fire follows")
+    end)
+  end)
+
+  h.it("flat out in top gear and no longer gaining lights them once", function()
+    run("hot_hatch", function(car)
+      local m = car.model
+      m.gear = #car.spec.gears
+      car_view.updateFx(car, 1 / 60)
+      car.input.throttle, m.ax = 1, 0
+      car.body:setLinearVelocity(60 * config.METER, 0)
+      for _ = 1, 40 do car_view.updateFx(car, 1 / 60) end
+      h.assertTrue(car.fx.burst > 0, "lit at top speed")
+      for _ = 1, 60 do car_view.updateFx(car, 1 / 60) end
+      h.assertTrue(car.fx.burst == 0, "and only once while it stays there")
+    end)
+  end)
+
+  h.it("the electric car has no pipes to light", function()
+    run("cyber", function(car, pops)
+      local m = car.model
+      m.gear = #car.spec.gears - 1
+      car_view.updateFx(car, 1 / 60)
+      m.gear, m.rpm = #car.spec.gears, car.spec.redline * 0.9
+      car_view.updateFx(car, 1 / 60)
+      h.assertTrue(pops() == 0 and not (car.fx.burst and car.fx.burst > 0), "no pop, no fire")
+    end)
+  end)
+end)
