@@ -16,15 +16,41 @@ const fullTitle = title ? `${title} | SPPPD` : 'SPPPD, a top-down racing game';
 const canonical = new URL(Astro.url.pathname, Astro.site);
 const ogImage = new URL(media('race.jpg'), Astro.site);
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
-const nav = [
+// Three links, then three small menus, so the footer's links are a click away
+// without crowding the header.
+type Link = { href: string; label: string; event?: string };
+const nav: (Link | { label: string; links: Link[] })[] = [
   { href: '/#download', label: 'Download' },
+  { href: '/play/', label: 'Play' },
   { href: '/guide/', label: 'Guide' },
-  { href: '/tracks/', label: 'Tracks' },
-  { href: '/laps/', label: 'Laps' },
-  { href: '/changelog/', label: 'Changelog' },
-  { href: '/roadmap/', label: 'Roadmap' },
-  { href: '/blog/', label: 'Blog' },
+  {
+    label: 'Online',
+    links: [
+      { href: '/tracks/', label: 'Tracks' },
+      { href: '/laps/', label: 'Lap boards' },
+      { href: '/rankings/', label: 'Rankings' },
+      { href: '/status/', label: 'Server status' },
+    ],
+  },
+  {
+    label: 'News',
+    links: [
+      { href: '/changelog/', label: 'Changelog' },
+      { href: '/roadmap/', label: 'Roadmap' },
+      { href: '/blog/', label: 'Blog' },
+    ],
+  },
+  {
+    label: 'Community',
+    links: [
+      { href: site.discord, label: 'Discord', event: 'discord' },
+      { href: '/contributing/', label: 'Contributing' },
+      { href: site.github, label: 'GitHub' },
+      { href: site.itch, label: 'itch.io', event: 'itch' },
+    ],
+  },
 ];
+const here = (href: string) => path === href.replace(/\/$/, '');
 const year = new Date().getFullYear();
 ---
 
@@ -66,13 +92,43 @@ const year = new Date().getFullYear();
       <a class="logo" href="/" aria-label="SPPPD home">SPPPD</a>
       <nav aria-label="Site">
         {
-          nav.map((item) => (
-            <a href={item.href} aria-current={path === item.href.replace(/\/$/, '') ? 'page' : undefined}>
-              {item.label}
-            </a>
-          ))
+          nav.map((item) =>
+            'links' in item ? (
+              <details class="menu">
+                <summary class={item.links.some((l) => here(l.href)) ? 'current' : undefined}>{item.label}</summary>
+                <div class="menu-links">
+                  {item.links.map((l) => (
+                    <a href={l.href} aria-current={here(l.href) ? 'page' : undefined} data-umami-event={l.event}>
+                      {l.label}
+                    </a>
+                  ))}
+                </div>
+              </details>
+            ) : (
+              <a href={item.href} aria-current={here(item.href) ? 'page' : undefined}>
+                {item.label}
+              </a>
+            ),
+          )
         }
       </nav>
+      <script>
+        // One menu open at a time, and a click elsewhere or Escape closes it.
+        const menus = [...document.querySelectorAll<HTMLDetailsElement>('.top details.menu')];
+        const closeAll = (except?: Element) => menus.forEach((m) => m !== except && (m.open = false));
+        menus.forEach((m) => m.addEventListener('toggle', () => m.open && closeAll(m)));
+        document.addEventListener('click', (e) => {
+          if (!(e.target as Element).closest('.top details.menu')) closeAll();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape') return;
+          const open = menus.find((m) => m.open);
+          if (open) {
+            open.open = false;
+            open.querySelector('summary')?.focus();
+          }
+        });
+      </script>
     </header>
     <main id="main">
       <slot />
@@ -130,22 +186,112 @@ const year = new Date().getFullYear();
     text-decoration: none;
   }
 
-  /* Five links don't fit beside each other on a narrow phone, so they wrap. */
+  /* Six items don't fit beside each other on a narrow phone, so they wrap. */
   .top nav {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.35rem 1.25rem;
   }
 
-  .top nav a {
+  .top nav a,
+  .top summary {
     color: var(--paint);
     text-decoration: none;
     font-weight: 600;
   }
 
   .top nav a:hover,
-  .top nav a[aria-current='page'] {
+  .top nav a[aria-current='page'],
+  .top summary:hover,
+  .top summary.current,
+  .menu[open] summary {
     color: var(--marshal);
+  }
+
+  .menu {
+    position: relative;
+  }
+
+  .top summary {
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+
+  .top summary::-webkit-details-marker {
+    display: none;
+  }
+
+  /* A small pixel chevron, turned up while the menu is open. */
+  .top summary::after {
+    content: '';
+    display: inline-block;
+    width: 0.3rem;
+    height: 0.3rem;
+    margin-left: 0.4rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: translateY(-0.2rem) rotate(45deg);
+  }
+
+  .menu[open] summary::after {
+    transform: translateY(0.05rem) rotate(-135deg);
+  }
+
+  .menu-links {
+    position: absolute;
+    top: calc(100% + 0.6rem);
+    left: -0.9rem;
+    display: flex;
+    flex-direction: column;
+    min-width: 10rem;
+    padding: 0.4rem 0;
+    background: var(--panel-solid);
+    border-top: 3px solid var(--marshal);
+    box-shadow: 0 0.75rem 1.5rem rgb(0 0 0 / 0.35);
+    z-index: 3;
+  }
+
+  .menu-links a {
+    padding: 0.45rem 0.9rem;
+    white-space: nowrap;
+  }
+
+  .menu-links a:hover,
+  .menu-links a:focus-visible {
+    background: var(--road);
+  }
+
+  /* The last menu opens leftwards, so it stays inside the window. */
+  .menu:last-of-type .menu-links {
+    left: auto;
+    right: -0.9rem;
+  }
+
+  /* On a phone the header's items wrap, so a menu opens the header's full width
+     under it, wherever its name ended up. */
+  @media (max-width: 40rem) {
+    .menu {
+      position: static;
+    }
+
+    .menu-links,
+    .menu:last-of-type .menu-links {
+      top: 100%;
+      left: 0;
+      right: 0;
+      padding: 0.4rem var(--gutter);
+    }
+
+    .menu-links a {
+      padding: 0.6rem 0;
+    }
+
+    .menu-links a:hover,
+    .menu-links a:focus-visible {
+      background: none;
+    }
   }
 
   /* The chequered line at the end of the page. */
