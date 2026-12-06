@@ -11,5 +11,21 @@
     {"id": "touge", "title": "TOUGE", "hash": "d0014430a8ca0981", "metres": 2267.7},
     {"id": "oasis", "title": "OASIS", "hash": "336195558cac82be", "metres": 2415.2}
   ],
-  "cars": ["hot_hatch", "4wd_monster", "rocket", "samurai", "big_bull", "muscle_monster", "cyber", "tofu_runner", "wedge", "quad_turbo", "baja_beast", "open_wheeler", "formula_kid", "smiley", "apex"]
+  "cars": [
+    {"id": "hot_hatch", "name": "HOT HATCH"},
+    {"id": "4wd_monster", "name": "4WD MONSTER"},
+    {"id": "rocket", "name": "ROCKET"},
+    {"id": "samurai", "name": "SAMURAI"},
+    {"id": "big_bull", "name": "BIG BULL"},
+    {"id": "muscle_monster", "name": "MUSCLE MONSTER"},
+    {"id": "cyber", "name": "CYBER"},
+    {"id": "tofu_runner", "name": "TOFU RUNNER"},
+    {"id": "wedge", "name": "WEDGE"},
+    {"id": "quad_turbo", "name": "QUAD TURBO"},
+    {"id": "baja_beast", "name": "BAJA BEAST"},
+    {"id": "open_wheeler", "name": "OPEN WHEELER"},
+    {"id": "formula_kid", "name": "FORMULA KID"},
+    {"id": "smiley", "name": "SMILEY"},
+    {"id": "apex", "name": "APEX"}
+  ]
 }

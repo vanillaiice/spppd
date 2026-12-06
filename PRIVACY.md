@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated 2026-11-18. The rules for using the server are in [TERMS.md](TERMS.md).
+Last updated 2026-12-06. The rules for using the server are in [TERMS.md](TERMS.md).
 
 This covers the official SPPPD online server at `spppd.xyz`, and the
 website at the same address, both run by vanillaiice. If you play through a server
@@ -22,6 +22,8 @@ Questions, or a request to see or delete what's held about you:
   address, never the address itself, and deletes the hashes after 30 days.
 - Send in a track and the server keeps the track, the name and email you gave with
   it, if any, and when it came. Not your IP address. The email is never shown.
+- With a driver name, your best clean time-trial laps go on the public lap boards,
+  with your name, car, setup and ghost. SEND MY LAPS on PROFILE turns it off.
 - The website counts visits and downloads with Umami, on the operator's own server.
   It sets no cookies and can't follow you to other sites.
 
@@ -65,6 +67,21 @@ A line on the admin dashboard and in the log says a track came in, with its titl
 name, but no IP address or email. The proxy in front of the website logs the request, as it does
 every page (see below).
 
+### Lap boards
+
+With a driver name and SEND MY LAPS on (PROFILE, on unless you turn it off), the game
+sends your best clean time-trial lap with each car on each built-in track to the same
+server, over HTTPS. The boards are public, on [spppd.xyz/laps](https://spppd.xyz/laps/)
+and in the game.
+
+| What | Why | Kept |
+| --- | --- | --- |
+| Your driver number, the track, car, handling, gearbox, game version, lap time, when you drove it, and its ghost (where your car was, 15 times a second) | To put the lap on the board under your driver's name, and let others race its ghost | Until you beat it with that car on that track, it's deleted, or you delete the driver. Then gone from the backups within 7 days |
+| Your IP address | To stop one address sending more than 60 laps an hour | In memory only, never on disk, for an hour. A restart forgets it |
+
+Reading a board or a ghost sends nothing but the game's version, like TRACKS ONLINE.
+The proxy logs the request like any page.
+
 ### Drivers
 
 Your IP address is never stored with your driver. The server knows which address
@@ -76,8 +93,8 @@ the keys to check your game's proofs, so if its database or a backup leaked, som
 could race under your name. Nothing else is in it: no email, no password you use
 anywhere else.
 
-DELETE DRIVER on the PROFILE screen deletes your driver and all its keys from the
-server at once, and frees the name. The backups lose it within 7 days. SIGN OUT OF
+DELETE DRIVER on the PROFILE screen deletes your driver, all its keys and its laps from
+the server at once, and frees the name. The backups lose it within 7 days. SIGN OUT OF
 THIS DEVICE deletes only that device's key.
 
 The status page shows how many drivers are online and races running. Those are
@@ -86,7 +103,7 @@ counts, and say nothing about anyone.
 Only the operator can see the log and the dashboard. The dashboard isn't reachable
 from the internet, and it needs an admin login.
 
-The server's database (bans, drivers and their keys, tracks, admin logins and the
+The server's database (bans, drivers and their keys, tracks, laps, admin logins and the
 statistics below) is backed up
 to rented storage, so it survives the server failing. The backup holds copies from
 the last 7 days, so anything deleted from the server is gone from the backup 7 days

@@ -53,9 +53,14 @@ type lapTrack struct {
 	Metres float64 `json:"metres"`
 }
 
+type lapCar struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 type lapData struct {
 	Tracks []lapTrack `json:"tracks"`
-	Cars   []string   `json:"cars"`
+	Cars   []lapCar   `json:"cars"`
 }
 
 func readLapData(raw []byte) (lapData, error) {
@@ -313,7 +318,7 @@ func NewLapServer(relay *Relay, store *Store, note func(string, ...any)) (*LapSe
 		ls.tracks[t.ID] = t
 	}
 	for _, c := range data.Cars {
-		ls.cars[c] = true
+		ls.cars[c.ID] = true
 	}
 	laps, err := store.Laps()
 	if err != nil {

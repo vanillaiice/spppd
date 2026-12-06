@@ -1,6 +1,6 @@
 # Terms of use
 
-Last updated 2026-11-18. What the server keeps is in [PRIVACY.md](PRIVACY.md).
+Last updated 2026-12-06. What the server keeps is in [PRIVACY.md](PRIVACY.md).
 
 These terms cover the official SPPPD online server at `spppd.xyz`, run by
 vanillaiice. The game itself is free software under the GNU General Public License,
@@ -47,6 +47,12 @@ Discord or at the email above.
 Some tracks look like real circuits. They're made by fans, from memory or public
 maps, and have nothing to do with those circuits or their owners. If you own one and
 want a track taken down, ask as above and it's done.
+
+## Lap boards
+
+With a driver name, your best clean laps go on the public lap boards. Only post laps
+you drove yourself, in the game as released. The operator can hide or delete any lap,
+or ban a driver, at any time, with or without a reason.
 
 ## Being removed
 

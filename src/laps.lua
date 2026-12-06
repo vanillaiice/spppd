@@ -34,7 +34,7 @@ function laps.serverData()
       metres = math.floor(track.length / config.METER * 10 + 0.5) / 10,
     }
   end
-  for _, spec in ipairs(garage) do out.cars[#out.cars + 1] = spec.id end
+  for _, spec in ipairs(garage) do out.cars[#out.cars + 1] = { id = spec.id, name = spec.name } end
   return out
 end
 
@@ -48,8 +48,10 @@ function laps.serverDataText()
       json.encode(t.id), json.encode(t.title), json.encode(t.hash), json.encode(t.metres))
   end
   local cars = {}
-  for i, id in ipairs(data.cars) do cars[i] = json.encode(id) end
-  return '{\n  "tracks": [\n' .. table.concat(lines, ",\n") .. '\n  ],\n  "cars": [' .. table.concat(cars, ", ") .. ']\n}\n'
+  for i, car in ipairs(data.cars) do
+    cars[i] = string.format('    {"id": %s, "name": %s}', json.encode(car.id), json.encode(car.name))
+  end
+  return '{\n  "tracks": [\n' .. table.concat(lines, ",\n") .. '\n  ],\n  "cars": [\n' .. table.concat(cars, ",\n") .. '\n  ]\n}\n'
 end
 
 -- Whether a lap can go on a board: why not, or nil when it can.

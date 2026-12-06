@@ -10,9 +10,9 @@ Its website, with downloads, the changelog and a blog, is
 
     make run
 
-Race the AI, set time trials, play in freestyle's lot of cones and containers or
-cruise any circuit with no clock, build your own tracks, or race up to three
-friends online. There are 15 cars, 10 tracks and four times of day.
+Race the AI, set time trials and chase the best laps on the online lap boards, play
+in freestyle's lot of cones and containers or cruise any circuit with no clock, build
+your own tracks, or race up to three friends online. There are 15 cars, 10 tracks and four times of day.
 
 ## Controls
 
@@ -200,6 +200,10 @@ ONLINE find it by asking the relay, which tells them plain `http://` on the `-st
 port at your address. Behind a proxy that does HTTPS, say where with
 `-web https://tracks.example.org`. Over plain HTTP the game only sends tracks to an
 address on your own network (localhost, 192.168.x.x, 10.x.x.x and the like).
+With `-laps`, the same address keeps the lap boards at `/api/laps`, for
+<https://spppd.xyz/laps/> and the game's LAP BOARD: drivers' best clean time-trial laps
+on the built-in tracks, with their ghosts. After changing a built-in track or a car,
+run `make lap-data`, or the relay turns away laps from the new version.
 `-quick-fill` (15s) is how long a quick match waits for more drivers once a second has
 joined.
 

@@ -10,6 +10,12 @@ their own, `2:BOB,3:AL`; the game checks only a name's shape and the relay alone
 holds the blocklist; and the dashboard's HIDE waits for the boards in phase 3, where
 it means something. Phases 3 and 4 aren't started.
 
+Lap boards (§7) were built first, on 2026-12-06, on branch `lap-boards`, over HTTPS
+now that the game has it (LÖVE 12): `server/laps.go`, `src/laps.lua`, ARCHITECTURE's
+"The lap boards". Their checks are the cheap ones, not the referee's geometry. Phase 3
+comes next, trimmed: no game data export and no `make test-referee`, only a speed cap
+and the finish against the server's clock.
+
 It covers the two `ROADMAP.md` items about strangers:
 
 - **Quick match online:** one button puts you in a race with other players, with no room

@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+Needs a server with lap boards: the relay deploys first.
+
+### Lap boards
+
+- Every built-in track has a board of the fastest clean laps, from drivers everywhere,
+  on [spppd.xyz/laps](https://spppd.xyz/laps/) and in the game. With a driver name
+  (ONLINE > PROFILE), a new best in TIME TRIAL on CLEAN rules goes up on its own, and a
+  toast says where it placed. Laps on EASY, on OPEN rules or on tracks of your own
+  stay off. SEND MY LAPS on PROFILE turns it off.
+- TIME TRIAL gains LAP BOARD: the track's board, over every car or one. Pick a lap and
+  its ghost drives with you, in the car it was set in, with its driver and time under
+  your best.
+
+### Also
+
+- Ghosts kept pace with the lap they were recorded on. They were sampled on the
+  screen's frames and ran ahead, so they crossed the line early and vanished.
+
 ## 4.2.0 (2026-12-06)
 
 Races 4.1 online. Nothing changes on the server.

@@ -1091,12 +1091,21 @@ driver alone does, from a little further back.
 
 ### Ghost
 
-Time trial samples x, y and angle 15 times a second into a flat array during each
-lap. If the lap is clean and a record, `settings.submitLap` saves it. Open and clean
+Time trial samples x, y and angle into a flat array during each lap, after the
+physics step that reaches each fifteenth of a second of the lap's own time
+(`rm.ghostFrameDue`), so it plays back at the pace it was driven. If the lap is clean
+and a record, `settings.submitLap` saves it with its rate (`hz`). Ghosts saved before
+4.3 were sampled on the screen's frames, nearer 13 a second; with no `hz`, their rate
+is worked out from their frames and their lap. Open and clean
 rules keep separate records, the open ones under a `/open` key, so a cut lap never
 beats a clean one; old records are clean ones. Playback
 interpolates between frames, drawn at 35% alpha. The ghost has no physics. A test
 drive from the editor keeps its best lap in memory only.
+
+A lap picked off a lap board (The lap boards, in §16) is raced instead of your own,
+for the whole session: `opts.ghost` holds its frames, rate, driver and time, and it's
+drawn with `car_view.standIn`, a car with no body, in the car it was driven in. The
+trial panel gains a line with the driver's name and time.
 
 ### Pace notes
 
@@ -2208,6 +2217,8 @@ mode, with temporary data in memory, because the container's root is read-only.
 | `races` | Start, end, drivers, protocol and `kind` (`quick` or empty) of each room that raced |
 | `drivers` | Number, name, recovery key, made, last day seen, last rename, banned |
 | `driver_keys` | Each device's key, label ("Android") and the days it was added and last seen |
+| `tracks` | Tracks sent in: see The track server |
+| `laps` | Each driver's best lap with each car on each version of a built-in track, with its ghost: see The lap boards. Deleted with the driver |
 
 The analytics key is in a file of its own next to the database, `relay.db.key`
 (mode 0600), so a backup of the database can't be used to undo the IP hashes.
@@ -2426,6 +2437,45 @@ hash of their text, title included, so a renamed live track looks new to anyone 
 got it before. Each decision is a line of activity. Numbers come from
 AUTOINCREMENT, so a deleted track's download link never points at another track.
 
+### The lap boards
+
+`spppd.xyz/laps/` and the game's LAP BOARD show the fastest clean time-trial laps on
+each built-in track. With `-laps` (off unless asked for; it needs `-status`) the relay
+serves them on the `-status` address (`server/laps.go`) and the dashboard shows its
+Laps section. Caddy passes `/api/laps*` to it, with bodies capped at 64 KB:
+
+- `GET /api/laps`: the tracks with boards, each with its record and how many drivers
+  are on it, and the cars with their names.
+- `GET /api/laps/TRACK?car=ID`: the top 50, each driver's best over every car, or with
+  one car.
+- `GET /api/laps/ghost/ID`: a lap's ghost, as `src/ghost_code.lua` packs it:
+  `G1|HZ|` and base64 of zlib over little-endian integers, the first frame in full and
+  each after it as steps, about 5 KB a minute.
+- `POST /api/laps`: one lap, from the game (`src/laps.lua`).
+
+The game sends a lap when it's a new best, under CLEAN rules, by a signed-in driver
+with SEND MY LAPS on (PROFILE), on a built-in track, and not on EASY. There's no
+cookie over HTTP, so the lap is signed with the device key over
+`lap|AT|sha256(track|hash|car|handling|gearbox|ms|ghost)`, with `AT` the time it was
+sent, which has to be within 10 minutes of the relay's. A copied request can only send
+the same lap again, which changes nothing. `tests/test_laps.lua` and
+`server/laps_test.go` share a message and a ghost, so the two can't drift apart.
+
+The relay knows the built-in tracks as this version builds them, and the cars, from
+`server/lapdata.json`, which `make lap-data` writes from the game and a Lua test keeps
+current. A lap on another version of a track is refused ("Update the game"), and the
+laps on an old version stay in the table but off the boards. The checks are cheap and
+generous: no lap faster than the track's length at 140 m/s, a ghost that lasts as long
+as the lap, never moves further than 140 m/s in a frame, and ends within 60 m of where
+it began. A changed game that drives within the cars' limits gets through; the
+dashboard can hide or delete a lap, and a banned driver's laps are off the boards. 30
+laps an hour per driver and 60 per address, in memory only.
+
+The rows, without ghosts, are kept in memory and written through the drivers' writer
+(`Relay.Queue`), so a lap is never written before the driver it belongs to. A driver
+keeps one lap a car on each version of a track: a slower one changes nothing.
+Numbers are the relay's, kept when a lap is beaten.
+
 ### The website
 
 `site/` is an Astro site, served at `https://spppd.xyz` from the same name
@@ -2436,8 +2486,8 @@ does the TLS. Caddy logs no requests.
 
 It has no copy of anything the repository already says. The changelog page is
 `CHANGELOG.md` split at each `## version (date)` heading, leaving out `Unreleased`, and
-the privacy and terms pages are `PRIVACY.md` and `TERMS.md`. The status and tracks pages are the
-pages with data from outside the build: see Server status and The track server. Their links to each other
+the privacy and terms pages are `PRIVACY.md` and `TERMS.md`. The status, tracks and laps pages are the
+pages with data from outside the build: see Server status, The track server and The lap boards. Their links to each other
 become links to the pages (`siteLinks` in `site/src/lib/repo.ts`). The version comes
 from `src/config.lua`. The downloads link this version's GitHub release, so the site's server
 doesn't carry them. `make site-downloads` writes their sizes from `dist/` into

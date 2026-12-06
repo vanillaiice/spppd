@@ -1,0 +1,299 @@
+---
+import Page from '../layouts/Page.astro';
+---
+
+<Page title="Lap boards" description="The fastest clean laps in SPPPD's time trials, on every built-in track.">
+  <p slot="lede" class="lede">
+    The fastest clean laps on each track, from drivers everywhere. Drive one in the game's <b>TIME TRIAL</b> with <b>RULES</b> on <b>CLEAN</b>
+    while you have a driver name, and your best goes up on its own.
+  </p>
+
+  <section class="how panel" aria-labelledby="how">
+    <h2 id="how">Racing a lap from the board</h2>
+    <p>
+      From version 4.3, <b>TIME TRIAL</b> has a <b>LAP BOARD</b> row. Pick any lap there and its ghost drives with you,
+      in the car it was set in. To post your own, pick a name under <b>ONLINE</b> &gt; <b>PROFILE</b>.
+      Laps on <b>EASY</b> handling, on <b>OPEN</b> rules, or on tracks of your own stay off the boards.
+    </p>
+  </section>
+
+  <div class="pickers">
+    <div class="tabs" role="tablist" aria-label="Track" data-tracks></div>
+    <label class="car">
+      <span>Car</span>
+      <select data-car><option value="">All cars</option></select>
+    </label>
+  </div>
+
+  <p class="muted" data-state aria-live="polite">Loading the boards...</p>
+  <div class="board" data-board hidden>
+    <table>
+      <thead>
+        <tr><th class="num">#</th><th>Driver</th><th class="num">Time</th><th>Car</th><th class="setup">Setup</th><th class="date">Set on</th></tr>
+      </thead>
+      <tbody data-rows></tbody>
+    </table>
+  </div>
+
+  <noscript><p class="error">This page needs JavaScript to show the boards.</p></noscript>
+</Page>
+
+<script>
+  type Car = { id: string; name: string };
+  type Track = { id: string; title: string; metres: number; drivers: number; record: { name: string; car: string; ms: number } | null };
+  type Row = { id: number; place: number; name: string; car: string; handling: string; gearbox: string; ms: number; date: string };
+
+  const tabs = document.querySelector<HTMLElement>('[data-tracks]')!;
+  const carPicker = document.querySelector<HTMLSelectElement>('[data-car]')!;
+  const state = document.querySelector<HTMLElement>('[data-state]')!;
+  const board = document.querySelector<HTMLElement>('[data-board]')!;
+  const rows = document.querySelector<HTMLElement>('[data-rows]')!;
+
+  const carNames = new Map<string, string>();
+  let tracks: Track[] = [];
+  const params = new URLSearchParams(location.search);
+  let track = params.get('track') ?? '';
+  let car = params.get('car') ?? '';
+
+  function make<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function time(ms: number) {
+    const minutes = Math.floor(ms / 60000);
+    const seconds = String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+    return `${minutes}:${seconds}.${String(ms % 1000).padStart(3, '0')}`;
+  }
+
+  const SETUP: Record<string, string> = { arcade: 'Arcade', sport: 'Sport', sim: 'Sim', auto: 'auto', manual: 'manual' };
+
+  function remember() {
+    const next = new URLSearchParams();
+    if (track) next.set('track', track);
+    if (car) next.set('car', car);
+    history.replaceState(null, '', next.size ? `?${next}` : location.pathname);
+  }
+
+  function drawTabs() {
+    tabs.replaceChildren(
+      ...tracks.map((t) => {
+        const tab = make('button', 'tab', t.title);
+        tab.type = 'button';
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-selected', String(t.id === track));
+        if (t.record) tab.title = `Record: ${t.record.name}, ${time(t.record.ms)}`;
+        tab.addEventListener('click', () => {
+          track = t.id;
+          drawTabs();
+          loadBoard();
+        });
+        return tab;
+      }),
+    );
+  }
+
+  async function loadBoard() {
+    remember();
+    const picked = tracks.find((t) => t.id === track);
+    state.textContent = `Loading ${picked?.title ?? 'the board'}...`;
+    try {
+      const query = car ? `?car=${encodeURIComponent(car)}` : '';
+      const response = await fetch(`/api/laps/${encodeURIComponent(track)}${query}`, { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error(String(response.status));
+      const body = (await response.json()) as { title: string; drivers: number; laps: Row[] };
+      rows.replaceChildren(
+        ...body.laps.map((lap) => {
+          const tr = make('tr');
+          tr.append(
+            make('td', 'num', String(lap.place)),
+            make('td', 'name', lap.name),
+            make('td', 'num time', time(lap.ms)),
+            make('td', '', carNames.get(lap.car) ?? lap.car),
+            make('td', 'setup muted', `${SETUP[lap.handling] ?? lap.handling}, ${SETUP[lap.gearbox] ?? lap.gearbox}`),
+            make('td', 'date muted', lap.date),
+          );
+          return tr;
+        }),
+      );
+      board.hidden = body.laps.length === 0;
+      const whose = car ? ` in the ${carNames.get(car) ?? car}` : '';
+      if (body.laps.length === 0) {
+        state.textContent = `No laps on ${body.title}${whose} yet. Set the first one!`;
+      } else {
+        const shown = body.laps.length < body.drivers ? `The top ${body.laps.length} of ${body.drivers}` : `${body.drivers}`;
+        state.textContent = `${body.title}${whose}: ${shown} ${body.drivers === 1 ? 'driver' : 'drivers'}.`;
+      }
+    } catch {
+      board.hidden = true;
+      state.textContent = "The board couldn't be loaded. The server may be down; try again in a minute.";
+    }
+  }
+
+  async function load() {
+    try {
+      const response = await fetch('/api/laps', { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error(String(response.status));
+      const body = (await response.json()) as { tracks: Track[]; cars: Car[] };
+      tracks = body.tracks;
+      for (const c of body.cars) {
+        carNames.set(c.id, c.name);
+        const option = make('option', '', c.name);
+        option.value = c.id;
+        carPicker.append(option);
+      }
+      if (!tracks.some((t) => t.id === track)) track = tracks[0]?.id ?? '';
+      if (!carNames.has(car)) car = '';
+      carPicker.value = car;
+      drawTabs();
+      await loadBoard();
+    } catch {
+      state.textContent = "The boards couldn't be loaded. The server may be down; try again in a minute.";
+    }
+  }
+
+  carPicker.addEventListener('change', () => {
+    car = carPicker.value;
+    loadBoard();
+  });
+
+  load();
+</script>
+
+<style>
+  /* The rows and tabs are made by the script, so their rules are global. */
+  .lede {
+    max-width: 40rem;
+  }
+
+  h2 {
+    font-size: 1rem;
+    margin: 0 0 0.75rem;
+  }
+
+  .how p {
+    margin: 0;
+  }
+
+  .pickers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 2rem 0 1rem;
+  }
+
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  :global(.tab) {
+    font: 0.625rem/1 var(--pixel);
+    color: var(--paint);
+    background: var(--panel-solid);
+    border: 2px solid var(--paint-dim);
+    padding: 0.6rem 0.7rem;
+    cursor: pointer;
+  }
+
+  :global(.tab[aria-selected='true']) {
+    color: var(--road);
+    background: var(--marshal);
+    border-color: var(--marshal);
+  }
+
+  .car {
+    display: grid;
+    gap: 0.3rem;
+    font-weight: 600;
+  }
+
+  .car select {
+    font: inherit;
+    color: var(--paint);
+    background: var(--panel-solid);
+    border: 2px solid var(--paint-dim);
+    padding: 0.4rem 0.5rem;
+  }
+
+  .board {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th {
+    text-align: left;
+    font: 0.625rem var(--pixel);
+    color: var(--paint-dim);
+    padding: 0.5rem;
+    border-bottom: 2px solid var(--paint-dim);
+  }
+
+  :global(.board td) {
+    padding: 0.55rem 0.5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  :global(.board tr:first-child td) {
+    color: var(--marshal);
+  }
+
+  :global(.board .num) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :global(.board .name),
+  :global(.board .time) {
+    font-family: var(--pixel);
+    font-size: 0.6875rem;
+  }
+
+  :global(.board .time) {
+    color: var(--purple);
+  }
+
+  @media (max-width: 36rem) {
+    :global(.board td) {
+      padding: 0.5rem 0.3rem;
+      font-size: 0.875rem;
+    }
+
+    th {
+      padding: 0.5rem 0.3rem;
+    }
+
+    :global(.board .name),
+    :global(.board .time) {
+      font-size: 0.5625rem;
+    }
+
+    :global(.board .setup),
+    :global(.board .date),
+    th.setup,
+    th.date {
+      display: none;
+    }
+  }
+
+  .muted {
+    color: var(--paint-dim);
+    font-size: 0.9375rem;
+    margin: 0;
+  }
+
+  .error {
+    color: var(--paint);
+    border-left: 4px solid var(--kerb);
+    padding-left: 0.75rem;
+  }
+</style>
