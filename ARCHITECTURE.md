@@ -1,6 +1,6 @@
 # SPPPD Architecture
 
-This describes the code as it stands at version 4.3.1. It explains how
+This describes the code as it stands at version 4.4.0. It explains how
 the game works and nothing else. `ROADMAP.md` holds what's agreed but not built.
 
 Numbers in the tables were measured from the code at `c88f172` (version 2.1.0) unless
@@ -127,6 +127,7 @@ src/
 
   ai_controller.lua       AI driver
   race_manager.lua        The running session
+  speed_cues.lua          How fast it looks and sounds: camera pull-back, buffet, blur, wind
   network_manager.lua     Client side of the relay protocol
   account.lua             Drivers: keys, proofs, recovery codes, PROFILE's requests
 
@@ -140,7 +141,8 @@ src/
   maps/catalog.lua        Built-in maps (maps/builtin/*.map) and saved ones
   render/map_renderer.lua A city map to meshes, in chunks
   editor_map.lua          The editor's MAP mode: brushes and the painted grid
-  render/car_view.lua     Draws cars, spawns tyre smoke and marks
+  render/car_view.lua     Draws cars, spawns tyre smoke, marks, pops and exhaust fire
+  render/speed_lines.lua  Streaks of air past the car at speed
   render/car_sprites.lua  Generates car sprites
   render/car_plans.lua    Hand-drawn top views of the cars
   render/environment.lua  Time of day and track themes
@@ -163,6 +165,7 @@ src/
   ui/theme.lua, ui/kit.lua  Design tokens and the components screens are built of
   menu.lua, splash.lua    Menu rows, what they do, and the router
   menus/*.lua             Each menu screen drawn with the kit, and TOUCH LAYOUT
+  menus/art.lua           The main menu tiles' moving pictures, drawn live
   editor.lua              Track editor screen
   editor_model.lua        Track editing with no drawing
   tracks/manifest.lua     The ten built-in track definitions
@@ -230,6 +233,8 @@ The splash timer starts only when loading finishes. Its first update plays the
    splash ───────────────▶ menu ─────────────────────▶ race
                             ▲ ▲                         │
                             │ └────── QUIT TO MENU ─────┘
+                            │   (back to the screen the race started from:
+                            │    setup, the main menu, or ONLINE)
                  BACK       │
                             ▼        T (test drive)
                           editor ──────────────────────▶ race
@@ -1080,10 +1085,18 @@ either driver's pad pauses (`rm.usesPad`).
 The camera eases towards a target at a rate of 4/s:
 
 - **Zoom** comes from window size, the NEAR, MID or FAR setting and speed, tightening
-  or falling back with acceleration, and pulling back 14% under boost.
+  or falling back with acceleration, and pulling back 14% under boost. Speed's
+  pull-back (`speed_cues.pullBack`) barely starts below 80 km/h and is all the way out
+  by about 320, so the middle of the range keeps the view close and the ground quick.
 - **Rotation** (chase camera) follows heading plus 55% of the slip angle.
 - **Position** looks ahead of the car by a quarter of the screen height.
-- **Shake** adds up crash trauma, kerb buzz, high-speed buffet and boost.
+- **Shake** adds up crash trauma, kerb buzz, buffet from about 90 km/h, and boost.
+
+From about 90 km/h the sides of the frame smear a little (`speedBlur` in the final
+pass) and `render/speed_lines.lua` pins streaks of air ahead and to the sides of the
+car, drawn trailing back along its way, so it runs past them. They're never over the
+car or the road straight ahead, and there are none on LOW effects. All the speeds and
+amounts are in `src/speed_cues.lua`.
 
 The FIXED camera stays north-up and leads by velocity instead.
 
@@ -1266,7 +1279,12 @@ because its wheels show.
 
 `car_view.draw` adds wheels that turn with the steering, a pixel or two of body roll
 and pitch, slipstream wisps and the boost warp. `car_view.updateFx` emits tyre smoke,
-dust, skid marks and backfires per frame.
+dust, skid marks and backfires per frame. An upshift at high revs pops out of each of
+the car's tailpipes (`looks.exhaust`), where boost's air comes from. Into top gear,
+or flat out in top gear and no longer gaining, fire follows the pop for 0.7 s, with
+its roar and glow; top speed lights it once, then not again until the foot comes up
+or the speed falls 10%, and never within 4 s. The electric CYBER has no pipes, so
+neither.
 
 `rm.drawScene` works out each car's pose for the frame once. A car further from the
 middle of a view than half its diagonal plus 20 m isn't drawn there (plus 125 m for
@@ -1279,7 +1297,7 @@ its beams in the lightmap), so the boost warp trailing behind a car still shows.
 | Smoke | 700 | Tyres |
 | Dirt | 500 | Loose ground |
 | Sparks | 400 | Impacts |
-| Pop | 60 | Backfires on upshift |
+| Pop | 60 | Backfires on upshift, from each tailpipe |
 
 Skid marks are a ring buffer of 6000 quads in a single mesh, so thousands of marks
 cost one draw call. It's a `dynamic` mesh, not `stream`: LÖVE 11 sends a stream
@@ -1359,14 +1377,16 @@ the join, so a fade by power would swell. The motor is half and half.
 | Blow-off | One shot when power comes off with pressure over 0.55, which includes every upshift. Race engines skip it |
 | Supercharger | Follows revs at once |
 | Motor | CYBER only, a rough whine with a narrowed pitch sweep |
-| Scrub, road, loose, wind | Slip, speed, surface and slipstream. Speed mostly raises their level and how fast their texture goes, and barely their brightness |
+| Scrub, road, loose, wind | Slip, speed, surface and slipstream. Speed mostly raises their level and how fast their texture goes, and barely their brightness. Road and wind levels come from `speed_cues`, so both are clearly there by 100 km/h |
+| Whoosh | One shot as the car passes a sponsor board above 72 km/h, louder and higher the faster, panned to the board's side. The driver's car only |
 | Squeal | A note, not noise: detuned sawtooths, over the scrub once a tyre is well past its limit |
 | Grind | `car.scraping` and speed |
 | Boost | Sounds like what feeds the engine, through `audio.boost`, which swells in, sighs out over about 0.3 s, and sags as the tank empties. An NA car plays the gas. A supercharger or motor gets louder and climbs. A turbo car has its loop driven to full pressure, plus `turboboost<n>` above the exhaust, the exhaust ducked 18% and a blow-off when the bottle shuts off, except on a race engine |
 | Horn | Pitch from car mass, so heavy cars are lower |
 | Rival | One engine loop, motor or horn, within about 42 m |
 
-Sound isn't positional. The rival only changes volume with distance. Only one car's
+Sound isn't positional, apart from the whoosh's pan. The rival only changes volume
+with distance. Only one car's
 engine loops play, so the number of voices costs memory but nothing per frame.
 
 **Two at a screen** each have a channel: every loop above but the rival's. The first
@@ -2668,6 +2688,7 @@ positions, hence "new cars go on the end".
 | Target | Produces |
 | --- | --- |
 | `make run` | Runs the game |
+| `make run-phone` | The phone game on the desktop at the A04's 853x384, the mouse as one finger. `SIZE=` and `SAFE=` for other phones and a notch |
 | `make server` | `dist/relay` |
 | `make relay-linux` | `dist/relay-linux`, static, for the server |
 | `make deploy-relay` | Tests the relay, deploys it, then checks it answers. See [Deploying](#deploying) |
@@ -2675,7 +2696,7 @@ positions, hence "new cars go on the end".
 | `make web` | The browser version in `site/public/play/`, for the site's `/play/`. See [The browser version](#the-browser-version) |
 | `make site` | The website in `site/dist`, with the browser version and this version's builds to download. See [The website](#the-website) |
 | `make deploy-site` | Builds the website, then deploys it |
-| `make zip` | `dist/spppd-4.3.1.love`. Tests stay out |
+| `make zip` | `dist/spppd-4.4.0.love`. Tests stay out |
 | `make win64 win32` | Windows zips. To this project, these are what a release means |
 | `make apk` | APK signed with a local key, application id `xyz.spppd` |
 | `make aab` | App Bundle for Google Play, signed with the upload key (`UPLOAD_KEYSTORE`) |

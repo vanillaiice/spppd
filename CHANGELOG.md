@@ -1,5 +1,49 @@
 # Changelog
 
+## 4.4.0 (2026-12-06)
+
+Races 4.1 and later online. Nothing changes on the server.
+
+### A new look
+
+- Every menu is rebuilt. The main menu is tiles with moving pictures, and QUICK RACE
+  shows the track it picked with its car lapping it. Titles stay pixel; everything
+  else is in a clean, easy-to-read type.
+- Race setup shows the track and the car as cards to swipe or step through, the car
+  with its stats. The settings sit above the car and the track beside them, with START
+  always in the same place.
+- SETTINGS and CONTROLS are one screen with tabs, and long lists scroll with a drag
+  instead of paging.
+- ONLINE opens on its ways in, with the notes in one BEFORE YOU RACE sheet that shows
+  itself the first time.
+- Pause and the results are panels with full-size buttons, kept clear of a notch.
+- Every screen has BACK at the top. QUIT TO MENU goes back to where the race started:
+  its setup, the main menu or ONLINE.
+
+### Phones and tablets
+
+- Everything to tap is finger-sized, and the menus fit iPhones, notches and iPads.
+- TOUCH LAYOUT, in SETTINGS > CONTROLS or pause: drag each control where your thumb
+  wants it, size each one, show or hide HORN and RESET, and set the size and opacity of
+  them all. Anything overlapping something else turns red until it's moved clear.
+- A tidier race screen on phones: the race order shows only the cars either side of
+  you, the map is smaller, and DRIFT and BOOST no longer overlap. HORN starts hidden;
+  TOUCH LAYOUT shows it again.
+- Android's back button asks before quitting from the main menu.
+
+### Speed
+
+- 100 km/h looks like it. The camera stays close through the middle speeds and pulls
+  back near the top, wind, road roar, buffet and a blur at the edges come in from
+  about 90 km/h, streaks of air rush past at speed (not on LOW effects), and the
+  boards along the fence whoosh by.
+- Gear-change pops come out of each car's own exhaust pipes, and shifting into top gear
+  or hitting top speed sets them alight for a moment.
+
+### Fixed
+
+- WEDGE's headlights glow from its lamp covers, not the middle of the bonnet.
+
 ## 4.3.1 (2026-12-06)
 
 Races 4.3 online, RANKED too. Nothing changes on the server.
