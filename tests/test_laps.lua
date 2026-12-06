@@ -173,3 +173,108 @@ h.describe("lap boards", function()
     end)
   end)
 end)
+
+-- make test-online runs the relay with its lap boards. A bot drives clean laps
+-- on a built-in track, as a player would, and the fastest goes up: the relay's
+-- checks against the track and the ghost have to let an honest lap through.
+h.describe("lap boards over the network", function()
+  h.it("a lap a bot drives goes on a local relay's board, and its ghost comes back", function()
+    local host, port = require("tests.relay").address()
+    if not host then
+      print("        skipped: " .. port)
+      return
+    end
+    local socket = require("socket")
+    local net = require("src.net_http")
+    if not net.available() then
+      print("        skipped: no lua-https")
+      return
+    end
+    local Race = require("src.sim.race")
+    local AI = require("src.ai_controller")
+    local Track = require("src.sim.track")
+    local garage = require("src.entities.garage")
+    local rm = require("src.race_manager")
+    local config = require("src.config")
+
+    local oldFile, oldServer, oldSend = account.FILE, settings.server, settings.sendLaps
+    account.FILE, settings.server, settings.sendLaps = "test-laps-online.lua", host .. ":" .. port, true
+    love.filesystem.remove(account.FILE)
+    account.load()
+    local ok, err = pcall(function()
+      local function wait(seconds, done)
+        local deadline = socket.gettime() + seconds
+        while socket.gettime() < deadline and not done() do
+          account.update(0.02)
+          net.update()
+          love.timer.sleep(0.02)
+        end
+      end
+      account.signUp("LAPBOT" .. math.random(100, 999))
+      wait(5, function() return account.driver() ~= nil end)
+      h.assertTrue(account.driver(), "signed up: " .. tostring(account.message))
+
+      local entry = builtin("boat")
+      local spec = garage.byId("rocket")
+      local best
+      local track = Track.new(entry.def)
+      local race
+      local frames = {}
+      race = Race.new({ mode = "trial", track = track, laps = 9999, opponents = 0, spec = spec,
+        assist = "arcade", rules = "clean", seed = 3, startDelay = 0.5,
+        onLap = function(_, time, clean)
+          if clean and (not best or time < best.time) then best = { time = time, frames = frames } end
+          frames = {}
+        end })
+      race.player.driver = AI.new(track, race.player, { skill = 1.0 })
+      for _ = 1, math.floor(150 / config.PHYSICS_DT) do
+        race:step(config.PHYSICS_DT)
+        if race.phase == "racing" and rm.ghostFrameDue(race.time - race.player.lapStart, #frames / 3) then
+          local car = race.player
+          frames[#frames + 1] = math.floor(car.curX + 0.5)
+          frames[#frames + 1] = math.floor(car.curY + 0.5)
+          frames[#frames + 1] = math.floor(car.curA * 100 + 0.5) / 100
+        end
+        if race.player.lapsDone >= 3 then break end
+      end
+      race:destroy()
+      h.assertTrue(best, "the bot drove a clean lap")
+
+      local answer, why
+      laps.post({ entry = entry, car = "rocket", handling = "arcade", gearbox = "auto", time = best.time,
+        frames = best.frames }, function(a, b) answer, why = a, b or "" end)
+      wait(5, function() return answer or why end)
+      h.assertTrue(answer, "posted: " .. tostring(why))
+      h.assertTrue(answer.best and answer.place >= 1, "on the board")
+
+      local board
+      laps.board("boat", "rocket", function(b, problem) board = b or problem end)
+      wait(5, function() return board end)
+      h.assertEq(type(board), "table", tostring(board))
+      local mine
+      for _, row in ipairs(board.rows) do
+        if row.name == account.driver().name then mine = row end
+      end
+      h.assertTrue(mine, "my lap is on the board")
+      h.assertEq(mine.ms, math.floor(best.time * 1000 + 0.5))
+
+      local got
+      local deadline = socket.gettime() + 5
+      -- The relay writes the ghost a moment after the lap.
+      repeat
+        local frames2
+        laps.ghost(mine.id, function(f) frames2 = f or false end)
+        wait(2, function() return frames2 ~= nil end)
+        got = frames2
+      until got or socket.gettime() > deadline
+      h.assertTrue(got, "the ghost came back")
+      h.assertEq(#got, #best.frames)
+      account.forget()
+      wait(3, function() return account.driver() == nil end)
+    end)
+    love.filesystem.remove(account.FILE)
+    account.FILE, settings.server, settings.sendLaps = oldFile, oldServer, oldSend
+    account.load()
+    if not ok then error(err, 0) end
+  end)
+end)

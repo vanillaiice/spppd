@@ -25,6 +25,7 @@ local input = require("src.input")
 local web = require("src.web")
 local net = require("src.net_http")
 local online = require("src.tracks.online")
+local laps = require("src.laps")
 
 local menu = { screen = "main" }
 
@@ -54,7 +55,7 @@ local ASSIST_NAMES = { easy = "EASY", arcade = "ARCADE", sport = "SPORT", sim = 
 local RULES = { "open", "clean" }
 local RULE_NAMES = { open = "OPEN", clean = "CLEAN" }
 local RULE_HINTS = {
-  open = "Every lap counts, however you get round.",
+  open = "Every lap counts, however you get round. Only CLEAN laps go on the lap board.",
   clean = "Off the road, a cut, a reset or a wreck voids the lap.",
 }
 local ASSIST_HINTS = {
@@ -276,6 +277,7 @@ function menu.startRace(extra)
     fromEditor = extra.fromEditor,
     online = extra.online,
     rules = mode == "trial" and settings.trialRules or nil,
+    ghost = mode == "trial" and not extra.fromEditor and menu.chosenGhost(entry) or nil,
   })
   state.screen = "race"
 end
@@ -473,6 +475,13 @@ local function setupRows()
   if mode == "trial" then
     rows[#rows + 1] = stepper("RULES", function() return settings.trialRules end,
       function(v) settings.trialRules = v end, RULES, RULE_NAMES)
+    local entry = currentEntry()
+    if entry.builtin then
+      rows[#rows + 1] = { label = "LAP BOARD", value = function()
+          local ghost = menu.chosenGhost(entry)
+          return ghost and ("GHOST " .. ghost.name) or "VIEW"
+        end, activate = function() menu.openBoard(entry) end }
+    end
   end
 
   if mode == "race" then
@@ -740,6 +749,105 @@ local function tracksRows()
   end
   rows[#rows + 1] = { label = "MY TRACKS", activate = function() menu.openMyTracks() end }
   rows[#rows + 1] = { label = "BACK", activate = leaveTracks }
+  return rows
+end
+
+-- LAP BOARD ---------------------------------------------------------------------
+
+-- The board of one built-in track, over every car or one, from the server. A lap
+-- on it can be picked, and its ghost is then raced in time trials there.
+local board = { status = "idle", rows = {}, car = "", drivers = 0 }
+local chosen = nil  -- { track, name, frames, hz, car, time }
+
+function menu.chosenGhost(entry)
+  if chosen and entry and chosen.track == entry.name then return chosen end
+  return nil
+end
+
+local function fetchBoard()
+  if board.cancel then board.cancel() end
+  board.status, board.message = "loading", nil
+  local asked = board.track
+  board.cancel = laps.board(asked, board.car, function(got, why)
+    if board.track ~= asked then return end
+    board.cancel = nil
+    if got then
+      board.status, board.rows, board.drivers = "ready", got.rows, got.drivers
+    else
+      board.status, board.message = "error", why
+    end
+  end)
+end
+
+function menu.openBoard(entry)
+  if not net.available() then
+    love.system.openURL(config.LAPS_URL .. "?track=" .. entry.name)
+    return
+  end
+  board.track, board.title = entry.name, entry.title
+  board.rows = {}
+  note = nil
+  fetchBoard()
+  menu.go("board")
+end
+
+local function boardCars()
+  local ids, names = { "" }, { [""] = "ALL CARS" }
+  for _, spec in ipairs(garage) do
+    ids[#ids + 1] = spec.id
+    names[spec.id] = spec.name
+  end
+  return ids, names
+end
+
+local function raceGhost(row)
+  say("FETCHING " .. row.name .. "'S GHOST")
+  local track = board.track
+  laps.ghost(row.id, function(frames, hz, car)
+    if menu.screen ~= "board" or board.track ~= track then return end
+    if not frames then
+      say(string.upper(hz or "COULDN'T GET THE GHOST"))
+      return
+    end
+    chosen = { track = track, name = row.name, frames = frames, hz = hz, car = car or row.car, time = row.time }
+    note = nil
+    menu.go("setup")
+  end)
+end
+
+local function boardRows()
+  local ids, names = boardCars()
+  local rows = {
+    stepper("CAR", function() return board.car end, function(v)
+      board.car = v
+      fetchBoard()
+    end, ids, names),
+  }
+  if board.status == "ready" then
+    for _, row in ipairs(board.rows) do
+      rows[#rows + 1] = {
+        label = row.place .. "  " .. row.name,
+        lap = row,
+        value = hud.formatTime(row.time),
+        activate = function() raceGhost(row) end,
+      }
+    end
+    if #board.rows == 0 then rows[#rows + 1] = { label = "NO LAPS YET", disabled = true } end
+  elseif board.status == "error" then
+    rows[#rows + 1] = { label = "TRY AGAIN", activate = fetchBoard }
+  else
+    rows[#rows + 1] = { label = "LOADING...", disabled = true }
+  end
+  if menu.chosenGhost({ name = board.track }) then
+    rows[#rows + 1] = { label = "RACE MY OWN GHOST", activate = function()
+      chosen = nil
+      menu.go("setup")
+    end }
+  end
+  rows[#rows + 1] = { label = "ON THE WEB", activate = function()
+    love.system.openURL(config.LAPS_URL .. "?track=" .. board.track)
+  end }
+  rows[#rows + 1] = { label = "BACK", activate = function() menu.go("setup") end }
   return rows
 end
 
@@ -1178,6 +1286,7 @@ local function profileRows()
       love.system.setClipboardText(account.recoveryCode())
       account.message = "Copied. Keep it somewhere safe."
     end },
+    toggle("SEND MY LAPS", "sendLaps"),
     confirmRow("SIGN OUT OF THIS DEVICE", "PRESS AGAIN TO SIGN OUT", account.signOut),
     confirmRow("DELETE DRIVER", "PRESS AGAIN TO DELETE", account.forget),
     back,
@@ -1288,6 +1397,7 @@ local SCREENS = {
   host = { rows = hostRows },
   tracks = { rows = tracksRows },
   mytracks = { rows = myTracksRows },
+  board = { rows = boardRows },
 }
 
 -- A phone's rows are a thumb's height, about 6 mm on the A04, the same as its
@@ -1531,6 +1641,27 @@ local function drawOnlineTrack(track, sw, sh, boardW, s)
     "left", w - 12 * s)
 end
 
+-- A lap on the board: who drove it, in what, and how.
+local SETUP_NAMES = { arcade = "ARCADE", sport = "SPORT", sim = "SIM", auto = "AUTO", manual = "MANUAL" }
+local function drawBoardLap(lap, sw, sh, boardW, s)
+  local x = boardW + 14 * s
+  local w = sw - x - 14 * s
+  if w < 120 * s then return end
+  local spec = garage.byId(lap.car)
+  local h = 96 * s
+  local y = sh - h - 14 * s
+  ui.panel(x, y, w, h, 0.82)
+  if spec then drawCar(spec, spec.color, x + 42 * s, y + 36 * s, s, 0) end
+  local tx = x + 84 * s
+  ui.text(lap.name, tx, y + 7 * s, 8 * s, colors.marshal)
+  ui.text(hud.formatTime(lap.time), x, y + 7 * s, 8 * s, colors.sectorPurple, "right", w - 6 * s)
+  ui.text(spec and spec.name or string.upper(lap.car), tx, y + 21 * s, 6 * s, colors.paint)
+  ui.text((SETUP_NAMES[lap.handling] or "") .. "  " .. (SETUP_NAMES[lap.gearbox] or ""), tx, y + 33 * s, 6 * s,
+    colors.muted)
+  if lap.date then ui.text(lap.date, x, y + 33 * s, 6 * s, colors.muted, "right", w - 6 * s) end
+  ui.text("PRESS TO RACE THIS GHOST", x + 6 * s, y + h - 16 * s, 5 * s, colors.muted, "left", w - 12 * s)
+end
+
 -- Who's in the room and what they're racing for, down the side of the lobby.
 local function drawLobby(sw, sh, boardW, s)
   local x = boardW + 14 * s
@@ -1720,7 +1851,7 @@ function menu.listLayout(screen, count, sh, s)
     return y, rowH, math.max(3, math.floor((bottom - y) / rowH))
   end
   -- The track list can be long, so it keeps its rows a thumb's height and scrolls.
-  if screen == "tracks" or screen == "mytracks" then
+  if screen == "tracks" or screen == "mytracks" or screen == "board" then
     local y, rowH = 72 * s, 15 * s
     return y, rowH, math.max(3, math.floor((sh - y - 24 * s) / rowH))
   end
@@ -1752,10 +1883,11 @@ function drawScreen(sw, sh)
     setup = MODES[settings.mode], settings = "SETTINGS", online = "ONLINE", host = "HOST A ROOM", profile = "PROFILE",
     controls = "CONTROLS", buttons = "BUTTON LIST", credits = "CREDITS", changelog = "CHANGELOG", keys = "KEYBOARD",
     pad = "PAD",
-    tracks = "TRACKS ONLINE", mytracks = "MY TRACKS",
+    tracks = "TRACKS ONLINE", mytracks = "MY TRACKS", board = "LAP BOARD",
   }
   local title, titleColor = titles[menu.screen], nil
-  if (menu.screen == "tracks" or menu.screen == "mytracks") and note then
+  if menu.screen == "board" then title = "LAP BOARD  " .. (board.title or "") end
+  if (menu.screen == "tracks" or menu.screen == "mytracks" or menu.screen == "board") and note then
     title, titleColor = note.text, colors.kerb
   elseif menu.screen == "keys" or menu.screen == "pad" then
     title, titleColor = remapTitle(title)
@@ -1772,6 +1904,9 @@ function drawScreen(sw, sh)
   if failed then ui.text(network.statusText(), 14 * s, 53 * s - drop, 5 * s, colors.kerb, "left", w - 28 * s) end
   if menu.screen == "tracks" and online.status == "error" then
     ui.text(online.message, 14 * s, 64 * s - drop, 5 * s, colors.kerb, "left", w - 28 * s)
+  end
+  if menu.screen == "board" and board.status == "error" and board.message then
+    ui.text(board.message, 14 * s, 64 * s - drop, 5 * s, colors.kerb, "left", w - 28 * s)
   end
   local x = 8 * s
   local listW = w - 22 * s
@@ -1794,7 +1929,7 @@ function drawScreen(sw, sh)
         return
       end
       local up = { host = "online", profile = "online", buttons = "controls", keys = "controls", pad = "controls",
-        mytracks = "tracks" }
+        mytracks = "tracks", board = "setup" }
       menu.go(up[menu.screen] or "main")
     end
   end
@@ -1818,6 +1953,8 @@ function drawScreen(sw, sh)
       drawSetupPreview(sw, sh, w, s, true)
     elseif (menu.screen == "tracks" or menu.screen == "mytracks") and focused.track then
       drawOnlineTrack(focused.track, sw, sh, w, s)
+    elseif menu.screen == "board" and focused.lap then
+      drawBoardLap(focused.lap, sw, sh, w, s)
     end
     if menu.screen == "main" and focused.label == "QUICK RACE" and not ui.mobile then
       ui.text(quickHint(), 14 * s, sh - 34 * s, 5 * s, colors.muted, "left", w - 28 * s)
@@ -1828,6 +1965,9 @@ function drawScreen(sw, sh)
           "left", w - 28 * s)
       elseif focused.label == "RULES" then
         ui.text(RULE_HINTS[settings.trialRules], 14 * s, sh - 34 * s, 5 * s, colors.muted, "left", w - 28 * s)
+      elseif focused.label == "LAP BOARD" then
+        ui.text("The best CLEAN laps here, from drivers everywhere. Pick one to race its ghost.",
+          14 * s, sh - 34 * s, 5 * s, colors.muted, "left", w - 28 * s)
       elseif focused.label == "MUSIC FOLDER" then
         ui.text(MUSIC_HINT, 14 * s, sh - 34 * s, 5 * s, colors.muted, "left", w - 28 * s)
       elseif focused.label == "PLAYERS" or focused.label == "DRIVER" then

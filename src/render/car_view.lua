@@ -5,6 +5,7 @@ local textures = require("src.render.textures")
 local vfx = require("src.vfx_manager")
 local skids = require("src.skid_manager")
 local damage = require("src.render.car_damage")
+local dynamics = require("src.sim.dynamics")
 
 local view = {}
 
@@ -368,6 +369,16 @@ local function drawPipes(car, alpha)
     love.graphics.setColor(0.08, 0.06, 0.06, alpha)
     love.graphics.rectangle("fill", tipX, py - w / 3, w / 3, w * 2 / 3)
   end
+end
+
+-- A car to draw and nothing else, with no body in the world: a ghost off the
+-- lap board, in the car it was driven in and that car's own paint.
+function view.standIn(spec)
+  return {
+    spec = spec, color = spec.color, ghostTimer = 0,
+    length = spec.length * M, width = spec.width * M,
+    model = dynamics.new(spec),
+  }
 end
 
 function view.draw(car, x, y, angle, alpha)

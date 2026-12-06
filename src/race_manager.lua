@@ -25,6 +25,7 @@ local colors = require("src.colors")
 local network = require("src.network_manager")
 local rumble = require("src.rumble")
 local cheats = require("src.cheats")
+local garage = require("src.entities.garage")
 
 local rm = {}
 
@@ -220,6 +221,7 @@ function rm.start(opts)
     split = #race.players > 1,
     bestLap = nil,
     ghostFrames = {},
+    assist = assist,
   }
 
   for _, car in ipairs(race.cars) do lightsFor(car, env) end
@@ -246,6 +248,15 @@ function rm.start(opts)
       if opts.entry then
         session.bestLap = settings.bestLap(opts.entry.name, opts.spec.id, race.rules)
         session.ghost, session.ghostRate = settings.ghost(opts.entry.name, opts.spec.id, race.rules)
+      end
+      -- A lap off the board to chase, in the car it was driven in, all session.
+      local chase = opts.ghost
+      if chase and chase.frames then
+        session.ghost, session.ghostRate = chase.frames, chase.hz
+        session.boardGhost = chase
+        local spec = garage.byId(chase.car) or race.player.spec
+        sprites.get(spec)
+        session.ghostCar = car_view.standIn(spec)
       end
     end
   end
@@ -419,6 +430,31 @@ function rm.cheat(effect, label)
   end
 end
 
+-- A new best goes on the server's lap board when it can: a clean lap, by a
+-- signed-in driver, on a built-in track. The answer comes as a toast.
+local function sendLap(time, frames)
+  local laps = require("src.laps")
+  local race = session.race
+  local lap = {
+    mode = race.mode, rules = race.rules, entry = session.opts.entry, car = session.opts.spec.id,
+    handling = session.assist, gearbox = settings.gearbox, time = time, frames = frames,
+  }
+  if laps.refusal(lap) then return end
+  local sentFrom = session
+  laps.post(lap, function(answer, why)
+    if session ~= sentFrom then return end
+    if answer and answer.best and tonumber(answer.place) then
+      rm.setToast(string.format("LAP BOARD  %d OF %d", answer.place, tonumber(answer.of) or answer.place),
+        colors.sectorGreen, 2.5)
+    elseif not answer and why then
+      -- The server's reasons are sentences; a toast has room for a line.
+      local text = string.upper(why)
+      if #text > 34 then text = text:sub(1, 32) .. ".." end
+      rm.setToast(text, colors.kerb, 3)
+    end
+  end)
+end
+
 function rm.onLap(car, time, clean)
   local view = viewOf(car)
   if not view or session.demo then return end
@@ -439,7 +475,10 @@ function rm.onLap(car, time, clean)
       if isRecord then
         rm.setToast("NEW BEST  " .. hud.formatTime(time), colors.sectorPurple)
         session.bestLap = time
-        session.ghost, session.ghostRate = session.ghostFrames, settings.GHOST_HZ
+        if not session.boardGhost then
+          session.ghost, session.ghostRate = session.ghostFrames, settings.GHOST_HZ
+        end
+        if entry then sendLap(time, session.ghostFrames) end
       else
         local delta = time - (session.bestLap or time)
         rm.setToast(string.format("%s  +%.3f", hud.formatTime(time), delta), colors.paint)
@@ -923,7 +962,7 @@ local function drawGhost(env)
   local x = frames[a + 1] + (frames[a + 4] - frames[a + 1]) * f
   local y = frames[a + 2] + (frames[a + 5] - frames[a + 2]) * f
   local angle = frames[a + 3] + ((frames[a + 6] - frames[a + 3] + math.pi) % (math.pi * 2) - math.pi) * f
-  car_view.draw(race.player, x, y, angle, 0.35)
+  car_view.draw(session.ghostCar or race.player, x, y, angle, 0.35)
 end
 
 local function lightsState()
