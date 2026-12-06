@@ -141,26 +141,49 @@ end
 
 -- SPEED, ACCEL, BRAKE, HANDLING and TIRES side by side: a ten-step bar each, with
 -- the measured number under it. Returns how tall it was.
-function common.carStats(spec, x, y, w, s)
+-- How many stats go across in w: all of them, or when their words don't fit,
+-- half as many, on two rows.
+local function statsColumns(spec, w, s)
   local measured = carStats.of(spec)
   local count = #carStats.ORDER
+  local widest = 0
+  for _, key in ipairs(carStats.ORDER) do
+    widest = math.max(widest, kit.width("caption", s, carStats.LABELS[key]), kit.width("caption", s, measured[key].text))
+  end
   local gap = 6 * s
-  local cell = (w - gap * (count - 1)) / count
+  if (w - gap * (count - 1)) / count >= widest + 2 * s then return count, 1 end
+  return math.ceil(count / 2), 2
+end
+
+-- How tall the stats are in w.
+function common.statsHeight(spec, w, s)
+  local _, rows = statsColumns(spec, w, s)
+  local rowH = theme.textSize("caption", s) * 2 + 12 * s
+  return rows * rowH + (rows - 1) * 6 * s
+end
+
+function common.carStats(spec, x, y, w, s)
+  local measured = carStats.of(spec)
+  local columns = statsColumns(spec, w, s)
+  local gap = 6 * s
+  local cell = (w - gap * (columns - 1)) / columns
   local segments, segGap = 10, 1 * s
   local segW = (cell - segGap * (segments - 1)) / segments
   local capH = theme.textSize("caption", s)
+  local rowH = capH * 2 + 12 * s
   for i, key in ipairs(carStats.ORDER) do
-    local cx = x + (i - 1) * (cell + gap)
+    local cx = x + ((i - 1) % columns) * (cell + gap)
+    local cy = y + math.floor((i - 1) / columns) * (rowH + gap)
     local stat = measured[key]
-    kit.text("caption", s, carStats.LABELS[key], cx, y, "dim")
+    kit.text("caption", s, carStats.LABELS[key], cx, cy, "dim")
     local lit = math.max(1, math.floor(stat.score * segments + 0.5))
     for j = 1, segments do
       theme.set(j <= lit and "accent" or "line")
-      love.graphics.rectangle("fill", cx + (j - 1) * (segW + segGap), y + capH + 3 * s, segW, 4 * s)
+      love.graphics.rectangle("fill", cx + (j - 1) * (segW + segGap), cy + capH + 3 * s, segW, 4 * s)
     end
-    kit.text("caption", s, stat.text, cx, y + capH + 10 * s, "text")
+    kit.text("caption", s, stat.text, cx, cy + capH + 10 * s, "text")
   end
-  return capH * 2 + 12 * s
+  return common.statsHeight(spec, w, s)
 end
 
 -- A car's card: picture, name, power, drive and mass, its blurb, and its stats
@@ -169,20 +192,26 @@ function common.carCard(spec, color, x, y, w, h, s, opts)
   opts = opts or {}
   local pad = theme.gap("md", s)
   local pic = math.min(h - 2 * pad, w * 0.3, 90 * s)
-  local statsH = theme.textSize("caption", s) * 2 + 12 * s
-  local withStats = opts.stats ~= false and h >= pic * 0.6 + statsH + 3 * pad + 30 * s
+  local statsH = common.statsHeight(spec, w - 2 * pad, s)
+  local headH = theme.textSize("heading", s) + theme.textSize("caption", s) + 8 * s
+  local withStats = opts.stats ~= false and h >= math.max(pic * 0.6, headH) + statsH + 3 * pad
   local top = y + pad
   local picH = withStats and (h - statsH - 3 * pad) or (h - 2 * pad)
   pic = math.min(pic, picH)
   common.car(spec, color, x + pad + pic / 2, top + picH / 2, pic, 0)
   local tx = x + 2 * pad + pic
   local tw = x + w - pad - tx
+  -- The blurb gives way to the stats where there isn't room for both.
+  local blurb = spec.blurb
+  if blurb and withStats and headH + kit.wrapHeight("caption", s, blurb, tw) + statsH + 3 * pad > h then
+    blurb = nil
+  end
   kit.text("heading", s, spec.name, tx, top, "text")
   local ly = top + theme.textSize("heading", s) + 4 * s
   kit.text("caption", s, string.format("%.0f KW  .  %s  .  %.0f KG", dynamics.peakPower(spec) / 1000, spec.drive,
     spec.mass), tx, ly, "accent")
   ly = ly + theme.textSize("caption", s) + 4 * s
-  if spec.blurb then kit.text("caption", s, spec.blurb, tx, ly, "dim", "left", tw) end
+  if blurb then kit.text("caption", s, blurb, tx, ly, "dim", "left", tw) end
   if opts.tag then kit.text("title", s, opts.tag, x, top, "accent", "right", w - pad) end
   if withStats then common.carStats(spec, x + pad, y + h - pad - statsH, w - 2 * pad, s) end
 end

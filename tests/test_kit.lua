@@ -587,4 +587,33 @@ h.describe("menu screens", function()
       h.assertEq(menu.screen, "settings")
     end)
   end)
+
+  h.it("back on the main menu asks before quitting, and an iPhone never quits", function()
+    local main = require("src.menus.main")
+    local getOS = love.system.getOS
+    fake.around(function()
+      withStubs(function()
+        fresh(true)
+        menu.screen = "main"
+        main.quitting = false
+        ui.nav.back = true
+        draw()
+        h.assertTrue(main.quitting, "Android's back asks QUIT SPPPD?")
+        ui.nav.back = true
+        draw()
+        h.assertTrue(not main.quitting, "and back again stays")
+        love.system.getOS = function() return "iOS" end
+        ui.nav.back = true
+        draw()
+        h.assertTrue(not main.quitting, "an iPhone has nothing to quit")
+        local actions = 0
+        for _, f in ipairs(ui.focusables()) do
+          if f.id == "main/QUIT" then actions = actions + 1 end
+        end
+        h.assertEq(actions, 0, "and no QUIT button")
+      end)
+    end, W, H)
+    love.system.getOS = getOS
+  end)
 end)
+

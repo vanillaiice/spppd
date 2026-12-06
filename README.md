@@ -52,7 +52,7 @@ your own tracks, or race up to three friends online. There are 15 cars, 10 track
 | Horn | H | B / Circle |
 | Pause | Esc or P | Start / Options |
 
-These are the defaults. CONTROLS > KEYBOARD and CONTROLS > PAD change them: pick an
+These are the defaults. SETTINGS > CONTROLS > KEYBOARD and PAD change them: pick an
 action, then press its new key or button. The arrows, right Shift and Esc always work
 as above, the stick always steers, and the triggers always give gas and brake, though
 a pad button can be set for those too.
@@ -60,11 +60,17 @@ a pad button can be set for those too.
 At the start lights, hold the revs on the white bar for a good launch.
 
 **Touch** controls appear on phones and tablets: a stick under your left thumb, DRIFT
-and BOOST on the right, and horn, reset and pause at the top right. The car accelerates
+and BOOST on the right, and reset and pause at the top right. The car accelerates
 by itself unless you turn Auto Gas off. With buttons steering and Auto Gas off, GAS and
 BRAKE sit side by side and one thumb slides between them. The manual gearbox puts DOWN
-on the left and UP on the right, like paddles. Steering Feel in CONTROLS makes touch
-steering gentler or sharper.
+on the left and UP on the right, like paddles. Steering Feel makes touch steering
+gentler or sharper.
+
+**TOUCH LAYOUT** moves them: drag any control where your thumb wants it, tap one to
+make it bigger or smaller, show the horn or hide reset, and set the size and opacity of
+them all. A control that overlaps another, the speedometer, the race order or the map
+turns red, and can't be saved there. Open it from SETTINGS > CONTROLS, or from pause
+mid-race.
 
 **A pad works on a phone too.** Press anything on it, even just the stick, and the touch
 controls get out of the way. Touch the screen to bring them back. If the pad drops out
@@ -75,10 +81,14 @@ or freestyle setup. The screen splits down the middle. With one pad, P1 drives o
 keyboard and P2 on the pad; with two, P1 can use the keyboard or the first pad. Each
 player picks their own car, paint, handling and gearbox.
 
-**CONTROLS** in the main menu holds all of this: touch controls on, off or automatic,
-stick or buttons steering, Auto Gas, the gearbox, the size and opacity of the touch
-controls, vibration, and the KEYBOARD and PAD screens that change keys and buttons. On a
-phone, BUTTON LIST shows the touch controls.
+**SETTINGS > CONTROLS** holds all of this: touch controls on, off or automatic, stick
+or buttons steering, Auto Gas, the gearbox, TOUCH LAYOUT, vibration, and the KEYBOARD
+and PAD screens that change keys and buttons. On a phone, BUTTON LIST shows the touch
+controls.
+
+**Back** is at the top left of every screen. On Android the back button does the same,
+and on the main menu it asks before quitting. An iPhone app doesn't quit itself, so
+there's no QUIT there.
 
 ## Good to know
 
