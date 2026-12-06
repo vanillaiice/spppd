@@ -101,6 +101,29 @@ h.describe("settings", function()
     love.filesystem.remove("records.lua")
   end)
 
+  h.it("plays an old ghost at the pace it was recorded", function()
+    love.filesystem.remove("records.lua")
+    love.filesystem.write("records.lua", "return { [\"t/c\"] = { time = 10, ghost = { 1, 2, 0, 3, 4, 0 } } }")
+    settings.load()
+    local frames, rate = settings.ghost("t", "c")
+    h.assertEq(#frames, 6)
+    h.assertNear(rate, 0.2, 1e-9, "two frames over a 10 s lap")
+    h.assertTrue(settings.submitLap("t", "c", 9, { 1, 2, 0 }), "a faster lap")
+    local _, now = settings.ghost("t", "c")
+    h.assertEq(now, settings.GHOST_HZ, "new ghosts keep their rate")
+    love.filesystem.remove("records.lua")
+  end)
+
+  h.it("records a ghost frame every fifteenth of a second of race time", function()
+    local rm = require("src.race_manager")
+    local frames, t = 0, 0
+    for _ = 1, 60 * 120 do
+      t = t + 1 / 120
+      if rm.ghostFrameDue(t, frames) then frames = frames + 1 end
+    end
+    h.assertEq(frames, 60 * settings.GHOST_HZ + 1, "frame 0 plus one for each 1/15 s")
+  end)
+
   h.it("keeps open and clean records apart", function()
     love.filesystem.remove("records.lua")
     settings.load()

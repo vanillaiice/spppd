@@ -131,9 +131,18 @@ function settings.bestLap(trackName, carId, rules)
   return r and r.time or nil
 end
 
+-- Ghost frames are recorded GHOST_HZ times a second of race time. Ghosts saved
+-- before 4.3 were timed by the screen's frames and came out slower than that, so
+-- their rate is worked out from the lap they belong to.
+settings.GHOST_HZ = 15
+
+-- Returns the ghost's frames and how many it holds a second, or nil.
 function settings.ghost(trackName, carId, rules)
   local r = records[recordKey(trackName, carId, rules)]
-  return r and r.ghost or nil
+  if not r or not r.ghost then return nil end
+  local rate = r.hz
+  if not rate and r.time and r.time > 0 and #r.ghost >= 3 then rate = #r.ghost / 3 / r.time end
+  return r.ghost, rate or settings.GHOST_HZ
 end
 
 -- Returns true when this lap is a new record.
@@ -141,7 +150,7 @@ function settings.submitLap(trackName, carId, time, ghost, rules)
   local key = recordKey(trackName, carId, rules)
   local current = records[key]
   if current and current.time <= time then return false end
-  records[key] = { time = time, ghost = ghost }
+  records[key] = { time = time, ghost = ghost, hz = settings.GHOST_HZ }
   love.filesystem.write(RECORDS, "return " .. serialize(records) .. "\n")
   return true
 end

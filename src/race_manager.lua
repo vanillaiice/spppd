@@ -220,7 +220,6 @@ function rm.start(opts)
     split = #race.players > 1,
     bestLap = nil,
     ghostFrames = {},
-    ghostTimer = 0,
   }
 
   for _, car in ipairs(race.cars) do lightsFor(car, env) end
@@ -246,7 +245,7 @@ function rm.start(opts)
     if race.mode == "trial" then
       if opts.entry then
         session.bestLap = settings.bestLap(opts.entry.name, opts.spec.id, race.rules)
-        session.ghost = settings.ghost(opts.entry.name, opts.spec.id, race.rules)
+        session.ghost, session.ghostRate = settings.ghost(opts.entry.name, opts.spec.id, race.rules)
       end
     end
   end
@@ -440,7 +439,7 @@ function rm.onLap(car, time, clean)
       if isRecord then
         rm.setToast("NEW BEST  " .. hud.formatTime(time), colors.sectorPurple)
         session.bestLap = time
-        session.ghost = session.ghostFrames
+        session.ghost, session.ghostRate = session.ghostFrames, settings.GHOST_HZ
       else
         local delta = time - (session.bestLap or time)
         rm.setToast(string.format("%s  +%.3f", hud.formatTime(time), delta), colors.paint)
@@ -449,7 +448,6 @@ function rm.onLap(car, time, clean)
       rm.setToast("LAP NOT COUNTED", colors.kerb)
     end
     session.ghostFrames = {}
-    session.ghostTimer = 0
   elseif race.mode == "race" and car.lapsDone < race.laps then
     local best = car.bestLap == time
     rm.setToast(string.format("LAP %d  %s", car.lapsDone, hud.formatTime(time)), best and colors.sectorGreen or colors.paint, 2,
@@ -604,13 +602,19 @@ local function updatePaceNote(view)
   }
 end
 
-local function recordGhost(dt)
-  if session.race.mode ~= "trial" or session.race.phase ~= "racing" then return end
-  session.ghostTimer = session.ghostTimer - dt
-  if session.ghostTimer <= 0 then
-    session.ghostTimer = 1 / 15
-    local car = session.race.player
-    local f = session.ghostFrames
+-- One frame every 1/GHOST_HZ s of the lap's own time, taken after the physics step
+-- that reaches it, so the ghost plays back at the pace it was driven.
+function rm.ghostFrameDue(elapsed, frames)
+  return elapsed * settings.GHOST_HZ >= frames - 1e-6
+end
+
+local function recordGhost()
+  if not session then return end
+  local race = session.race
+  if race.mode ~= "trial" or race.phase ~= "racing" or session.demo then return end
+  local car = race.player
+  local f = session.ghostFrames
+  if rm.ghostFrameDue(race.time - car.lapStart, #f / 3) then
     f[#f + 1] = math.floor(car.curX + 0.5)
     f[#f + 1] = math.floor(car.curY + 0.5)
     f[#f + 1] = math.floor(car.curA * 100 + 0.5) / 100
@@ -839,6 +843,7 @@ function rm.update(dt)
     race:step(DT)
     session.accumulator = session.accumulator - DT
     processImpacts()
+    recordGhost()
     if not session.demo then
       local lightsAfter = hud.lightsOn(race)
       if lightsAfter > lightsBefore then audio.play("beep", 0.6) end
@@ -869,7 +874,6 @@ function rm.update(dt)
     updatePaceNote(view)
     updateCamera(view, dt)
   end
-  recordGhost(dt)
   for _, car in ipairs(race.cars) do car_view.updateFx(car, dt) end
   vfx.update(dt)
 
@@ -910,7 +914,7 @@ local function drawGhost(env)
   local frames = session.ghost
   local race = session.race
   if not frames or #frames < 6 or race.phase ~= "racing" then return end
-  local t = (race.time - race.player.lapStart) * 15
+  local t = (race.time - race.player.lapStart) * (session.ghostRate or settings.GHOST_HZ)
   local i = math.floor(t)
   local n = #frames / 3
   if i >= n - 1 then return end
