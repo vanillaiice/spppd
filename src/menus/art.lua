@@ -60,7 +60,7 @@ end
 -- A track's outline fitted in a box, and a car lapping it. Returns nothing.
 function art.lap(data, spec, color, x, y, w, h, s, lapTime)
   -- Room round the edge, so the car can go past the outline.
-  local carSize = math.max(22 * s, math.min(math.min(w, h) * 0.2, 70 * s))
+  local carSize = math.max(16 * s, math.min(math.min(w, h) * 0.11, 40 * s))
   local inset = carSize * 0.35
   local ox, oy, scale = fit(data, x + inset, y + inset, w - 2 * inset, h - 2 * inset, s, { 1, 1, 1, 0.55 })
   local b = data.track.bounds
