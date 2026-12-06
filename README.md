@@ -29,6 +29,10 @@ Its website, with downloads, the changelog and a blog, is
 [Discord](https://discord.gg/gPCvjny3qW). Art and sound made by people are what it
 needs most: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+Like it? Put your name on a board along the tracks, from $1 a month, at
+[spppd.xyz/support](https://spppd.xyz/support/). It pays for the server first, and
+whatever is left goes to my Toyota Supra fund.
+
     make run
 
 Race the AI, set time trials and chase the best laps on the online lap boards, race
