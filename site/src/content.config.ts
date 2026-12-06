@@ -67,7 +67,7 @@ function repoDocs(names: Record<string, string>): Loader {
         const text = fs.readFileSync(file, 'utf8');
         const title = text.match(/^# (.*)$/m)?.[1] ?? id;
         const updated = text.match(/Last updated (\d{4}-\d{2}-\d{2})/)?.[1];
-        const body = siteLinks(text.replace(/^# .*\n/m, ''));
+        const body = siteLinks(text.replace(/^# .*\n/m, '').replace(/<!-- badges[\s\S]*?<!-- \/badges -->\n*/, ''));
         store.set({ id, data: { title, updated }, body, rendered: await renderMarkdown(body) });
       };
       for (const [id, name] of Object.entries(names)) {

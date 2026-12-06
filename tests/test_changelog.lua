@@ -32,4 +32,17 @@ h.describe("changelog", function()
       h.assertTrue(not b.text:find("[\128-\255]"), "ASCII: " .. b.text)
     end
   end)
+
+  h.it("the README's download badges count this version's files", function()
+    local readme = assert(love.filesystem.read("README.md"))
+    local config = require("src.config")
+    local seen = 0
+    for tag, file in readme:gmatch("/github/downloads/vanillaiice/spppd/v(%d+%.%d+%.%d+)/spppd%-(%d+%.%d+%.%d+)") do
+      h.assertEq(tag, config.VERSION, "badge tag")
+      h.assertEq(file, config.VERSION, "badge file")
+      seen = seen + 1
+    end
+    h.assertEq(seen, 5, "a badge for each platform")
+    h.assertTrue(readme:find("Downloads of " .. config.VERSION, 1, true), "says which version")
+  end)
 end)
