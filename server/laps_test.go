@@ -74,7 +74,7 @@ func lapServer(t *testing.T) *lapRig {
 		t.Fatal(err)
 	}
 	ls.now = func() time.Time { return *clock }
-	rig := &lapRig{ls: ls, page: newStatusPage(relay, nil, ls), relay: relay, sent: sent, clock: clock, store: store, stop: stop}
+	rig := &lapRig{ls: ls, page: newStatusPage(relay, nil, ls, nil), relay: relay, sent: sent, clock: clock, store: store, stop: stop}
 	t.Cleanup(func() { stop(); store.Close() })
 	return rig
 }
@@ -372,7 +372,7 @@ func TestLapsOutliveARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	ls.now = func() time.Time { return *clock }
-	rig := &lapRig{ls: ls, page: newStatusPage(relay, nil, ls), relay: relay, sent: sent, clock: clock, store: store}
+	rig := &lapRig{ls: ls, page: newStatusPage(relay, nil, ls, nil), relay: relay, sent: sent, clock: clock, store: store}
 	id, key := rig.driver(t, 1, "speedy")
 	postLap(rig.page, "", rig.lap(t, id, key, "rocket", 40))
 	postLap(rig.page, "", rig.lap(t, id, key, "rocket", 39))
@@ -391,7 +391,7 @@ func TestLapsOutliveARestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page := newStatusPage(again, nil, ls)
+	page := newStatusPage(again, nil, ls, nil)
 	b := readBoard(t, page, "/api/laps/boat")
 	if len(b.Laps) != 1 || b.Laps[0].MS != 39000 || b.Laps[0].Name != "SPEEDY" {
 		t.Fatalf("board %+v", b)
@@ -403,7 +403,7 @@ func TestLapsOutliveARestart(t *testing.T) {
 
 func TestLapsAreOffUnlessAskedFor(t *testing.T) {
 	relay, _, _ := setup()
-	page := newStatusPage(relay, nil, nil)
+	page := newStatusPage(relay, nil, nil, nil)
 	if out := get(page, "/api/laps"); out.Code != http.StatusNotFound {
 		t.Fatalf("status %d", out.Code)
 	}

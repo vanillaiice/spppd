@@ -71,6 +71,10 @@ type Client struct {
 	Features int
 	// Account is the driver this seat signed in as, or nil.
 	Account *Account
+	// Since is when the seat was taken, for ranked's widening window.
+	Since time.Time
+	// The car and setup the game said in its hello, read only in a ranked room.
+	Car, Handling, Gearbox string
 }
 
 // Room is a group of up to four drivers. Seat 1 is the host. A locked room has
@@ -91,6 +95,7 @@ type Room struct {
 	Votes  map[int]map[int]bool // target seat -> the seats voting it out
 	Picks  map[int]string       // seat -> the track that driver wants, in a relay-made room
 	Ready  map[int]bool         // seats that want to start now, in a relay-made room
+	Ranked *rankedRace          // a ranked room's race, from its lock
 }
 
 func (room *Room) members() []*Client {
@@ -187,6 +192,9 @@ type Relay struct {
 	signups          map[string]*hourCount   // by IP
 	recoversByIP     map[string]*hourCount
 	recoversByDriver map[string]*hourCount
+
+	ranked bool                   // ranked races on (-ranked)
+	pairs  map[[2]int][]time.Time // counted ranked races between two drivers, in the last day
 }
 
 func NewRelay(send Sender) *Relay {
@@ -198,6 +206,7 @@ func NewRelay(send Sender) *Relay {
 		cookieKey:  key,
 		away:       30 * time.Second,
 		clients:    make(map[string]*Client),
+		pairs:      make(map[[2]int][]time.Time),
 		rooms:      make(map[string]*Room),
 		banned:     make(map[string]Ban),
 		perIP:      make(map[string]int),
@@ -408,6 +417,9 @@ func (r *Relay) lock(room *Room) {
 	room.Raced = r.now()
 	room.Racers = len(room.members())
 	r.unfill(room)
+	if room.Kind == rankedKind {
+		r.startRanked(room)
+	}
 	if r.tally != nil {
 		r.tally.Races++
 		r.tally.Racers += room.Racers
@@ -419,6 +431,7 @@ func (r *Relay) lock(room *Room) {
 
 // dropRoom forgets an empty or closed room, and counts it if it raced.
 func (r *Relay) dropRoom(room *Room) {
+	r.decide(room)
 	delete(r.rooms, room.Code)
 	r.unfill(room)
 	if room.Locked && r.tally != nil {
@@ -431,6 +444,9 @@ func (r *Relay) dropRoom(room *Room) {
 // forward passes a packet to the rest of the room, stamped with its sender's
 // seat so nobody can pose as someone else. Callers hold the lock.
 func (r *Relay) forward(from *Client, data []byte) {
+	if from.Room.Kind == rankedKind {
+		r.referee(from, data)
+	}
 	out := make([]byte, 0, len(data)+2)
 	out = strconv.AppendInt(out, int64(from.Slot), 10)
 	out = append(out, '|')
@@ -469,6 +485,9 @@ func (r *Relay) tell(client *Client) {
 	r.send([]byte(text), client.Addr)
 	if room.Kind != "" {
 		r.send([]byte(r.matchEvent(room)), client.Addr)
+	}
+	if room.Ranked != nil && room.Ranked.Decided {
+		r.send([]byte(room.Ranked.ratedEvent()), client.Addr)
 	}
 }
 
@@ -522,7 +541,7 @@ func (r *Relay) unbind(client *Client) bool {
 
 // seat adds a client to a room. Callers have checked there's a free seat.
 func (r *Relay) seat(room *Room, slot int, addr *net.UDPAddr, token string) *Client {
-	client := &Client{Addr: addr, LastSeen: r.now(), Room: room, Slot: slot, Token: token}
+	client := &Client{Addr: addr, LastSeen: r.now(), Room: room, Slot: slot, Token: token, Since: r.now()}
 	room.Seats[slot-1] = client
 	r.bind(client)
 	return client
@@ -746,6 +765,7 @@ func (r *Relay) closeRoom(room *Room, reason string) {
 // waits for others again.
 func (r *Relay) remove(client *Client) {
 	room := client.Room
+	r.leftRanked(client)
 	r.forget(client)
 	room.dropVotes(client.Slot)
 	if room.Picks[client.Slot] != "" {
@@ -815,6 +835,7 @@ func (r *Relay) Sweep(racing, waiting time.Duration) {
 		}
 	}
 	r.sweepMatches()
+	r.sweepRanked()
 	r.sweepDrivers()
 	r.reportRefusals()
 	for ip, bucket := range r.buckets {
@@ -1000,6 +1021,7 @@ func main() {
 	statusAddr := flag.String("status", "", "HTTP address for the public status at /api/status, and the track server with -tracks (off if empty)")
 	dbPath := flag.String("db", "spppd-relay.db", "SQLite file for bans, drivers, dashboard users and analytics; empty keeps them in memory")
 	tempPath := flag.String("temp-db", "spppd-relay-temp.db", "SQLite file for rooms and recent activity, so a restart doesn't end races; empty for none")
+	rankedOn := flag.Bool("ranked", false, "ranked races for drivers, rated by the relay; with -status, the rankings at /api/rankings and /api/drivers")
 	lapsOn := flag.Bool("laps", false, "with -status, keep the lap boards: /api/laps takes drivers' best time-trial laps and serves the boards")
 	tracksOn := flag.Bool("tracks", false, "with -status, run the track server: /api/tracks takes tracks players send in, which wait on the dashboard for approval")
 	webFlag := flag.String("web", "", "where games find /api/tracks, like https://spppd.xyz behind a proxy; empty with -tracks: plain http on the -status port, at the relay's host")
@@ -1063,6 +1085,7 @@ func main() {
 	relay.maxPlayers = *players
 	relay.maxRooms = *rooms
 	relay.fillTime = *quickFill
+	relay.ranked = *rankedOn
 	if err := relay.AttachStore(store); err != nil {
 		log.Fatalf("Failed to load bans: %v", err)
 	}
@@ -1113,7 +1136,14 @@ func main() {
 		}
 		log.Print("Lap boards on, at /api/laps")
 	}
-	if relay.web, err = webAddress(*webFlag, *statusAddr, *tracksOn || *lapsOn); err != nil {
+	var ranked *RankedServer
+	if *rankedOn && *statusAddr != "" {
+		ranked = NewRankedServer(relay, store, laps)
+		log.Print("Ranked races on, with the rankings at /api/rankings")
+	} else if *rankedOn {
+		log.Print("Ranked races on, with no rankings over HTTP: that needs -status")
+	}
+	if relay.web, err = webAddress(*webFlag, *statusAddr, *tracksOn || *lapsOn || ranked != nil); err != nil {
 		log.Fatal(err)
 	}
 	if relay.web != "" {
@@ -1123,7 +1153,7 @@ func main() {
 	if *dashboard != "" {
 		server := &http.Server{
 			Addr:    *dashboard,
-			Handler: newDashboard(relay, store, *analyticsDays, tracks, laps),
+			Handler: newDashboard(relay, store, *analyticsDays, tracks, laps, ranked),
 			// Nobody holds a connection open for nothing.
 			ReadHeaderTimeout: 5 * time.Second,
 			ReadTimeout:       10 * time.Second,
@@ -1140,7 +1170,7 @@ func main() {
 	if *statusAddr != "" {
 		server := &http.Server{
 			Addr:              *statusAddr,
-			Handler:           newStatusPage(relay, tracks, laps),
+			Handler:           newStatusPage(relay, tracks, laps, ranked),
 			ReadHeaderTimeout: 5 * time.Second,
 			ReadTimeout:       10 * time.Second,
 			WriteTimeout:      10 * time.Second,

@@ -734,3 +734,28 @@ func formatMS(ms int) string {
 
 // Tracks gives the boards' tracks in order, for the dashboard's filter.
 func (ls *LapServer) Tracks() []lapTrack { return ls.data.Tracks }
+
+// DriverLap is a driver's best lap on a track, over every car, for their page.
+type DriverLap struct {
+	Track string `json:"track"`
+	Title string `json:"title"`
+	Car   string `json:"car"`
+	MS    int    `json:"ms"`
+	Place int    `json:"place"`
+	Of    int    `json:"of"`
+}
+
+// DriverBests is a driver's place on each board they're on, in the game's order.
+func (ls *LapServer) DriverBests(driver int) []DriverLap {
+	out := []DriverLap{}
+	for _, t := range ls.data.Tracks {
+		rows := ls.board(t.ID, "")
+		for _, row := range rows {
+			if row.driver == driver {
+				out = append(out, DriverLap{Track: t.ID, Title: t.Title, Car: row.Car, MS: row.MS, Place: row.Place, Of: len(rows)})
+				break
+			}
+		}
+	}
+	return out
+}

@@ -182,8 +182,12 @@ type pageData struct {
 	Laps      []LapView
 	LapTracks []lapTrack
 	LapTrack  string
-	Error     string
-	Notice    string
+	// The ranked section: the latest rated races, and drivers off the rankings. Only with -ranked.
+	RankedOn     bool
+	RankedRaces  []RankedRaceView
+	RankedHidden []DriverView
+	Error        string
+	Notice       string
 }
 
 type analyticsView struct {
@@ -200,6 +204,7 @@ type dashboard struct {
 	limiter       *loginLimiter
 	tracks        *TrackServer
 	laps          *LapServer
+	ranked        *RankedServer
 	analyticsDays int
 	now           func() time.Time
 }
@@ -208,9 +213,9 @@ type dashboard struct {
 // takes a login. Until then it only answers this machine: the connection has to
 // come from loopback, and so does the name it asked for, which stops a web page
 // using DNS tricks to reach it through a local browser.
-func newDashboard(relay *Relay, store *Store, analyticsDays int, tracks *TrackServer, laps *LapServer) http.Handler {
+func newDashboard(relay *Relay, store *Store, analyticsDays int, tracks *TrackServer, laps *LapServer, ranked *RankedServer) http.Handler {
 	d := &dashboard{
-		relay: relay, store: store, analyticsDays: analyticsDays, tracks: tracks, laps: laps,
+		relay: relay, store: store, analyticsDays: analyticsDays, tracks: tracks, laps: laps, ranked: ranked,
 		limiter: &loginLimiter{fails: make(map[string]*loginFails)},
 		now:     time.Now,
 	}
@@ -276,6 +281,9 @@ func newDashboard(relay *Relay, store *Store, analyticsDays int, tracks *TrackSe
 	if laps != nil {
 		d.lapRoutes(mux)
 	}
+	if ranked != nil {
+		d.rankedRoutes(mux)
+	}
 
 	mux.HandleFunc("/users/add", d.usersAction(d.addUser))
 	mux.HandleFunc("/users/password", d.usersAction(d.changePassword))
@@ -333,6 +341,9 @@ func (d *dashboard) full(r *http.Request) pageData {
 	}
 	if d.laps != nil {
 		d.listLaps(r, &data)
+	}
+	if d.ranked != nil {
+		d.listRanked(&data)
 	}
 	if d.relay.AnalyticsOn() {
 		data.Analytics = d.analytics()
@@ -492,6 +503,35 @@ func (d *dashboard) lapRoutes(mux *http.ServeMux) {
 		d.listLaps(r, &data)
 		d.render(w, "laps", data)
 	}))
+}
+
+// rankedRoutes is the Ranked section, there only when the relay runs with -ranked.
+func (d *dashboard) rankedRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("/ranked", d.authed(func(w http.ResponseWriter, r *http.Request) {
+		data := d.data(r)
+		d.listRanked(&data)
+		d.render(w, "ranked", data)
+	}))
+	mux.HandleFunc("/ranked/hide", d.authed(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		data := d.data(r)
+		id, err := strconv.Atoi(r.FormValue("id"))
+		hide := r.FormValue("hidden") == "1"
+		if err != nil || !d.relay.HideRanked(id, hide, orLocal(data.Viewer.Name)) {
+			data.Error = "That driver couldn't be changed. Try again."
+		}
+		d.listRanked(&data)
+		d.render(w, "ranked", data)
+	}))
+}
+
+func (d *dashboard) listRanked(data *pageData) {
+	data.RankedOn = true
+	data.RankedRaces = d.ranked.RecentRanked(30)
+	data.RankedHidden = d.relay.HiddenDrivers()
 }
 
 func (d *dashboard) listLaps(r *http.Request, data *pageData) {

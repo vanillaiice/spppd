@@ -200,7 +200,7 @@ func (r *Relay) RestoreRooms(rooms []savedRoom) (restored, drivers int) {
 		if !validCode(saved.Code) || !validProto(saved.Proto) || r.rooms[saved.Code] != nil {
 			continue
 		}
-		if saved.Kind != "" && saved.Kind != quickKind {
+		if saved.Kind != "" && saved.Kind != quickKind && saved.Kind != rankedKind {
 			continue
 		}
 		room := &Room{Code: saved.Code, Proto: saved.Proto, Since: saved.Since,
@@ -216,6 +216,15 @@ func (r *Relay) RestoreRooms(rooms []savedRoom) (restored, drivers int) {
 			// Drivers are loaded first, so a deleted one is simply gone.
 			client.Features, client.Account = seat.Features, r.accounts[seat.Driver]
 			drivers++
+		}
+		if room.Kind == rankedKind && room.Locked {
+			// The referee's view of the race is gone, so it can't count.
+			room.Ranked = &rankedRace{Track: room.Race.Track, Laps: room.Race.Laps, Started: r.now(),
+				Decided: true, Void: rankedRestarted}
+			for _, member := range room.members() {
+				room.Ranked.Seats = append(room.Ranked.Seats, &refSeat{Slot: member.Slot})
+			}
+			room.Ranked.results = ""
 		}
 		if len(room.members()) > 0 {
 			r.rooms[room.Code] = room

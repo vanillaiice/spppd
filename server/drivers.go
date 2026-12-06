@@ -60,6 +60,16 @@ type Account struct {
 	Renamed  time.Time // zero until the first rename
 	Banned   bool
 	Keys     []*DeviceKey
+
+	// Ranked (ranked.go). A driver who has never raced one has the starting rating.
+	Rating  float64
+	Races   int            // counted ranked races
+	Wins    int            // first, finished
+	Podiums int            // top three, finished
+	Last    string         // the day of the last counted race
+	Hidden  bool           // off the rankings, after three flags or from the dashboard
+	Flags   []time.Time    // flagged results in the last 30 days, since the dashboard last cleared them
+	Cars    map[string]int // counted races in each car
 }
 
 // DeviceKey is one device a driver is signed in on.
@@ -253,6 +263,9 @@ func (r *Relay) KeepDrivers(store *Store) (stop func(), err error) {
 }
 
 func (r *Relay) addAccount(account *Account) {
+	if account.Rating == 0 {
+		account.Rating = rankedStart
+	}
 	r.accounts[account.ID] = account
 	r.names[account.Name] = account.ID
 	r.nextDriver = max(r.nextDriver, account.ID+1)

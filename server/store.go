@@ -100,6 +100,29 @@ CREATE TABLE IF NOT EXISTS laps (
 	ghost TEXT NOT NULL,            -- src/ghost_code.lua
 	hidden INTEGER NOT NULL DEFAULT 0,
 	UNIQUE (driver, hash, car));
+CREATE TABLE IF NOT EXISTS ranked_races (
+	id INTEGER PRIMARY KEY,
+	started INTEGER NOT NULL,
+	ended INTEGER NOT NULL,
+	track TEXT NOT NULL,
+	laps INTEGER NOT NULL,
+	time TEXT NOT NULL,
+	void TEXT NOT NULL DEFAULT ''); -- why it didn't count, or empty
+CREATE TABLE IF NOT EXISTS ranked_results (
+	race INTEGER NOT NULL REFERENCES ranked_races(id) ON DELETE CASCADE,
+	seat INTEGER NOT NULL,
+	driver INTEGER REFERENCES drivers(id) ON DELETE SET NULL, -- NULL once the driver is deleted
+	car TEXT NOT NULL,
+	handling TEXT NOT NULL,
+	gearbox TEXT NOT NULL,
+	place INTEGER NOT NULL,
+	outcome TEXT NOT NULL,          -- ok, dnf or flagged
+	finish INTEGER NOT NULL,        -- ms, 0 unless ok
+	before REAL NOT NULL,
+	after REAL NOT NULL,
+	reason TEXT NOT NULL DEFAULT '', -- flagged only
+	PRIMARY KEY (race, seat));
+CREATE INDEX IF NOT EXISTS ranked_results_driver ON ranked_results (driver, race);
 `
 
 // migrate brings a database from an older relay up to date. Each step checks
@@ -111,6 +134,13 @@ func migrate(db *sql.DB) error {
 		{"races", "kind", "TEXT NOT NULL DEFAULT ''"},
 		{"daily", "signups", "INTEGER NOT NULL DEFAULT 0"},
 		{"tracks", "contact", "TEXT NOT NULL DEFAULT ''"},
+		{"drivers", "rating", "REAL NOT NULL DEFAULT 1000"},
+		{"drivers", "races", "INTEGER NOT NULL DEFAULT 0"},
+		{"drivers", "wins", "INTEGER NOT NULL DEFAULT 0"},
+		{"drivers", "podiums", "INTEGER NOT NULL DEFAULT 0"},
+		{"drivers", "last", "TEXT NOT NULL DEFAULT ''"},
+		{"drivers", "hidden", "INTEGER NOT NULL DEFAULT 0"},
+		{"drivers", "cleared", "INTEGER NOT NULL DEFAULT 0"},
 	}
 	for _, c := range columns {
 		var found int
@@ -123,7 +153,7 @@ func migrate(db *sql.DB) error {
 			}
 		}
 	}
-	_, err := db.Exec(`PRAGMA user_version = 4`)
+	_, err := db.Exec(`PRAGMA user_version = 5`)
 	return err
 }
 
@@ -595,7 +625,8 @@ func (s *Store) ExportRaces(w io.Writer) error {
 
 // Drivers loads every driver with its device keys, for the relay to hold in memory.
 func (s *Store) Drivers() ([]*Account, error) {
-	rows, err := s.db.Query(`SELECT id, name, recovery, created, seen, renamed, banned FROM drivers`)
+	rows, err := s.db.Query(`SELECT id, name, recovery, created, seen, renamed, banned,
+		rating, races, wins, podiums, last, hidden FROM drivers`)
 	if err != nil {
 		return nil, err
 	}
@@ -604,7 +635,8 @@ func (s *Store) Drivers() ([]*Account, error) {
 	for rows.Next() {
 		a := &Account{}
 		var created, renamed int64
-		if err := rows.Scan(&a.ID, &a.Name, &a.Recovery, &created, &a.Seen, &renamed, &a.Banned); err != nil {
+		if err := rows.Scan(&a.ID, &a.Name, &a.Recovery, &created, &a.Seen, &renamed, &a.Banned,
+			&a.Rating, &a.Races, &a.Wins, &a.Podiums, &a.Last, &a.Hidden); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -617,6 +649,9 @@ func (s *Store) Drivers() ([]*Account, error) {
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := s.loadRanked(byID); err != nil {
 		return nil, err
 	}
 	keys, err := s.db.Query(`SELECT id, driver, key, label, added, seen FROM driver_keys ORDER BY id`)

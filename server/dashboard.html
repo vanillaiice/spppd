@@ -100,6 +100,7 @@ a { color: var(--accent); }
   <section id="drivers">{{template "drivers" .}}</section>
   {{if .TracksOn}}<section id="tracks">{{template "tracks" .}}</section>{{end}}
   {{if .LapsOn}}<section id="laps">{{template "laps" .}}</section>{{end}}
+  {{if .RankedOn}}<section id="ranked">{{template "ranked" .}}</section>{{end}}
   <section id="users">{{template "users" .}}</section>
 </div>
 <script src="/htmx.js"></script>
@@ -334,6 +335,34 @@ a { color: var(--accent); }
   </tr>{{end}}
 </table></div>{{else}}<p class="empty" style="margin-top: 10px">No laps yet.</p>{{end}}
 <p class="note">The newest 50. A driver keeps one lap a car on each track, their best. A hidden lap is off the boards until shown again, or beaten. Ban the driver under Drivers to keep all their laps off.</p>
+{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+{{end}}
+
+{{define "ranked"}}
+<h2>Ranked</h2>
+{{if .RankedRaces}}<div class="table"><table>
+  <tr><th>Ended</th><th>Track</th><th>Results</th></tr>
+  {{range .RankedRaces}}<tr>
+    <td><time data-date datetime="{{instant .Ended}}">{{date .Ended}}</time></td>
+    <td>{{.Track}} · {{.Laps}} laps{{if .Void}}<br><span class="badge">NOT RATED</span> <span class="muted">{{.Void}}</span>{{end}}</td>
+    <td>{{range .Seats}}<div class="mono">{{.Place}}. {{.Name}} <span class="muted">{{.Car}}</span>
+      {{if eq .Outcome "ok"}}{{laptime .Finish}}{{else}}<span class="badge">{{.Outcome}}</span>{{end}}
+      {{if .Delta}}{{printf "%+d" .Delta}}{{end}}
+      {{if .Reason}}<span class="muted">{{.Reason}}</span>
+        {{if .Driver}}<form style="display:inline" hx-post="/ranked/hide" hx-target="#ranked" hx-confirm="Take {{.Name}} off the rankings?"><input type="hidden" name="id" value="{{.Driver}}"><input type="hidden" name="hidden" value="1"><button>Hide</button></form>{{end}}
+      {{end}}</div>{{end}}</td>
+  </tr>{{end}}
+</table></div>{{else}}<p class="empty">No ranked races yet.</p>{{end}}
+<p class="note">The latest 30 that were rated, or had a driver flagged. A flag is the referee's: a car that covered ground faster than any car can, moved before the lights, or a finish that doesn't agree with the server's clock. Three flags in 30 days take a driver off the rankings.</p>
+<h3>Off the rankings</h3>
+{{if .RankedHidden}}<div class="table"><table>
+  <tr><th class="num">No.</th><th>Name</th><th></th></tr>
+  {{range .RankedHidden}}<tr>
+    <td class="num mono">{{.ID}}</td><td class="mono">{{.Name}}{{if .Banned}} <span class="badge">BANNED</span>{{end}}</td>
+    <td><div class="actions"><form hx-post="/ranked/hide" hx-target="#ranked"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="hidden" value="0"><button>Put back</button></form></div></td>
+  </tr>{{end}}
+</table></div>{{else}}<p class="empty">Nobody.</p>{{end}}
+<p class="note">Putting a driver back clears their flags. They keep their rating throughout.</p>
 {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
 {{end}}
 

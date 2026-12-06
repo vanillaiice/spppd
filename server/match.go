@@ -292,7 +292,7 @@ func (r *Relay) avoids(a, b string) bool {
 // findRoom is the oldest room of a kind that has a seat for ip. A room with
 // someone gone quiet is passed over: a game looking for a race talks four times
 // a second, so they've most likely gone.
-func (r *Relay) findRoom(kind, proto, ip string) *Room {
+func (r *Relay) findRoom(kind, proto, ip string, rating float64) *Room {
 	now := r.now()
 	for _, room := range r.filling[kind] {
 		if room.Locked || room.Proto != proto || (!room.FillBy.IsZero() && !now.Before(room.FillBy)) {
@@ -305,7 +305,7 @@ func (r *Relay) findRoom(kind, proto, ip string) *Room {
 				fits = false
 			}
 		}
-		if fits {
+		if fits && (kind != rankedKind || r.fitsRanked(room, rating, 0)) {
 			return room
 		}
 	}
@@ -324,12 +324,16 @@ func (r *Relay) coolingDown(ip string) time.Duration {
 // queue seats a driver looking for a race, in a room that's filling or a new one.
 // The checks every seat goes through have already passed. Callers hold the lock.
 func (r *Relay) queue(mode string, features int, proto string, addr *net.UDPAddr, token string, account *Account) {
-	if mode != quickKind {
+	if mode != quickKind && (mode != rankedKind || !r.ranked) {
 		r.refuse("This server doesn't have that kind of race", addr)
 		return
 	}
-	if features < 1 {
+	if features < 1 || mode == rankedKind && features < 2 {
 		r.refuse(outOfDate, addr)
+		return
+	}
+	if mode == rankedKind && account == nil {
+		r.refuse(rankedNeedsName, addr)
 		return
 	}
 	ip := addr.IP.String()
@@ -342,7 +346,11 @@ func (r *Relay) queue(mode string, features int, proto string, addr *net.UDPAddr
 		r.refuse(fmt.Sprintf("You can look for a race again in %d %s", minutes, unit), addr)
 		return
 	}
-	room := r.findRoom(mode, proto, ip)
+	rating := rankedStart
+	if account != nil {
+		rating = account.Rating
+	}
+	room := r.findRoom(mode, proto, ip, rating)
 	if room == nil {
 		if r.maxRooms > 0 && len(r.rooms) >= r.maxRooms {
 			r.refuse("The server has no free rooms. Try again soon", addr)
@@ -367,14 +375,8 @@ func (r *Relay) queue(mode string, features int, proto string, addr *net.UDPAddr
 	}
 	client := r.seat(room, slot, addr, token)
 	client.Features, client.Account = features, account
-	now := r.now()
-	switch count := len(room.members()); {
-	case count == maxRoomPlayers && (room.FillBy.IsZero() || now.Add(fullFill).Before(room.FillBy)):
-		room.FillBy = now.Add(fullFill)
-	case count >= 2 && room.FillBy.IsZero():
-		room.FillBy = now.Add(r.fillTime)
-	}
-	r.event("[QUICK] %v joined room %q in seat %d", addr, room.Code, slot)
+	r.filled(room)
+	r.event("[%s] %v joined room %q in seat %d", strings.ToUpper(mode), addr, room.Code, slot)
 	r.announce(room)
 }
 
@@ -524,6 +526,7 @@ func (r *Relay) sweepMatches() {
 		r.event("[CLOSE] room %q never started", room.Code)
 		r.closeRoom(room, notStarted)
 	}
+	r.mergeRanked()
 	for key, until := range r.avoid {
 		if !now.Before(until) {
 			delete(r.avoid, key)
