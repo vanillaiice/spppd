@@ -102,39 +102,58 @@ function M.drawPicker(menu, w, h, s, opts)
   end
 
   local gap = theme.gap("md", s)
+  local goH = theme.buttonH(s)
   local cards = (trackRow and 1 or 0) + (carRow and 1 or 0)
   local leftW = cards > 0 and math.floor(bw * 0.5) or 0
   local rx = bx + (cards > 0 and leftW + gap or 0)
   local rw = bw - (cards > 0 and leftW + gap or 0)
+  local function trackCard(x, y, cw, ch)
+    carousel(opts.id .. "/track", trackRow, x, y, cw, ch, s, function(value, tx, ty, tw, th)
+      drawTrack(menu, value, tx, ty, tw, th, s)
+    end)
+  end
+  local function carCard(x, y, cw, ch)
+    carousel(opts.id .. "/car", carRow, x, y, cw, ch, s, function(value, tx, ty, tw, th)
+      drawCar(menu, carRow, value, tx, ty, tw, th, s, opts.driver)
+    end)
+  end
+  local function go(x, y, gw)
+    if not goRow then return end
+    local style = goRow.disabled and "secondary" or "primary"
+    if kit.button(opts.id .. "/go", goRow.label, x, y, gw, goH, s,
+      { style = style, disabled = goRow.disabled, default = cards == 0 and #rest == 0 }) then
+      goRow.activate()
+    end
+  end
+
+  -- Where there's height for it, the rows sit above the car, and the track gets
+  -- the other side to itself, over START. A short screen (a phone) stacks the
+  -- two cards on the left and scrolls the rows on the right instead.
+  local restH = #rest * theme.rowH(s)
+  local minCar = math.max(130 * s, bh * 0.4)
+  if trackRow and carRow and restH + gap + minCar <= bh then
+    if #rest > 0 then common.rows(opts.id, rest, bx, by, leftW, restH, s) end
+    local carY = by + (#rest > 0 and restH + gap or 0)
+    carCard(bx, carY, leftW, by + bh - carY)
+    trackCard(rx, by, rw, bh - goH - gap)
+    go(rx, by + bh - goH, rw)
+    return
+  end
 
   -- The cards, one above the other: the car gets the more room, for its stats.
   if cards > 0 then
     local trackH = cards == 2 and math.floor((bh - gap) * 0.45) or bh
     local cy = by
     if trackRow then
-      carousel(opts.id .. "/track", trackRow, bx, cy, leftW, trackH, s, function(value, x, y, cw, ch)
-        drawTrack(menu, value, x, y, cw, ch, s)
-      end)
+      trackCard(bx, cy, leftW, trackH)
       cy = cy + trackH + gap
     end
-    if carRow then
-      carousel(opts.id .. "/car", carRow, bx, cy, leftW, by + bh - cy, s, function(value, x, y, cw, ch)
-        drawCar(menu, carRow, value, x, y, cw, ch, s, opts.driver)
-      end)
-    end
+    if carRow then carCard(bx, cy, leftW, by + bh - cy) end
   end
 
   -- The rows, and START under them where a thumb finds it.
-  local goH = theme.buttonH(s)
-  local listH = bh - goH - gap
-  common.rows(opts.id, rest, rx, by, rw, listH, s)
-  if goRow then
-    local style = goRow.disabled and "secondary" or "primary"
-    if kit.button(opts.id .. "/go", goRow.label, rx, by + bh - goH, rw, goH, s,
-      { style = style, disabled = goRow.disabled, default = cards == 0 and #rest == 0 }) then
-      goRow.activate()
-    end
-  end
+  common.rows(opts.id, rest, rx, by, rw, bh - goH - gap, s)
+  go(rx, by + bh - goH, rw)
 end
 
 function M.draw(menu, w, h, s)

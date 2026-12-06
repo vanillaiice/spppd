@@ -5,6 +5,7 @@ local ui = require("src.ui")
 local kit = require("src.ui.kit")
 local theme = require("src.ui.theme")
 local common = require("src.menus.common")
+local art = require("src.menus.art")
 local settings = require("src.settings")
 local web = require("src.web")
 
@@ -35,15 +36,31 @@ local function find(rows, label)
   end
 end
 
--- The quick race's track and car, small, at the right of its tile.
-local function quickPreview(menu, s)
+-- Each tile's picture (src/menus/art.lua).
+local ART = {
+  ["RACE"] = function(_, x, y, w, h, s) art.race(x, y, w, h, s) end,
+  ["TIME TRIAL"] = function(_, x, y, w, h, s) art.trial(x, y, w, h, s) end,
+  ["FREESTYLE"] = function(_, x, y, w, h, s) art.freestyle(x, y, w, h, s) end,
+  ["ONLINE"] = function(_, x, y, w, h, s) art.online(x, y, w, h, s) end,
+  ["TRACKS ONLINE"] = function(menu, x, y, w, h, s) art.tracks(menu, x, y, w, h, s) end,
+  ["TRACK EDITOR"] = function(menu, x, y, w, h, s) art.editor(menu, x, y, w, h, s) end,
+}
+
+local function tileArt(menu, label, s)
+  local draw = ART[label]
+  return draw and function(x, y, w, h) draw(menu, x, y, w, h, s) end
+end
+
+-- The quick race's track, as big as the tile allows, with its car lapping it.
+local function quickArt(menu, s)
   return function(x, y, w, h)
     local entry, spec = menu.quickPick()
-    local size = math.min(h * 0.62, w * 0.42)
-    local cx, cy = x + w - size / 2 - theme.gap("lg", s), y + h * 0.46
     local ok, data = pcall(menu.cachedTrack, entry)
-    if ok then common.trackOutline(data.track, data.line, cx, cy, size, { 1, 1, 1, 0.35 }) end
-    common.car(spec, spec.color, cx, cy + size * 0.42, math.min(64 * s, size * 0.5), 0)
+    if ok then
+      art.lap(data, spec, spec.color, x, y, w, h, s)
+    else
+      common.car(spec, spec.color, x + w / 2, y + h / 2, math.min(w, h) * 0.5, 0)
+    end
   end
 end
 
@@ -78,7 +95,7 @@ function M.draw(menu, w, h, s)
   local lapsText = settings.laps == 1 and "1 LAP" or settings.laps .. " LAPS"
   if kit.tile("main/QUICK RACE", "QUICK RACE", bx, by, heroW, bh, s, { hero = true, default = true,
     sub = (entry and entry.title or "") .. "  .  " .. spec.name .. "  .  " .. lapsText,
-    preview = quickPreview(menu, s) }) then
+    footer = ui.mobile and "TAP TO RACE" or "RACE NOW", art = quickArt(menu, s) }) then
     quick.activate()
     return
   end
@@ -91,7 +108,8 @@ function M.draw(menu, w, h, s)
     end
     local xs, cw = kit.columns(restX, restW, #present, gap)
     for i, label in ipairs(present) do
-      if kit.tile("main/" .. label, label, xs[i], by + (r - 1) * (rowH + gap), cw, rowH, s, { sub = SUBS[label] }) then
+      if kit.tile("main/" .. label, label, xs[i], by + (r - 1) * (rowH + gap), cw, rowH, s,
+        { sub = SUBS[label], art = tileArt(menu, label, s) }) then
         find(rows, label).activate()
         return
       end
@@ -103,7 +121,8 @@ function M.draw(menu, w, h, s)
   end
   local fx, fw = kit.columns(restX, restW, #foot, gap)
   for i, label in ipairs(foot) do
-    if kit.tile("main/" .. label, label, fx[i], by + 2 * (rowH + gap), fw, footH, s, { sub = SUBS[label] }) then
+    if kit.tile("main/" .. label, label, fx[i], by + 2 * (rowH + gap), fw, footH, s,
+      { sub = SUBS[label], art = tileArt(menu, label, s) }) then
       find(rows, label).activate()
       return
     end

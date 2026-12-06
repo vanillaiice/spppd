@@ -246,9 +246,10 @@ function kit.iconButton(id, icon, x, y, size, s, opts)
   return kit.button(id, "", x, y, size, size, s, opts)
 end
 
--- A tile on a menu of tiles. opts: sub (a line under the title), preview
--- (fn(x, y, w, h) drawing a picture in the tile's lower part), hero (wide, with
--- an accent edge), disabled, hint, default.
+-- A tile on the main menu. opts: sub (a line under the title), hero (the wide
+-- one: accent title and stripe, the picture under the words, and footer, a prompt
+-- along its foot), art(x, y, w, h, held) (a picture, given the room the words
+-- leave), plus a button's disabled, default and hint.
 function kit.tile(id, title, x, y, w, h, s, opts)
   opts = opts or {}
   local held, fired, focused = pressable(id, x, y, w, h, opts)
@@ -261,18 +262,41 @@ function kit.tile(id, title, x, y, w, h, s, opts)
     set("accent")
     love.graphics.rectangle("fill", x, y + cut, 3 * s, h - cut)
   end
-  if opts.preview then
-    local before = ui.clip(x, y, w, h)
-    opts.preview(x, y, w, h, held)
-    ui.unclip(before)
-  end
-  local titleRole = opts.hero and "title" or "title"
   local ink = held and "onAccent" or (opts.disabled and "faint" or (opts.hero and "accent" or "text"))
   local ty = y + pad
-  kit.text(titleRole, s, title, x + pad, ty, ink)
+  local titleH = theme.textSize("title", s)
+  kit.text("title", s, title, x + pad, ty, ink)
+  local textBottom = ty + titleH
+  -- A small tile keeps its words to the left and its picture to the right of them.
+  local subW = opts.hero and (w - 2 * pad) or math.max(w * 0.5 - pad, kit.width("title", s, title) * 0.6)
   if opts.sub then
-    local sy = ty + theme.textSize(titleRole, s) + theme.gap("sm", s)
-    kit.text("caption", s, opts.sub, x + pad, sy, held and "onAccent" or "dim", "left", w - 2 * pad)
+    local sy = textBottom + theme.gap("sm", s)
+    kit.text("caption", s, opts.sub, x + pad, sy, held and "onAccent" or "dim", "left", subW)
+    if opts.hero then textBottom = sy + kit.wrapHeight("caption", s, opts.sub, subW) end
+  end
+  local footH = 0
+  if opts.footer then
+    footH = theme.textSize("label", s) + 12 * s
+    local fw = kit.width("label", s, opts.footer) + 34 * s
+    local fx, fy = x + pad, y + h - pad - footH
+    set(held and "onAccent" or "accent", held and 0.25 or 1)
+    kit.shape("fill", fx, fy, fw, footH, theme.CUT * s)
+    local fink = "onAccent"
+    kit.label("label", s, opts.footer, fx + 10 * s, fy, fw, footH, fink)
+    kit.icon("right", fx + fw - 12 * s, fy + footH / 2, 10 * s, s, fink)
+  end
+  if opts.art then
+    local before = ui.clip(x, y, w, h)
+    local gap = theme.gap("md", s)
+    if opts.hero then
+      local ay = textBottom + gap
+      opts.art(x + pad, ay, w - 2 * pad, y + h - pad - (footH > 0 and footH + gap or 0) - ay, held)
+    else
+      local ax = x + pad + subW + gap
+      local ay = textBottom + theme.gap("sm", s)
+      opts.art(ax, ay, x + w - pad - ax, y + h - pad - ay, held)
+    end
+    ui.unclip(before)
   end
   if (focused and ui.showFocus()) or hovered then
     kit.kerb(x + pad, y + h - 5 * s, math.min(w - 2 * pad, 40 * s), 3 * s, s)
