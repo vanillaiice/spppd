@@ -267,6 +267,13 @@ function menu.startRace(extra)
   extra = extra or {}
   local spec = extra.spec or currentCar()
   menu.demoRunning = false
+  -- Where QUIT goes back to: the screen the race was started from, with what was
+  -- focused there (START, as a rule). An online race goes back to ONLINE.
+  if extra.online then
+    menu.raceFrom = { screen = "online" }
+  elseif not extra.fromEditor then
+    menu.raceFrom = { screen = menu.screen or "main", focus = ui.focusId }
+  end
   local mode = extra.online and "race" or settings.mode
   local entry, cityMap
   if mode == "freestyle" then
@@ -1769,6 +1776,8 @@ local function quitRace()
   else
     menu.demoRunning = false
     menu.enter()
+    local from = menu.raceFrom
+    if from and from.screen ~= "main" then menu.go(from.screen, from.focus) end
   end
 end
 
