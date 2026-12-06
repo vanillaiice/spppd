@@ -33,7 +33,7 @@ local plans = {}
 -- pushed right forward and a chevron wing over wide hips.
 plans.wedge = {
   corner = 0.05, axleShift = -0.32,
-  headlamp = { 0.62, 0.48 }, taillamp = { 1, 0.66 },
+  headlamp = { 0.76, 0.52 }, taillamp = { 1, 0.66 },
   outline = {
     { -1, 0.84 }, { -0.93, 1, 0.1 }, { -0.4, 1, 0.08 }, { -0.3, 0.9, 0.12 }, { 0.2, 0.9, 0.12 },
     { 0.3, 0.95, 0.08 }, { 0.66, 0.95 }, { 0.975, 0.64 }, { 1, 0.56 }, { 1, 0 },

@@ -213,3 +213,30 @@ h.describe("vibration", function()
     rumble.stop()
   end)
 end)
+
+-- How fast it looks and sounds (src/speed_cues.lua, src/render/speed_lines.lua).
+h.describe("speed cues", function()
+  local cues = require("src.speed_cues")
+  local speedLines = require("src.render.speed_lines")
+
+  h.it("the camera has barely pulled back at 100 km/h and is all the way out flat out", function()
+    h.assertTrue(cues.pullBack(27.8) < 0.05, "close at 100 km/h: " .. cues.pullBack(27.8))
+    h.assertTrue(cues.pullBack(83.3) > 0.95, "out at 300 km/h: " .. cues.pullBack(83.3))
+  end)
+
+  h.it("wind and road roar are there by 100 km/h", function()
+    h.assertTrue(cues.wind(27.8) > 0.1 and cues.road(27.8) > 0.15, "heard at 100")
+    h.assertTrue(cues.wind(5) == 0, "and no wind standing still")
+  end)
+
+  h.it("streaks only past 90 km/h, and never on LOW effects", function()
+    local quality = settings.quality
+    settings.quality = "high"
+    h.assertTrue(speedLines.strength(20) == 0, "none below 90 km/h")
+    h.assertTrue(speedLines.strength(50) > 0, "some at 180 km/h")
+    settings.quality = "low"
+    local low = speedLines.strength(80, true)
+    settings.quality = quality
+    h.assertTrue(low == 0, "none on LOW")
+  end)
+end)

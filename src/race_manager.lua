@@ -1,6 +1,8 @@
 -- The running race as the player sees it: owns the session, drives the
 -- simulation at a fixed rate and draws each frame.
 local config = require("src.config")
+local speedCues = require("src.speed_cues")
+local speedLines = require("src.render.speed_lines")
 local Race = require("src.sim.race")
 local trackStore = require("src.sim.track_store")
 local dynamics = require("src.sim.dynamics")
@@ -676,7 +678,7 @@ local function syncView(view, blend)
   local _, _, sw, sh = viewRect(view.index, fullW, fullH)
   local base = math.min(fullW / 1280, fullH / 720) * (session.split and SPLIT_ZOOM or 1)
   local framing = ZOOM[settings.zoom] or ZOOM.near
-  local speedFade = math.min(1, speed / 85)
+  local speedFade = speedCues.pullBack(speed)
   local targetZoom = base * framing.close * (1 - framing.pullBack * speedFade)
 
   -- The camera breathes with the car: it falls back under power and leans
@@ -744,6 +746,30 @@ local function updateFinish(dt)
   rumble.stop()
 end
 
+-- A whoosh as the driver's car passes each board, from its side.
+local WHOOSH_FROM = 20      -- m/s
+local WHOOSH_REACH = 18     -- metres past the board's own half length
+local function updateWhoosh(view)
+  local boardList = session.scene and session.scene.boardList
+  if not boardList or session.demo or view.index ~= 1 then return end
+  local car = view.car
+  local speed = car:getSpeed()
+  local near
+  for _, b in ipairs(boardList) do
+    local reach = b.len / 2 + WHOOSH_REACH * config.METER
+    if (b.x - car.curX) ^ 2 + (b.y - car.curY) ^ 2 < reach * reach then near = b break end
+  end
+  if near and near ~= view.lastBoard and speed > WHOOSH_FROM then
+    local dx, dy = near.x - car.curX, near.y - car.curY
+    local d = math.max(1, math.sqrt(dx * dx + dy * dy))
+    -- Right of the car is positive, whichever way it faces.
+    local pan = (dx * -math.sin(car.curA) + dy * math.cos(car.curA)) / d
+    local k = math.min(1, (speed - WHOOSH_FROM) / 50)
+    audio.whoosh(0.15 + 0.4 * k, 0.85 + 0.45 * k, pan)
+  end
+  view.lastBoard = near or view.lastBoard
+end
+
 local function updateCamera(view, dt)
   local cam = view.cam
   syncView(view, 1 - math.exp(-dt * 4))
@@ -756,7 +782,7 @@ local function updateCamera(view, dt)
   end
   cam.trauma = math.max(0, cam.trauma - dt * 1.8)
   local speed = car:getSpeed()
-  local buffet = math.max(0, speed - 45) / 45 * 0.035
+  local buffet = speedCues.buffet(speed)
   if car.model.boostState == "active" then buffet = buffet + 0.05 end
   local shake = cam.trauma * cam.trauma + rumble * math.min(1, speed / 30) + buffet
   cam.shakeX = (love.math.random() - 0.5) * 22 * shake
@@ -912,6 +938,9 @@ function rm.update(dt)
     updateDrift(view, dt)
     updatePaceNote(view)
     updateCamera(view, dt)
+    view.streaks = view.streaks or {}
+    speedLines.update(view.streaks, view.car, dt, view.car.model.boostState == "active")
+    updateWhoosh(view)
   end
   for _, car in ipairs(race.cars) do car_view.updateFx(car, dt) end
   vfx.update(dt)
@@ -1024,6 +1053,7 @@ local function drawView(view, x, y, sw, sh)
 
   post.begin(sw, sh)
   drawWorld(sw, sh, cam)
+  if view.streaks then withCamera(sw, sh, function() speedLines.draw(view.streaks) end, cam) end
 
   if env.lights then
     post.drawLights(env.ambient, function()
@@ -1060,7 +1090,7 @@ local function drawView(view, x, y, sw, sh)
     vignette = env.vignette,
     punch = boosting and 0.25 or 0,
     speedBlur = settings.quality == "low" and 0
-      or math.max(0, math.min(1, (car:getSpeed() - 45) / 45)) * 0.01 + (boosting and 0.014 or 0),
+      or speedCues.sideBlur(car:getSpeed()) + (boosting and 0.014 or 0),
   })
 end
 
