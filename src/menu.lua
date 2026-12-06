@@ -10,16 +10,12 @@ local catalog = require("src.tracks.catalog")
 local mapCatalog = require("src.maps.catalog")
 local trackStore = require("src.sim.track_store")
 local rm = require("src.race_manager")
-local minimap = require("src.minimap")
-local sprites = require("src.render.car_sprites")
 local hud = require("src.hud")
 local audio = require("src.audio")
 local radio = require("src.radio")
 local music = require("src.music")
 local network = require("src.network_manager")
 local account = require("src.account")
-local dynamics = require("src.sim.dynamics")
-local carStats = require("src.sim.car_stats")
 local cheats = require("src.cheats")
 local input = require("src.input")
 local web = require("src.web")
@@ -42,9 +38,6 @@ local PAINTS = {
   { name = "VIOLET", color = { 0.35, 0.1, 0.55 } },
 }
 
-local MODES = {
-  race = "RACE", trial = "TIME TRIAL - NO OPPONENTS", freestyle = "FREESTYLE",
-}
 local TIMES = { "day", "dusk", "night", "midnight" }
 local TIME_NAMES = { day = "DAY", dusk = "DUSK", night = "NIGHT", midnight = "MIDNIGHT" }
 local DIFFICULTIES = { "rookie", "pro", "ace" }
@@ -164,6 +157,10 @@ local function driverCar(i)
   return spec, currentColor(spec, settings[keys.hue])
 end
 
+menu.driverCar = driverCar
+menu.paintColor = currentColor
+menu.PAINTS = PAINTS
+
 -- Two at one screen: a desktop with a pad for the second, in a race or freestyle.
 -- Time trial is one driver's, against their own ghost.
 function menu.canSplit(mode)
@@ -174,6 +171,13 @@ end
 
 local function splitting(mode)
   return settings.players == 2 and menu.canSplit(mode)
+end
+
+function menu.splitting() return splitting() end
+
+-- P1 or P2 on the car card, when two share the screen.
+function menu.splitTag()
+  return menu.screen == "setup" and splitting() and ("P" .. menu.driver) or nil
 end
 
 -- Who drives with what, as the PLAYERS row says it.
@@ -189,14 +193,31 @@ end
 local capture = nil  -- { kind = "key" or "pad", action =, age = }
 local note = nil     -- { text =, age = }
 
-function menu.go(screen)
+-- Where the focus goes on each screen as it opens, and where it was last.
+local focusOn = {}
+
+function menu.go(screen, focus)
+  -- CONTROLS is a tab of SETTINGS.
+  if screen == "controls" then
+    screen = "settings"
+    menu.settingsTab = menu.CONTROLS_TAB
+  elseif screen == "settings" and menu.screen == "main" then
+    menu.settingsTab = 1
+  end
   -- The setup screen always opens on P1.
   if screen == "setup" then menu.driver = 1 end
+  if menu.screen then focusOn[menu.screen] = ui.focusId end
   menu.screen = screen
   ui.focus[screen] = ui.focus[screen] or 1
+  ui.newScreen(focus or focusOn[screen])
   ui.cancelPress()
   ui.cancelEditing()
   capture, note = nil, nil
+end
+
+-- Puts the focus on the row labelled label of this screen's list.
+function menu.focusRow(label, list)
+  ui.setFocus((list or menu.screen) .. "/" .. label)
 end
 
 function menu.enter()
@@ -286,12 +307,6 @@ end
 -- Screens ------------------------------------------------------------------
 
 -- What QUICK RACE starts.
-local function quickHint()
-  local entry, spec = menu.quickPick()
-  local laps = settings.laps == 1 and "1 LAP" or settings.laps .. " LAPS"
-  return (entry and entry.title or "") .. "  " .. spec.name .. "  " .. laps
-end
-
 local function mainRows()
   local rows = {
     { label = "QUICK RACE", activate = function()
@@ -319,7 +334,6 @@ local function mainRows()
     rows[#rows + 1] = { label = "TRACK EDITOR", activate = function() menu.openEditor() end }
   end
   rows[#rows + 1] = { label = "SETTINGS", activate = function() menu.go("settings") end }
-  rows[#rows + 1] = { label = "CONTROLS", activate = function() menu.go("controls") end }
   rows[#rows + 1] = { label = "CHANGELOG", activate = function()
       menu.changelogScroll = 0
       menu.go("changelog")
@@ -330,17 +344,39 @@ local function mainRows()
   return rows
 end
 
-local function stepper(label, get, set, list, names)
+-- A row with a few choices. Besides the steps a list takes (left, right,
+-- activate), it says its choices and which is picked, so the kit can show them
+-- side by side. after, if given, runs after every change.
+local function stepper(label, get, set, list, names, after)
+  local function changed()
+    save()
+    if after then after() end
+  end
   local function shift(d)
     set(cycle(list, get(), d))
-    save()
+    changed()
   end
+  local choices = {}
+  for i, v in ipairs(list) do choices[i] = names and names[v] or tostring(v) end
   return {
     label = label,
     value = function() return names and names[get()] or tostring(get()) end,
     left = function() shift(-1) end,
     right = function() shift(1) end,
     activate = function() shift(1) end,
+    choices = choices,
+    values = list,
+    index = function()
+      local now = get()
+      for i, v in ipairs(list) do
+        if v == now then return i end
+      end
+      return 1
+    end,
+    pick = function(i)
+      set(list[i])
+      changed()
+    end,
   }
 end
 
@@ -354,6 +390,8 @@ local function numberStepper(label, key, low, high)
     value = function() return tostring(settings[key]) end,
     left = function() shift(-1) end,
     right = function() shift(1) end,
+    number = { min = low, max = high, get = function() return settings[key] end,
+      set = function(v) settings[key] = v save() end },
   }
 end
 
@@ -363,7 +401,7 @@ local function toggle(label, key)
     save()
   end
   return { label = label, value = function() return settings[key] and "ON" or "OFF" end,
-    left = flip, right = flip, activate = flip }
+    left = flip, right = flip, activate = flip, toggle = function() return settings[key] end }
 end
 
 local function trackRow()
@@ -431,8 +469,10 @@ local function timeRow()
 end
 
 local function handlingRow(label, key)
-  return stepper(label, function() return settings[key] end,
+  local row = stepper(label, function() return settings[key] end,
     function(v) settings[key] = v end, ASSISTS, ASSIST_NAMES)
+  row.hint = function() return ASSIST_HINTS[settings[key]] end
+  return row
 end
 
 -- The handling a driver races with online, where there is no EASY.
@@ -457,12 +497,14 @@ local function setupRows()
   if menu.canSplit(mode) then
     rows[#rows + 1] = stepper("PLAYERS", function() return settings.players end,
       function(v) settings.players = v end, { 1, 2 })
+    rows[#rows].hint = splitHint
   end
   local two = splitting(mode)
   if two then
     -- One driver's car, paint, handling and gearbox at a time.
     local keys = driverKeys(true)
     rows[#rows + 1] = driverRow()
+    rows[#rows].hint = splitHint
     rows[#rows + 1] = carRow("CAR", keys.car)
     rows[#rows + 1] = paintRow("PAINT", keys.hue)
     rows[#rows + 1] = handlingRow("HANDLING", keys.assists)
@@ -476,12 +518,14 @@ local function setupRows()
   if mode == "trial" then
     rows[#rows + 1] = stepper("RULES", function() return settings.trialRules end,
       function(v) settings.trialRules = v end, RULES, RULE_NAMES)
+    rows[#rows].hint = function() return RULE_HINTS[settings.trialRules] end
     local entry = currentEntry()
     if entry.builtin then
       rows[#rows + 1] = { label = "LAP BOARD", value = function()
           local ghost = menu.chosenGhost(entry)
           return ghost and ("GHOST " .. ghost.name) or "VIEW"
-        end, activate = function() menu.openBoard(entry) end }
+        end, activate = function() menu.openBoard(entry) end,
+        hint = "The best CLEAN laps here, from drivers everywhere. Pick one to race its ghost." }
     end
   end
 
@@ -500,17 +544,9 @@ local function setupRows()
     rows[#rows + 1] = { label = "MUSIC FOLDER", value = function()
         local count = #radio.tracks
         return count == 1 and "1 SONG" or count .. " SONGS"
-      end, activate = function() radio.openFolder() end }
+      end, activate = function() radio.openFolder() end, hint = MUSIC_HINT }
   end
-  local start = { label = "START", activate = function() menu.startRace() end }
-  local back = { label = "BACK", activate = function() menu.go("main") end }
-  if ui.mobile then
-    -- A phone's list pages, so START stays in the bottom slot of every page.
-    rows[#rows + 1], rows[#rows + 2] = back, start
-    rows.pinLast = true
-  else
-    rows[#rows + 1], rows[#rows + 2] = start, back
-  end
+  rows[#rows + 1] = { label = "START", activate = function() menu.startRace() end }
   return rows
 end
 
@@ -544,30 +580,56 @@ local function serverRow()
     end }
 end
 
-local function settingsRows()
-  local rows = {
-    stepper("VOLUME", function() return settings.volume end, function(v)
-      settings.volume = v
-      audio.setVolume(v)
-    end, VOLUMES, VOLUME_NAMES),
-    toggle("MUSIC", "music"),
+-- SETTINGS, in tabs. CONTROLS on the main menu used to be a screen of its own;
+-- it's the CONTROLS tab now, and menu.go("controls") opens it.
+local TOUCH_SIZES = { "small", "medium", "large" }
+local TOUCH_SIZE_NAMES = { small = "SMALL", medium = "MEDIUM", large = "LARGE" }
+local OPACITIES = { 0.25, 0.5, 0.75, 1 }
+local OPACITY_NAMES = { [0.25] = "25%", [0.5] = "50%", [0.75] = "75%", [1] = "100%" }
+
+local function hinted(row, hint)
+  row.hint = hint
+  return row
+end
+
+local function volumeRow()
+  local function index()
+    for i, v in ipairs(VOLUMES) do
+      if math.abs(v - settings.volume) < 0.01 then return i - 1 end
+    end
+    return #VOLUMES - 1
+  end
+  local row = stepper("VOLUME", function() return settings.volume end, function(v)
+    settings.volume = v
+    audio.setVolume(v)
+  end, VOLUMES, VOLUME_NAMES)
+  row.choices = nil
+  row.slider = { min = 0, max = #VOLUMES - 1, get = index, set = function(i)
+      settings.volume = VOLUMES[i + 1]
+      audio.setVolume(settings.volume)
+      save()
+    end, format = function(i) return VOLUME_NAMES[VOLUMES[i + 1]] end }
+  return row
+end
+
+function menu.settingsTabs()
+  local audioRows = {
+    volumeRow(),
+    hinted(toggle("MUSIC", "music"), "The menu's own music."),
     stepper("SONG", function() return music.take() end, function(v)
       settings.musicTake = v
       music.setTake(v)
     end, music.ORDER, { a = music.TAKES.a.name, b = music.TAKES.b.name, c = music.TAKES.c.name }),
-    stepper("CAMERA", function() return settings.camera end, function(v) settings.camera = v end,
-      { "chase", "fixed" }, { chase = "CHASE", fixed = "FIXED" }),
+  }
+  local view = {
+    hinted(stepper("CAMERA", function() return settings.camera end, function(v) settings.camera = v end,
+      { "chase", "fixed" }, { chase = "CHASE", fixed = "FIXED" }), "CHASE turns with the car. FIXED keeps north up."),
     stepper("ZOOM", function() return settings.zoom end, function(v) settings.zoom = v end,
       { "near", "mid", "far" }, { near = "NEAR", mid = "MID", far = "FAR" }),
-    stepper("UNITS", function() return settings.units end, function(v) settings.units = v end,
-      { "kmh", "mph" }, { kmh = "KM/H", mph = "MPH" }),
-    stepper("EFFECTS", function() return settings.quality end, function(v)
+    hinted(stepper("EFFECTS", function() return settings.quality end, function(v)
       settings.quality = v
       require("src.render.post").quality = v
-    end, QUALITY, { high = "HIGH", low = "LOW" }),
-    toggle("PACE NOTES", "paceNotes"),
-    toggle("MINIMAP", "minimap"),
-    toggle("SHOW FPS", "showFps"),
+    end, QUALITY, { high = "HIGH", low = "LOW" }), "LOW skips the glow and the heat haze, for a slower phone."),
   }
   -- A phone always fills the screen, and a browser has its own (F11).
   if not ui.mobile and not web.on then
@@ -576,44 +638,69 @@ local function settingsRows()
       love.window.setFullscreen(settings.fullscreen, "desktop")
       save()
     end
-    rows[#rows + 1] = { label = "FULLSCREEN", value = function() return settings.fullscreen and "ON" or "OFF" end,
-      left = flip, right = flip, activate = flip }
+    view[#view + 1] = { label = "FULLSCREEN", value = function() return settings.fullscreen and "ON" or "OFF" end,
+      left = flip, right = flip, activate = flip, toggle = function() return settings.fullscreen end }
   end
-  rows[#rows + 1] = serverRow()
-  rows[#rows + 1] = codeRow()
-  rows[#rows + 1] = { label = "BACK", activate = function() menu.go("main") end }
-  return rows
-end
-
--- How the car is driven, by every kind of hand. AUTO shows the touch controls
--- after a touch, and hides them for a key or a pad.
-local TOUCH_SIZES = { "small", "medium", "large" }
-local TOUCH_SIZE_NAMES = { small = "SMALL", medium = "MEDIUM", large = "LARGE" }
-local OPACITIES = { 0.25, 0.5, 0.75, 1 }
-local OPACITY_NAMES = { [0.25] = "25%", [0.5] = "50%", [0.75] = "75%", [1] = "100%" }
-
-local function controlsRows()
-  local rows = {
-    stepper("TOUCH CONTROLS", function() return settings.touch end,
+  local hudRows = {
+    stepper("UNITS", function() return settings.units end, function(v) settings.units = v end,
+      { "kmh", "mph" }, { kmh = "KM/H", mph = "MPH" }),
+    toggle("MINIMAP", "minimap"),
+    hinted(toggle("PACE NOTES", "paceNotes"), "Calls the next corner before you reach it."),
+    toggle("SHOW FPS", "showFps"),
+  }
+  local controls = {
+    hinted(stepper("TOUCH CONTROLS", function() return settings.touch end,
       function(v) settings.touch = v end, { "auto", "on", "off" }, { auto = "AUTO", on = "ON", off = "OFF" }),
-    stepper("TOUCH STEERING", function() return settings.touchSteer end,
+      "AUTO shows them after a touch and hides them for a key or a pad."),
+    hinted(stepper("TOUCH STEERING", function() return settings.touchSteer end,
       function(v) settings.touchSteer = v end, { "stick", "buttons" }, { stick = "STICK", buttons = "BUTTONS" }),
-    stepper("STEERING FEEL", function() return settings.touchFeel end,
+      "A stick under the left thumb, or left and right buttons."),
+    hinted(stepper("STEERING FEEL", function() return settings.touchFeel end,
       function(v) settings.touchFeel = v end, { "low", "medium", "high" }, { low = "LOW", medium = "MEDIUM", high = "HIGH" }),
-    toggle("AUTO GAS", "autoGas"),
-    stepper("GEARBOX", function() return settings.gearbox end, function(v) settings.gearbox = v end,
-      { "auto", "manual" }, { auto = "AUTO", manual = "MANUAL" }),
+      "How sharply touch steering answers."),
+    hinted(toggle("AUTO GAS", "autoGas"), "ON drives the gas for you. OFF gives you a GAS and a BRAKE pedal."),
+    hinted(stepper("GEARBOX", function() return settings.gearbox end, function(v) settings.gearbox = v end,
+      { "auto", "manual" }, { auto = "AUTO", manual = "MANUAL" }), "MANUAL adds shift buttons on a touch screen."),
     stepper("TOUCH SIZE", function() return settings.touchSize end,
       function(v) settings.touchSize = v end, TOUCH_SIZES, TOUCH_SIZE_NAMES),
     stepper("TOUCH OPACITY", function() return settings.touchOpacity end,
       function(v) settings.touchOpacity = v end, OPACITIES, OPACITY_NAMES),
     toggle("VIBRATION", "vibration"),
   }
-  if not ui.mobile then rows[#rows + 1] = { label = "KEYBOARD", activate = function() menu.go("keys") end } end
-  rows[#rows + 1] = { label = "PAD", activate = function() menu.go("pad") end }
-  if ui.mobile then rows[#rows + 1] = { label = "BUTTON LIST", activate = function() menu.go("buttons") end } end
-  rows[#rows + 1] = { label = "BACK", activate = function() menu.go("main") end }
+  if not ui.mobile then controls[#controls + 1] = { label = "KEYBOARD", value = "CHANGE KEYS", activate = function() menu.go("keys") end } end
+  controls[#controls + 1] = { label = "PAD", value = "CHANGE BUTTONS", activate = function() menu.go("pad") end }
+  if ui.mobile then controls[#controls + 1] = { label = "BUTTON LIST", activate = function() menu.go("buttons") end } end
+  local more = {
+    hinted(serverRow(), "Where online races and TRACKS ONLINE come from."),
+    hinted(codeRow(), "Know a code? Type it here."),
+    { label = "CHANGELOG", activate = function()
+        menu.changelogScroll = 0
+        menu.go("changelog")
+      end },
+    { label = "CREDITS", activate = function() menu.go("credits") end },
+    { label = "PRIVACY & TERMS", activate = function() love.system.openURL(config.PRIVACY_URL) end },
+  }
+  return {
+    { label = "AUDIO", rows = audioRows }, { label = "VIEW", rows = view }, { label = "HUD", rows = hudRows },
+    { label = "CONTROLS", rows = controls }, { label = "MORE", rows = more },
+  }
+end
+
+menu.settingsTab = 1
+menu.CONTROLS_TAB = 4
+
+-- Every row of every tab, as one list, for tests and for anything that looks a
+-- setting up by its label.
+local function settingsRows()
+  local rows = {}
+  for _, tab in ipairs(menu.settingsTabs()) do
+    for _, row in ipairs(tab.rows) do rows[#rows + 1] = row end
+  end
   return rows
+end
+
+local function controlsRows()
+  return menu.settingsTabs()[menu.CONTROLS_TAB].rows
 end
 
 -- Setting keys and pad buttons ----------------------------------------------------
@@ -955,6 +1042,7 @@ local function myTracksRows()
   for _, entry in ipairs(catalog.user()) do
     local name = entry.name
     rows[#rows + 1] = {
+      id = name,
       label = doomed == name and "PRESS AGAIN TO DELETE" or entry.title,
       value = doomed ~= name and "DELETE" or nil,
       track = { title = entry.title, author = entry.author or "YOU", theme = entry.def.theme,
@@ -1120,15 +1208,10 @@ end
 local function sendSelf() network.setMe(onlineSelf()) end
 
 local function carChangeRows(done)
-  local handling = onlineHandlingRow()
+  local handling = stepper("HANDLING", onlineHandling, function(v) settings.assists = v end, ONLINE_ASSISTS,
+    ASSIST_NAMES, sendSelf)
   local gearbox = stepper("GEARBOX", function() return settings.gearbox end, function(v) settings.gearbox = v end,
-    { "auto", "manual" }, { auto = "AUTO", manual = "MANUAL" })
-  for _, row in ipairs({ handling, gearbox }) do
-    local left, right = row.left, row.right
-    row.left = function() left() sendSelf() end
-    row.right = function() right() sendSelf() end
-    row.activate = row.right
-  end
+    { "auto", "manual" }, { auto = "AUTO", manual = "MANUAL" }, sendSelf)
   return { carRow(nil, nil, sendSelf), paintRow(nil, nil, sendSelf), handling, gearbox,
     { label = "DONE", activate = done } }
 end
@@ -1183,12 +1266,6 @@ local function pickRow()
 end
 
 -- The built-in track this driver picked for a quick match.
-local function pickedEntry()
-  for _, entry in ipairs(catalog.builtin()) do
-    if entry.name == network.myPick then return entry end
-  end
-end
-
 local function typingCode()
   return ui.editing and ui.editing.field == "room" and ui.editing.value ~= ""
 end
@@ -1217,7 +1294,7 @@ local function onlineRows()
   local function open(panel)
     return function()
       menu.lobbyPanel = panel
-      ui.focus.online = 1
+      ui.newScreen()
     end
   end
   local changeCar = { label = "CHANGE CAR", disabled = not network.canChangeCar(), activate = open("car") }
@@ -1244,7 +1321,7 @@ local function onlineRows()
     if network.isLeader() then
       local startable = network.canStart()
       -- The list skips a disabled row, so focus has to come back when it opens.
-      if startable and not menu.startable then ui.focus.online = 2 end
+      if startable and not menu.startable then menu.focusRow("START RACE", "online") end
       menu.startable = startable
       rows[2] = { label = "START RACE", disabled = not startable, activate = function() network.startRace() end }
     end
@@ -1325,7 +1402,7 @@ end
 
 -- A row that does something hard to undo asks for a second press.
 local function confirmRow(label, again, run)
-  return { label = confirming == label and again or label, disabled = account.busy ~= nil, activate = function()
+  return { id = label, label = confirming == label and again or label, disabled = account.busy ~= nil, activate = function()
     if confirming == label then
       confirming = nil
       run()
@@ -1417,16 +1494,14 @@ function menu.connect(role)
   end
   local host, port = settings.serverAddress()
   network.connect(host, port, role, network.roomCode, onlineSelf(), race)
-  menu.go("online")
-  ui.focus.online = 2  -- START RACE or CANCEL, once the list has shrunk
+  menu.go("online", "online/CANCEL")
 end
 
 -- Looks for a race with whoever else is looking: no code, and the server picks.
 function menu.quickMatch()
   local host, port = settings.serverAddress()
   network.queue(host, port, onlineSelf())
-  menu.go("online")
-  ui.focus.online = 1  -- CANCEL
+  menu.go("online", "online/CANCEL")
 end
 
 -- RANKED: a quick match for drivers with a name, rated by the server.
@@ -1438,8 +1513,7 @@ function menu.rankedMatch()
   end
   local host, port = settings.serverAddress()
   network.queue(host, port, onlineSelf(), "ranked")
-  menu.go("online")
-  ui.focus.online = 1  -- CANCEL
+  menu.go("online", "online/CANCEL")
 end
 
 function menu.testDrive(doc, track)
@@ -1488,308 +1562,15 @@ local SCREENS = {
   rankings = { rows = rankingsRows },
 }
 
--- A phone's rows are a thumb's height, about 6 mm on the A04, the same as its
--- main menu. A list longer than the screen turns pages with MORE rows.
-local PHONE_ROW = 22
-
--- On a phone, a screen under the main menu shrinks the logo so the list has
--- room, and everything below the header moves up by this much.
-local function headerDrop(s)
-  return ui.mobile and menu.screen ~= "main" and 28 * s or 0
-end
-
--- A screen's rows as they stand. On a phone the header's BACK button does what a
--- BACK row would, so the rows go and the lists are a row shorter.
+-- A screen's rows as they stand. BACK is in every screen's header, so BACK rows
+-- are left out.
 function menu.rows(screen)
   local rows = SCREENS[screen].rows()
-  if not ui.mobile then return rows end
-  local kept = { pinLast = rows.pinLast }
+  local kept = {}
   for _, row in ipairs(rows) do
     if row.label ~= "BACK" then kept[#kept + 1] = row end
   end
   return kept
-end
-
--- Where a phone's BACK button sits: in the compact header, at the right end of
--- the kerb, as tall as a row.
-function menu.backButton(w, s)
-  local bw = 48 * s
-  return w - 14 * s - bw, 2 * s, bw, 24 * s
-end
-
-function menu.boardWidth(sw, sh, s)
-  return sw > sh and math.min(sw, math.max(250 * s, sw * 0.4)) or sw
-end
-
-local function drawBoard(sw, sh, s, title, titleColor)
-  local w = menu.boardWidth(sw, sh, s)
-  -- The board's backing reaches past the safe area to the screen's edges: under
-  -- a notch on the left, and to the top and bottom.
-  local left, top = love.graphics.inverseTransformPoint(0, 0)
-  local _, bottom = love.graphics.inverseTransformPoint(0, love.graphics.getHeight())
-  left, top, bottom = math.min(0, left), math.min(0, top), math.max(sh, bottom)
-  ui.panel(left, top, w - left, bottom - top, 0.9)
-  love.graphics.setColor(colors.kerb)
-  love.graphics.rectangle("fill", w, top, 2 * s, bottom - top)
-  local drop = headerDrop(s)
-  if drop > 0 then
-    local bx = menu.backButton(w, s)
-    ui.kerb(14 * s, 20 * s, bx - 20 * s, 3 * s, s)
-    ui.text("SPPPD", 14 * s, 7 * s, 10 * s, colors.marshal)
-  else
-    ui.kerb(14 * s, 44 * s, w - 28 * s, 4 * s, s)
-    ui.text("SPPPD", 14 * s, 14 * s, 22 * s, colors.marshal)
-  end
-  if title then
-    ui.text(title, 14 * s, 56 * s - drop, 7 * s, titleColor or colors.marshal)
-  end
-  ui.text("v" .. config.VERSION, 14 * s, sh - 12 * s, 5 * s, colors.muted)
-  return w
-end
-
-local function drawCar(spec, color, cx, cy, s, spin)
-  local sprite = sprites.get(spec)
-  -- The longest cars would run into the text beside them.
-  local scale = math.min(sprite.scale * s * 1.3, 80 * s / sprite.paint:getWidth())
-  love.graphics.setColor(0, 0, 0, 0.45)
-  love.graphics.draw(sprite.shadow, cx + 4 * s, cy + 6 * s, spin, scale, scale, sprite.ox, sprite.oy)
-  love.graphics.setColor(color)
-  love.graphics.draw(sprite.paint, cx, cy, spin, scale, scale, sprite.ox, sprite.oy)
-  love.graphics.setColor(1, 1, 1)
-  love.graphics.draw(sprite.detail, cx, cy, spin, scale, scale, sprite.ox, sprite.oy)
-end
-
--- SPEED, ACCEL, BRAKE, HANDLING and TIRES across the foot of the car panel: a
--- ten-step bar each, with the measured number under it.
-local function drawCarStats(spec, x, y, w, s)
-  local measured = carStats.of(spec)
-  local count = #carStats.ORDER
-  local gap = 6 * s
-  local cell = (w - gap * (count - 1)) / count
-  local segments, segGap = 10, 1 * s
-  local segW = (cell - segGap * (segments - 1)) / segments
-  for i, key in ipairs(carStats.ORDER) do
-    local cx = x + (i - 1) * (cell + gap)
-    local stat = measured[key]
-    ui.text(carStats.LABELS[key], cx, y, 5 * s, colors.muted)
-    local lit = math.max(1, math.floor(stat.score * segments + 0.5))
-    for j = 1, segments do
-      local c = j <= lit and colors.marshal or colors.asphalt
-      love.graphics.setColor(c[1], c[2], c[3], j <= lit and 1 or 0.9)
-      love.graphics.rectangle("fill", cx + (j - 1) * (segW + segGap), y + 9 * s, segW, 4 * s)
-    end
-    ui.text(stat.text, cx, y + 16 * s, 5 * s, colors.paint)
-  end
-end
-
--- The notes in one column. Where that would run past bottom, as on a phone, they
--- go in two, and then two in the smaller print the car stats use.
-local NOTE_LAYOUTS = { { columns = 1, size = 6, gap = 4 }, { columns = 2, size = 6, gap = 2 },
-  { columns = 2, size = 5, gap = 2 } }
-
-local function layOutNotes(w, s, layout)
-  local font = ui.font(layout.size * s)
-  local inner = (w - 12 * s - (layout.columns - 1) * 8 * s) / layout.columns
-  local heights, total = {}, 0
-  for i, note in ipairs(menu.ONLINE_NOTES) do
-    local _, lines = font:getWrap(note, inner)
-    heights[i] = #lines * font:getHeight() * font:getLineHeight() + layout.gap * s
-    total = total + heights[i]
-  end
-  -- Where the second column starts, so the taller of the two is as short as it gets.
-  local split, tall = #heights, total
-  if layout.columns == 2 then
-    local sum = 0
-    for i, h in ipairs(heights) do
-      sum = sum + h
-      local taller = math.max(sum, total - sum)
-      if taller < tall then tall, split = taller, i end
-    end
-  end
-  return { inner = inner, heights = heights, split = split, height = 22 * s + tall, size = layout.size * s }
-end
-
-local function drawOnlineNotes(x, y, w, s, bottom)
-  local fit
-  for _, layout in ipairs(NOTE_LAYOUTS) do
-    fit = layOutNotes(w, s, layout)
-    if y + fit.height <= bottom then break end
-  end
-  ui.panel(x, y, w, fit.height, 0.82)
-  ui.text("BEFORE YOU RACE", x + 6 * s, y + 7 * s, 6 * s, colors.kerb)
-  local tx, ty = x + 6 * s, y + 20 * s
-  for i, note in ipairs(menu.ONLINE_NOTES) do
-    ui.text(note, tx, ty, fit.size, colors.paint, "left", fit.inner)
-    ty = ty + fit.heights[i]
-    if i == fit.split then tx, ty = tx + fit.inner + 8 * s, y + 20 * s end
-  end
-  return y + fit.height
-end
-
--- carOnly is true on the ONLINE screen, with the notes over the car, or "car"
--- for the car alone. entry shows that track in place of the one set.
-local function drawSetupPreview(sw, sh, boardW, s, carOnly, entry)
-  local x = boardW + 14 * s
-  local w = sw - x - 14 * s
-  if w < 120 * s then return end
-
-  -- The driver the rows are setting, when two share the screen. Online is one
-  -- driver's, even with two chosen for races here.
-  local two = not carOnly and menu.screen == "setup" and splitting()
-  local spec, color = driverCar(two and menu.driver or 1)
-
-  if not carOnly and not entry then
-    if settings.mode == "freestyle" then entry = freestyleEntry() else entry = currentEntry() end
-  end
-  local cityEntry = not carOnly and not entry and settings.mode == "freestyle" and freestyleMap()
-  if cityEntry then
-    local size = math.min(w, sh * 0.5, sh - 166 * s)
-    ui.panel(x, 14 * s, w, size + 34 * s, 0.82)
-    minimap.drawCity(mapCatalog.build(cityEntry), x + (w - size) / 2 + 10 * s, 20 * s, size - 20 * s)
-    ui.text(cityEntry.title, x + 6 * s, 14 * s + size + 8 * s, 8 * s, colors.marshal)
-    ui.text("CITY MAP", x, 14 * s + size + 8 * s, 6 * s, colors.paint, "right", w - 6 * s)
-  end
-  if entry then
-    local data = cachedTrack(entry)
-    -- Stops short of the car panel on a screen as low as a phone's.
-    local size = math.min(w, sh * 0.5, sh - 166 * s)
-    ui.panel(x, 14 * s, w, size + 34 * s, 0.82)
-    minimap.drawOutline(data.track, data.line, x + (w - size) / 2 + 10 * s, 20 * s, size - 20 * s, 3, colors.paint)
-    ui.text(entry.title, x + 6 * s, 14 * s + size + 8 * s, 8 * s, colors.marshal)
-    local detail = string.format("%.2f KM", data.track.length / config.METER / 1000)
-    ui.text(detail, x, 14 * s + size + 8 * s, 6 * s, colors.paint, "right", w - 6 * s)
-    -- Who made it: SPPPD, or whoever sent it in to spppd.xyz/tracks.
-    if entry.author then
-      ui.text("BY " .. entry.author, x, 14 * s + size + 20 * s, 6 * s, colors.muted, "right", w - 6 * s)
-    end
-    -- Freestyle times nothing, so a best lap means nothing there.
-    if settings.mode ~= "freestyle" then
-      local best = settings.bestLap(entry.name, spec.id, settings.trialRules)
-      ui.text("BEST " .. hud.formatTime(best), x + 6 * s, 14 * s + size + 20 * s, 6 * s,
-        best and colors.sectorPurple or colors.muted)
-    end
-  end
-
-  -- The stats need a taller panel. Online, they give way to the notes over it.
-  local withStats = true
-  if carOnly == true then
-    local notesBottom = drawOnlineNotes(x, 14 * s, w, s, sh - (14 + 72 + 6) * s)
-    withStats = notesBottom + 6 * s <= sh - 114 * s
-  end
-
-  local panelH = (withStats and 100 or 72) * s
-  local py = sh - panelH - 14 * s
-  ui.panel(x, py, w, panelH, 0.82)
-  drawCar(spec, color, x + 42 * s, py + 36 * s, s, 0)
-  local tx = x + 84 * s
-  ui.text(spec.name, tx, py + 7 * s, 8 * s, colors.paint)
-  if two then ui.text("P" .. menu.driver, x, py + 7 * s, 8 * s, colors.marshal, "right", w - 6 * s) end
-  ui.text(string.format("%.0f KW  %s  %.0f KG", dynamics.peakPower(spec) / 1000, spec.drive, spec.mass),
-    tx, py + 21 * s, 6 * s, colors.marshal)
-  ui.text(spec.blurb, tx, py + 33 * s, 6 * s, colors.muted, "left", w - 90 * s)
-  if withStats then drawCarStats(spec, x + 6 * s, py + 70 * s, w - 12 * s, s) end
-end
-
-local THEME_NAMES = { meadow = "MEADOW", desert = "DESERT", marina = "MARINA" }
-
--- A track from spppd.xyz: its outline, and who made it.
-local function drawOnlineTrack(track, sw, sh, boardW, s)
-  local x = boardW + 14 * s
-  local w = sw - x - 14 * s
-  if w < 120 * s then return end
-  local size = math.min(w, sh - 80 * s)
-  ui.panel(x, 14 * s, w, size + 46 * s, 0.82)
-  local outline = track.outline
-  if #outline >= 2 then
-    -- The server fits every outline in a 100 x 100 box.
-    local box = size - 20 * s
-    local ox, oy = x + (w - box) / 2, 24 * s
-    local points = {}
-    for _, p in ipairs(outline) do
-      points[#points + 1] = ox + p[1] / 100 * box
-      points[#points + 1] = oy + p[2] / 100 * box
-    end
-    points[#points + 1], points[#points + 2] = points[1], points[2]
-    love.graphics.setLineWidth(3 * s)
-    love.graphics.setLineJoin("bevel")
-    love.graphics.setColor(colors.paint)
-    love.graphics.line(points)
-    love.graphics.setLineWidth(1)
-  end
-  local ty = 14 * s + size + 8 * s
-  ui.text(track.title, x + 6 * s, ty, 8 * s, colors.marshal)
-  if track.metres then
-    ui.text(string.format("%.2f KM", track.metres / 1000), x, ty, 6 * s, colors.paint, "right", w - 6 * s)
-  end
-  ui.text("BY " .. (track.author or "?"), x + 6 * s, ty + 14 * s, 6 * s, colors.muted)
-  local detail = THEME_NAMES[track.theme] or ""
-  if track.added then detail = detail .. "  " .. track.added end
-  ui.text(detail, x, ty + 14 * s, 6 * s, colors.muted, "right", w - 6 * s)
-  ui.text(track.hint or "GET SAVES IT TO YOUR TRACKS", x + 6 * s, ty + 26 * s, 5 * s, colors.muted,
-    "left", w - 12 * s)
-end
-
--- A lap on the board: who drove it, in what, and how.
-local SETUP_NAMES = { arcade = "ARCADE", sport = "SPORT", sim = "SIM", auto = "AUTO", manual = "MANUAL" }
-local function drawBoardLap(lap, sw, sh, boardW, s)
-  local x = boardW + 14 * s
-  local w = sw - x - 14 * s
-  if w < 120 * s then return end
-  local spec = garage.byId(lap.car)
-  local h = 96 * s
-  local y = sh - h - 14 * s
-  ui.panel(x, y, w, h, 0.82)
-  if spec then drawCar(spec, spec.color, x + 42 * s, y + 36 * s, s, 0) end
-  local tx = x + 84 * s
-  ui.text(lap.name, tx, y + 7 * s, 8 * s, colors.marshal)
-  ui.text(hud.formatTime(lap.time), x, y + 7 * s, 8 * s, colors.sectorPurple, "right", w - 6 * s)
-  ui.text(spec and spec.name or string.upper(lap.car), tx, y + 21 * s, 6 * s, colors.paint)
-  ui.text((SETUP_NAMES[lap.handling] or "") .. "  " .. (SETUP_NAMES[lap.gearbox] or ""), tx, y + 33 * s, 6 * s,
-    colors.muted)
-  if lap.date then ui.text(lap.date, x, y + 33 * s, 6 * s, colors.muted, "right", w - 6 * s) end
-  ui.text(ui.mobile and "TAP TO RACE THIS GHOST" or "PRESS TO RACE THIS GHOST", x + 6 * s, y + h - 16 * s, 5 * s, colors.muted, "left", w - 12 * s)
-end
-
--- Who's in the room and what they're racing for, down the side of the lobby.
-local function drawLobby(sw, sh, boardW, s)
-  local x = boardW + 14 * s
-  local w = sw - x - 14 * s
-  if w < 120 * s then return end
-  local setup, match = network.setup, network.match
-  local rowH = 20 * s
-  ui.panel(x, 14 * s, w, 44 * s + rowH * network.MAX_PLAYERS, 0.82)
-  local title = setup and setup.title or network.matchTitle()
-  ui.text(title or "GETTING THE RACE...", x + 6 * s, 21 * s, 8 * s, colors.marshal)
-  local laps, time = setup and setup.laps or match and match.laps, setup and setup.time or match and match.time
-  if laps then
-    laps = laps == 1 and "1 LAP" or laps .. " LAPS"
-    ui.text(laps .. "  " .. (TIME_NAMES[time] or "DAY"), x + 6 * s, 35 * s, 6 * s, colors.paint)
-  end
-  if match then ui.text(network.isRanked() and "RANKED" or "QUICK MATCH", x, 35 * s, 6 * s, colors.kerb, "right", w - 6 * s) end
-
-  local drivers = network.peerList()
-  local me = network.me
-  table.insert(drivers, { slot = network.slot, car = me.car, paint = me.paint, have = network.def ~= nil, you = true,
-    handling = me.handling, gearbox = me.gearbox })
-  table.sort(drivers, function(a, b) return a.slot < b.slot end)
-  local y = 52 * s
-  for i, driver in ipairs(drivers) do
-    local ry = y + (i - 1) * rowH
-    local spec = driver.car and garage.byId(driver.car)
-    if spec then
-      local paint = PAINTS[driver.paint or 1]
-      love.graphics.setColor(paint and paint.color or spec.color)
-      love.graphics.rectangle("fill", x + 6 * s, ry + s, 3 * s, 14 * s)
-    end
-    ui.text(network.nameOf(driver.slot) .. "  " .. (spec and spec.name or "..."), x + 13 * s, ry + 2 * s, 6 * s,
-      driver.you and colors.marshal or colors.paint)
-    if driver.car then
-      ui.text(setupText(driver.handling, driver.gearbox) or "ARCADE", x + 13 * s, ry + 10 * s, 5 * s, colors.muted)
-    end
-    local host = not match and driver.slot == network.leader
-    local note = driver.you and "YOU" or (host and "HOST") or (not driver.have and "GETTING TRACK") or ""
-    ui.text(note, x, ry + 2 * s, 6 * s, colors.muted, "right", w - 6 * s)
-  end
 end
 
 -- The on-screen controls, for a phone. Keys and pad buttons have screens of
@@ -1818,270 +1599,75 @@ function menu.buttonRows()
   return touchRows()
 end
 
-local function drawButtonList(sw, sh, s, w)
-  local rows = menu.buttonRows()
-  local y = 72 * s - headerDrop(s)
-  -- Clear of BACK, which a phone has in the header instead.
-  local bottom = ui.mobile and sh - 12 * s or menu.backRowY(sh, s) - 4 * s
-  local step = math.min(13 * s, (bottom - y) / #rows)
-  for i, row in ipairs(rows) do
-    ui.text(row[1], 14 * s, y + (i - 1) * step, 6 * s, colors.paint)
-    ui.text(row[2], 0, y + (i - 1) * step, 6 * s, colors.marshal, "right", w - 14 * s)
+menu.changelogScroll = 0  -- how far down CHANGELOG is, in units
+
+-- What each screen is drawn by: src/menus/.
+local function screens() return require("src.menus.screens") end
+local DRAW = {
+  main = function(...) require("src.menus.main").draw(...) end,
+  setup = function(...) require("src.menus.setup").draw(...) end,
+  host = function(...) require("src.menus.setup").drawHost(...) end,
+  online = function(...) require("src.menus.online").draw(...) end,
+  settings = function(...) screens().settings(...) end,
+  keys = function(...) screens().keys(...) end,
+  pad = function(...) screens().pad(...) end,
+  buttons = function(...) screens().buttons(...) end,
+  profile = function(...) screens().profile(...) end,
+  tracks = function(...) screens().tracks(...) end,
+  mytracks = function(...) screens().mytracks(...) end,
+  board = function(...) screens().board(...) end,
+  rankings = function(...) screens().rankings(...) end,
+  changelog = function(...) screens().changelog(...) end,
+  credits = function(...) screens().credits(...) end,
+}
+
+-- Where BACK goes from each screen; anywhere not listed goes to the main menu.
+local UP = { host = "online", profile = "online", buttons = "controls", keys = "controls", pad = "controls",
+  mytracks = "tracks", board = "setup", rankings = "online" }
+
+-- Back from the screen showing: the header's BACK, Escape, a pad's B and
+-- Android's back button all come here.
+function menu.back()
+  local screen = menu.screen
+  if screen == "main" then
+    require("src.menus.main").back()
+    return
   end
+  if screen == "online" and require("src.menus.online").back(menu) then return end
+  if screen == "online" then network.disconnect() end
+  if screen == "profile" then account.cancel() end
+  if screen == "tracks" then
+    leaveTracks()
+    return
+  end
+  menu.go(UP[screen] or "main")
 end
 
--- CHANGELOG (after the xoroz fork): the file wrapped to the board, dragged with a
--- finger or the mouse, or moved by the wheel and up and down.
-local changelog = require("src.changelog")
-menu.changelogScroll = 0  -- px from the top
-local wrapped, dragging
-
-local CHANGELOG_COLORS = { version = colors.marshal, section = colors.kerb, bullet = colors.paint, text = colors.muted }
-
-local function drawChangelog(sw, sh, s, w)
-  local drop = headerDrop(s)
-  local x, top = 14 * s, 68 * s - drop
-  local boxW = w - 28 * s
-  -- Clear of the version in the corner, or of the BACK row off a phone.
-  local bottom = ui.mobile and sh - 16 * s or menu.backRowY(sh, s) - 6 * s
-  local size = 5 * s
-  local font = ui.font(size)
-  local lineH = math.floor(font:getHeight() * 1.6 + 0.5)
-
-  -- Wrapped once for each width the board is drawn at.
-  local key = boxW .. ":" .. size
-  if not wrapped or wrapped.key ~= key then
-    local lines = {}
-    local dash = font:getWidth("- ")
-    for _, block in ipairs(changelog.blocks()) do
-      if block.kind == "version" and #lines > 0 then lines[#lines + 1] = false end
-      local indent = block.kind == "bullet" and dash or 0
-      local _, parts = font:getWrap(block.text, boxW - indent)
-      for i, part in ipairs(parts) do
-        local first = i == 1 and block.kind == "bullet"
-        lines[#lines + 1] = { text = first and "- " .. part or part, x = first and 0 or indent, kind = block.kind }
-      end
-    end
-    wrapped = { key = key, lines = lines }
-  end
-  local lines = wrapped.lines
-
-  local view = bottom - top
-  local maxScroll = math.max(0, #lines * lineH - view)
-  local scroll = menu.changelogScroll
-  local step = lineH * 3
-  if ui.nav.up then scroll = scroll - step end
-  if ui.nav.down then scroll = scroll + step end
-  if ui.wheel and ui.wheel ~= 0 then
-    scroll = scroll - ui.wheel * step
-    ui.wheel = 0
-  end
-  -- A press on the text is the changelog's, so dragging it scrolls.
-  local p = ui.press
-  if p and p.fresh and not p.claim then
-    local px, py = love.graphics.inverseTransformPoint(p.x, p.y)
-    if px >= x and px < x + boxW and py >= top and py < bottom then
-      p.claim = { list = "changelog" }
-      dragging = { y = py, scroll = scroll }
-    end
-  end
-  if dragging and ui.down and p and p.claim and p.claim.list == "changelog" then
-    local _, my = love.graphics.inverseTransformPoint(ui.mx, ui.my)
-    scroll = dragging.scroll - (my - dragging.y)
-  else
-    dragging = nil
-  end
-  scroll = math.max(0, math.min(maxScroll, scroll))
-  menu.changelogScroll = scroll
-
-  -- Only the box shows text: lines scrolled half out are cut at its edges.
-  local sx1, sy1 = love.graphics.transformPoint(x - 2 * s, top)
-  local sx2, sy2 = love.graphics.transformPoint(x + boxW + 2 * s, bottom)
-  love.graphics.push("all")
-  love.graphics.intersectScissor(sx1, sy1, sx2 - sx1, sy2 - sy1)
-  local first = math.max(1, math.floor(scroll / lineH) + 1)
-  for i = first, math.min(#lines, first + math.ceil(view / lineH) + 1) do
-    local line = lines[i]
-    if line then
-      ui.text(line.text, x + line.x, top + (i - 1) * lineH - scroll, size, CHANGELOG_COLORS[line.kind])
-    end
-  end
-  love.graphics.pop()
-
-  -- Where in the file this is, when it's longer than the box.
-  if maxScroll > 0 then
-    local barH = math.max(10 * s, view * view / (view + maxScroll))
-    local barY = top + (view - barH) * scroll / maxScroll
-    love.graphics.setColor(colors.muted[1], colors.muted[2], colors.muted[3], 0.5)
-    love.graphics.rectangle("fill", x + boxW + 4 * s, barY, 2 * s, barH)
-  end
+-- What the menu said for a moment (say), and its colour.
+function menu.noteText()
+  if note then return note.text, colors.kerb end
 end
 
-local function drawCredits(sw, sh, s, w)
-  local drop = headerDrop(s)
-  ui.text("Created by VANILLAIICE", 14 * s, 76 * s - drop, 6 * s, colors.paint)
-  ui.text("Fonts: Press Start 2P by CodeMan38, Barlow by Jeremy Tribby", 14 * s, 92 * s - drop, 6 * s, colors.muted,
-    "left", w - 28 * s)
-  ui.text("Built with LOVE", 14 * s, 118 * s - drop, 6 * s, colors.muted)
-end
-
--- Where a screen's list sits, and how tall its rows are. Standard rows are about
--- 4 mm tall on a phone, too close for a thumb to pick RACE over TIME TRIAL, so
--- the main menu spreads out over the whole height there.
---
--- On a phone every other screen has thumb-sized rows and pages when it's long.
--- The screens with a line of text under the list keep room for it.
-local ROOM_BELOW = { setup = true, online = true, profile = true }
-
-function menu.listLayout(screen, count, sh, s)
-  if ui.mobile and screen ~= "main" then
-    local y, rowH = 44 * s, PHONE_ROW * s
-    local bottom = sh - (ROOM_BELOW[screen] and 40 or 16) * s
-    return y, rowH, math.max(3, math.floor((bottom - y) / rowH))
-  end
-  -- The track list can be long, so it keeps its rows a thumb's height and scrolls.
-  if screen == "tracks" or screen == "mytracks" or screen == "board" or screen == "rankings" then
-    local y, rowH = 72 * s, 15 * s
-    return y, rowH, math.max(3, math.floor((sh - y - 24 * s) / rowH))
-  end
-  if screen == "main" and ui.mobile then
-    local y = 52 * s
-    return y, (sh - y - 16 * s) / count
-  end
-  local rowH = math.min(15 * s, (sh - 96 * s) / count)
-  return screen == "main" and 62 * s or 72 * s, rowH
-end
-
--- The lone BACK row under CREDITS and BUTTON LIST, off a phone.
-function menu.backRowY(sh, s)
-  return sh - 34 * s
-end
-
-local drawScreen
+menu.remapTitle = function(plain) return remapTitle(plain) end
+menu.boardState = function() return board end
+menu.ranksState = function() return ranks end
+menu.TIME_NAMES = TIME_NAMES
 
 -- The demo race fills the screen; the menu itself keeps clear of a notch.
 function menu.draw(fullW, fullH)
   rm.drawScene(fullW, fullH)
-  ui.inSafeArea(fullW, fullH, drawScreen)
-end
-
-function drawScreen(sw, sh)
-  local s = ui.scale(sw, sh)
-
-  local titles = {
-    setup = MODES[settings.mode], settings = "SETTINGS", online = "ONLINE", host = "HOST A ROOM", profile = "PROFILE",
-    controls = "CONTROLS", buttons = "BUTTON LIST", credits = "CREDITS", changelog = "CHANGELOG", keys = "KEYBOARD",
-    pad = "PAD",
-    tracks = "TRACKS ONLINE", mytracks = "MY TRACKS", board = "LAP BOARD", rankings = "RANKINGS",
-  }
-  local title, titleColor = titles[menu.screen], nil
-  if menu.screen == "board" then title = "LAP BOARD  " .. (board.title or "") end
-  if (menu.screen == "tracks" or menu.screen == "mytracks" or menu.screen == "board") and note then
-    title, titleColor = note.text, colors.kerb
-  elseif menu.screen == "keys" or menu.screen == "pad" then
-    title, titleColor = remapTitle(title)
-    -- A click or tap anywhere lets go of a waiting row, and does nothing else.
-    if capture and ui.clicked then
+  ui.inSafeArea(fullW, fullH, function(w, h)
+    local s = ui.scale(w, h)
+    -- A click or tap anywhere lets go of a waiting key or pad row, and does
+    -- nothing else.
+    if (menu.screen == "keys" or menu.screen == "pad") and capture and ui.clicked then
       capture = nil
       ui.clicked = false
     end
-  end
-  -- A failure takes over the title, because the full list leaves no room below it.
-  local failed = menu.screen == "online" and network.status == "error"
-  local w = drawBoard(sw, sh, s, not failed and title or nil, titleColor)
-  local drop = headerDrop(s)
-  if failed then ui.text(network.statusText(), 14 * s, 53 * s - drop, 5 * s, colors.kerb, "left", w - 28 * s) end
-  if menu.screen == "tracks" and online.status == "error" then
-    ui.text(online.message, 14 * s, 64 * s - drop, 5 * s, colors.kerb, "left", w - 28 * s)
-  end
-  if menu.screen == "board" and board.status == "error" and board.message then
-    ui.text(board.message, 14 * s, 64 * s - drop, 5 * s, colors.kerb, "left", w - 28 * s)
-  end
-  if menu.screen == "rankings" and ranks.status == "error" and ranks.message then
-    ui.text(ranks.message, 14 * s, 64 * s - drop, 5 * s, colors.kerb, "left", w - 28 * s)
-  end
-  local x = 8 * s
-  local listW = w - 22 * s
-  local size = 7 * s
-
-  -- A phone's BACK in the header goes the way Escape or Android's back does.
-  if headerDrop(s) > 0 then
-    local bx, by, bw, bh = menu.backButton(w, s)
-    if ui.button("header", "BACK", bx, by, bw, bh, 7 * s, s) then ui.nav.back = true end
-  end
-
-  if ui.consumeBack() then
-    if menu.screen == "main" then
-      -- nothing to go back to
-    else
-      if menu.screen == "online" then network.disconnect() end
-      if menu.screen == "profile" then account.cancel() end
-      if menu.screen == "tracks" then
-        leaveTracks()
-        return
-      end
-      local up = { host = "online", profile = "online", buttons = "controls", keys = "controls", pad = "controls",
-        mytracks = "tracks", board = "setup", rankings = "online" }
-      menu.go(up[menu.screen] or "main")
-    end
-  end
-
-  local def = SCREENS[menu.screen]
-  if def then
-    local rows = menu.rows(menu.screen)
-    local y, rowH, maxRows = menu.listLayout(menu.screen, #rows, sh, s)
-    local focused = ui.list(menu.screen, rows, x, y, listW, rowH, size, s, maxRows)
-    if menu.screen == "setup" or menu.screen == "host" then
-      drawSetupPreview(sw, sh, w, s)
-    elseif menu.screen == "online" and network.slot and menu.lobbyPanel == "car" then
-      drawSetupPreview(sw, sh, w, s, "car")
-    elseif menu.screen == "online" and network.slot and menu.lobbyPanel == "track" then
-      drawSetupPreview(sw, sh, w, s)
-    elseif menu.screen == "online" and network.slot and focused.label == "TRACK" and network.myPick then
-      drawSetupPreview(sw, sh, w, s, false, pickedEntry())
-    elseif menu.screen == "online" and network.slot then
-      drawLobby(sw, sh, w, s)
-    elseif menu.screen == "online" then
-      drawSetupPreview(sw, sh, w, s, true)
-    elseif (menu.screen == "tracks" or menu.screen == "mytracks") and focused.track then
-      drawOnlineTrack(focused.track, sw, sh, w, s)
-    elseif menu.screen == "board" and focused.lap then
-      drawBoardLap(focused.lap, sw, sh, w, s)
-    end
-    if menu.screen == "main" and focused.label == "QUICK RACE" and not ui.mobile then
-      ui.text(quickHint(), 14 * s, sh - 34 * s, 5 * s, colors.muted, "left", w - 28 * s)
-    end
-    if menu.screen == "setup" then
-      if focused.label == "HANDLING" then
-        ui.text(ASSIST_HINTS[settings[driverKeys(splitting()).assists]], 14 * s, sh - 34 * s, 5 * s, colors.muted,
-          "left", w - 28 * s)
-      elseif focused.label == "RULES" then
-        ui.text(RULE_HINTS[settings.trialRules], 14 * s, sh - 34 * s, 5 * s, colors.muted, "left", w - 28 * s)
-      elseif focused.label == "LAP BOARD" then
-        ui.text("The best CLEAN laps here, from drivers everywhere. Pick one to race its ghost.",
-          14 * s, sh - 34 * s, 5 * s, colors.muted, "left", w - 28 * s)
-      elseif focused.label == "MUSIC FOLDER" then
-        ui.text(MUSIC_HINT, 14 * s, sh - 34 * s, 5 * s, colors.muted, "left", w - 28 * s)
-      elseif focused.label == "PLAYERS" or focused.label == "DRIVER" then
-        ui.text(splitHint(), 14 * s, sh - 34 * s, 5 * s, colors.muted, "left", w - 28 * s)
-      end
-    end
-    local below = y + math.min(#rows, maxRows or #rows) * rowH + 8 * s
-    if menu.screen == "profile" then
-      ui.text(menu.profileText(), 14 * s, below, 6 * s, colors.marshal, "left", w - 28 * s)
-    end
-    if menu.screen == "online" and not failed then
-      ui.text(network.statusText(), 14 * s, below, 6 * s, colors.marshal, "left", w - 28 * s)
-    end
-  else
-    local back = menu.screen == "buttons" and "controls" or "main"
-    local rows = { { label = "BACK", activate = function() menu.go(back) end } }
-    if menu.screen == "buttons" then drawButtonList(sw, sh, s, w)
-    elseif menu.screen == "changelog" then drawChangelog(sw, sh, s, w)
-    else drawCredits(sw, sh, s, w) end
-    -- A phone has BACK in the header.
-    if not ui.mobile then ui.list(menu.screen, rows, x, menu.backRowY(sh, s), listW, 15 * s, size, s) end
-  end
+    local screen = menu.screen
+    DRAW[screen](menu, w, h, s)
+    if menu.screen == screen and ui.consumeBack() then menu.back() end
+  end)
 end
 
 function menu.update(dt)
@@ -2172,20 +1758,20 @@ local function findAnother()
   ui.nav = {}
   menu.demoRunning = false
   menu.enter()
-  menu.go("online")
-  ui.focus.online = 1
+  menu.go("online", "online/CANCEL")
 end
 
 -- The other drivers, to vote one out of a quick match. Two votes remove them.
 local function voteRows()
   local rows = {}
-  for _, peer in ipairs(network.peerList()) do
+  for i, peer in ipairs(network.peerList()) do
     local spec = peer.car and garage.byId(peer.car)
     local voted = network.hasVotedOut(peer.slot)
     rows[#rows + 1] = {
       label = network.nameOf(peer.slot) .. "  " .. (spec and spec.name or "..."),
       value = voted and function() return "VOTED" end or nil,
       disabled = voted,
+      id = tostring(i),
       activate = function()
         network.voteOut(peer.slot)
         menu.voting = false
@@ -2215,48 +1801,33 @@ local function pauseCarRows(rows)
   return true
 end
 
-function menu.drawPause(sw, sh)
-  local s = ui.scale(sw, sh)
-  love.graphics.setColor(0, 0, 0, 0.55)
-  love.graphics.rectangle("fill", 0, 0, sw, sh)
+-- The pause menu's rows, and what it says over them.
+function menu.pauseRows()
   local fromEditor = rm.opts().fromEditor
   local canVote = rm.isOnline() and network.canVoteOut()
   if not canVote then menu.voting = false end
+  if menu.voting then return voteRows(), "VOTE OUT", "vote" end
   local rows = {
-    { label = "RESUME", activate = function() rm.setPaused(false) end },
+    { label = "RESUME", primary = true, activate = function() rm.setPaused(false) end },
   }
   if not rm.isOnline() then
     rows[#rows + 1] = { label = "RESTART", activate = function() rm.restart() end }
   end
   -- After RESTART, so RESUME and RESTART stay where hands know them.
-  local cars = pauseCarRows(rows)
+  pauseCarRows(rows)
   if canVote then
     rows[#rows + 1] = { label = "VOTE OUT", activate = function()
       menu.voting = true
-      ui.focus.vote = 1
+      ui.newScreen("vote/" .. (network.peerList()[1] and "1" or "BACK"))
     end }
   end
   rows[#rows + 1] = { label = fromEditor and "BACK TO EDITOR" or "QUIT TO MENU", activate = quitRace }
-  local list, heading = "pause", nil
-  if menu.voting then
-    rows, list, heading = voteRows(), "vote", "VOTE OUT"
-  end
-  -- Wide enough for "PAINT  < SUNSET ORANGE >".
-  local w = (cars and 230 or 190) * s
-  local x = (sw - w) / 2
-  -- A phone's rows are a thumb's height, so its panel is taller and centred.
-  local rowH = (ui.mobile and PHONE_ROW or 16) * s
-  local h = 28 * s + #rows * rowH
-  local y = ui.mobile and math.floor((sh - h) / 2) or sh * 0.3
-  ui.panel(x, y, w, h, 0.95)
-  ui.kerb(x, y, w, 3 * s, s)
   -- An online race can't stop for one player, and their car is coasting.
-  ui.text(heading or (rm.isOnline() and "RACE STILL RUNNING" or "PAUSED"), x, y + 10 * s, 8 * s, colors.marshal,
-    "center", w)
-  ui.list(list, rows, x + 8 * s, y + 24 * s, w - 16 * s, rowH, 7 * s, s)
-  if ui.consumeBack() then
-    if menu.voting then menu.voting = false else rm.setPaused(false) end
-  end
+  return rows, rm.isOnline() and "RACE STILL RUNNING" or "PAUSED", "pause"
+end
+
+function menu.drawPause(sw, sh)
+  require("src.menus.overlays").pause(menu, sw, sh)
 end
 
 -- A car's line in a rated race: its time, or why it has none, and its rating's move.
@@ -2279,14 +1850,8 @@ function menu.ratingLine()
   return string.format("RATING %d (%+d)", mine.rating, mine.delta), mine.delta >= 0 and colors.marshal or colors.paint
 end
 
-function menu.drawResults(sw, sh)
-  local s = ui.scale(sw, sh)
-  local race = rm.race()
-  local slide = math.min(1, rm.resultsAge() / RESULTS_SLIDE)
-  local ease = 1 - (1 - slide) ^ 3
-  love.graphics.setColor(0, 0, 0, 0.5 * ease)
-  love.graphics.rectangle("fill", 0, 0, sw, sh)
-
+-- The buttons under the results: race again, the online choices, and out.
+function menu.resultsRows()
   local rows = {}
   local panel = rm.isOnline() and menu.resultsPanel
   if panel and (not network.canChangeCar() or (panel == "track" and not network.canChangeRace())) then
@@ -2294,12 +1859,12 @@ function menu.drawResults(sw, sh)
   end
   local function close()
     menu.resultsPanel = nil
-    ui.focus.results = 1
+    ui.newScreen()
   end
   local function open(which)
     return function()
       menu.resultsPanel = which
-      ui.focus.results = 1
+      ui.newScreen()
     end
   end
   if panel and ui.nav.back then
@@ -2308,78 +1873,40 @@ function menu.drawResults(sw, sh)
     panel = nil
   end
   if panel == "car" then
-    rows = carChangeRows(close)
+    return carChangeRows(close), "car"
   elseif panel == "track" then
-    rows = trackChangeRows(close)
+    return trackChangeRows(close), "track"
   elseif not rm.isOnline() then
-    rows[1] = { label = "RACE AGAIN", activate = function() rm.restart() end }
+    rows[1] = { label = "RACE AGAIN", primary = true, activate = function() rm.restart() end }
   elseif network.canRematch() then
     local voted, total = network.rematchCount()
     if network.hasVoted() then
       rows[1] = { label = string.format("WAITING %d/%d", voted, total), disabled = true }
     else
-      rows[1] = { label = voted > 0 and string.format("REMATCH %d/%d", voted, total) or "REMATCH",
+      rows[1] = { label = voted > 0 and string.format("REMATCH %d/%d", voted, total) or "REMATCH", primary = true,
         activate = function() network.voteRematch() end }
     end
   end
-  if not panel then
-    if rm.isOnline() and network.isMatch() then
-      -- A ranked race has no rematch, so racing again is finding another.
-      rows[#rows + 1] = { label = network.isRanked() and "RACE AGAIN" or "FIND ANOTHER", activate = findAnother }
-    end
-    -- Between races: the next one goes on the new car, or the host's new track.
-    if rm.isOnline() and network.canChangeCar() and next(network.peers) then
-      rows[#rows + 1] = { label = "CHANGE CAR", activate = open("car") }
-    end
-    if rm.isOnline() and network.canChangeRace() and next(network.peers) then
-      rows[#rows + 1] = { label = "CHANGE TRACK", activate = open("track") }
-    end
-    rows[#rows + 1] = { label = rm.opts().fromEditor and "BACK TO EDITOR" or "QUIT TO MENU", activate = quitRace }
+  if rm.isOnline() and network.isMatch() then
+    -- A ranked race has no rematch, so racing again is finding another.
+    rows[#rows + 1] = { label = network.isRanked() and "RACE AGAIN" or "FIND ANOTHER", primary = #rows == 0,
+      activate = findAnother }
   end
-
-  local order = race.order
-  local w = math.min(sw - 16 * s, 300 * s)
-  -- A phone's buttons are a thumb's height. If that leaves too little room, the
-  -- finishing order closes up before the buttons shrink.
-  local buttonH = ui.mobile and PHONE_ROW * s or 15 * s
-  local buttons = #rows * buttonH + 6 * s
-  local ranked = rm.isOnline() and network.isRanked()
-  local ratingH = ranked and 11 * s or 0
-  local rowH = math.min(13 * s, (sh - 8 * s - 52 * s - ratingH - buttons) / #order)
-  local h = 52 * s + rowH * #order + ratingH + buttons
-  local x, y = (sw - w) / 2, sh + ((sh - h) / 2 - sh) * ease
-  ui.panel(x, y, w, h, 0.95)
-  ui.kerb(x, y, w, 3 * s, s)
-
-  local heading, headingColor = hud.finishHeading(race.player.place, race.player.timedOut)
-  if #race.players > 1 then heading, headingColor = hud.splitHeading(race.players) end
-  ui.text(heading, x, y + 12 * s, 12 * s, headingColor, "center", w)
-
-  local listY = y + 36 * s
-  for i, car in ipairs(order) do
-    local ry = listY + (i - 1) * rowH
-    if car.isPlayer then
-      love.graphics.setColor(colors.marshal[1], colors.marshal[2], colors.marshal[3], 0.18)
-      love.graphics.rectangle("fill", x + 6 * s, ry - 2 * s, w - 12 * s, rowH)
-    end
-    local name = car.setupText and (car.name .. "  " .. car.spec.name .. "  " .. car.setupText) or car.name
-    ui.text(i .. "  " .. name, x + 10 * s, ry, 6 * s, colors.paint)
-    -- The panel opens with the others still out there: they fill in as they finish.
-    local t = car.finished and hud.formatTime(car.finishTime)
-      or (car.retired and "LEFT THE RACE")
-      or (race.phase == "finished" and "DID NOT FINISH" or "RACING")
-    local seat = ranked and network.rated and network.rated.seats[car == race.player and network.slot or car.slot]
-    if seat then t = menu.ratedText(seat, t) end
-    ui.text(t, x, ry, 6 * s, colors.muted, "right", w - 10 * s)
+  -- Between races: the next one goes on the new car, or the host's new track.
+  if rm.isOnline() and network.canChangeCar() and next(network.peers) then
+    rows[#rows + 1] = { label = "CHANGE CAR", activate = open("car") }
   end
-  if ranked then
-    local line, color = menu.ratingLine()
-    ui.text(line, x + 8 * s, listY + rowH * #order + 2 * s, 6 * s, color, "center", w - 16 * s)
+  if rm.isOnline() and network.canChangeRace() and next(network.peers) then
+    rows[#rows + 1] = { label = "CHANGE TRACK", activate = open("track") }
   end
+  rows[#rows + 1] = { label = rm.opts().fromEditor and "BACK TO EDITOR" or "QUIT TO MENU", activate = quitRace }
+  return rows
+end
 
-  -- No buttons until it lands, so a press meant for the car can't hit one.
-  if slide < 1 then return end
-  ui.list("results", rows, x + 8 * s, y + h - buttons + 4 * s, w - 16 * s, buttonH, 7 * s, s)
+menu.RESULTS_SLIDE = RESULTS_SLIDE
+
+function menu.drawResults(sw, sh)
+  require("src.menus.overlays").results(menu, sw, sh)
 end
 
 return menu

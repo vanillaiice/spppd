@@ -10,7 +10,6 @@ local ui = require("src.ui")
 local theme = require("src.ui.theme")
 
 local kit = {}
-local C = theme.color
 local set = theme.set
 
 -- Text ----------------------------------------------------------------------------
@@ -318,8 +317,8 @@ function kit.sheet(x, y, w, h, s, title, titleColor)
   return x + pad, top, w - 2 * pad, y + h - pad - top
 end
 
--- The bar across a screen's top. opts: title, back (a BACK button, default
--- true), actions ({ { id =, icon =, hint = } ... }, at the right), tabs and tab
+-- The bar across a screen's top. opts: title (and titleRole), back (a BACK
+-- button, default true), actions ({ { id =, icon =, hint = } ... }, at the right), tabs and tab
 -- (the tabs, and the one showing), titleColor. Returns the bar's height and
 -- what was pressed: { back =, action =, tab = }.
 function kit.header(id, x, y, w, s, opts)
@@ -341,8 +340,9 @@ function kit.header(id, x, y, w, s, opts)
     left = left + bw + pad
   end
   if opts.title then
-    kit.label("title", s, opts.title, left, y, w, h - 2 * s, opts.titleColor or "accent")
-    left = left + kit.width("title", s, opts.title) + 2 * pad
+    local role = opts.titleRole or "title"
+    kit.label(role, s, opts.title, left, y, w, h - 2 * s, opts.titleColor or "accent")
+    left = left + kit.width(role, s, opts.title) + 2 * pad
   end
   local right = x + w - pad
   for i = #(opts.actions or {}), 1, -1 do
@@ -502,10 +502,12 @@ end
 --   kind = "toggle": get = fn() -> bool, set = fn(bool)
 --   kind = "number": get, set, min, max, step (default 1), format (fn(v) -> text)
 --   kind = "slider": get, set, min, max, step, format (keys step it, a drag sets it)
+--   kind = "cycle": text = string or fn(), step = fn(-1 or 1), run (OK, if not a step)
 --   kind = "action": run = fn(), value = string or fn() (shown right, with a >)
 -- Returns true when it changed something or ran.
 function kit.option(id, x, y, w, h, s, spec)
   local kind = spec.kind or "action"
+  if kind == "info" then return kit.info(x, y, w, h, s, spec.label, spec.value) end
   local keeps = (kind ~= "action") and { left = true, right = true } or nil
   local focused = ui.focusable(id, x, y, w, h, { keeps = keeps, hint = spec.hint, default = spec.default })
   local live = focused and not spec.disabled and ui.blocked == 0
@@ -534,6 +536,8 @@ function kit.option(id, x, y, w, h, s, spec)
     if kind == "choice" then
       local n = #spec.choices
       spec.set(((spec.index() - 1 + d) % n) + 1)
+    elseif kind == "cycle" then
+      spec.step(d)
     elseif kind == "toggle" then
       spec.set(not spec.get())
     else
@@ -555,6 +559,10 @@ function kit.option(id, x, y, w, h, s, spec)
         if spec.run then spec.run() end
         changed = true
         ui.played = "select"
+      elseif kind == "cycle" and spec.run then
+        spec.run()
+        changed = true
+        ui.played = "select"
       elseif kind ~= "number" and kind ~= "slider" then
         shift(1)
       end
@@ -572,6 +580,10 @@ function kit.option(id, x, y, w, h, s, spec)
     else
       step = arrows(id, spec.choices[i] or "", cx, cy, controlW, ch, s, false, true, true, y, h)
     end
+  elseif kind == "cycle" then
+    local text = spec.text
+    if type(text) == "function" then text = text() end
+    step = arrows(id, text or "", cx, cy, controlW, ch, s, false, true, true, y, h)
   elseif kind == "number" then
     local v = spec.get()
     local text = spec.format and spec.format(v) or tostring(v)
@@ -635,15 +647,30 @@ function kit.option(id, x, y, w, h, s, spec)
       changed = true
       ui.played = "select"
     end
-  elseif tapped and (kind == "toggle" or kind == "choice") then
+  elseif tapped and (kind == "toggle" or kind == "choice" or kind == "cycle") then
     -- A tap on the row beside the control steps on, as > does.
-    shift(1)
+    if kind == "cycle" and spec.run then
+      spec.run()
+      changed = true
+    else
+      shift(1)
+    end
   end
   if rowHeld then
     set("accent", 0.18)
     kit.shape("fill", x, y, w, h, cut)
   end
   return changed
+end
+
+-- A line that only says something: a label, and a value at the right. Nothing
+-- to press, so it takes no focus.
+function kit.info(x, y, w, h, s, label, value, color)
+  local pad = theme.gap("md", s)
+  if type(value) == "function" then value = value() end
+  kit.label("label", s, label, x + pad + 6 * s, y, w - 2 * pad, h, color or "dim")
+  if value then kit.label("label", s, value, x, y, w - pad, h, "text", "right") end
+  return false
 end
 
 -- A standalone choice of a few, side by side: returns the new index or nil.
@@ -813,6 +840,12 @@ end
 -- Scrolls id back to the top, as a screen does when it opens.
 function kit.scrollTop(id)
   if scrolled[id] then scrolled[id].y = 0 end
+end
+
+-- Scrolls id to y down its contents; the next draw keeps it in range.
+function kit.scrollTo(id, y)
+  scrolled[id] = scrolled[id] or { y = 0, h = 0 }
+  scrolled[id].y = y
 end
 
 -- A row of a list of things (tracks, laps, drivers): a label, a value at the

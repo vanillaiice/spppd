@@ -202,19 +202,16 @@ h.describe("ui", function()
     ui.scroll.pinned = 1
   end)
 
-  h.it("a phone's race setup always shows START", function()
+  h.it("race setup ends with START", function()
     local menu = require("src.menu")
     local settings = require("src.settings")
-    fresh(true)
     local before = settings.mode
     for _, mode in ipairs({ "race", "trial", "freestyle" }) do
       settings.mode = mode
       local list = menu.rows("setup")
       h.assertEq(list[#list].label, "START", mode)
-      h.assertTrue(list.pinLast, mode .. " pins it")
     end
     settings.mode = before
-    fresh()
   end)
 
   h.it("on a desktop, the row's left side steps back", function()
@@ -226,38 +223,6 @@ h.describe("ui", function()
     lift(350, 100)
     frame()
     h.assertEq(table.concat(log, ","), "left,right")
-  end)
-
-  h.it("a phone's menus have thumb-sized rows that stay on screen and clear of the arrows", function()
-    local menu = require("src.menu")
-    local settings = require("src.settings")
-    fresh(true)
-    local before = settings.mode
-    for _, size in ipairs({ { 853, 384 }, { 800, 360 } }) do
-      local sw, sh = size[1], size[2]
-      local s = ui.scale(sw, sh)
-      for _, screen in ipairs({ "setup", "settings", "controls", "pad", "online", "profile", "tracks", "board", "rankings" }) do
-        for _, mode in ipairs(screen == "setup" and { "race", "trial", "freestyle" } or { "race" }) do
-          settings.mode = mode
-          local list = menu.rows(screen)
-          local where = string.format("%s %s %dx%d", screen, mode, sw, sh)
-          local y, rowH, maxRows = menu.listLayout(screen, #list, sh, s)
-          h.assertTrue(rowH >= 32, where .. ": row height " .. rowH)
-          h.assertTrue(y + math.min(#list, maxRows) * rowH <= sh - 16 * s, where .. ": runs off the bottom")
-          -- As the menu draws it: 8 in from the board, 22 narrower.
-          local x, w, size7 = 8 * s, menu.boardWidth(sw, sh, s) - 22 * s, 7 * s
-          local leftX = ui.arrowColumn(list, 1, #list, x, w, rowH, size7, s)
-          for _, row in ipairs(list) do
-            if leftX and row.value and (row.left or row.right) then
-              local labelEnd = x + 14 * s + ui.font(size7):getWidth(row.label)
-              h.assertTrue(labelEnd + 2 * s <= leftX, where .. ": " .. row.label .. " runs into its <")
-            end
-          end
-        end
-      end
-    end
-    settings.mode = before
-    fresh()
   end)
 
   h.it("a lone button fires on the lift, and not when slid off", function()
@@ -282,23 +247,17 @@ h.describe("ui", function()
     fresh()
   end)
 
-  h.it("a phone's screens have no BACK rows, as BACK is in the header", function()
+  h.it("no screen has a BACK row, as BACK is in every screen's header", function()
     local menu = require("src.menu")
-    local settings = require("src.settings")
-    local before = settings.mode
     for _, mobile in ipairs({ false, true }) do
       fresh(mobile)
-      for _, screen in ipairs({ "setup", "settings", "controls", "pad", "keys", "online", "host", "profile", "tracks", "board", "rankings" }) do
-        local backs = 0
+      for _, screen in ipairs({ "setup", "settings", "pad", "keys", "online", "host", "profile", "tracks", "board",
+        "rankings" }) do
         for _, row in ipairs(menu.rows(screen)) do
-          if row.label == "BACK" then backs = backs + 1 end
+          h.assertTrue(row.label ~= "BACK", screen .. (mobile and " on a phone" or " on a desktop"))
         end
-        h.assertEq(backs, mobile and 0 or 1, screen .. (mobile and " on a phone" or " on a desktop"))
       end
     end
-    settings.mode = "race"
-    h.assertTrue(menu.rows("setup").pinLast, "a phone's race setup still pins START")
-    settings.mode = before
     fresh()
   end)
 

@@ -52,6 +52,8 @@ local settings = {
   trackContact = "",
   -- A signed-in driver's best clean laps go on the server's lap boards.
   sendLaps = true,
+  -- ONLINE opens BEFORE YOU RACE by itself until it's been read once.
+  seenOnlineNotes = false,
 }
 
 local records = {}

@@ -55,6 +55,14 @@ local function clearMusic()
   end
 end
 
+-- The middle of what id was drawn as last frame, on the screen.
+function flow.centre(id)
+  for _, f in ipairs(ui.focusables()) do
+    if f.id == id then return f.x + f.w / 2, f.y + f.h / 2 end
+  end
+  error("FLOW FAILED: nothing drawn as " .. id, 2)
+end
+
 -- Each entry runs after `wait` frames have passed since the previous one.
 -- Clicks the editor toolbar's row `i`, as the editor lays it out.
 function flow.clickTool(i)
@@ -87,19 +95,27 @@ local function steps()
     world.events[#world.events + 1] = {
       x = 0, y = 0, nx = 1, ny = 0, impulse = 9000, carA = rm.race().player,
     }
-    press("down")
+    -- The test display's pointer sits on a tile: start over as a keyboard user.
+    ui.usingMouse = false
+    ui.newScreen()
+  end)
+  step(2, function()
+    expect(ui.focusId == "main/QUICK RACE", "with keys, the focus starts on QUICK RACE")
+    press("right")
   end)
   step(2, function()
     audio.impact = flow.playImpact
     expect(not flow.demoImpacts, "crashes in the race behind the menu make no sound")
-    expect(ui.focus.main == 2, "down moves the selection")
+    expect(ui.focusId == "main/RACE", "right moves the selection to RACE")
+    press("left")
+  end)
+  step(2, function()
+    expect(ui.focusId == "main/QUICK RACE", "left moves it back")
     press("up")
   end)
   step(2, function()
-    expect(ui.focus.main == 1, "up moves it back")
-    for i, row in ipairs(menu.rows("main")) do
-      if row.label == "CHANGELOG" then ui.focus.main = i end
-    end
+    expect(ui.focusId:match("^main/"), "up goes to the header's buttons")
+    ui.setFocus("main/CHANGELOG")
     press("return")
   end)
   step(3, function()
@@ -122,11 +138,9 @@ local function steps()
   end)
   step(2, function()
     expect(menu.screen == "main", "and back to the main menu")
-    -- QUICK RACE is first; RACE is next.
-    ui.focus.main = 1
-    press("down")
+    ui.setFocus("main/RACE")
+    press("return")
   end)
-  step(2, function() press("return") end)
   step(3, function()
     expect(menu.screen == "setup", "enter opens race setup")
     settings.track = "harbour"
@@ -140,11 +154,20 @@ local function steps()
     expect(menu.screen == "main", "escape goes back")
     press("return")
   end)
-  -- Move to START with the keyboard: track, car, paint, laps, opponents,
-  -- difficulty, time, assists, start. One press per frame, like a person.
-  for _ = 1, 8 do step(3, function() press("down") end) end
+  -- Move to START with the keyboard: across to the rows, then down them. One
+  -- press every few frames, like a person.
   step(3, function()
-    expect(ui.focus.setup == 9, "selection reached START")
+    expect(menu.screen == "setup", "and enter opens it again")
+    flow.downs = 0
+    press("right")
+  end)
+  step(3, function()
+    if ui.focusId ~= "setup/go" and flow.downs < 20 then
+      flow.downs = flow.downs + 1
+      press("down")
+      return "again"
+    end
+    expect(ui.focusId == "setup/go", "selection reached START")
     press("return")
   end)
   step(3, function()
@@ -280,8 +303,7 @@ local function steps()
   step(3, function()
     expect(rm.isPaused(), "the pause button pauses")
     -- A tap on a menu arrives as a mouse click marked as a touch, with no move.
-    local s = ui.scale()
-    local x, y = flow.sw / 2, flow.sh * 0.3 + 32 * s
+    local x, y = flow.centre("pause/RESUME")
     love.mousepressed(x, y, 1, true)
     love.mousereleased(x, y, 1, true)
   end)
@@ -358,7 +380,7 @@ local function steps()
     expect(menu.screen == "main", "at the main menu")
     expect(music.isPlaying(), "and the music comes back")
     settings.mode = "trial"
-    ui.focus.main = 1
+    ui.setFocus("main/QUICK RACE")
     press("return")
   end)
   step(3, function()
@@ -376,9 +398,8 @@ local function steps()
   step(4, function()
     expect(menu.screen == "main", "and quits back to the menu")
     settings.mode = "race"
-    -- Mouse: click TRACK EDITOR, the seventh row (after ONLINE and TRACKS ONLINE)
-    local s = ui.scale()
-    click(100 * s, 62 * s + 15 * s * 6.5)
+    -- Mouse: click the TRACK EDITOR tile.
+    click(flow.centre("main/TRACK EDITOR"))
   end)
   step(4, function()
     expect(state.screen == "editor", "clicking TRACK EDITOR opens it")
@@ -417,7 +438,10 @@ local function steps()
     expect(love.system.getClipboardText():sub(1, 12) == "SPPPD-TRACK:", "COPY CODE puts a track code on the clipboard")
     flow.clickTool(4)  -- NEW
   end)
-  step(3, function() press("return") end)  -- CIRCUIT
+  step(3, function()
+    ui.setFocus("editor-new/CIRCUIT")
+    press("return")
+  end)
   local function sameTrack(what)
     local doc, old = require("src.editor").currentDoc(), flow.exported
     expect(doc ~= old and doc.title == old.title and #doc.nodes == #old.nodes, what)
@@ -435,15 +459,14 @@ local function steps()
     sameTrack("a track file dropped on the editor opens")
     flow.clickTool(4)  -- NEW
   end)
-  step(3, function() press("return") end)  -- CIRCUIT
+  step(3, function()
+    ui.setFocus("editor-new/CIRCUIT")
+    press("return")
+  end)
   step(3, function() flow.clickTool(5) end)  -- IMPORT
   step(3, function()
     -- The dialog lists the shared folder's files, then PASTE FROM CLIPBOARD.
-    local files = 0
-    for _, name in ipairs(love.filesystem.getDirectoryItems("shared")) do
-      if name:match("%.spppd$") or name:match("%.txt$") then files = files + 1 end
-    end
-    ui.focus["editor-import"] = files + 1
+    ui.setFocus("editor-import/PASTE FROM CLIPBOARD")
     press("return")
   end)
   step(3, function()
@@ -451,7 +474,13 @@ local function steps()
     flow.clickTool(5)  -- IMPORT
   end)
   step(3, function()
-    ui.focus["editor-import"] = 1  -- the newest file: the one just exported
+    -- The newest file, listed first: the one just exported.
+    for _, f in ipairs(ui.focusables()) do
+      if f.id:match("^editor%-import/file:") then
+        ui.setFocus(f.id)
+        break
+      end
+    end
     press("return")
   end)
   step(3, function()
@@ -464,9 +493,10 @@ local function steps()
     expect(rm.opts().fromEditor, "the race knows it came from the editor")
     press("escape")
   end)
-  step(3, function() press("down") end)
-  step(2, function() press("down") end)
-  step(2, function() press("return") end)
+  step(3, function()
+    ui.setFocus("pause/BACK TO EDITOR")
+    press("return")
+  end)
   step(4, function()
     expect(state.screen == "editor", "the test drive returns to the editor")
     expect(not music.isPlaying(), "no music in the editor")
@@ -474,7 +504,7 @@ local function steps()
     flow.clickTool(4)  -- NEW
   end)
   step(3, function()
-    ui.focus["editor-new"] = 2  -- CITY MAP
+    ui.setFocus("editor-new/CITY MAP")
     press("return")
   end)
   step(3, function()
@@ -500,8 +530,7 @@ local function steps()
     press("escape")
   end)
   step(3, function()
-    -- RESUME, RESTART, CAR, PAINT, BACK TO EDITOR.
-    ui.focus.pause = 5
+    ui.setFocus("pause/BACK TO EDITOR")
     press("return")
   end)
   step(4, function()
@@ -530,14 +559,14 @@ local function steps()
       if text:match("^ON AIR") then flow.onAir = text end
       flow.toast(text, ...)
     end
-    ui.focus.main = 4
+    ui.setFocus("main/FREESTYLE")
     press("return")
   end)
   step(3, function()
     expect(settings.mode == "freestyle", "FREESTYLE opens its setup")
     expect(#radio.tracks == 2, "and it has found the songs")
     settings.freestyleTrack = "lot"
-    ui.focus.setup = 8  -- track, car, paint, time, handling, radio, music folder, start
+    ui.setFocus("setup/go")
     press("return")
   end)
   step(3, function()
@@ -569,8 +598,10 @@ local function steps()
     expect(radio.isPlaying() and radio.song() == flow.song, "resuming carries on with the song")
     press("escape")
   end)
-  step(3, function() press("down") end)
-  step(2, function() press("return") end)
+  step(3, function()
+    ui.setFocus("pause/RESTART")
+    press("return")
+  end)
   step(3, function()
     expect(rm.race().phase == "countdown", "RESTART returns to the lights")
     expect(radio.isPlaying() and radio.song() == flow.song, "and the song plays on")
@@ -578,8 +609,7 @@ local function steps()
     press("escape")
   end)
   -- RESUME, RESTART, CAR, PAINT, QUIT TO MENU.
-  step(3, function() press("down") end)
-  step(2, function() press("down") end)
+  step(3, function() ui.setFocus("pause/CAR") end)
   step(2, function() press("right") end)
   step(2, function()
     local car = rm.race().player
@@ -592,15 +622,20 @@ local function steps()
     expect(settings.hue == flow.hue % 9 + 1 and rm.race().player.color ~= flow.color, "PAINT repaints it")
     press("up")
   end)
-  step(2, function() press("up") end)
-  step(2, function() press("return") end)
+  step(2, function()
+    expect(ui.focusId == "pause/CAR", "up goes back to CAR")
+    ui.setFocus("pause/RESTART")
+    press("return")
+  end)
   step(3, function()
     local car = rm.race().player
     expect(rm.race().phase == "countdown" and car.spec == garage[settings.car], "RESTART keeps the new car")
     press("escape")
   end)
-  for _ = 1, 4 do step(2, function() press("down") end) end
-  step(2, function() press("return") end)
+  step(2, function()
+    ui.setFocus("pause/QUIT TO MENU")
+    press("return")
+  end)
   step(4, function()
     expect(state.screen == "menu" and not radio.isPlaying(), "quitting stops the radio")
     settings.car, settings.hue = flow.car, flow.hue
@@ -682,8 +717,7 @@ local function steps()
     input.gamepads = function() return { pad } end
     settings.mode, settings.players, settings.opponents = "race", 1, 2
     settings.gearbox, settings.gearbox2 = "auto", "auto"
-    menu.go("setup")
-    ui.focus.setup = 2
+    menu.go("setup", "setup/PLAYERS")
   end)
   step(3, function()
     expect(menu.canSplit(), "a pad plugged in offers a second player")
@@ -693,25 +727,25 @@ local function steps()
   step(3, function()
     expect(settings.players == 2, "right on PLAYERS makes it two")
     expect(menu.driver == 1, "the rows start on P1")
-    ui.focus.setup = 3
+    ui.setFocus("setup/DRIVER")
     press("right")
   end)
   step(3, function()
     expect(menu.driver == 2, "right on DRIVER moves the rows to P2")
     flow.car, flow.car2 = settings.car, settings.car2
-    ui.focus.setup = 4
+    ui.setFocus("setup/car")
     press("right")
   end)
   step(3, function()
     expect(settings.car2 == flow.car2 % #garage + 1 and settings.car == flow.car, "CAR then sets P2's car alone")
-    ui.focus.setup = 7
+    ui.setFocus("setup/GEARBOX")
     press("right")
   end)
   -- Laps, opponents, difficulty, time, start.
   step(3, function()
     expect(settings.gearbox2 == "manual" and settings.gearbox == "auto", "P2 GEARBOX is P2's alone")
     settings.car2 = flow.car2
-    ui.focus.setup = 12
+    ui.setFocus("setup/go")
     press("return")
   end)
   step(3, function()
@@ -767,10 +801,9 @@ local function steps()
   end)
   step(30, function()
     expect(music.isPlaying(), "music in the menu again")
-    menu.go("settings")
-    ui.focus.settings = 2
-    press("return")
+    menu.go("settings", "settings/AUDIO/MUSIC")
   end)
+  step(3, function() press("return") end)
   step(30, function()
     expect(not settings.music, "the MUSIC row turns it off")
     expect(state.screen == "menu" and not music.isPlaying(), "and the menu goes quiet")

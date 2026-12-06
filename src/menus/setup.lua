@@ -1,0 +1,151 @@
+-- Picking a race: the track and the car as cards you swipe through, the rest of
+-- the setup as rows beside them, and START always in the same corner. RACE,
+-- TIME TRIAL and FREESTYLE use it, and so do HOST A ROOM and a room's CHANGE CAR
+-- and CHANGE TRACK.
+local kit = require("src.ui.kit")
+local theme = require("src.ui.theme")
+local common = require("src.menus.common")
+local settings = require("src.settings")
+local catalog = require("src.tracks.catalog")
+local mapCatalog = require("src.maps.catalog")
+local garage = require("src.entities.garage")
+local minimap = require("src.minimap")
+local hud = require("src.hud")
+local config = require("src.config")
+
+local M = {}
+
+local function find(rows, label)
+  for i, row in ipairs(rows) do
+    if row.label == label then return row, i end
+  end
+end
+
+-- One choice of a TRACK row, drawn in a card: a circuit's outline, a city's
+-- streets, or the lot.
+local function drawTrack(menu, value, x, y, w, h, s)
+  local pad = theme.gap("md", s)
+  if value == "lot" then
+    common.trackCard(x, y, w, h, s, "THE LOT", function(cx, cy, size)
+      theme.set("line")
+      love.graphics.setLineWidth(2 * s)
+      love.graphics.rectangle("line", cx - size * 0.45, cy - size * 0.3, size * 0.9, size * 0.6)
+      for i = 1, 5 do
+        local lx = cx - size * 0.45 + i * size * 0.15
+        love.graphics.line(lx, cy - size * 0.3, lx, cy - size * 0.1)
+      end
+    end, { { "AN OPEN LOT TO PLAY IN", nil } })
+    return
+  end
+  local mapName = type(value) == "string" and value:match("^map:(.+)$")
+  if mapName then
+    local entry = mapCatalog.find(mapName)
+    if not entry then return end
+    common.trackCard(x, y, w, h, s, entry.title, function(cx, cy, size)
+      minimap.drawCity(mapCatalog.build(entry), cx - size / 2, cy - size / 2, size)
+    end, { { "CITY MAP", nil } })
+    return
+  end
+  local entry = catalog.find(value)
+  if not entry then return end
+  local ok, data = pcall(menu.cachedTrack, entry)
+  if not ok then
+    kit.label("label", s, entry.title .. ": WON'T BUILD", x + pad, y, w, h, "danger")
+    return
+  end
+  local lines = { { string.format("%.2f KM", data.track.length / config.METER / 1000),
+    entry.author and ("BY " .. entry.author) or nil } }
+  if settings.mode ~= "freestyle" and menu.screen == "setup" then
+    local spec = menu.driverCar(1)
+    local best = settings.bestLap(entry.name, spec.id, settings.trialRules)
+    lines[2] = { "BEST " .. hud.formatTime(best), nil, best and "record" or "dim" }
+  end
+  common.trackCard(x, y, w, h, s, entry.title, function(cx, cy, size)
+    common.trackOutline(data.track, data.line, cx, cy, size)
+  end, lines)
+end
+
+-- One choice of a CAR row, as its card.
+local function drawCar(menu, row, value, x, y, w, h, s, driver)
+  local spec = garage[value] or garage[1]
+  local _, color = menu.driverCar(driver or 1)
+  -- The paint shows on the car being looked at; the others wear their own.
+  if value ~= row.values[row.index()] then color = spec.color end
+  common.carCard(spec, color, x, y, w, h, s, { tag = menu.splitTag and menu.splitTag() or nil })
+end
+
+-- A card that swipes through a row's choices. Returns nothing: the row's own
+-- pick() makes the change.
+local function carousel(id, row, x, y, w, h, s, draw)
+  kit.panel(x, y, w, h, s)
+  local got = kit.carousel(id, #row.values, row.index(), x, y, w, h, s, function(i, cx, cy, cw, ch)
+    draw(row.values[i], cx, cy, cw, ch)
+  end, { hint = row.hint and common.resolve(row.hint) or nil, dots = #row.values <= 16 })
+  if got then row.pick(got) end
+end
+
+-- The picker. opts: id, title, rows (as the menu builds them), track (the TRACK
+-- row's label, or false), car (the CAR row's label, or false), go (the label of
+-- the row that starts: START, START ROOM, DONE), driver (whose car), help.
+function M.drawPicker(menu, w, h, s, opts)
+  local rows = opts.rows
+  local bx, by, bw, bh = common.frame(opts.id, w, h, s, { title = opts.title, help = opts.help or true,
+    back = opts.back })
+  local trackRow = opts.track ~= false and find(rows, opts.track or "TRACK")
+  local carRow = opts.car ~= false and find(rows, opts.car or "CAR")
+  local goRow = find(rows, opts.go or "START")
+
+  -- Everything else goes in the rows beside the cards.
+  local rest = {}
+  for _, row in ipairs(rows) do
+    if row ~= trackRow and row ~= carRow and row ~= goRow and row.label ~= "BACK" then rest[#rest + 1] = row end
+  end
+
+  local gap = theme.gap("md", s)
+  local cards = (trackRow and 1 or 0) + (carRow and 1 or 0)
+  local leftW = cards > 0 and math.floor(bw * 0.5) or 0
+  local rx = bx + (cards > 0 and leftW + gap or 0)
+  local rw = bw - (cards > 0 and leftW + gap or 0)
+
+  -- The cards, one above the other: the car gets the more room, for its stats.
+  if cards > 0 then
+    local trackH = cards == 2 and math.floor((bh - gap) * 0.45) or bh
+    local cy = by
+    if trackRow then
+      carousel(opts.id .. "/track", trackRow, bx, cy, leftW, trackH, s, function(value, x, y, cw, ch)
+        drawTrack(menu, value, x, y, cw, ch, s)
+      end)
+      cy = cy + trackH + gap
+    end
+    if carRow then
+      carousel(opts.id .. "/car", carRow, bx, cy, leftW, by + bh - cy, s, function(value, x, y, cw, ch)
+        drawCar(menu, carRow, value, x, y, cw, ch, s, opts.driver)
+      end)
+    end
+  end
+
+  -- The rows, and START under them where a thumb finds it.
+  local goH = theme.buttonH(s)
+  local listH = bh - goH - gap
+  common.rows(opts.id, rest, rx, by, rw, listH, s)
+  if goRow then
+    local style = goRow.disabled and "secondary" or "primary"
+    if kit.button(opts.id .. "/go", goRow.label, rx, by + bh - goH, rw, goH, s,
+      { style = style, disabled = goRow.disabled, default = cards == 0 and #rest == 0 }) then
+      goRow.activate()
+    end
+  end
+end
+
+function M.draw(menu, w, h, s)
+  local names = { race = "RACE", trial = "TIME TRIAL", freestyle = "FREESTYLE" }
+  M.drawPicker(menu, w, h, s, { id = "setup", title = names[settings.mode] or "RACE", rows = menu.rows("setup"),
+    driver = menu.splitting() and menu.driver or 1 })
+end
+
+function M.drawHost(menu, w, h, s)
+  M.drawPicker(menu, w, h, s, { id = "host", title = "HOST A ROOM", rows = menu.rows("host"), car = false,
+    go = "START ROOM" })
+end
+
+return M

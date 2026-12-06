@@ -510,6 +510,15 @@ function ui.focusIn(id)
 end
 
 function ui.endFocusFrame()
+  -- With keys or a pad, something always has the focus: where the screen says
+  -- it starts. After a finger or a mouse, the first key shows it instead.
+  if not forget and not ui.usingMouse and #registered > 0 and not find(registered, ui.focusId) then
+    local pick = registered[1]
+    for _, f in ipairs(registered) do
+      if f.default then pick = f break end
+    end
+    ui.focusId = pick.id
+  end
   previous = forget and {} or registered
   registered, resolved, forget = {}, false, false
   ui.hint, ui.nextHint = ui.nextHint, nil
