@@ -778,7 +778,7 @@ local function updateCamera(view, dt)
   local car = view.car
   local rumble = 0
   for _, w in ipairs(car.model.wheels) do
-    if w.surface == "kerb" then rumble = 0.05 end
+    if w.surface == "kerb" or w.surface == "gutter" then rumble = 0.05 end
   end
   cam.trauma = math.max(0, cam.trauma - dt * 1.8)
   local speed = car:getSpeed()

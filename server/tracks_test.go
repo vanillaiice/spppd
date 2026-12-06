@@ -175,6 +175,16 @@ func TestOnlyLinesTheGameReadsAreKept(t *testing.T) {
 	}
 }
 
+func TestGuttersAreKept(t *testing.T) {
+	track, err := CheckTrack(nodeTrack(5, "gutters on"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(track.Text, "\ngutters\n") {
+		t.Errorf("gutters lost:\n%s", track.Text)
+	}
+}
+
 func TestCodesGoBothWays(t *testing.T) {
 	text := readFixture(t, "oasis.spppd")
 	code := TrackCode(text)

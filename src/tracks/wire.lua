@@ -59,6 +59,7 @@ function wire.encode(def, shapeOnly)
   lines[#lines + 1] = "theme " .. (def.theme or "meadow")
   if def.scale then lines[#lines + 1] = string.format("scale %.3f", def.scale) end
   if def.runoff then lines[#lines + 1] = string.format("runoff %.2f", def.runoff) end
+  if def.gutters then lines[#lines + 1] = "gutters" end
   if def.startPoint then
     lines[#lines + 1] = string.format("start %.2f %.2f %.4f", def.startPoint.x, def.startPoint.y, def.startPoint.angle or 0)
   end
@@ -116,6 +117,8 @@ function wire.decode(text)
     elseif key == "runoff" then
       def.runoff = tonumber(rest)
       if not within(def.runoff, MIN_RUNOFF, MAX_RUNOFF) then return nil, "bad runoff" end
+    elseif key == "gutters" then
+      def.gutters = true
     elseif key == "start" then
       local v = numbers(rest)
       if not v or #v ~= 3 then return nil, "bad start" end

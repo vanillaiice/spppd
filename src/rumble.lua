@@ -71,7 +71,7 @@ function rumble.levels(model, speed, thump, tick)
   local kerb, loose = false, false
   for i = 1, 4 do
     local surface = model.wheels[i].surface
-    if surface == "kerb" then kerb = true end
+    if surface == "kerb" or surface == "gutter" then kerb = true end
     if surface == "grass" or surface == "gravel" then loose = true end
   end
   if kerb then light = light + 0.4 * pace end

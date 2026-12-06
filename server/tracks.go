@@ -194,6 +194,8 @@ func CheckTrack(text string) (Track, error) {
 			if key == "scale" {
 				scale = v
 			}
+		case "gutters":
+			line = "gutters" // a flag: the game reads nothing after it
 		case "start":
 			if v, ok := trackNumbers(rest); !ok || len(v) != 3 {
 				return bad("bad start")

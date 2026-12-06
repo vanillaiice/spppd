@@ -418,6 +418,11 @@ local function toolRows()
     { label = "SEND ONLINE", activate = editor.openSend, sharing = true },
     { label = "NAME", activate = rename },
     { label = "SCENERY", value = function() return doc.theme:upper() end, activate = cycleTheme },
+    { label = "GUTTERS", value = function() return doc.gutters and "ON" or "OFF" end, activate = function()
+        doc.gutters = not doc.gutters or nil
+        doc.dirty = true
+        changed()
+      end },
     { label = "SET START", value = "ENTER", disabled = selected == nil, activate = function()
         model.setStart(doc, selected)
         changed()
@@ -631,13 +636,13 @@ local function drawTrackShape()
   local samples = track.samples
   local n = track.count
 
-  -- Edges, with kerbs picked out
+  -- Edges, with kerbs and gutters picked out
   love.graphics.setLineWidth(2 / cam.zoom)
   for i = 1, n do
     local a, b = samples[i], samples[i % n + 1]
-    love.graphics.setColor(a.kerbL and colors.kerb or colors.paint)
+    love.graphics.setColor((a.gutterL or 0) > 0 and colors.gutter or a.kerbL and colors.kerb or colors.paint)
     love.graphics.line(a.lx / s, a.ly / s, b.lx / s, b.ly / s)
-    love.graphics.setColor(a.kerbR and colors.kerb or colors.paint)
+    love.graphics.setColor((a.gutterR or 0) > 0 and colors.gutter or a.kerbR and colors.kerb or colors.paint)
     love.graphics.line(a.rx / s, a.ry / s, b.rx / s, b.ry / s)
   end
 

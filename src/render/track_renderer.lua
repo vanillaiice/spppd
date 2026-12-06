@@ -26,7 +26,8 @@ local function viewSize()
   return love.graphics.getDimensions()
 end
 
--- The road's vertices: where, how far along, how far from each edge, and kerbs.
+-- The road's vertices: where, how far along, how far from each edge, and kerbs
+-- (1) or gutters (2) on each side.
 local ROAD_ATTRIBUTES = {
   { "VertexPosition", 0, 2 },
   { "VertexTexCoord", 1, 2 },
@@ -61,6 +62,14 @@ local ROAD_SHADER = [[
 
     if (d < 0.0) {
       float kerb = dL < dR ? v_kerb.x : v_kerb.y;
+      if (kerb > 1.5) {
+        // A gutter: a concrete channel, darker down its middle, in cast lengths.
+        float across = -d / ]] .. string.format("%.1f", KERB) .. [[;
+        float trough = 1.0 - abs(across - 0.5) * 2.0;
+        vec3 concrete = mix(vec3(0.66, 0.66, 0.63), vec3(0.34, 0.35, 0.36), smoothstep(0.2, 0.75, trough));
+        float joint = mod(v_s, 3.0 * M) < 0.12 * M ? 0.8 : 1.0;
+        return vec4(concrete * joint, 1.0);
+      }
       if (kerb > 0.5) {
         float block = mod(v_s, 4.0 * M) < 2.0 * M ? 1.0 : 0.0;
         return vec4(mix(vec3(0.95, 0.12, 0.16), PAINT, block), 1.0);
@@ -155,7 +164,8 @@ local function buildRoad(track)
   local verts = {}
   local function column(s, along)
     local ex, ey = (s.rx - s.lx) / s.w, (s.ry - s.ly) / s.w
-    local kl, kr = s.kerbL and 1 or 0, s.kerbR and 1 or 0
+    local kl = (s.gutterL or 0) > 0 and 2 or s.kerbL and 1 or 0
+    local kr = (s.gutterR or 0) > 0 and 2 or s.kerbR and 1 or 0
     local w = s.w
     local function add(x, y, dL, dR)
       verts[#verts + 1] = { x, y, along, 0, dL, dR, kl, kr }

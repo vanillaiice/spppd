@@ -6,6 +6,36 @@ local catalog = require("src.tracks.catalog")
 local M = config.METER
 
 h.describe("track", function()
+  h.it("TOUGE has gutters on the inside of its tight corners, and only it", function()
+    for _, entry in ipairs(catalog.builtin()) do
+      local t = Track.new(entry.def)
+      local count = 0
+      for i = 1, t.count do
+        local s = t.samples[i]
+        if (s.gutterL or 0) > 0 or (s.gutterR or 0) > 0 then count = count + 1 end
+      end
+      if entry.name == "touge" then
+        h.assertTrue(count > t.count * 0.2, "touge gutters " .. count)
+      else
+        h.assertEq(count, 0, entry.name)
+      end
+    end
+    -- A wheel just over the edge at the tightest corner is in one, pushed away from the road.
+    local t = Track.new(catalog.find("touge").def)
+    local best, at = 0, nil
+    for i = 1, t.count do
+      if math.abs(t.samples[i].k) > best then best, at = math.abs(t.samples[i].k), i end
+    end
+    local s = t.samples[at]
+    local left = s.k < 0
+    local ex, ey = left and s.lx or s.rx, left and s.ly or s.ry
+    local out = left and -1 or 1
+    local x, y = ex + s.nx * out * 0.5 * M, ey + s.ny * out * 0.5 * M
+    local surface, _, ox, oy = t:surfaceAt(x, y)
+    h.assertEq(surface, "gutter")
+    h.assertTrue(ox * s.nx * out + oy * s.ny * out > 0.9, "the wall pushes away from the road")
+  end)
+
   for _, entry in ipairs(catalog.builtin()) do
     h.it(entry.name .. " builds a clean closed ribbon", function()
       local t = Track.new(entry.def)

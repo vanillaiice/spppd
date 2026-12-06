@@ -31,6 +31,7 @@ local function input(t)
     throttle = t.throttle or 0, brake = t.brake or 0, steer = t.steer or 0,
     handbrake = t.handbrake or false, boost = t.boost or false,
     keyboard = t.keyboard or false, rev = t.rev,
+    ai = t.ai, autoGas = t.autoGas, manual = t.manual, shiftDown = t.shiftDown,
   }
 end
 
@@ -1143,5 +1144,163 @@ h.describe("car character", function()
     local tofu, hatch = angle(garage.byId("tofu_runner")), angle(garage.byId("hot_hatch"))
     print(string.format("        TOFU RUNNER %.0f deg, HOT HATCH %.0f deg", tofu, hatch))
     h.assertTrue(tofu > hatch + 3, "the drift car runs wider")
+  end)
+end)
+
+h.describe("kicks", function()
+  -- At 25 m/s: half a second straight, an entry, then steered in for 0.3 s
+  -- (a feint, 0.5 s) and held on the gas with the stick at rest. The longest stretch past
+  -- 15 degrees, the most it slid, and the biggest kick.
+  local function entry(spec, assist, kind, extra)
+    local s = sim(spec, assist)
+    s.vx = 25
+    local function step(t)
+      for k, v in pairs(extra or {}) do t[k] = v end
+      s:step(input(t))
+    end
+    for _ = 1, 0.5 / DT do step({ throttle = 0.5, keyboard = true }) end
+    if kind == "feint" then
+      for _ = 1, 0.25 / DT do step({ throttle = 0.5, steer = -1, keyboard = true }) end
+    elseif kind == "lift" then
+      for _ = 1, 1.2 / DT do step({ throttle = 1, steer = 1, keyboard = true }) end
+    elseif kind == "clutch" then
+      for _ = 1, 0.6 / DT do step({ throttle = 1, steer = 1, keyboard = true }) end
+      step({ throttle = 1, steer = 1, keyboard = true, shiftDown = true })
+    end
+    local slid, peak, kick, t = 0, 0, s.c.kick, 0
+    for _ = 1, 3 / DT do
+      t = t + DT
+      local steerIn = kind == "feint" and 0.5 or 0.3
+      step({ throttle = (kind == "lift" and t < 0.25) and 0 or 1, steer = t < steerIn and 1 or 0, keyboard = true })
+      kick = math.max(kick, s.c.kick)
+      local beta = math.abs(s.c.beta)
+      peak = math.max(peak, beta)
+      if beta > math.rad(15) then slid = slid + DT end
+    end
+    return slid, math.deg(peak), kick
+  end
+
+  h.it("a feint out of a straight starts a held drift in every car", function()
+    for _, spec in ipairs(garage) do
+      local slid, peak = entry(spec, "arcade", "feint")
+      local plain = select(2, entry(spec, "arcade", "none"))
+      h.assertTrue(slid > 0.8, string.format("%s slid %.2fs", spec.name, slid))
+      h.assertBetween(peak, 25, 60, spec.name .. " drift angle")
+      h.assertTrue(plain < 15, spec.name .. " slid without a feint: " .. plain)
+    end
+  end)
+
+  h.it("a feint on SPORT loosens the tail, and SIM leaves it to the tyres", function()
+    local spec = garage.byId("tofu_runner")
+    h.assertTrue(entry(spec, "sport", "feint") > 0.3, "sport")
+    h.assertEq(select(3, entry(spec, "sim", "feint")), 0, "no kick on sim")
+  end)
+
+  h.it("the AI and AUTO GAS never kick", function()
+    local spec = garage.byId("tofu_runner")
+    for _, kind in ipairs({ "feint", "lift", "clutch" }) do
+      h.assertEq(select(3, entry(spec, "arcade", kind, { ai = true })), 0, kind .. " by the AI")
+      h.assertEq(select(3, entry(spec, "arcade", kind, { autoGas = true })), 0, kind .. " on AUTO GAS")
+    end
+  end)
+
+  h.it("lifting all at once at the limit kicks the tail out", function()
+    for _, spec in ipairs(garage) do
+      local slid, _, kick = entry(spec, "arcade", "lift")
+      h.assertTrue(kick > 0, spec.name .. " no kick")
+      h.assertTrue(slid > 0.3, string.format("%s slid %.2fs", spec.name, slid))
+    end
+  end)
+
+  h.it("a clutch kick needs drive at the back", function()
+    h.assertTrue(entry(garage.byId("tofu_runner"), "arcade", "clutch") > 1, "RWD")
+    h.assertTrue(entry(garage.byId("4wd_monster"), "arcade", "clutch") > 0.5, "AWD")
+    h.assertEq(select(3, entry(garage.byId("hot_hatch"), "arcade", "clutch")), 0, "FWD")
+  end)
+
+  h.it("a slalom out of a straight is not a feint", function()
+    local s = sim(garage.byId("tofu_runner"), "arcade")
+    s.vx = 30
+    for _ = 1, 0.6 / DT do s:step(input({ throttle = 1, keyboard = true })) end
+    local kicked = 0
+    for i = 1, 4 / DT do
+      -- The first swing back is a feint; after it the steering is never steady.
+      local steer = (i * DT) % 1.2 < 0.6 and 1 or -1
+      s:step(input({ steer = steer, throttle = 1, keyboard = true }))
+      if s.c.kick > 0 and i * DT > 1 then kicked = kicked + 1 end
+    end
+    h.assertEq(kicked, 0, "kicked mid-slalom")
+  end)
+end)
+
+h.describe("downshift bite", function()
+  local RPM = 60 / (2 * math.pi)
+  -- Peak slip angle off the gas in a corner at 28 m/s, with or without a downshift.
+  local function corner(spec, assist, steer, down)
+    local s = sim(spec, assist)
+    s.vx = 28
+    for g = 1, #spec.gears do
+      s.c.gear = g
+      if 28 / spec.wheelRadius * spec.gears[g] * spec.finalDrive * RPM < spec.redline * 0.6 then break end
+    end
+    for _ = 1, 1.5 / DT do s:step(input({ throttle = 0.3, steer = steer, manual = true })) end
+    s:step(input({ steer = steer, manual = true, shiftDown = down }))
+    local peak = 0
+    for _ = 1, 1.2 / DT do
+      s:step(input({ steer = steer, manual = true }))
+      peak = math.max(peak, math.abs(s.c.beta))
+    end
+    return math.deg(peak), s.c
+  end
+
+  h.it("steps a rear-drive tail out on SIM", function()
+    for _, id in ipairs({ "tofu_runner", "rocket", "smiley", "apex" }) do
+      local spec = garage.byId(id)
+      local lift, down = corner(spec, "sim", 0.12, false), corner(spec, "sim", 0.12, true)
+      h.assertTrue(down > lift + 5, string.format("%s %.1f deg, %.1f on a lift", spec.name, down, lift))
+    end
+  end)
+
+  h.it("is blipped away on ARCADE and FULL", function()
+    for _, assist in ipairs({ "arcade", "full" }) do
+      local _, c = corner(garage.byId("tofu_runner"), assist, 0.3, true)
+      h.assertEq(c.engineBite, 0, assist)
+    end
+  end)
+end)
+
+h.describe("gutters", function()
+  -- Mean sideways g over a held full-lock right-hander at 22 m/s, the inside
+  -- (right) wheels in a gutter or not.
+  local function corner(spec, hooked)
+    local s = sim(spec, "arcade")
+    s.vx = 22
+    local sum, n = 0, 0
+    for i = 1, 4 / DT do
+      if hooked then
+        for _, k in ipairs({ 2, 4 }) do s.c.wheels[k].hookX, s.c.wheels[k].hookY = 0, 1 end
+      end
+      s:step(input({ throttle = speedOf(s) < 22 and 0.6 or 0, steer = 1 }))
+      if i > 2 / DT then sum, n = sum + math.abs(s.c.ay), n + 1 end
+    end
+    return sum / n / G
+  end
+
+  h.it("hold a car round a corner harder than its tyres alone", function()
+    for _, spec in ipairs(garage) do
+      local plain, hooked = corner(spec, false), corner(spec, true)
+      h.assertTrue(hooked > plain + 0.05, string.format("%s %.2f g, %.2f without", spec.name, hooked, plain))
+    end
+  end)
+
+  h.it("only push a wheel back in, never out", function()
+    local spec = garage.byId("tofu_runner")
+    local c = dynamics.new(spec, "arcade")
+    for _, w in ipairs(c.wheels) do w.hookX, w.hookY = 0, 1 end
+    -- Sliding further in, towards the gutter: the wall has nothing to do.
+    local _, inward = dynamics.step(c, input(), 20, 2, 0, DT)
+    local free = dynamics.new(spec, "arcade")
+    local _, plain = dynamics.step(free, input(), 20, 2, 0, DT)
+    h.assertTrue(math.abs(inward - plain) < 1, "pushed while sliding in")
   end)
 end)

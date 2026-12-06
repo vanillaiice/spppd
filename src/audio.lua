@@ -1812,7 +1812,7 @@ function audio.update(dt, car, rival, rivalDistance, who)
   for _, w in ipairs(model.wheels) do
     slide = math.max(slide, w.surface == "asphalt" and math.max(w.slide, math.max(0, w.spin) / 14) or 0)
     if w.surface == "grass" or w.surface == "gravel" then offRoad = offRoad + 0.25 end
-    if w.surface == "kerb" then offRoad = offRoad + 0.1 end
+    if w.surface == "kerb" or w.surface == "gutter" then offRoad = offRoad + 0.1 end
   end
 
   local braking = model.brake > 0.05

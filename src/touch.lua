@@ -359,7 +359,7 @@ touch.FEEL = {
 
 -- Layered over input.applyTo, so a keyboard or pad keeps working alongside.
 function touch.applyTo(target)
-  target.steerRate = nil
+  target.steerRate, target.autoGas = nil, nil
   if not touch.shown() then return end
   local feel = touch.FEEL[settings.touchFeel] or touch.FEEL.medium
   local stick = touch.stick
@@ -372,6 +372,8 @@ function touch.applyTo(target)
   end
   target.brake = math.max(target.brake, pedal(-up))
   local gas = settings.autoGas and 1 or pedal(up)
+  -- Held down for the driver, the gas would keep every stray kick going.
+  target.autoGas = settings.autoGas or nil
   target.throttle = math.max(target.throttle, target.brake > 0 and 0 or gas)
   -- With buttons, the arrows press the keyboard's own steering, and the shift
   -- buttons press its gear keys, so the gearbox setting stands as it is.

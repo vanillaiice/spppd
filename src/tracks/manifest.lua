@@ -1215,6 +1215,7 @@ tracks["touge"] = {
   title = "TOUGE",
   theme = "meadow",
   runoff = 9,
+  gutters = true,
   nodes = {
     {x = -663.7, y = 582.8, wl = 26.0, wr = 26.0},
     {x = -631.1, y = 597.7, wl = 26.0, wr = 26.0},

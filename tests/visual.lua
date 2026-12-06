@@ -234,7 +234,7 @@ local function myTracks()
   for i, name in ipairs({ "harbour", "touge" }) do
     local def = catalog.find(name).def
     catalog.save("visual_" .. name, { title = def.title .. " COPY", author = i == 1 and "XOROZ" or nil,
-      theme = def.theme, scale = def.scale, runoff = def.runoff, nodes = def.nodes or require("src.sim.track").new(def):toNodes(26),
+      theme = def.theme, scale = def.scale, runoff = def.runoff, gutters = def.gutters, nodes = def.nodes or require("src.sim.track").new(def):toNodes(26),
       startPoint = def.startPoint })
   end
   menu.enter()
@@ -354,6 +354,22 @@ local SCENES = {
     i = (i - 1 - math.floor(back + 0.5)) % r.track.count + 1
     local s = r.track.samples[i]
     r.player:teleport(s.x, s.y, math.atan2(s.ty, s.tx))
+    rm.syncCamera(1)
+    r.player.driver = { update = function(_, c) c.input.throttle, c.input.handbrake = 0, true end }
+  end,
+  -- Parked at TOUGE's tightest corner, hard by the gutter on its inside.
+  gutter = function()
+    race({ track = "touge", time = os.getenv("SPPPD_TIME") or "day", opponents = 0 })
+    local r = rm.race()
+    r.startDelay = 100
+    local t, best, at = r.track, 0, 1
+    for i = 1, t.count do
+      if math.abs(t.samples[i].k) > best then best, at = math.abs(t.samples[i].k), i end
+    end
+    local s = t.samples[(at - 3) % t.count + 1]
+    local inside = s.k < 0 and -1 or 1
+    local off = s.w * 0.35 * inside
+    r.player:teleport(s.x + s.nx * off, s.y + s.ny * off, math.atan2(s.ty, s.tx))
     rm.syncCamera(1)
     r.player.driver = { update = function(_, c) c.input.throttle, c.input.handbrake = 0, true end }
   end,

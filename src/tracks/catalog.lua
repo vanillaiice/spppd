@@ -116,6 +116,7 @@ function catalog.save(name, def)
   lines[#lines + 1] = string.format("  theme = %q,", def.theme or "meadow")
   if def.scale then lines[#lines + 1] = string.format("  scale = %.3f,", def.scale) end
   if def.runoff then lines[#lines + 1] = string.format("  runoff = %.2f,", def.runoff) end
+  if def.gutters then lines[#lines + 1] = "  gutters = true," end
   lines[#lines + 1] = "  nodes = {"
   for _, n in ipairs(def.nodes) do
     lines[#lines + 1] = string.format("    {x = %.2f, y = %.2f, wl = %.2f, wr = %.2f},", n.x, n.y, n.wl, n.wr)

@@ -108,6 +108,7 @@ function AI:update(car, race, dt)
   local index = car.trackIndex or 1
 
   input.handbrake, input.boost = false, false
+  input.ai = true  -- the dynamics leave kicks to people's hands
   input.shiftUp, input.shiftDown = false, false
   if self:recover(car, dt) then return end
   if (self.retries or 0) >= 3 then

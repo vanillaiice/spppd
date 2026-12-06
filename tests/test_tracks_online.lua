@@ -72,6 +72,20 @@ h.describe("tracks online", function()
     h.assertEq(model.definition(doc).runoff, 6)
   end)
 
+  h.it("keeps gutters through a code, a save and the editor", function()
+    local def = sent("GUTTER LOOP")
+    def.gutters = true
+    local back = assert(share.import(share.export(def)))
+    h.assertTrue(back.gutters, "lost in the code")
+    local t = online.parse(reply({ { id = 4, code = share.export(def) } }))[1]
+    local name = online.take(t)
+    catalog.refresh()
+    h.assertTrue(catalog.find(name).def.gutters, "lost in the save")
+    catalog.remove(name)
+    local doc = model.fromEntry({ name = "edited_gutters", title = def.title, def = def })
+    h.assertTrue(model.definition(doc).gutters, "lost in the editor")
+  end)
+
   h.it("deletes saved tracks, never the built-ins", function()
     local t = online.parse(reply({ { id = 3, code = share.export(sent("GONE LOOP")) } }))[1]
     local name = online.take(t)

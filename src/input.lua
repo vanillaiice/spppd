@@ -319,6 +319,7 @@ function input.applyTo(target, manualGearbox)
   if input.isDown("steerLeft") then steer = steer - 1 end
   if input.isDown("steerRight") then steer = steer + 1 end
   target.keyboard = true
+  target.ai = nil
 
   local pad = input.gamepad
   if pad and pad:isConnected() then
@@ -394,6 +395,7 @@ function Reader:applyTo(target, manualGearbox)
   if self:isDown("steerLeft") then steer = steer - 1 end
   if self:isDown("steerRight") then steer = steer + 1 end
   target.keyboard = true
+  target.ai = nil
   if self:connected() then
     local axis = input.curve(self.pad:getGamepadAxis("leftx"))
     if axis ~= 0 then

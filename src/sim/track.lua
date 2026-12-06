@@ -372,6 +372,39 @@ local function assignKerbs(samples)
   end
 end
 
+-- On a track with gutters, a concrete channel takes the place of the kerb on the
+-- inside of every tight corner, from the turn-in to the exit. Each sample keeps
+-- how firmly its wall holds, 0..1, easing in and out over a gutter's ends so a
+-- car isn't let go with a lurch.
+local GUTTER_EASE = 4  -- samples
+local function assignGutters(samples)
+  local n = #samples
+  local R_GUTTER = 40 * M
+  for i = 1, n do samples[i].gutterL, samples[i].gutterR = 0, 0 end
+  for i = 1, n do
+    local k = samples[i].k
+    if abs(k) > 1 / R_GUTTER then
+      for off = -6, 5 do
+        local s = samples[wrap(i + off, n)]
+        if k < 0 then s.gutterL, s.kerbL = 1, false else s.gutterR, s.kerbR = 1, false end
+      end
+    end
+  end
+  for _, key in ipairs({ "gutterL", "gutterR" }) do
+    local fade = {}
+    for i = 1, n do
+      if samples[i][key] > 0 then
+        local d = 0
+        while d < GUTTER_EASE and samples[wrap(i - d - 1, n)][key] > 0 and samples[wrap(i + d + 1, n)][key] > 0 do
+          d = d + 1
+        end
+        fade[i] = (d + 1) / (GUTTER_EASE + 1)
+      end
+    end
+    for i, f in pairs(fade) do samples[i][key] = f end
+  end
+end
+
 -- Gravel traps sit on the outside of the fastest-closing corners.
 local function assignGravel(samples)
   local n = #samples
@@ -648,6 +681,7 @@ function Track.new(def)
 
   computeCurvature(samples)
   assignKerbs(samples)
+  if def.gutters then assignGutters(samples) end
   assignGravel(samples)
   local runoff = (def.runoff or config.RUNOFF_WIDTH) * M
   local edges = edgeGrid(samples)
@@ -758,10 +792,19 @@ function Track:locate(x, y, hint, window)
   return best, s0, (across - 0.5) * width, off, across < 0.5 and "l" or "r"
 end
 
+-- What a wheel at (x, y) is on, and the sample it's nearest. In a gutter, also
+-- which way its wall pushes, away from the road, in world space and as long as
+-- the wall is firm (0..1).
 function Track:surfaceAt(x, y, hint, window)
   local i, _, _, off, side = self:locate(x, y, hint, window)
   if off <= 0 then return "asphalt", i end
   local s = self.samples[i]
+  local gutter = (side == "l" and s.gutterL or s.gutterR) or 0
+  if off <= KERB_WIDTH and gutter > 0 then
+    -- As long as the wall is firm.
+    local push = side == "l" and -gutter or gutter
+    return "gutter", i, s.nx * push, s.ny * push
+  end
   if off <= KERB_WIDTH and (side == "l" and s.kerbL or side == "r" and s.kerbR) then
     return "kerb", i
   end

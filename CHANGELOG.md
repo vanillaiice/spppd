@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Handling
+
+- Start a drift without the handbrake, three ways. A **feint**: flick the steering
+  away from the corner for a moment, then straight into it. A **lift**: come off the
+  gas all at once while cornering hard. A **clutch kick**: press shift down on the gas
+  mid-corner, on rear and four-wheel drive. On ARCADE each one starts a drift the gas
+  holds, as the handbrake does; SPORT gets a loose tail and its own hold; SIM and FULL
+  leave it to the tyres. Not with AUTO GAS, and the AI never does it.
+- On SPORT and SIM with the manual gearbox, a downshift off the gas drags the driven
+  wheels for a moment, more the higher it sends the revs, and a rear-drive car's tail
+  steps out. ARCADE and FULL blip the throttle for you.
+
+### Tracks
+
+- **Gutters**: a concrete channel on the inside of a tight corner. Drop the inside
+  wheels in and its wall holds them, so the car gets round about 7% faster than on its
+  tyres alone. TOUGE has them on all its hairpins, and GUTTERS in the editor puts them
+  on any track. They go with a track's code and file, and through spppd.xyz/tracks.
+- TOUGE's lap board starts again, because the gutters make it a different track.
+
 ## 4.5.0 (2026-12-06)
 
 Races 4.1 and later online. The server now keeps supporters' boards.

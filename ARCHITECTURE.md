@@ -416,6 +416,7 @@ Set in `dynamics.ASSISTS`. `steer` and `caster` are real effects. Everything fro
 | `tow` (slipstream pull, m/s²) | 0.9 | 0 | 0 | 0 |
 | `slideDrop` (grip a broken-away rear tyre loses) | 0.03 | 0.04 | 0.05 | 0.06 |
 | `push` (turn help held to what the fronts carry) | 1 | 0 | 0 | 0 |
+| `downshift` (a manual downshift's bite, below) | 0 | 0 | 1 | 1 |
 
 ARCADE's `tc` is 0.9 rather than 1, so a strong rear-drive car can steer a little on
 the throttle.
@@ -439,12 +440,22 @@ ARCADE on themselves.
 | --- | --- | --- | --- | --- |
 | Asphalt | 1.00 | 0.014 | 0 | |
 | Kerb | 0.90 | 0.020 | 0 | |
+| Gutter | 0.95 | 0.020 | 0 | |
 | Grass | 0.48 | 0.070 | 0.022 | Yes |
 | Gravel | 0.42 | 0.180 | 0.060 | Yes |
 
 On a loose surface grip is multiplied by `spec.looseGrip`, then pulled back towards
 full grip by the tier's `offroad`. The rolling and drag penalties are scaled by
 `(1 - offroad) * spec.looseDrag`.
+
+A wheel in a gutter also has a wall. `Track:surfaceAt` returns which way it pushes
+(away from the road, as long as the wall is firm, 0 to 1, easing over a gutter's four
+end samples) and `Car:updateSurfaces` turns that into the car's frame as `hookX,
+hookY`. When the contact patch moves back towards the road, the wall stops it within a
+step, up to 1.5 g of a quarter of the car per wheel, whatever load it carries. The
+steering limit, stability control's yaw limit and the turn help's front limit all count
+that extra grip, so a hooked car is let turn tighter: about 7% more speed round a 30 m
+corner.
 
 ### Steering
 
@@ -541,6 +552,11 @@ stands in for suspension. Each wheel keeps at least 120 N.
   lockout. No drive during a shift (`shiftTime × assist.shift`).
 - **Manual gearbox:** `shiftUp` and `shiftDown` only. It needs the MANUAL setting, and
   touch always forces the automatic.
+- **Downshift bite:** on a tier with `downshift`, a manual downshift with the throttle
+  under 0.1 above 8 m/s sets `c.engineBite` to the jump in revs over 25% of redline
+  (at most 1). Once the shift is done it drags the driven wheels with up to 1 g, fading
+  over 0.35 s and stopping on the gas. Traction control doesn't trim it, so past the
+  friction circle the driven tyres lose their side grip and a rear-drive tail steps out.
 - **Engine braking:** a small negative drive force with the throttle closed.
 - **Reverse:** hold the brake for 0.25 s below 0.8 m/s. The brake pedal then acts as a
   60% throttle, up to 11 m/s, and pressing the throttle cancels it.
@@ -634,6 +650,28 @@ to 41% of their grip (ARCADE's `c.drift` waits for the hold, so it keeps its ful
 more or less for its power against its weight (200 W/kg is the car's own angle, twice
 or half that the most or least), and a handbrake drift is sprung to the same angle.
 
+#### Kicks
+
+A drift can also start from the driver's hands, as on a mountain road
+(`K.updateEntries`). Each is a kick, `c.kick`, that falls at 1/0.3 s and takes up to
+45% of the rear grip where no drift already has:
+
+- **Feint** (1.6): the steering past 0.6 one way for under 0.35 s, after at least 0.4 s
+  of steadier steering, then past 0.6 the other way within 0.3 s. The steady part keeps
+  a slalom from counting.
+- **Lift** (0.6): the throttle from 0.9 or more to 0.1 or less within 0.15 s, steering
+  past 0.4, while cornering at 70% of the car's grip.
+- **Clutch kick** (1 on RWD, the rear's share on AWD, none on FWD): `shiftDown` with the
+  throttle at 0.8 or more and the steering past 0.3. It also spins the rear tyres up for
+  the smoke and the sound.
+
+All need 14 m/s, no handbrake, under 0.3 brake, and no slide or drift already going.
+A kick over 0.3 acts as a held handbrake for `c.drift` and the drift springs, without
+the braking, and arms `c.hold` whatever the slip angle, since a kick is over before the
+tail has swung far. A slide that doesn't come is let go below 8°. Tiers without `drift`
+or `hold` (SIM, FULL) never kick, nor does input marked `ai` (the AI controller) or
+`autoGas` (touch with AUTO GAS, whose held gas would keep every stray kick going).
+
 ### Vehicle specs
 
 Each car is a plain-data file: one table in sections (`chassis`, `suspension`,
@@ -718,7 +756,7 @@ AI, rendering and race rules all share. It has no LÖVE dependency.
 
 ```lua
 -- Spline: a centre line with a width on each side
-{ title, theme, scale, runoff,
+{ title, theme, scale, runoff, gutters,
   nodes = { {x, y, wl, wr}, ... },
   startPoint = {x, y, angle} }
 
@@ -765,6 +803,7 @@ AI, rendering and race rules all share. It has no LÖVE dependency.
 | `w` | Road width |
 | `k` | Signed curvature of the centre line |
 | `kerbL`, `kerbR` | Kerb flags |
+| `gutterL`, `gutterR` | How firm a gutter's wall is, 0 to 1, on a track with `gutters`: the inside of every corner tighter than 40 m, from 6 samples before its tightest point to 5 after, in place of the kerb |
 | `gravelL`, `gravelR` | Gravel depth, px |
 | `barrierl`, `barrierr` | Distance from edge to barrier |
 | `lineX, lineY, lineK` | Racing line and its curvature |

@@ -105,6 +105,12 @@ there's no QUIT there.
 - **Boost** fills on its own, and three times faster while the car is sliding. Lit,
   it also carries the car where its nose points: point it away from trouble and boost
   pulls a slide straight and drags you off the grass. It won't turn the car for you.
+- **Drifting** starts on the handbrake, or the way it's done on a mountain road: flick
+  the steering away from the corner and straight back into it, lift off the gas all at
+  once mid-corner, or press shift down on the gas (rear and four-wheel drive). Then
+  hold it on the gas with the steering at rest or against the slide.
+- **Gutters** line the inside of TOUGE's hairpins: drop the inside wheels in and the
+  wall holds the car round faster than its tyres would.
 - **Slipstream**: sit close behind a car at speed for less drag, then pull out and
   slingshot past.
 - **Pace notes** at the top of the screen show the next corner, how tight it is (1 is a

@@ -114,7 +114,7 @@ end
 function Car:updateSurfaces(track)
   local wheels = self.model.wheels
   if not track then
-    for i = 1, 4 do wheels[i].surface = "asphalt" end
+    for i = 1, 4 do wheels[i].surface, wheels[i].hookX = "asphalt", nil end
     return
   end
   local x, y = self.body:getPosition()
@@ -126,8 +126,10 @@ function Car:updateSurfaces(track)
   for i = 1, 4 do
     local w = wheels[i]
     local wx, wy = w.x * M, w.y * M
-    local surface, index = track:surfaceAt(x + wx * ca - wy * sa, y + wx * sa + wy * ca, hint, window)
+    local surface, index, ox, oy = track:surfaceAt(x + wx * ca - wy * sa, y + wx * sa + wy * ca, hint, window)
     w.surface = surface
+    -- A gutter's wall, turned into the car's own frame.
+    if ox then w.hookX, w.hookY = ox * ca + oy * sa, -ox * sa + oy * ca else w.hookX = nil end
     hint, window = index, 3
   end
 end
