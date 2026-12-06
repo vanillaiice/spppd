@@ -513,6 +513,7 @@ function renderer.load(track, timeName, trackName)
   }, "fan", "static")
 
   local boardList = renderer.boardSpots(track)
+  self.boardList = boardList
   self.boards = boards.build(boardList, trackName, track.title, self.env, addRect, rectMesh)
   self.batches, self.boxes = buildScenery(track, self.theme)
   self.gridBoxes = buildGridBoxes(track)

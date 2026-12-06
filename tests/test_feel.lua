@@ -213,3 +213,46 @@ h.describe("vibration", function()
     rumble.stop()
   end)
 end)
+
+-- TEMPORARY, with the SPEED FEEL takes (src/speed_feel.lua): out once one is picked.
+h.describe("speed feel takes", function()
+  local speedFeel = require("src.speed_feel")
+  local speedLines = require("src.render.speed_lines")
+  local function with(take, fn)
+    local was = speedFeel.take
+    speedFeel.take = take
+    local ok, a, b = pcall(fn)
+    speedFeel.take = was
+    if not ok then error(a, 0) end
+    return a, b
+  end
+
+  h.it("B and C hold the camera close at 100 km/h and end up where A does flat out", function()
+    local a100, b100 = with("A", function() return speedFeel.pullBack(27.8) end),
+      with("B", function() return speedFeel.pullBack(27.8) end)
+    local a300, b300 = with("A", function() return speedFeel.pullBack(83.3) end),
+      with("C", function() return speedFeel.pullBack(83.3) end)
+    assert(b100 < a100 * 0.2, "B has barely pulled back at 100 km/h: " .. b100 .. " vs " .. a100)
+    assert(math.abs(b300 - a300) < 0.03, "and is with A at 300 km/h: " .. b300 .. " vs " .. a300)
+  end)
+
+  h.it("B's wind and road roar are louder at 100 km/h, and no louder flat out", function()
+    local aw, bw = with("A", function() return speedFeel.wind(27.8), speedFeel.road(27.8) end)
+    local cw, dw = with("B", function() return speedFeel.wind(27.8), speedFeel.road(27.8) end)
+    assert(cw > aw * 1.8 and dw > bw * 1.3, "louder at 100")
+    local top = with("A", function() return speedFeel.wind(90) end)
+    assert(with("B", function() return speedFeel.wind(90) end) <= top + 0.01, "no louder at the top")
+  end)
+
+  h.it("only C streaks the air, and never on LOW effects", function()
+    local quality = settings.quality
+    settings.quality = "high"
+    assert(with("B", function() return speedLines.strength(50) end) == 0, "none on B")
+    assert(with("C", function() return speedLines.strength(20) end) == 0, "none below 90 km/h")
+    assert(with("C", function() return speedLines.strength(50) end) > 0, "some at 180 km/h")
+    settings.quality = "low"
+    local low = with("C", function() return speedLines.strength(80, true) end)
+    settings.quality = quality
+    assert(low == 0, "none on LOW")
+  end)
+end)

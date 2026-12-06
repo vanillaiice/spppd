@@ -10,6 +10,7 @@
 -- simple filters, slides and short envelopes.
 -- SOUND.md is the style guide: the levels and conventions a new sound has to meet.
 local sfxr = require("src.lib.sfxr")
+local speedFeel = require("src.speed_feel")
 local cache = require("src.sound_cache")
 local garage = require("src.entities.garage")
 local unpack = unpack or table.unpack
@@ -433,6 +434,21 @@ end
 
 function audio.roadData()
   return bandNoise(ROAD, 1.5, 0.25)
+end
+
+-- A board flicking past (SPEED FEEL C): air rushing up to it, then its pitch
+-- falling away as it goes by.
+local WHOOSH_SECONDS, WHOOSH_PEAK = 0.55, 0.7
+MODELLED.whoosh = function()
+  local rng = love.math.newRandomGenerator(4242)
+  local filter, tune = lowpass(0.9)
+  local cut = highpass(250)
+  return normalised(soundData(WHOOSH_SECONDS, function(t, i)
+    local k = t / WHOOSH_SECONDS
+    if i % 32 == 0 then tune(1900 - 1200 * k) end
+    local env = k < 0.6 and (k / 0.6) ^ 2 or ((1 - k) / 0.4) ^ 1.5
+    return cut(filter(rng:random() * 2 - 1)) * env
+  end), WHOOSH_PEAK)
 end
 
 function audio.flameData()
@@ -1050,7 +1066,7 @@ end
 MODELLED.vent = seqVent
 
 -- The shots every game loads.
-local SHOT_NAMES = { "beep", "go", "click", "select", "shift", "lap", "blowoff", "vent", "finish" }
+local SHOT_NAMES = { "beep", "go", "click", "select", "shift", "lap", "blowoff", "vent", "finish", "whoosh" }
 
 -- Which blow-off this car plays.
 function audio.blowoffName(spec)
@@ -1636,6 +1652,18 @@ local function place(source, x)
   end
 end
 
+-- A board going past (SPEED FEEL C), louder and higher the faster, heard from
+-- its side: pan -1 to 1.
+function audio.whoosh(volume, pitch, pan)
+  if not audio.ready or not audio.shots.whoosh then return end
+  local s = audio.shots.whoosh
+  s:stop()
+  s:setVolume(volume)
+  s:setPitch(pitch)
+  place(s, math.max(-0.8, math.min(0.8, pan)))
+  s:play()
+end
+
 -- Two drivers at a screen, or one. Two make the second channel the first time,
 -- and both go to their own side; one puts everything back where it was.
 function audio.split(on)
@@ -1796,12 +1824,12 @@ function audio.update(dt, car, rival, rivalDistance, who)
   local grinding = audio.grindLevel(car.scraping or 0, speed)
   fadeCh(ch, ch.grind, grinding, dt, grinding * ch.gain > ch.grind:getVolume() and GRIND_IN or GRIND_OUT)
   ch.road:setPitch(0.7 + math.min(0.7, speed / 100))
-  fadeCh(ch, ch.road, math.min(0.3, speed / 230), dt, 3)
+  fadeCh(ch, ch.road, speedFeel.road(speed), dt, 3)
   ch.loose:setPitch(0.75 + math.min(0.35, speed / 70))
   local looseLevel = audio.looseLevel(offRoad, speed)
   fadeCh(ch, ch.loose, looseLevel, dt, looseLevel * ch.gain > ch.loose:getVolume() and LOOSE_IN or LOOSE_OUT)
   ch.wind:setPitch(0.85 + math.min(0.35, speed / 200) + model.slipstream * 0.1)
-  fadeCh(ch, ch.wind, math.max(0, (speed - 18) / 110) * 0.55 + model.slipstream * 0.25, dt, 2)
+  fadeCh(ch, ch.wind, speedFeel.wind(speed) + model.slipstream * 0.25, dt, 2)
   local boosting = model.boostState == "active"
   local tank = model.boostTank / spec.boostTime
   ch.boostGas:setPitch(audio.boostGasPitch(tank))
