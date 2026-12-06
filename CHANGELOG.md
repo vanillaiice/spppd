@@ -1,12 +1,21 @@
 # Changelog
 
-## Unreleased
+## 4.3.1 (2026-12-06)
+
+Races 4.3 online, RANKED too. Nothing changes on the server.
 
 ### Fixed
 
 - Sending a driver name, opening PROFILE or joining online no longer stops the game,
   and the race behind the menu, while the server's address is looked up. On a slow
   network that could take seconds.
+
+### Website
+
+- The menus up top reach the tracks, lap boards, rankings, server status, Discord and
+  GitHub from every page, and the tab shows the new drifting WEDGE icon.
+- [Contributing](https://spppd.xyz/contributing/): how to help, and what's wanted most,
+  art and sound made by people.
 
 ## 4.3.0 (2026-12-06)
 

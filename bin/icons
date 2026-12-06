@@ -11,7 +11,7 @@
 #   android/res/drawable-*/love*.png    launcher icon: legacy, plus the
 #   android/res/drawable-anydpi-v26/    adaptive layers (background, car, monochrome)
 #   fastlane/.../images/icon.png        F-Droid's listing
-#   site/public/apple-touch-icon.png
+#   site/public/apple-touch-icon.png, site/public/favicon.ico
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -32,6 +32,9 @@ draw "$work/back.png" 432 0.667 back
 draw "$work/car.png" 432 0.667 car
 # The monochrome one is only the car, so it can fill more of the shape.
 draw "$work/mono.png" 432 0.95 mono
+# A browser tab's icon is 16 or 32 px, where the whole scene is a smudge: closer in,
+# the car still reads.
+draw "$work/tab.png" 256 1.5 full
 
 rounded() { # in out size radius-share
   local size=$3 r
@@ -79,8 +82,9 @@ magick "$work/mac.png" -background none -gravity center -extent 1024x1024 "$work
 python3 -c 'import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2])' \
   "$work/mac1024.png" icons/spppd.icns
 
-# The site: phones' home screens. The tab icon stays the pixel car, which reads
-# better at 16 px.
+# The site: phones' home screens, and the browser tab.
 magick "$work/full.png" -resize 180x180 site/public/apple-touch-icon.png
+rounded "$work/tab.png" "$work/tabround.png" 256 0.18
+magick "$work/tabround.png" -define icon:auto-resize=48,32,16 site/public/favicon.ico
 
 echo "icons: made from take $take"

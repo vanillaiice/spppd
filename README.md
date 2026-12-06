@@ -12,12 +12,12 @@
 [![itch.io](https://img.shields.io/badge/itch.io-spppd-fa5c5c?logo=itchdotio&logoColor=white)](https://vanillaiice.itch.io/spppd)
 [![Discord](https://img.shields.io/badge/Discord-join-5865f2?logo=discord&logoColor=white)](https://discord.gg/gPCvjny3qW)
 
-Downloads of 4.3.0:
-[![Windows 4.3.0 downloads](https://img.shields.io/github/downloads/vanillaiice/spppd/v4.3.0/spppd-4.3.0-win64.zip?displayAssetName=false&label=Windows&logo=windows&logoColor=white)](https://github.com/vanillaiice/spppd/releases/download/v4.3.0/spppd-4.3.0-win64.zip)
-[![Android 4.3.0 downloads](https://img.shields.io/github/downloads/vanillaiice/spppd/v4.3.0/spppd-4.3.0-android.apk?displayAssetName=false&label=Android&logo=android&logoColor=white)](https://github.com/vanillaiice/spppd/releases/download/v4.3.0/spppd-4.3.0-android.apk)
-[![Linux 4.3.0 downloads](https://img.shields.io/github/downloads/vanillaiice/spppd/v4.3.0/spppd-4.3.0-linux.AppImage?displayAssetName=false&label=Linux&logo=linux&logoColor=white)](https://github.com/vanillaiice/spppd/releases/download/v4.3.0/spppd-4.3.0-linux.AppImage)
-[![macOS 4.3.0 downloads](https://img.shields.io/github/downloads/vanillaiice/spppd/v4.3.0/spppd-4.3.0-macos.zip?displayAssetName=false&label=macOS&logo=apple&logoColor=white)](https://github.com/vanillaiice/spppd/releases/download/v4.3.0/spppd-4.3.0-macos.zip)
-[![.love 4.3.0 downloads](https://img.shields.io/github/downloads/vanillaiice/spppd/v4.3.0/spppd-4.3.0.love?displayAssetName=false&label=.love&logo=lua&logoColor=white)](https://github.com/vanillaiice/spppd/releases/download/v4.3.0/spppd-4.3.0.love)
+Downloads of 4.3.1:
+[![Windows 4.3.1 downloads](https://img.shields.io/github/downloads/vanillaiice/spppd/v4.3.1/spppd-4.3.1-win64.zip?displayAssetName=false&label=Windows&logo=windows&logoColor=white)](https://github.com/vanillaiice/spppd/releases/download/v4.3.1/spppd-4.3.1-win64.zip)
+[![Android 4.3.1 downloads](https://img.shields.io/github/downloads/vanillaiice/spppd/v4.3.1/spppd-4.3.1-android.apk?displayAssetName=false&label=Android&logo=android&logoColor=white)](https://github.com/vanillaiice/spppd/releases/download/v4.3.1/spppd-4.3.1-android.apk)
+[![Linux 4.3.1 downloads](https://img.shields.io/github/downloads/vanillaiice/spppd/v4.3.1/spppd-4.3.1-linux.AppImage?displayAssetName=false&label=Linux&logo=linux&logoColor=white)](https://github.com/vanillaiice/spppd/releases/download/v4.3.1/spppd-4.3.1-linux.AppImage)
+[![macOS 4.3.1 downloads](https://img.shields.io/github/downloads/vanillaiice/spppd/v4.3.1/spppd-4.3.1-macos.zip?displayAssetName=false&label=macOS&logo=apple&logoColor=white)](https://github.com/vanillaiice/spppd/releases/download/v4.3.1/spppd-4.3.1-macos.zip)
+[![.love 4.3.1 downloads](https://img.shields.io/github/downloads/vanillaiice/spppd/v4.3.1/spppd-4.3.1.love?displayAssetName=false&label=.love&logo=lua&logoColor=white)](https://github.com/vanillaiice/spppd/releases/download/v4.3.1/spppd-4.3.1.love)
 <!-- /badges -->
 
 A top-down racing game built with [LÖVE](https://love2d.org) 12, still in development: `bin/love12` fetches the build it's made for. The browser version runs on [love.js](https://github.com/Davidobot/love.js) (LÖVE 11.4), so the code keeps working on 11 too (`src/compat.lua`). The handling is
