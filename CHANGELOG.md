@@ -2,7 +2,23 @@
 
 ## Unreleased
 
-Needs a server with lap boards: the relay deploys first.
+Needs a server with lap boards and ranked races: the relay deploys first.
+
+### Ranked
+
+- RANKED on the ONLINE screen: a quick match for drivers with a name, matched with
+  drivers near your rating. Everyone starts at 1000, and each race moves it by who you
+  beat and who beat you. Leaving counts as last. No rematch: RACE AGAIN looks for
+  another.
+- The results show each driver's rating change, or why the race wasn't rated.
+- The server referees ranked races: a car that covers ground faster than any car can,
+  leaves before the lights, or finishes at a time its clock doesn't agree with is
+  flagged and placed last. It catches impossible driving, not every cheat.
+- RANKINGS on the ONLINE screen shows the top ten and your place, and PROFILE your
+  rating. [spppd.xyz/rankings](https://spppd.xyz/rankings/) has the full table, and a
+  page for each driver with their ranked races and lap records.
+- Online needs this version to race ranked; older 4.x games still race everything else
+  with it.
 
 ### Lap boards
 

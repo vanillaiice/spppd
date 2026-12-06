@@ -75,7 +75,7 @@ local MUSIC_HINT = "Drop MP3, OGG, " .. (require("src.opus").available and "OPUS
 menu.ONLINE_NOTES = {
   "Online is new, so expect rough edges.",
   "Lose the connection, or leave the game for a moment, and it gets you back in. Away for over 30 seconds, there's no way back in.",
-  "Ranked catches impossible driving, not every cheat. Elsewhere nobody checks results: race people you trust.",
+  "Ranked catches impossible driving, not every cheat. Race people you trust.",
   "A slow connection makes cars look late, and contact can look wrong.",
   "Everyone drives with their own handling. ARCADE grips the most.",
   "Everyone in a room needs the same version of the game.",
@@ -892,7 +892,14 @@ function menu.openRankings()
 end
 
 local function rankingsRows()
-  local rows = {}
+  -- Your own place first, so a phone's first page shows it.
+  local driver = account.driver()
+  local rows = {
+    { label = driver and driver.name or "YOU", disabled = true, value = function()
+        if not driver then return "NO NAME" end
+        return menu.standing and rankings.describe(menu.standing) or "..."
+      end },
+  }
   if ranks.status == "ready" then
     for _, row in ipairs(ranks.rows) do
       rows[#rows + 1] = { label = row.rank .. "  " .. row.name, value = tostring(row.rating), disabled = true,
@@ -904,11 +911,6 @@ local function rankingsRows()
   else
     rows[#rows + 1] = { label = "LOADING...", disabled = true }
   end
-  local driver = account.driver()
-  rows[#rows + 1] = { label = driver and driver.name or "YOU", disabled = true, value = function()
-      if not driver then return "NO NAME" end
-      return menu.standing and rankings.describe(menu.standing) or "..."
-    end }
   rows[#rows + 1] = { label = "ON THE WEB", activate = function() love.system.openURL(config.RANKINGS_URL) end }
   rows[#rows + 1] = { label = "BACK", activate = function() menu.go("online") end }
   return rows

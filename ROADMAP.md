@@ -4,7 +4,7 @@ What's planned for SPPPD after the next release, in no particular order. Nothing
 has a date: each thing ships when it's ready, and the [changelog](CHANGELOG.md) says
 when it does.
 
-Last updated 2026-12-05.
+Last updated 2026-12-06.
 
 ## Planned
 
@@ -19,8 +19,8 @@ Last updated 2026-12-05.
 - **Cop chases:** a pursuit mode with roadblocks and a heat level that rises the
   longer you run. It's the biggest job on this list, because the cops have to drive
   well enough to be fun to escape.
-- **Ranked races and profiles:** accounts, rankings and a profile that keeps your
-  record. These need the server to check race results, which it doesn't do today.
+- **A harder referee for ranked:** checking each car against its own top speed and
+  the track's shape, not only what no car can do.
 - **Drift combos in freestyle:** chain slides for a multiplier, with a best score kept
   for each car.
 - **More to change mid-drive in freestyle:** time of day and handling from the pause

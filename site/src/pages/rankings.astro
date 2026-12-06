@@ -1,0 +1,258 @@
+---
+import Page from '../layouts/Page.astro';
+---
+
+<Page title="Rankings" description="SPPPD's ranked drivers, by rating.">
+  <p slot="lede" class="lede">
+    Drivers rated by their ranked races. Pick <b>RANKED</b> on the game's <b>ONLINE</b> screen with a driver name, and
+    the server matches you with drivers near your rating and rates the result.
+  </p>
+
+  <section class="how panel" aria-labelledby="how">
+    <h2 id="how">How the rating works</h2>
+    <p>
+      Everyone starts at 1000. Each race, you gain for every driver you beat and lose for every driver who beats you,
+      more against a higher rating than a lower one. Leaving a race counts as last. You're listed after 5 ranked races,
+      while you've raced one in the last 30 days. The server catches impossible driving, not every cheat.
+    </p>
+  </section>
+
+  <form class="find" data-find>
+    <label for="find-name">Find a driver</label>
+    <input id="find-name" name="name" autocomplete="off" maxlength="12" pattern="[A-Za-z0-9_\-]{3,12}" required />
+    <button type="submit">Go</button>
+  </form>
+
+  <p class="muted" data-state aria-live="polite">Loading the rankings...</p>
+  <div class="board" data-board hidden>
+    <table>
+      <thead>
+        <tr><th class="num">#</th><th>Driver</th><th class="num">Rating</th><th class="num races">Races</th><th class="num">Wins</th><th class="car">Drives</th></tr>
+      </thead>
+      <tbody data-rows></tbody>
+    </table>
+  </div>
+  <nav class="pages" data-pages hidden>
+    <button type="button" data-prev>Previous</button>
+    <span data-page></span>
+    <button type="button" data-next>Next</button>
+  </nav>
+
+  <noscript><p class="error">This page needs JavaScript to show the rankings.</p></noscript>
+</Page>
+
+<script>
+  type Row = { rank: number; name: string; rating: number; races: number; wins: number; podiums: number; car: string };
+
+  const state = document.querySelector<HTMLElement>('[data-state]')!;
+  const board = document.querySelector<HTMLElement>('[data-board]')!;
+  const rows = document.querySelector<HTMLElement>('[data-rows]')!;
+  const pager = document.querySelector<HTMLElement>('[data-pages]')!;
+  const label = document.querySelector<HTMLElement>('[data-page]')!;
+  const prev = document.querySelector<HTMLButtonElement>('[data-prev]')!;
+  const next = document.querySelector<HTMLButtonElement>('[data-next]')!;
+  const find = document.querySelector<HTMLFormElement>('[data-find]')!;
+
+  let page = Number(new URLSearchParams(location.search).get('page')) || 1;
+  const carNames = new Map<string, string>();
+
+  function make<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  async function cars() {
+    try {
+      const response = await fetch('/api/laps', { headers: { Accept: 'application/json' } });
+      if (!response.ok) return;
+      const body = (await response.json()) as { cars: { id: string; name: string }[] };
+      for (const c of body.cars) carNames.set(c.id, c.name);
+    } catch {
+      // Car ids will do.
+    }
+  }
+
+  async function load() {
+    history.replaceState(null, '', page > 1 ? `?page=${page}` : location.pathname);
+    state.textContent = 'Loading the rankings...';
+    try {
+      const response = await fetch(`/api/rankings?page=${page}`, { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error(String(response.status));
+      const body = (await response.json()) as { page: number; pages: number; drivers: number; rows: Row[] };
+      page = body.page;
+      rows.replaceChildren(
+        ...body.rows.map((row) => {
+          const tr = make('tr');
+          const name = make('td', 'name');
+          const link = make('a', '', row.name);
+          link.href = `/driver/?name=${encodeURIComponent(row.name)}`;
+          name.append(link);
+          tr.append(
+            make('td', 'num', String(row.rank)),
+            name,
+            make('td', 'num rating', String(row.rating)),
+            make('td', 'num races', String(row.races)),
+            make('td', 'num', String(row.wins)),
+            make('td', 'car', carNames.get(row.car) ?? row.car),
+          );
+          return tr;
+        }),
+      );
+      board.hidden = body.rows.length === 0;
+      state.textContent =
+        body.drivers === 0 ? 'Nobody is ranked yet. Race five ranked races to be the first.' : `${body.drivers} ranked ${body.drivers === 1 ? 'driver' : 'drivers'}.`;
+      pager.hidden = body.pages < 2;
+      label.textContent = `Page ${body.page} of ${body.pages}`;
+      prev.disabled = body.page <= 1;
+      next.disabled = body.page >= body.pages;
+    } catch {
+      board.hidden = true;
+      pager.hidden = true;
+      state.textContent = "The rankings couldn't be loaded. The server may be down; try again in a minute.";
+    }
+  }
+
+  prev.addEventListener('click', () => {
+    page -= 1;
+    load();
+  });
+  next.addEventListener('click', () => {
+    page += 1;
+    load();
+  });
+  find.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const name = new FormData(find).get('name');
+    if (typeof name === 'string' && name) location.href = `/driver/?name=${encodeURIComponent(name.toUpperCase())}`;
+  });
+
+  cars().then(load);
+</script>
+
+<style>
+  .lede {
+    max-width: 40rem;
+  }
+
+  h2 {
+    font-size: 1rem;
+    margin: 0 0 0.75rem;
+  }
+
+  .how p {
+    margin: 0;
+  }
+
+  .find {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 2rem 0 1rem;
+    font-weight: 600;
+  }
+
+  .find input,
+  .find button,
+  .pages button {
+    font: inherit;
+    color: var(--paint);
+    background: var(--panel-solid);
+    border: 2px solid var(--paint-dim);
+    padding: 0.4rem 0.6rem;
+  }
+
+  .find input {
+    text-transform: uppercase;
+    width: 12rem;
+  }
+
+  .find button,
+  .pages button {
+    cursor: pointer;
+  }
+
+  .pages {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+
+  .pages button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .board {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th {
+    text-align: left;
+    font: 0.625rem var(--pixel);
+    color: var(--paint-dim);
+    padding: 0.5rem;
+    border-bottom: 2px solid var(--paint-dim);
+  }
+
+  th.num {
+    text-align: right;
+  }
+
+  :global(.board td) {
+    padding: 0.55rem 0.5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  :global(.board .num) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :global(.board .name a) {
+    font-family: var(--pixel);
+    font-size: 0.6875rem;
+    color: var(--paint);
+  }
+
+  :global(.board .rating) {
+    font-family: var(--pixel);
+    font-size: 0.6875rem;
+    color: var(--marshal);
+  }
+
+  @media (max-width: 36rem) {
+    :global(.board td),
+    th {
+      padding: 0.5rem 0.3rem;
+    }
+
+    :global(.board .races),
+    :global(.board .car),
+    th.races,
+    th.car {
+      display: none;
+    }
+  }
+
+  .muted {
+    color: var(--paint-dim);
+    font-size: 0.9375rem;
+    margin: 0;
+  }
+
+  .error {
+    color: var(--paint);
+    border-left: 4px solid var(--kerb);
+    padding-left: 0.75rem;
+  }
+</style>

@@ -1764,6 +1764,7 @@ forwards with the sender's seat, as `2|sync|...`, so a client can't pose as anot
 | `event\|cookie\|cookie` | Relay to client | Ask again with this. The answer to a request without a good cookie |
 | `event\|room\|seat\|CODE\|seats\|locked\|token\|away\|names` | Relay to client | Your seat, who's here, your token, which seats are away, and `seat:NAME,…` for seats signed in as drivers (3.2 relays on). On any change, and every second |
 | `event\|match\|kind\|track\|laps\|time\|startIn\|online\|votes` | Relay to client | After each `room` in a quick match: the relay's race, whole seconds until it stops filling (`-1` while alone), drivers on the relay, `seat:count,…` votes, then `seat:track,…` picks, `1` while picks are open, and `seat,…` ready to start now (each left off by older relays) |
+| `event\|rated\|round\|seat:place:rating:delta:outcome,…\|note` | Relay to client | A ranked race's verdict, with each `room` once it's decided: outcome `ok`, `dnf` or `flagged`, and `note` saying why the race wasn't rated, or empty |
 | `event\|error\|reason` | Relay to client | Refused entry, or refused a seat back |
 | `event\|closed\|reason` | Relay to client | Removed: a closed room, a ban, a restart |
 | `hello\|car\|paint\|have\|ready\|vote\|features\|handling\|gearbox\|race` | Everyone | Who I am, whether I hold the track, the round I'm ready for, the round I've asked for, my `FEATURES`, the handling and gearbox I drive with (3.0 stops after `features`), and `hash:laps:time` of the race my rematch vote is for (4.0 stops after `gearbox`, and its vote always counts) |
@@ -1807,6 +1808,7 @@ So a 3.0 game's `host` reads as `features` 0.
 | --- | --- |
 | 0 | 3.0 |
 | 1 | Quick match, and each driver's own handling and gearbox online |
+| 2 | `sync` ends with `clock`, the shared race clock when it was sent, which ranked needs |
 
 **Change `PROTOCOL` only for a break those rules can't cover**, which is a new major
 version.
@@ -2219,6 +2221,7 @@ mode, with temporary data in memory, because the container's root is read-only.
 | `driver_keys` | Each device's key, label ("Android") and the days it was added and last seen |
 | `tracks` | Tracks sent in: see The track server |
 | `laps` | Each driver's best lap with each car on each version of a built-in track, with its ghost: see The lap boards. Deleted with the driver |
+| `ranked_races`, `ranked_results` | Each ranked race that counted or flagged someone, and each seat's place, outcome, car, setup, finish and rating before and after. A deleted driver's results stay, without them |
 
 The analytics key is in a file of its own next to the database, `relay.db.key`
 (mode 0600), so a backup of the database can't be used to undo the IP hashes.
@@ -2272,8 +2275,8 @@ memory, and the relay's hot paths only bump integers:
 | Peak players | `seat` and `Sweep` |
 | Traffic | `Sweep`, from the per-second rates |
 
-The relay reads nothing it forwards, so it can't see single races: a room's rematches
-are one record. `Sweep` starts a new tally at midnight UTC. `FlushAnalytics` hands the
+Outside ranked rooms the relay reads nothing it forwards, so it can't see single races:
+a room's rematches are one record. `Sweep` starts a new tally at midnight UTC. `FlushAnalytics` hands the
 tallies over and writes them once a minute, at shutdown, and before the dashboard shows
 or exports them. A visitor hash is inserted with `INSERT OR IGNORE`, and only a new row
 adds to the day's `unique_ips`, so a day's count survives its hashes being pruned. A
@@ -2437,6 +2440,59 @@ hash of their text, title included, so a renamed live track looks new to anyone 
 got it before. Each decision is a line of activity. Numbers come from
 AUTOINCREMENT, so a deleted track's download link never points at another track.
 
+### Ranked
+
+`server/ranked.go`, `src/rankings.lua`, and RANKED and RANKINGS on the ONLINE screen.
+ONLINE_PLAN §5, trimmed: the relay checks what it can from the packets games already
+send, with no copy of the tracks or cars. With `-ranked` (off unless asked for) a
+`queue` may ask for mode `ranked`. It needs a driver with a good proof and a
+`FEATURES` 2 game, and is otherwise quick match, with a fill of 20 s and track picks and
+START NOW as before. A driver fits a room within 150 rating of everyone in it, plus 10 a
+second the longer-waiting of the two has waited, and anyone after a minute.
+`mergeRanked`, in the sweep, moves a driver waiting alone into an older room they've
+come to fit; the game follows the room events to the new code and seat.
+
+**The referee.** In a ranked room, and only there, the relay reads what it forwards:
+the car, handling and gearbox from each `hello` until the lock, then round 1's `sync`.
+Each seat's checks, all on the shared race clock the game sends (`clock`):
+
+| Check | Rule |
+| --- | --- |
+| Before the lights | `distance` moves no more than 10 m while `clock` is below -0.3 s |
+| Speed | Over windows of a second or more, `distance` grows no more than 140 m/s × the time + 30 m. Going back is allowed: a wreck or a cut puts a car back |
+| Finish | The reported finish lies between the clocks of the last packet before it and the first with it, ±0.25 s, and the car covered 90% of the race's distance, from `lapdata.json` |
+| Clock | The least `receive − clock` over the 5 s before the finish is within 1.0 s of the room's start on the relay's clock: the least `receive − clock` any seat showed in the first 10 s of racing. A game whose clock runs slow, or that started its own late, is making up time |
+
+The game's clock is the leader's, synced over pings, so it can't run differently without
+the relay seeing it. A failed check flags the seat with a reason (`412 m in 1.0 s`),
+kept for the dashboard. The race is decided when every seat has finished, left or been
+flagged, 35 s after the first finish, or 20 minutes after the lock, or when the room
+empties. Places: finished by reported finish, then those who didn't by distance, then
+flagged. It counts with two or more drivers and one finished; otherwise, or after a
+restart (the referee's view isn't saved), it's `void` and nobody's rating moves.
+
+**Rating.** Pairwise Elo: each pair scores 1, 0 or a half for two who didn't finish,
+against `1 / (1 + 10^((Rj − Ri) / 400))`, and a driver moves `K / (N − 1)` times the sum,
+K 40 for their first 10 races and 24 after, never below 100. The same two drivers past
+three counted races in 24 hours count a quarter (memory only, so a restart forgives).
+A flag counts in a void race too; three in 30 days take a driver off the rankings until
+the dashboard puts them back, which clears them. Ratings and standings move in memory
+under `mu`, and a race that counted or flagged someone is written in one transaction
+through the drivers' writer, with `ranked_races`, `ranked_results` and the drivers'
+columns (`rating`, `races`, `wins`, `podiums`, `last`, `hidden`, `cleared`).
+
+**HTTP**, on the `-status` address, read only, from memory:
+
+- `GET /api/rankings?page=N`: 50 a page of drivers with 5 or more counted races, one in
+  the last 30 days, not hidden or banned. Made again at most every 5 s.
+- `GET /api/drivers/NAME`: rating, rank (0 off the board), races, wins, podiums, cars
+  raced, the last 20 results (from the store), and the driver's lap records with
+  `-laps`. 404 for a hidden or banned driver.
+
+What it can't catch, the game says: "Ranked catches impossible driving, not every
+cheat." A changed game that drives within the cars' limits, a bot, or a clock
+up to a second slow all pass.
+
 ### The lap boards
 
 `spppd.xyz/laps/` and the game's LAP BOARD show the fastest clean time-trial laps on
@@ -2486,8 +2542,8 @@ does the TLS. Caddy logs no requests.
 
 It has no copy of anything the repository already says. The changelog page is
 `CHANGELOG.md` split at each `## version (date)` heading, leaving out `Unreleased`, and
-the privacy and terms pages are `PRIVACY.md` and `TERMS.md`. The status, tracks and laps pages are the
-pages with data from outside the build: see Server status, The track server and The lap boards. Their links to each other
+the privacy and terms pages are `PRIVACY.md` and `TERMS.md`. The status, tracks, laps, rankings and driver pages are the
+pages with data from outside the build: see Server status, The track server, The lap boards and Ranked. Their links to each other
 become links to the pages (`siteLinks` in `site/src/lib/repo.ts`). The version comes
 from `src/config.lua`. The downloads link this version's GitHub release, so the site's server
 doesn't carry them. `make site-downloads` writes their sizes from `dist/` into

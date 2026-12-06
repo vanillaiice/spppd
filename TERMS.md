@@ -54,6 +54,12 @@ With a driver name, your best clean laps go on the public lap boards. Only post 
 you drove yourself, in the game as released. The operator can hide or delete any lap,
 or ban a driver, at any time, with or without a reason.
 
+## Ranked
+
+Ranked races are for the game as released, driven by you. The server flags driving no
+car can do, and a flag places you last. The operator can take a driver off the
+rankings, with or without a reason.
+
 ## Being removed
 
 In a quick match, two other drivers can vote you out of the race. Your address then

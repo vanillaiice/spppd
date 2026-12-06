@@ -41,6 +41,14 @@
 		}
 	}
 
+	# The rankings and drivers' pages, for /rankings/, /driver/ and the game. Read only.
+	handle /api/rankings* {
+		reverse_proxy {$SPPPD_RELAY_STATUS:spppd-relay:8081}
+	}
+	handle /api/drivers/* {
+		reverse_proxy {$SPPPD_RELAY_STATUS:spppd-relay:8081}
+	}
+
 	# The lap boards, for /laps/ and the game: the boards, ghosts, and laps the game
 	# sends. The relay counts those by the visitor's address too.
 	handle /api/laps* {

@@ -16,6 +16,14 @@ now that the game has it (LÖVE 12): `server/laps.go`, `src/laps.lua`, ARCHITECT
 comes next, trimmed: no game data export and no `make test-referee`, only a speed cap
 and the finish against the server's clock.
 
+Phase 3 was built the same day, trimmed, on branch `ranked`: `server/ranked.go`,
+`src/rankings.lua`, ARCHITECTURE's "Ranked". Left out of §5: `gamedata.json` and the
+position and car checks that need it, `make test-referee` (a simulated race with loss
+and jitter over 40 seeds in `server/ranked_test.go` stands in), the `data` matching
+key, cooldowns by driver (still by IP), the UDP `top` and `profile` answers (the game
+reads the HTTP routes instead), the dashboard's live referee view and the `daily`
+ranked counts. Phase 4 isn't started.
+
 It covers the two `ROADMAP.md` items about strangers:
 
 - **Quick match online:** one button puts you in a race with other players, with no room

@@ -24,6 +24,7 @@ Questions, or a request to see or delete what's held about you:
   it, if any, and when it came. Not your IP address. The email is never shown.
 - With a driver name, your best clean time-trial laps go on the public lap boards,
   with your name, car, setup and ghost. SEND MY LAPS on PROFILE turns it off.
+- Race ranked and your rating and ranked results are public, under your driver name.
 - The website counts visits and downloads with Umami, on the operator's own server.
   It sets no cookies and can't follow you to other sites.
 
@@ -32,7 +33,7 @@ Questions, or a request to see or delete what's held about you:
 | What | Why | Kept |
 | --- | --- | --- |
 | Your IP address and port | To pass your packets to the others in your room, and theirs to you | While you're connected. Rooms of games that can get back into a race are also written to the server's disk every 2 seconds, so a server restart doesn't end your race, and are read back only within 35 seconds |
-| Game packets: your car, paint, position, inputs, and the track if you host | To pass them to the others in your room | Not at all. The server passes them on without reading them |
+| Game packets: your car, paint, position, inputs, and the track if you host | To pass them to the others in your room | Not at all. The server passes them on without reading them, except in a ranked race (below) |
 | The room code | To put you in the right room | Until the room empties, kept like your address |
 | A random token for your seat, which only your game is told | To let you back into your seat if your connection drops, or the server restarts | Until you leave the room, kept like your address |
 | A cookie worked out from your IP address and port, which only your game is told | To check that packets asking for a seat really come from your address | Not at all. It's worked out again when it's checked |
@@ -82,6 +83,22 @@ and in the game.
 Reading a board or a ghost sends nothing but the game's version, like TRACKS ONLINE.
 The proxy logs the request like any page.
 
+### Ranked races
+
+RANKED needs a driver name. In a ranked race, and only there, the server reads your
+car, handling and gearbox, and how far you've driven against the race clock, to check
+the driving is possible and to place you. It keeps none of the packets. Once the race
+is decided it keeps:
+
+| What | Why | Kept |
+| --- | --- | --- |
+| Your driver number, rating, ranked races, wins and podiums, and the day of your last ranked race | For the rankings and your driver page, both public, and to match you with drivers near your rating | Until you delete the driver |
+| Each ranked race: when, the track and laps, and for each driver the car, handling, gearbox, place, finish time, rating before and after, and the reason if the server flagged the driving | To show your results on your page, and so the operator can look into a flag | The race stays. Delete your driver and your results stay without your name or number, as "DELETED" in others' results |
+| Two drivers who raced each other in the last day | So the same pair counts less after three races a day | In memory only, never on disk, for a day |
+
+The rankings and driver pages are read like the lap boards: the game sends nothing but
+its version, only when you open RANKINGS or PROFILE.
+
 ### Drivers
 
 Your IP address is never stored with your driver. The server knows which address
@@ -103,7 +120,7 @@ counts, and say nothing about anyone.
 Only the operator can see the log and the dashboard. The dashboard isn't reachable
 from the internet, and it needs an admin login.
 
-The server's database (bans, drivers and their keys, tracks, laps, admin logins and the
+The server's database (bans, drivers and their keys, tracks, laps, ranked results, admin logins and the
 statistics below) is backed up
 to rented storage, so it survives the server failing. The backup holds copies from
 the last 7 days, so anything deleted from the server is gone from the backup 7 days

@@ -10,7 +10,8 @@ Its website, with downloads, the changelog and a blog, is
 
     make run
 
-Race the AI, set time trials and chase the best laps on the online lap boards, play
+Race the AI, set time trials and chase the best laps on the online lap boards, race
+ranked online, play
 in freestyle's lot of cones and containers or cruise any circuit with no clock, build
 your own tracks, or race up to three friends online. There are 15 cars, 10 tracks and four times of day.
 
@@ -204,6 +205,9 @@ With `-laps`, the same address keeps the lap boards at `/api/laps`, for
 <https://spppd.xyz/laps/> and the game's LAP BOARD: drivers' best clean time-trial laps
 on the built-in tracks, with their ghosts. After changing a built-in track or a car,
 run `make lap-data`, or the relay turns away laps from the new version.
+`-ranked` takes ranked races: drivers matched by rating, refereed by the relay, which
+reads the packets of ranked rooms only, and rated. With `-status` it serves the
+rankings at `/api/rankings` and each driver at `/api/drivers/NAME`.
 `-quick-fill` (15s) is how long a quick match waits for more drivers once a second has
 joined.
 

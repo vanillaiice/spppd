@@ -188,6 +188,38 @@ local function trialSetupWithGhost()
   ui.focus.setup = 5
 end
 
+-- RANKINGS, made up, with nothing fetched, as RACER7 placed 23rd.
+local function rankingsScreen()
+  local rankings = require("src.rankings")
+  rankings.top = function(done)
+    local rows = {}
+    for i, name in ipairs(BOARD_NAMES) do
+      if i <= rankings.TOP_ROWS then rows[i] = { rank = i, name = name, rating = 1500 - i * 37, races = 40 - i, wins = 12 - i, car = "rocket" } end
+    end
+    done({ rows = rows, drivers = 214 })
+    return function() end
+  end
+  rankings.driver = function(_, done)
+    done({ rating = 1032, rank = 23, races = 17, placement = 5, wins = 3, podiums = 8 })
+    return function() end
+  end
+  require("src.net_http").available = function() return true end
+  require("src.account").driver = function() return { id = 1007, name = "RACER7", key = "", recovery = "" } end
+  menu.enter()
+  menu.go("online")
+  menu.openRankings()
+end
+
+-- A ranked race's results, as if online: the relay has rated it.
+local function rankedResults()
+  race({ track = "boat", time = "day", opponents = 3 })
+  autopilot()
+  local network = require("src.network_manager")
+  rm.isOnline = function() return true end
+  network.match, network.slot, network.status = { kind = "ranked", votes = {}, picks = {}, ready = {} }, 1, "racing"
+  network.rated = network.unpackRated("1|1:2:1016:16:ok,2:1:1270:12:ok,3:3:988:-9:ok,4:4:941:-19:dnf|")
+end
+
 -- MY TRACKS with two saved tracks, the second waiting for its second press.
 -- Writes them to the test save folder; delete tracks/visual_*.lua after.
 local function myTracks()
@@ -224,6 +256,10 @@ local SCENES = {
   phonetracks = function() phone() tracksOnline() end,
   board = lapBoard,
   phoneboard = function() phone() lapBoard() end,
+  rankings = rankingsScreen,
+  phonerankings = function() phone() rankingsScreen() end,
+  rankedresults = rankedResults,
+  phonerankedresults = function() phone() rankedResults() end,
   trialsetup = trialSetupWithGhost,
   phonetrialsetup = function() phone() trialSetupWithGhost() end,
   -- Time trial on BOAT against XOROZ's ghost in a WEDGE.
@@ -451,7 +487,7 @@ local SCENES = {
 
 local waitFrames = 180
 local PAUSED = { pause = true, freepause = true, phonefreepause = true, splitpause = true, phonepause = true }
-local RESULTS = { results = true, phoneresults = true }
+local RESULTS = { results = true, phoneresults = true, rankedresults = true, phonerankedresults = true }
 
 function visual.start(args)
   local scene, out, frames
@@ -478,9 +514,10 @@ function visual.start(args)
     if os.getenv("SPPPD_PACE") then love.timer.sleep(1 / 30) end
     if RESULTS[scene] and rm.race() and frame == 5 then
       local r = rm.race()
-      for _, car in ipairs(r.cars) do
+      for i, car in ipairs(r.cars) do
         car.finished = true
         car.finishTime = 60 + car.body:getX() % 9
+        if car ~= r.player then car.slot = i end
       end
       r.phase = "finished"
     end

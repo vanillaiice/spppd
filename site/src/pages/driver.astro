@@ -1,0 +1,255 @@
+---
+import Page from '../layouts/Page.astro';
+---
+
+<Page title="Driver" description="A SPPPD driver's ranked races and lap records.">
+  <p slot="lede" class="lede" data-lede>Loading the driver...</p>
+
+  <section class="stats" data-stats hidden aria-label="Standing">
+    <div class="stat"><span class="value" data-rating></span><span class="label">Rating</span></div>
+    <div class="stat"><span class="value" data-rank></span><span class="label">Rank</span></div>
+    <div class="stat"><span class="value" data-races></span><span class="label">Ranked races</span></div>
+    <div class="stat"><span class="value" data-wins></span><span class="label">Wins</span></div>
+    <div class="stat"><span class="value" data-podiums></span><span class="label">Podiums</span></div>
+  </section>
+
+  <section data-results-section hidden aria-labelledby="results-title">
+    <h2 id="results-title">Latest ranked races</h2>
+    <div class="board">
+      <table>
+        <thead>
+          <tr><th>Date</th><th>Track</th><th class="num">Place</th><th class="car">Car</th><th class="num">Rating</th></tr>
+        </thead>
+        <tbody data-results></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section data-laps-section hidden aria-labelledby="laps-title">
+    <h2 id="laps-title">Lap records</h2>
+    <div class="board">
+      <table>
+        <thead>
+          <tr><th>Track</th><th class="num">Time</th><th class="car">Car</th><th class="num">Place</th></tr>
+        </thead>
+        <tbody data-laps></tbody>
+      </table>
+    </div>
+  </section>
+
+  <p><a href="/rankings/">All the rankings</a> · <a href="/laps/">Lap boards</a></p>
+  <noscript><p class="error">This page needs JavaScript to show the driver.</p></noscript>
+</Page>
+
+<script>
+  type Result = { date: string; track: string; laps: number; place: number; of: number; car: string; outcome: string; rating: number; delta: number; void?: string };
+  type Lap = { track: string; title: string; car: string; ms: number; place: number; of: number };
+  type Driver = {
+    name: string; since: string; rating: number; rank: number; races: number; placement: number; wins: number; podiums: number;
+    results: Result[]; laps: Lap[];
+  };
+
+  const lede = document.querySelector<HTMLElement>('[data-lede]')!;
+  const name = new URLSearchParams(location.search).get('name') ?? '';
+  const carNames = new Map<string, string>();
+  const titles = new Map<string, string>();
+
+  function make<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function set(selector: string, text: string) {
+    document.querySelector<HTMLElement>(selector)!.textContent = text;
+  }
+
+  function time(ms: number) {
+    const minutes = Math.floor(ms / 60000);
+    const seconds = String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+    return `${minutes}:${seconds}.${String(ms % 1000).padStart(3, '0')}`;
+  }
+
+  function ordinal(n: number) {
+    const tens = n % 100;
+    const suffix = tens >= 11 && tens <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+    return `${n}${suffix}`;
+  }
+
+  async function names() {
+    try {
+      const response = await fetch('/api/laps', { headers: { Accept: 'application/json' } });
+      if (!response.ok) return;
+      const body = (await response.json()) as { tracks: { id: string; title: string }[]; cars: { id: string; name: string }[] };
+      for (const c of body.cars) carNames.set(c.id, c.name);
+      for (const t of body.tracks) titles.set(t.id, t.title);
+    } catch {
+      // Ids will do.
+    }
+  }
+
+  async function load() {
+    if (!/^[A-Za-z0-9_-]{3,12}$/.test(name)) {
+      lede.textContent = 'There is no driver by that name.';
+      return;
+    }
+    try {
+      const response = await fetch(`/api/drivers/${encodeURIComponent(name)}`, { headers: { Accept: 'application/json' } });
+      if (response.status === 404) {
+        lede.textContent = `There is no driver called ${name.toUpperCase()}.`;
+        return;
+      }
+      if (!response.ok) throw new Error(String(response.status));
+      const d = (await response.json()) as Driver;
+      document.title = `${d.name} · SPPPD`;
+      document.querySelector('h1')!.textContent = d.name;
+      lede.textContent = `Racing since ${d.since}.`;
+      set('[data-rating]', String(d.rating));
+      set('[data-rank]', d.races < d.placement ? `Placing ${d.races}/${d.placement}` : d.rank > 0 ? ordinal(d.rank) : 'Not ranked');
+      set('[data-races]', String(d.races));
+      set('[data-wins]', String(d.wins));
+      set('[data-podiums]', String(d.podiums));
+      document.querySelector<HTMLElement>('[data-stats]')!.hidden = false;
+
+      document.querySelector<HTMLElement>('[data-results]')!.replaceChildren(
+        ...d.results.map((r) => {
+          const tr = make('tr');
+          const outcome = r.outcome === 'ok' ? `${ordinal(r.place)} of ${r.of}` : r.outcome === 'dnf' ? `Didn't finish` : 'Flagged';
+          const change = r.void ? 'Not rated' : `${r.rating} (${r.delta >= 0 ? '+' : ''}${r.delta})`;
+          const date = make('td', 'muted');
+          date.append(make('span', 'year', r.date.slice(0, 5)), r.date.slice(5));
+          tr.append(
+            date,
+            make('td', '', titles.get(r.track) ?? r.track.toUpperCase()),
+            make('td', 'num', outcome),
+            make('td', 'car', carNames.get(r.car) ?? r.car),
+            make('td', 'num rating', change),
+          );
+          return tr;
+        }),
+      );
+      document.querySelector<HTMLElement>('[data-results-section]')!.hidden = d.results.length === 0;
+
+      document.querySelector<HTMLElement>('[data-laps]')!.replaceChildren(
+        ...d.laps.map((l) => {
+          const tr = make('tr');
+          const track = make('td');
+          const link = make('a', '', l.title);
+          link.href = `/laps/?track=${encodeURIComponent(l.track)}`;
+          track.append(link);
+          tr.append(track, make('td', 'num time', time(l.ms)), make('td', 'car', carNames.get(l.car) ?? l.car), make('td', 'num', `${ordinal(l.place)} of ${l.of}`));
+          return tr;
+        }),
+      );
+      document.querySelector<HTMLElement>('[data-laps-section]')!.hidden = d.laps.length === 0;
+    } catch {
+      lede.textContent = "The driver couldn't be loaded. The server may be down; try again in a minute.";
+    }
+  }
+
+  names().then(load);
+</script>
+
+<style>
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    gap: 0.75rem;
+    margin: 1.5rem 0 2rem;
+  }
+
+  .stat {
+    display: grid;
+    gap: 0.4rem;
+    background: var(--panel-solid);
+    padding: 0.9rem 1rem;
+  }
+
+  .stat .value {
+    font: 1rem var(--pixel);
+    color: var(--marshal);
+  }
+
+  .stat .label {
+    color: var(--paint-dim);
+    font-size: 0.875rem;
+  }
+
+  h2 {
+    font-size: 1rem;
+    margin: 2rem 0 0.75rem;
+  }
+
+  .board {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th {
+    text-align: left;
+    font: 0.625rem var(--pixel);
+    color: var(--paint-dim);
+    padding: 0.5rem;
+    border-bottom: 2px solid var(--paint-dim);
+  }
+
+  th.num {
+    text-align: right;
+  }
+
+  :global(.board td) {
+    padding: 0.55rem 0.5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  :global(.board .num) {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  :global(.board .rating),
+  :global(.board .time) {
+    font-family: var(--pixel);
+    font-size: 0.6875rem;
+  }
+
+  :global(.board .time) {
+    color: var(--purple);
+  }
+
+  :global(.board .muted) {
+    color: var(--paint-dim);
+  }
+
+  @media (max-width: 36rem) {
+    :global(.board td),
+    th {
+      padding: 0.5rem 0.3rem;
+      white-space: nowrap;
+    }
+
+    :global(.board td) {
+      font-size: 0.875rem;
+    }
+
+    :global(.board .year) {
+      display: none;
+    }
+
+    :global(.board .car),
+    th.car {
+      display: none;
+    }
+  }
+
+  .error {
+    color: var(--paint);
+    border-left: 4px solid var(--kerb);
+    padding-left: 0.75rem;
+  }
+</style>
