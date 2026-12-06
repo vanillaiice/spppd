@@ -322,17 +322,31 @@ h.describe("touch", function()
     return (b.x - nx) ^ 2 + (b.y - ny) ^ 2 > b.r ^ 2
   end
 
-  h.it("buttons don't overlap, even with their slop", function()
+  -- As drawn: each ring's line is 2 units wide, half of it outside the radius.
+  h.it("buttons don't overlap as drawn, rings and all", function()
     eachLayout(function(layout, _, _, name)
-      local list = layout.buttons
+      local list, s = layout.buttons, layout.s
       for i = 1, #list do
         for j = i + 1, #list do
           local a, b = list[i], list[j]
           local d = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
-          h.assertTrue(d > a.r + b.r, a.action .. " overlaps " .. b.action .. " on " .. name)
+          h.assertTrue(d > a.r + b.r + 2 * s, a.action .. " overlaps " .. b.action .. " on " .. name)
         end
       end
     end)
+  end)
+
+  h.it("as they come, the controls clash with nothing TOUCH LAYOUT checks", function()
+    local editor = require("src.menus.touch_layout")
+    local minimap = settings.minimap
+    settings.minimap = true
+    eachLayout(function(layout, sw, sh, name)
+      local clashes = {}
+      for n in pairs(editor.clashes(layout, sw, sh)) do clashes[#clashes + 1] = n end
+      table.sort(clashes)
+      h.assertEq(table.concat(clashes, ","), "", name)
+    end)
+    settings.minimap = minimap
   end)
 
   h.it("buttons stay off the dash and on the screen", function()
@@ -348,18 +362,60 @@ h.describe("touch", function()
     end)
   end)
 
-  -- The minimap moves up under the top row for touch, and the race tower holds
-  -- every car there can be offline.
-  h.it("buttons stay off the minimap and the race tower", function()
-    local config = require("src.config")
-    eachLayout(function(layout, sw, _, name)
-      local s = layout.s
-      local towerH = 11 * s * (config.OPPONENTS_MAX + 2)
-      for _, b in ipairs(layout.buttons) do
-        h.assertTrue(clearOf(b, sw - 100 * s, 46 * s, 92 * s, 92 * s), b.action .. " covers the minimap on " .. name)
-        h.assertTrue(clearOf(b, 8 * s, 8 * s, 118 * s, towerH), b.action .. " covers the tower on " .. name)
+  h.it("HORN starts hidden but keeps its place in the list, and a hidden button takes no thumb", function()
+    fresh()
+    settings.touchLayout = {}
+    local list = touch.layout(SW, SH).buttons
+    h.assertEq(list[5].action, "horn")
+    h.assertTrue(list[5].hidden, "hidden as it comes")
+    touch.pressed(1, list[5].x, list[5].y, SW, SH)
+    h.assertTrue(touch.fingers[1] ~= "horn", "a thumb on it doesn't sound it")
+    touch.released(1)
+    settings.touchLayout = { horn = { hidden = false } }
+    touch.pressed(1, list[5].x, list[5].y, SW, SH)
+    h.assertEq(touch.fingers[1], "horn", "shown, it works")
+    touch.released(1)
+    settings.touchLayout = {}
+  end)
+
+  h.it("a moved control keeps its distance from its corner on another screen", function()
+    fresh()
+    local s = ui.scale(SW, SH)
+    settings.touchLayout = { boost = { corner = "br", x = 100, y = 80 }, stick = { corner = "bl", x = 90, y = 70 } }
+    local b = button("boost")
+    h.assertEq(b.x, SW - 100 * s)
+    h.assertEq(b.y, SH - 80 * s)
+    local wide = touch.layout(2400, 1080)
+    local s2 = ui.scale(2400, 1080)
+    for _, w in ipairs(wide.buttons) do
+      if w.action == "boost" then
+        h.assertEq(w.x, 2400 - 100 * s2)
+        h.assertEq(w.y, 1080 - 80 * s2)
       end
-    end)
+    end
+    h.assertEq(touch.layout(SW, SH).rest.x, 90 * s, "the stick moves too")
+    settings.touchLayout = {}
+  end)
+
+  h.it("a control's own size scales it, and it's kept on the screen", function()
+    fresh()
+    local before = button("handbrake").r
+    settings.touchLayout = { handbrake = { k = 1.4 }, boost = { corner = "br", x = -50, y = -50 } }
+    h.assertTrue(math.abs(button("handbrake").r - before * 1.4) < 1e-6, "DRIFT grows")
+    local b = button("boost")
+    h.assertTrue(b.x + b.r <= SW and b.y + b.r <= SH, "dragged past the corner, it stops at the edge")
+    settings.touchLayout = {}
+  end)
+
+  h.it("with the arrows moved, a thumb on the left still steers to its side", function()
+    fresh()
+    settings.touchSteer = "buttons"
+    local s = ui.scale(SW, SH)
+    settings.touchLayout = { steerRight = { corner = "bl", x = 200, y = 46 } }
+    local layout = touch.layout(SW, SH)
+    h.assertTrue(math.abs(layout.divide - (42 * s + 200 * s) / 2) < 1e-6, "the line moves to between them")
+    settings.touchLayout = {}
+    settings.touchSteer = "stick"
   end)
 
   h.it("touch size makes the buttons bigger or smaller where they stand", function()

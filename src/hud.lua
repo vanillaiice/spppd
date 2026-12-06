@@ -41,21 +41,49 @@ hud.TOWER_W = 118
 
 -- The lap and its time are the focus car's: the player's, or with two at a
 -- screen, whoever of them is ahead.
-local function drawTower(race, s, x, y, focus)
+-- With touch controls on a phone the tower shows only the cars either side of
+-- the player's, so the corner stays clear for the thumbs.
+local function compactTower()
+  return touch.shown()
+end
+
+-- Which of the order the tower lists: all of it, or the player and either side.
+local function towerRows(order, focus, compact)
+  if not compact or #order <= 3 then
+    local all = {}
+    for i = 1, #order do all[i] = i end
+    return all
+  end
+  local at = 1
+  for i, car in ipairs(order) do
+    if car == focus then at = i end
+  end
+  local first = math.max(1, math.min(at - 1, #order - 2))
+  return { first, first + 1, first + 2 }
+end
+
+function hud.towerHeight(s, cars, compact)
+  local rows = compact and math.min(cars, 3) or cars
+  return 11 * s * (rows + 1)
+end
+
+local function drawTower(race, s, x, y, focus, compact)
   local order = race.order
   x, y = x or 8 * s, y or 8 * s
   focus = focus or race.player
   local rowH, size = 11 * s, 6 * s
   local w = hud.TOWER_W * s
-  ui.panel(x, y, w, rowH * (#order + 1), 0.8)
+  local shown = towerRows(order, focus, compact)
+  ui.panel(x, y, w, rowH * (#shown + 1), 0.8)
   local lap = race:currentLap(focus)
   ui.text("LAP " .. lap .. "/" .. race.laps, x + 4 * s, y + 3 * s, size, colors.marshal)
   ui.text(hud.formatTime(race.time - focus.lapStart):sub(1, 7), x, y + 3 * s, size, colors.paint, "right", w - 4 * s)
   y = y + rowH
 
   local leader = order[1]
-  for i, car in ipairs(order) do
-    local ry = y + (i - 1) * rowH
+  for row, i in ipairs(shown) do
+    local car = order[i]
+    local ry = y + (row - 1) * rowH
     if car.isPlayer then
       love.graphics.setColor(colors.marshal[1], colors.marshal[2], colors.marshal[3], 0.2)
       love.graphics.rectangle("fill", x, ry, w, rowH)
@@ -362,7 +390,7 @@ local function drawDriving(sw, sh, race, ctx, view, s)
   local car = view.car
 
   if race.mode == "race" then
-    drawTower(race, s)
+    drawTower(race, s, nil, nil, nil, compactTower())
   elseif race.mode == "trial" then
     drawTrialPanel(race, ctx, s)
   else
@@ -370,10 +398,7 @@ local function drawDriving(sw, sh, race, ctx, view, s)
   end
 
   if settings.minimap and (race.track or race.map) then
-    local size = 84 * s
-    local x, y = 8 * s, sh - size - 16 * s
-    -- The left thumb lives bottom left, so the map moves under the top buttons.
-    if touch.shown() then x, y = sw - size - 16 * s, 46 * s end
+    local x, y, size = hud.minimapBox(sw, sh, s)
     ui.panel(x, y, size + 8 * s, size + 8 * s, 0.55)
     minimap.draw(x + 4 * s, y + 4 * s, size, race.cars, car)
   end
@@ -388,6 +413,35 @@ local function drawDriving(sw, sh, race, ctx, view, s)
   if not ctx.paused then touch.draw(sw, sh, car) end
 end
 
+-- Where the minimap goes: x, y and the map's size inside its panel. The left
+-- thumb lives bottom left, so with touch it moves under the top buttons, and
+-- comes down a size.
+function hud.minimapBox(sw, sh, s)
+  if touch.shown() then
+    local size = 64 * s
+    return sw - size - 16 * s, 46 * s, size
+  end
+  local size = 84 * s
+  return 8 * s, sh - size - 16 * s, size
+end
+
+-- What the touch controls must keep clear of: the dash, the race tower (as many
+-- cars as there can be) and the minimap. Each is { name, x, y, w, h }.
+function hud.keepOut(sw, sh)
+  local s = ui.scale(sw, sh)
+  local config = require("src.config")
+  local zones = {
+    { name = "dash", x = (sw - DASH_W * s) / 2, y = sh - DASH_H * s - 8 * s, w = DASH_W * s, h = DASH_H * s },
+    { name = "tower", x = 8 * s, y = 8 * s, w = hud.TOWER_W * s,
+      h = hud.towerHeight(s, config.OPPONENTS_MAX + 1, compactTower()) },
+  }
+  if settings.minimap then
+    local x, y, size = hud.minimapBox(sw, sh, s)
+    zones[#zones + 1] = { name = "minimap", x = x, y = y, w = size + 8 * s, h = size + 8 * s }
+  end
+  return zones
+end
+
 -- ctx is the session, view the player's own part of it.
 function hud.draw(sw, sh, race, ctx, view)
   local s = ui.scale(sw, sh)
@@ -399,8 +453,13 @@ function hud.draw(sw, sh, race, ctx, view)
   end
 
   if settings.showFps then
-    local x = touch.shown() and sw - 158 * s or sw - 72 * s
-    ui.text(love.timer.getFPS() .. " FPS", x, 8 * s, 6 * s, colors.muted, "right", 64 * s)
+    if touch.shown() then
+      -- Beside the dash, out of the way of the buttons up top.
+      ui.text(love.timer.getFPS() .. " FPS", (sw - DASH_W * s) / 2 - 68 * s, sh - 14 * s, 6 * s, colors.muted,
+        "right", 64 * s)
+    else
+      ui.text(love.timer.getFPS() .. " FPS", sw - 72 * s, 8 * s, 6 * s, colors.muted, "right", 64 * s)
+    end
   end
 end
 

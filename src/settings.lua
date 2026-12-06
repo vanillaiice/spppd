@@ -21,6 +21,8 @@ local settings = {
   touchSteer = "stick",  -- or "buttons"
   touchSize = "medium",  -- "small", "medium" or "large"
   touchOpacity = 1,
+  -- Controls moved, resized or hidden in TOUCH LAYOUT, by name (see touch.layout).
+  touchLayout = {},
   touchFeel = "medium",  -- how sharply touch steering answers: "low", "medium" or "high"
   autoGas = true,
   vibration = true,
