@@ -7,12 +7,17 @@
 -- Every board has an address: a built-in track's name and the board's number,
 -- counted from the start line by src/render/boards.lua. A board sold on its own
 -- goes in spots; every other board takes the next sponsor in the pool.
+--
+-- Supporters buy boards by the month on spppd.xyz/support. The official server
+-- lists them (/api/boards, kept on its dashboard), src/live.lua fetches the list
+-- at start, and use puts it up: each until a day, "until" in the list. Places in
+-- the pool are the made-up sponsors' places, so a supporter takes one of theirs.
 local sponsors = {}
 
 sponsors.MAX_TEXT = 16
 
--- Made up, every one of them.
-sponsors.pool = {
+-- Made up, every one of them. Supporters take their places in the pool.
+sponsors.madeUp = {
   { text = "TURBO COLA", board = "#E8202A", ink = "#FFFFFF" },
   { text = "GRIP TYRES", board = "#141820", ink = "#F5C518" },
   { text = "BOOST BURGER", board = "#F5C518", ink = "#141820" },
@@ -29,9 +34,11 @@ sponsors.pool = {
   { text = "LAP WATCHES", board = "#C9A227", ink = "#141820" },
 }
 
--- Boards sold on their own, by built-in track name and board number:
+-- What the boards show now: the pool, and boards sold on their own, by built-in
+-- track name and board number:
 --   mirage = { [3] = { text = "...", board = "#rrggbb" } },
 -- SPPPD_SPOTS=1 shows each board's address in place of its sponsor.
+sponsors.pool = sponsors.madeUp
 sponsors.spots = {}
 
 local function parseColor(hex)
@@ -49,7 +56,46 @@ function sponsors.check(entry)
   if text:find("[^A-Z0-9 %.%-&!']") then return "text has a character the font can't show: " .. text end
   if not parseColor(entry.board) then return "board colour isn't #rrggbb: " .. tostring(entry.board) end
   if entry.ink ~= nil and not parseColor(entry.ink) then return "ink colour isn't #rrggbb: " .. tostring(entry.ink) end
+  if entry["until"] ~= nil and not tostring(entry["until"]):match("^%d%d%d%d%-%d%d%-%d%d$") then
+    return "until isn't YYYY-MM-DD: " .. tostring(entry["until"])
+  end
   return nil
+end
+
+-- A supporter from the server's list, if it will do and today (YYYY-MM-DD, UTC)
+-- isn't past its last day.
+local function current(raw, today)
+  if type(raw) ~= "table" or sponsors.check(raw) then return nil end
+  if type(raw["until"]) ~= "string" or raw["until"] < today then return nil end
+  return { text = raw.text, board = raw.board, ink = raw.ink, ["until"] = raw["until"] }
+end
+
+-- Puts up the server's list (src/live.lua): { pool = { sponsor... }, spots = {
+-- track = { ["3"] = sponsor } } }, each sponsor with its until. Anything that
+-- won't do or has run out is left out; a number no board has never shows. nil
+-- data takes everyone down.
+function sponsors.use(data, today)
+  local pool, spots = {}, {}
+  data = type(data) == "table" and data or {}
+  for _, raw in ipairs(type(data.pool) == "table" and data.pool or {}) do
+    local s = current(raw, today)
+    if s then pool[#pool + 1] = s end
+  end
+  -- The made-up sponsors fill what supporters haven't taken.
+  for i = #pool + 1, #sponsors.madeUp do pool[i] = sponsors.madeUp[i] end
+  for track, list in pairs(type(data.spots) == "table" and data.spots or {}) do
+    if type(track) == "string" and type(list) == "table" then
+      for key, raw in pairs(list) do
+        local n = tonumber(key)
+        local s = current(raw, today)
+        if s and n and n >= 1 and n == math.floor(n) then
+          spots[track] = spots[track] or {}
+          spots[track][n] = s
+        end
+      end
+    end
+  end
+  sponsors.pool, sponsors.spots = pool, spots
 end
 
 -- Black on a light board, white on a dark one.

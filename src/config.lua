@@ -21,6 +21,16 @@ local config = {
   DRIVERS_API_PATH = "/api/drivers/",
   RANKINGS_URL = "https://spppd.xyz/rankings/",
   DRIVER_URL = "https://spppd.xyz/driver/",
+  -- What the game asks the official site at start (src/live.lua): the newest
+  -- version, and the boards supporters bought (server/boards.go). Always spppd.xyz,
+  -- whatever server the settings name: the boards are the game's own.
+  VERSION_URL = "https://spppd.xyz/version.json",
+  BOARDS_URL = "https://spppd.xyz/api/boards",
+  DOWNLOAD_URL = "https://spppd.xyz/#download",
+  SUPPORT_URL = "https://spppd.xyz/support/",
+  -- Whether the main menu says when a newer version is out. Builds from a store,
+  -- which updates the game itself, turn it off (android/fdroid.yml does).
+  UPDATE_NOTICE = true,
 
   -- World units are pixels; the vehicle model works in SI units.
   METER = 12,          -- world px per metre

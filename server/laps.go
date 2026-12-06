@@ -51,6 +51,7 @@ type lapTrack struct {
 	Title  string  `json:"title"`
 	Hash   string  `json:"hash"`
 	Metres float64 `json:"metres"`
+	Boards int     `json:"boards"` // sponsor boards, numbered 1..Boards (boards.go)
 }
 
 type lapCar struct {
@@ -59,8 +60,9 @@ type lapCar struct {
 }
 
 type lapData struct {
-	Tracks []lapTrack `json:"tracks"`
-	Cars   []lapCar   `json:"cars"`
+	Tracks     []lapTrack `json:"tracks"`
+	Cars       []lapCar   `json:"cars"`
+	PoolPlaces int        `json:"poolPlaces"` // supporters' places in the boards' pool
 }
 
 func readLapData(raw []byte) (lapData, error) {

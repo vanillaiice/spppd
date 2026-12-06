@@ -530,7 +530,7 @@ func TestTheRankingsOverHTTP(t *testing.T) {
 	relay.addAccount(&Account{ID: 1003, Name: "NEW", Rating: 1500, Races: 2, Last: dayOf(*now)})
 	relay.addAccount(&Account{ID: 1004, Name: "GONE", Rating: 1400, Races: 8, Last: dayOf(now.AddDate(0, 0, -40))})
 	relay.addAccount(&Account{ID: 1005, Name: "HID", Rating: 1400, Races: 8, Last: dayOf(*now), Hidden: true})
-	page := newStatusPage(relay, nil, nil, NewRankedServer(relay, store, nil))
+	page := newStatusPage(relay, nil, nil, NewRankedServer(relay, store, nil), nil)
 
 	get := func(path string) (int, map[string]any, http.Header) {
 		w := httptest.NewRecorder()

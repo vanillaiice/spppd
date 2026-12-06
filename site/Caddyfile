@@ -49,6 +49,11 @@
 		reverse_proxy {$SPPPD_RELAY_STATUS:spppd-relay:8081}
 	}
 
+	# Supporters' sponsor boards, for the game. Read only.
+	handle /api/boards {
+		reverse_proxy {$SPPPD_RELAY_STATUS:spppd-relay:8081}
+	}
+
 	# The lap boards, for /laps/ and the game: the boards, ghosts, and laps the game
 	# sends. The relay counts those by the visitor's address too.
 	handle /api/laps* {
@@ -83,6 +88,10 @@
 	}
 
 	# Astro names these by their contents, so they never change.
+	# The newest version, which the game asks for at start.
+	@version path /version.json
+	header @version Cache-Control "no-cache"
+
 	@hashed path /_astro/*
 	header @hashed Cache-Control "public, max-age=31536000, immutable"
 

@@ -61,9 +61,10 @@ accessories:
     # -web tells games to reach it through Caddy, over HTTPS, not on :8081. -laps
     # keeps the lap boards for spppd.xyz/laps and the game, on the same address.
     # -ranked takes ranked races, and serves the rankings and drivers' pages there.
+    # -boards keeps supporters' sponsor boards, added on the dashboard, for the game.
     # -temp-db keeps the rooms and the dashboard's activity through a restart, so a
     # deploy doesn't end races. The backup leaves that file alone.
-    cmd: /srv/relay -addr :8080 -dashboard :9090 -status :8081 -db /data/relay.db -temp-db /data/relay-temp.db -analytics -tracks -laps -ranked -web https://spppd.xyz
+    cmd: /srv/relay -addr :8080 -dashboard :9090 -status :8081 -db /data/relay.db -temp-db /data/relay-temp.db -analytics -tracks -laps -ranked -boards -web https://spppd.xyz
     # UDP, open to the world, for the game. Docker keeps the sender's address, which
     # the rate limit and bans depend on.
     port: "8080:8080/udp"

@@ -13,11 +13,14 @@ Questions, or a request to see or delete what's held about you:
 
 - Racing offline sends nothing anywhere, and neither does the browser version. Your
   settings, records and tracks stay on your device.
+- When it starts, the downloaded game asks spppd.xyz for the newest version number
+  and the supporters' boards along the fences. Those are plain downloads that send
+  nothing about you.
 - Online, the server sees your IP address, because it can't send you anything without
   it. Other drivers never see it.
 - A driver name is optional. Pick one and the server keeps the name, a key for each
   device you race on and a recovery key, and nothing else: no email, password, device
-  ID or IP address with it. There are no ads or third-party trackers.
+  ID or IP address with it. There are no ad networks or third-party trackers.
 - The server counts players for statistics, but stores a keyed hash of each IP
   address, never the address itself, and deletes the hashes after 30 days.
 - Send in a track and the server keeps the track, the name and email you gave with
@@ -99,6 +102,24 @@ is decided it keeps:
 The rankings and driver pages are read like the lap boards: the game sends nothing but
 its version, only when you open RANKINGS or PROFILE.
 
+### Supporters' boards
+
+Buy a board on [spppd.xyz/support](https://spppd.xyz/support/) and the operator adds it
+on the dashboard, once it's paid for:
+
+| What | Why | Kept |
+| --- | --- | --- |
+| The board's text and colours, where it goes, and its last day | To show it in the game. These are public: the game and the support page read them | Until the operator deletes it, after it ends. Then gone from the backups within 7 days |
+| A note: your name, how you paid and how to reach you | To ask you before your month is over whether you'd like another. Only the operator sees it, on the admin dashboard | As long as the board. Ask and it's deleted sooner |
+
+Paying goes through PayPal or your bank, under their own privacy policies; the
+operator keeps their records of the payment as the law asks.
+
+At start, the downloaded game reads the boards and the newest version number from
+spppd.xyz, and keeps the boards on your device for when it's offline. It sends
+nothing but the game's version, as TRACKS ONLINE does, and the proxy logs the request
+like any page. The browser version asks for neither.
+
 ### Drivers
 
 Your IP address is never stored with your driver. The server knows which address
@@ -120,7 +141,7 @@ counts, and say nothing about anyone.
 Only the operator can see the log and the dashboard. The dashboard isn't reachable
 from the internet, and it needs an admin login.
 
-The server's database (bans, drivers and their keys, tracks, laps, ranked results, admin logins and the
+The server's database (bans, drivers and their keys, tracks, laps, ranked results, supporters' boards, admin logins and the
 statistics below) is backed up
 to rented storage, so it survives the server failing. The backup holds copies from
 the last 7 days, so anything deleted from the server is gone from the backup 7 days

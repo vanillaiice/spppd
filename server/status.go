@@ -31,10 +31,13 @@ func (r *Relay) Status() Status {
 	return out
 }
 
-// newStatusPage serves /api/status, /api/tracks when tracks isn't nil, and
-// /api/laps when laps isn't.
-func newStatusPage(relay *Relay, tracks *TrackServer, laps *LapServer, ranked *RankedServer) http.Handler {
+// newStatusPage serves /api/status, /api/tracks when tracks isn't nil, /api/laps
+// when laps isn't, and /api/boards when boards isn't.
+func newStatusPage(relay *Relay, tracks *TrackServer, laps *LapServer, ranked *RankedServer, boards *BoardServer) http.Handler {
 	mux := http.NewServeMux()
+	if boards != nil {
+		boards.handle(mux)
+	}
 	if ranked != nil {
 		ranked.handle(mux)
 	}

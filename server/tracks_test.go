@@ -227,7 +227,7 @@ func trackServer(t *testing.T) (*TrackServer, http.Handler, *Relay, *time.Time) 
 	relay, _, clock := setup()
 	ts := NewTrackServer(store, relay.Note)
 	ts.now = func() time.Time { return *clock }
-	return ts, newStatusPage(relay, ts, nil, nil), relay, clock
+	return ts, newStatusPage(relay, ts, nil, nil, nil), relay, clock
 }
 
 func upload(h http.Handler, from, track, author string, contact ...string) *httptest.ResponseRecorder {
@@ -517,7 +517,7 @@ func TestTheGameReadsTheRelaysCodes(t *testing.T) {
 // section on the dashboard.
 func TestTracksAreOffUnlessAskedFor(t *testing.T) {
 	relay, _, _ := setup()
-	page := newStatusPage(relay, nil, nil, nil)
+	page := newStatusPage(relay, nil, nil, nil, nil)
 	if got := get(page, "/api/tracks").Code; got != http.StatusNotFound {
 		t.Fatalf("list: %d", got)
 	}
@@ -532,7 +532,7 @@ func TestTracksAreOffUnlessAskedFor(t *testing.T) {
 	if err := relay.AttachStore(store); err != nil {
 		t.Fatal(err)
 	}
-	h := newDashboard(relay, store, 30, nil, nil, nil)
+	h := newDashboard(relay, store, 30, nil, nil, nil, nil)
 	if body := request(h, http.MethodGet, "/", nil, nil).Body.String(); strings.Contains(body, "Tracks waiting") {
 		t.Fatal("the dashboard shows tracks")
 	}

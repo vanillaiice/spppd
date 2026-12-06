@@ -60,6 +60,20 @@ Ranked races are for the game as released, driven by you. The server flags drivi
 car can do, and a flag places you last. The operator can take a driver off the
 rankings, with or without a reason.
 
+## Supporters' boards
+
+Boards along the game's fences are sold by the month, at the prices on
+[spppd.xyz/support](https://spppd.xyz/support/). The money pays for the server and the
+game's other costs first. A board goes up once it's paid for, and shows for a month
+from that day in copies of the game that start online after it went up. The browser
+version and copies that stay offline show the made-up sponsors.
+
+Only put up a name or brand that's yours to use, and nothing hateful or rude. The
+operator can refuse a board, or take one down that breaks these rules, without a
+refund. If a board comes down for any other reason, the rest of the month is paid
+back. A board buys nothing else in the game, and nobody can promise how many people
+see it.
+
 ## Being removed
 
 In a quick match, two other drivers can vote you out of the race. Your address then

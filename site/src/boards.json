@@ -1,0 +1,15 @@
+{
+  "tracks": [
+    {"id": "mirage", "title": "MIRAGE", "boards": 48, "start": [1,2,25,26,27]},
+    {"id": "highlands", "title": "HIGHLANDS", "boards": 35, "start": [1,2,16,17,18,19,35]},
+    {"id": "harbour", "title": "HARBOUR", "boards": 24, "start": [1,2,12,13,14,15,24]},
+    {"id": "boat", "title": "BOAT", "boards": 19, "start": [1,2,10,11,12,13,19]},
+    {"id": "speedway", "title": "SPEEDWAY", "boards": 24, "start": [1,2,11,12,13,14,24]},
+    {"id": "temple", "title": "TEMPLE", "boards": 50, "start": [1,2,23,24,25,26,50]},
+    {"id": "riviera", "title": "RIVIERA", "boards": 26, "start": [1,2,12,13,14,15,25,26]},
+    {"id": "ardennes", "title": "ARDENNES", "boards": 50, "start": [1,2,27,28,29]},
+    {"id": "touge", "title": "TOUGE", "boards": 51, "start": [1,2,25,26,27,28,50,51]},
+    {"id": "oasis", "title": "OASIS", "boards": 56, "start": [1,2,27,28,29,30,55,56]}
+  ],
+  "poolPlaces": 14
+}

@@ -1,0 +1,228 @@
+---
+import Page from '../layouts/Page.astro';
+import site from '../site.config';
+import boards from '../boards.json';
+
+// The prices, in US dollars a month. The dashboard doesn't know them: the
+// operator asks for the right amount, then adds the board (server/boards.go).
+const prices = [
+  { what: 'A board on a track', price: 3, note: 'One numbered board on one track, from the maps below.' },
+  { what: 'A start/finish board', price: 10, note: 'The yellow ones on the maps: by the line, passed every lap.' },
+  {
+    what: 'A place in the pool',
+    price: 6,
+    note: `On boards nobody has bought, on every track, players' own tracks too. ${boards.poolPlaces} places.`,
+  },
+];
+const totalBoards = boards.tracks.reduce((sum, t) => sum + t.boards, 0);
+---
+
+<Page title="Support SPPPD" description="Put your name on a board along SPPPD's tracks, by the month, and help pay for the server.">
+  <p slot="lede" class="lede">
+    SPPPD is free, and it stays free. If you'd like to help, put your name on a track: a board along the fence,
+    in every copy of the game that goes online, a month at a time.
+  </p>
+
+  <img class="shot" src="/media/support.jpg" width="1280" height="720" alt="A yellow board reading YOUR NAME HERE beside the start straight of TOUGE, with a car on the grid." />
+
+  <section class="panel" aria-labelledby="money">
+    <h2 id="money">Where the money goes</h2>
+    <p>
+      First to the server that runs online races, the lap boards and this site, and to the game's other costs,
+      such as the domain and the app stores' fees. Whatever is left goes to the Toyota Supra fund.
+    </p>
+  </section>
+
+  <section aria-labelledby="prices">
+    <h2 id="prices">Prices</h2>
+    <div class="prices">
+      {prices.map((p) => (
+        <div class="price panel">
+          <h3>{p.what}</h3>
+          <p class="amount"><b>${p.price}</b> a month</p>
+          <p class="muted">{p.note}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="board">
+    <h2 id="board">What goes on a board</h2>
+    <ul>
+      <li>Up to 16 characters: A to Z, 0 to 9, spaces and <code>. - &amp; ! '</code></li>
+      <li>One colour for the board, and one for the letters, or black or white, whichever reads better.</li>
+      <li>No pictures. Your name, your tag, your channel, your shop, a message to someone.</li>
+      <li>
+        Not a name or brand that isn't yours, and nothing hateful or rude. A board can be refused, or taken down
+        if it breaks these rules.
+      </li>
+    </ul>
+  </section>
+
+  <section class="panel" aria-labelledby="how">
+    <h2 id="how">How to get one</h2>
+    <ol>
+      <li>Pick a board on the maps below, or a place in the pool. What's taken right now is listed under the maps.</li>
+      <li>
+        Say which, with your text and colours,
+        on <a href={site.discord}>the Discord</a> or by email to <a href={`mailto:${site.contact}`}>{site.contact}</a>.
+      </li>
+      <li>You get a PayPal or bank transfer request. Once it's paid, the board goes up.</li>
+      <li>
+        It shows for a month from that day, in games that start after it goes up. Before the month is over you're
+        asked if you'd like another.
+      </li>
+    </ol>
+    <p class="muted">
+      The game fetches the boards when it starts, and keeps them for when it's offline. The browser version, and a
+      copy that never goes online, show the made-up sponsors. A board buys nothing else in the game.
+    </p>
+  </section>
+
+  <section aria-labelledby="maps">
+    <h2 id="maps">The boards</h2>
+    <p class="muted">
+      {totalBoards} boards on {boards.tracks.length} tracks, numbered from the start line. Yellow ones are the
+      start/finish boards. Open a map to see it bigger.
+    </p>
+    <div class="maps">
+      {boards.tracks.map((t) => (
+        <a class="map panel" href={`/media/boards/${t.id}.svg`}>
+          <img src={`/media/boards/${t.id}.svg`} alt={`${t.title} from above, with its ${t.boards} boards numbered.`} loading="lazy" />
+          <span><b>{t.title}</b> {t.boards} boards</span>
+        </a>
+      ))}
+    </div>
+    <h3>Taken now</h3>
+    <p class="muted" data-taken aria-live="polite">Asking the server...</p>
+  </section>
+</Page>
+
+<script>
+  import boards from '../boards.json';
+
+  type Sponsor = { text: string; until: string };
+  type List = { pool: Sponsor[]; spots: Record<string, Record<string, Sponsor>> };
+
+  const out = document.querySelector<HTMLElement>('[data-taken]')!;
+  const titles = new Map(boards.tracks.map((t) => [t.id, t.title]));
+
+  fetch('/api/boards')
+    .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    .then((list: List) => {
+      const lines: string[] = [];
+      for (const t of boards.tracks) {
+        const spots = list.spots[t.id] ?? {};
+        for (const n of Object.keys(spots).sort((a, b) => Number(a) - Number(b))) {
+          lines.push(`${titles.get(t.id)} ${n}, until ${spots[n].until}`);
+        }
+      }
+      out.replaceChildren();
+      const pool = document.createElement('p');
+      pool.textContent = `The pool: ${list.pool.length} of ${boards.poolPlaces} places taken.`;
+      out.append(pool);
+      if (lines.length === 0) {
+        const none = document.createElement('p');
+        none.textContent = 'No boards on the tracks yet. Every one is free.';
+        out.append(none);
+      } else {
+        const ul = document.createElement('ul');
+        for (const line of lines) {
+          const li = document.createElement('li');
+          li.textContent = line;
+          ul.append(li);
+        }
+        out.append(ul);
+      }
+    })
+    .catch(() => {
+      out.textContent = "The server didn't answer. Ask on the Discord which boards are free.";
+    });
+</script>
+
+<style>
+  .lede {
+    max-width: 40rem;
+  }
+
+  h2 {
+    font-size: 1rem;
+    margin: 0 0 0.75rem;
+  }
+
+  h3 {
+    font-size: 0.875rem;
+    margin: 1.5rem 0 0.5rem;
+  }
+
+  section {
+    margin-top: 1.5rem;
+  }
+
+  section p:last-child,
+  section ul:last-child,
+  section ol:last-child {
+    margin-bottom: 0;
+  }
+
+  .shot {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 1.5rem;
+    border: 2px solid var(--paint-dim);
+  }
+
+  .prices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 1rem;
+  }
+
+  .price h3 {
+    margin: 0 0 0.5rem;
+  }
+
+  .amount {
+    margin: 0 0 0.5rem;
+  }
+
+  .amount b {
+    font: 1.25rem/1 var(--pixel);
+    color: var(--marshal);
+  }
+
+  .price .muted {
+    margin: 0;
+  }
+
+  .maps {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+    gap: 1rem;
+  }
+
+  .map {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    color: var(--paint);
+    text-decoration: none;
+  }
+
+  .map img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
+  }
+
+  .map:hover b,
+  .map:focus-visible b {
+    color: var(--marshal);
+  }
+
+  [data-taken] p {
+    margin: 0 0 0.5rem;
+  }
+</style>

@@ -53,16 +53,39 @@ h.describe("sponsors", function()
     h.assertEq(sponsors.paint({ text = "A", board = "#000000" }).ink[1] > 0.5, true)
   end)
 
+  -- Every board where it was when the first was sold. A sold board is a number,
+  -- so if one moves, a supporter's board is somewhere else: change nothing in
+  -- src/render/boards.lua's walk or sizes, or the fences, that moves these.
+  local FROZEN = {
+    mirage = { 48, 106902113 }, highlands = { 35, 333419167 }, harbour = { 24, 895565762 },
+    boat = { 19, 625951541 }, speedway = { 24, 620873419 }, temple = { 50, 694285913 },
+    riviera = { 26, 310018212 }, ardennes = { 50, 205752587 }, touge = { 51, 201570832 },
+    oasis = { 56, 4860962 },
+  }
+
+  -- Each board's place to the metre, and its number, summed up.
+  local function fingerprint(list)
+    local sum = 0
+    for _, b in ipairs(list) do
+      sum = (sum * 31 + b.n * 7 + math.floor(b.x / M + 0.5) * 3 + math.floor(b.y / M + 0.5)) % 1000000007
+    end
+    return sum
+  end
+
   local counts = {}
   for _, entry in ipairs(catalog.builtin()) do
     h.it(entry.name .. " has boards behind its fences, numbered the same every time", function()
       local t = Track.new(entry.def)
       local list = renderer.boardSpots(t)
       local again = renderer.boardSpots(Track.new(entry.def))
-      print(string.format("        %s: %d boards", entry.name, #list))
+      print(string.format("        %s: %d boards, %d", entry.name, #list, fingerprint(list)))
       counts[entry.name] = #list
       h.assertTrue(#list >= 15, "only " .. #list .. " boards")
       h.assertEq(#again, #list, "a second build numbers differently")
+      local frozen = FROZEN[entry.name]
+      h.assertTrue(frozen, "a new track: add it to FROZEN, and make board-maps")
+      h.assertEq(#list, frozen[1], "boards renumbered")
+      h.assertEq(fingerprint(list), frozen[2], "boards moved")
       for i, b in ipairs(list) do
         h.assertEq(b.n, i)
         h.assertTrue(math.abs(again[i].x - b.x) < 0.01 and math.abs(again[i].y - b.y) < 0.01, "board " .. i .. " moved")
@@ -81,6 +104,59 @@ h.describe("sponsors", function()
       end
     end)
   end
+
+  h.it("spppd.xyz/support's maps are of these boards (make board-maps)", function()
+    local json = require("src.lib.json")
+    local site = json.decode(love.filesystem.read("site/src/boards.json"))
+    h.assertEq(#site.tracks, #catalog.builtin())
+    for _, t in ipairs(site.tracks) do
+      h.assertEq(t.boards, FROZEN[t.id] and FROZEN[t.id][1], t.id)
+    end
+  end)
+
+  h.it("the server's list goes up, each supporter until their last day", function()
+    local savedPool, savedSpots = sponsors.pool, sponsors.spots
+    local ok, err = pcall(function()
+      sponsors.use({
+        pool = {
+          { text = "ALICE", board = "#123456", ["until"] = "2027-01-06" },
+          { text = "GONE", board = "#123456", ["until"] = "2026-12-01" },
+          { text = "no good", board = "#123456", ["until"] = "2027-01-06" },
+          { text = "FOREVER", board = "#123456" },
+        },
+        spots = { mirage = { ["3"] = { text = "BOB", board = "#FFFFFF", ["until"] = "2026-12-06" },
+          ["x"] = { text = "ODD", board = "#FFFFFF", ["until"] = "2027-01-01" } } },
+      }, "2026-12-06")
+      -- A supporter takes a made-up sponsor's place; the rest stay.
+      h.assertEq(#sponsors.pool, #sponsors.madeUp)
+      h.assertEq(sponsors.pool[1].text, "ALICE")
+      h.assertEq(sponsors.pool[2], sponsors.madeUp[2])
+      h.assertEq(sponsors.forBoard("mirage", 3).text, "BOB")
+      h.assertEq(sponsors.spots.mirage.x, nil)
+      -- The next day BOB's month is over.
+      sponsors.use({ spots = { mirage = { ["3"] = { text = "BOB", board = "#FFFFFF", ["until"] = "2026-12-06" } } } },
+        "2026-12-07")
+      h.assertTrue(sponsors.forBoard("mirage", 3).text ~= "BOB")
+      h.assertEq(sponsors.pool[1], sponsors.madeUp[1])
+      -- Nothing, or nonsense, leaves the made-up sponsors.
+      sponsors.use("nonsense", "2026-12-07")
+      h.assertEq(#sponsors.pool, #sponsors.madeUp)
+      h.assertEq(next(sponsors.spots), nil)
+    end)
+    sponsors.pool, sponsors.spots = savedPool, savedSpots
+    if not ok then error(err, 0) end
+  end)
+
+  h.it("a newer version is one with a higher number, read as numbers", function()
+    local live = require("src.live")
+    h.assertTrue(live.isNewer("4.5.0", "4.4.0"))
+    h.assertTrue(live.isNewer("4.10.0", "4.9.3"))
+    h.assertTrue(live.isNewer("5.0.0", "4.40.40"))
+    h.assertEq(live.isNewer("4.4.0", "4.4.0"), false)
+    h.assertEq(live.isNewer("4.3.9", "4.4.0"), false)
+    h.assertEq(live.isNewer("nonsense", "4.4.0"), false)
+    h.assertEq(live.isNewer(nil, "4.4.0"), false)
+  end)
 
   h.it("every sold board is on a built-in track and exists", function()
     for name, spots in pairs(sponsors.spots) do

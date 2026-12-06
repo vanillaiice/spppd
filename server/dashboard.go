@@ -186,8 +186,14 @@ type pageData struct {
 	RankedOn     bool
 	RankedRaces  []RankedRaceView
 	RankedHidden []DriverView
-	Error        string
-	Notice       string
+	// The boards section: supporters' sponsor boards. Only with -boards.
+	BoardsOn    bool
+	Boards      []BoardView
+	BoardTracks []lapTrack
+	PoolTaken   int
+	PoolPlaces  int
+	Error       string
+	Notice      string
 }
 
 type analyticsView struct {
@@ -205,6 +211,7 @@ type dashboard struct {
 	tracks        *TrackServer
 	laps          *LapServer
 	ranked        *RankedServer
+	boards        *BoardServer
 	analyticsDays int
 	now           func() time.Time
 }
@@ -213,9 +220,9 @@ type dashboard struct {
 // takes a login. Until then it only answers this machine: the connection has to
 // come from loopback, and so does the name it asked for, which stops a web page
 // using DNS tricks to reach it through a local browser.
-func newDashboard(relay *Relay, store *Store, analyticsDays int, tracks *TrackServer, laps *LapServer, ranked *RankedServer) http.Handler {
+func newDashboard(relay *Relay, store *Store, analyticsDays int, tracks *TrackServer, laps *LapServer, ranked *RankedServer, boards *BoardServer) http.Handler {
 	d := &dashboard{
-		relay: relay, store: store, analyticsDays: analyticsDays, tracks: tracks, laps: laps, ranked: ranked,
+		relay: relay, store: store, analyticsDays: analyticsDays, tracks: tracks, laps: laps, ranked: ranked, boards: boards,
 		limiter: &loginLimiter{fails: make(map[string]*loginFails)},
 		now:     time.Now,
 	}
@@ -284,6 +291,9 @@ func newDashboard(relay *Relay, store *Store, analyticsDays int, tracks *TrackSe
 	if ranked != nil {
 		d.rankedRoutes(mux)
 	}
+	if boards != nil {
+		d.boardRoutes(mux)
+	}
 
 	mux.HandleFunc("/users/add", d.usersAction(d.addUser))
 	mux.HandleFunc("/users/password", d.usersAction(d.changePassword))
@@ -344,6 +354,9 @@ func (d *dashboard) full(r *http.Request) pageData {
 	}
 	if d.ranked != nil {
 		d.listRanked(&data)
+	}
+	if d.boards != nil {
+		d.listBoards(&data)
 	}
 	if d.relay.AnalyticsOn() {
 		data.Analytics = d.analytics()
@@ -480,6 +493,104 @@ func (d *dashboard) trackRoutes(mux *http.ServeMux) {
 		}
 		d.listTracks(&data)
 		d.render(w, "tracks", data)
+	}))
+}
+
+// BoardView is a board as the dashboard lists it.
+type BoardView struct {
+	Board
+	Where   string
+	Showing bool
+	Shown   string // the lettering as the game draws it
+}
+
+// readableInk is the game's choice when a board has no lettering colour:
+// black on a light board, white on a dark one (src/sponsors.lua).
+func readableInk(board string) string {
+	var r, g, b int
+	if _, err := fmt.Sscanf(board, "#%02x%02x%02x", &r, &g, &b); err != nil {
+		return "#000000"
+	}
+	if 0.299*float64(r)/255+0.587*float64(g)/255+0.114*float64(b)/255 > 0.55 {
+		return "#141419"
+	}
+	return "#FFFFFF"
+}
+
+func (d *dashboard) listBoards(data *pageData) {
+	data.BoardsOn = true
+	data.BoardTracks = d.boards.tracks
+	data.PoolPlaces = d.boards.places
+	all, err := d.store.Boards()
+	if err != nil {
+		data.Error = "The boards couldn't be read."
+		return
+	}
+	data.PoolTaken = d.boards.PoolTaken(all)
+	today := d.boards.today()
+	// Showing first, then those that have ended.
+	for _, showing := range []bool{true, false} {
+		for _, b := range all {
+			if b.Showing(today) == showing {
+				shown := b.Ink
+				if shown == "" {
+					shown = readableInk(b.Board)
+				}
+				data.Boards = append(data.Boards, BoardView{Board: b, Where: d.boards.Where(b), Showing: showing, Shown: shown})
+			}
+		}
+	}
+}
+
+// boardRoutes is the Boards section, there only when the relay runs with -boards.
+func (d *dashboard) boardRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("/boards", d.authed(func(w http.ResponseWriter, r *http.Request) {
+		data := d.data(r)
+		d.listBoards(&data)
+		d.render(w, "boards", data)
+	}))
+	post := func(run func(r *http.Request, data *pageData)) http.HandlerFunc {
+		return d.authed(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method != http.MethodPost {
+				http.Error(w, "POST only", http.StatusMethodNotAllowed)
+				return
+			}
+			data := d.data(r)
+			run(r, &data)
+			errText := data.Error
+			d.listBoards(&data)
+			if errText != "" {
+				data.Error = errText
+			}
+			d.render(w, "boards", data)
+		})
+	}
+	mux.HandleFunc("/boards/add", post(func(r *http.Request, data *pageData) {
+		n, _ := strconv.Atoi(r.FormValue("n"))
+		months, _ := strconv.Atoi(r.FormValue("months"))
+		ink := r.FormValue("ink")
+		if r.FormValue("autoInk") != "" {
+			ink = ""
+		}
+		_, err := d.boards.Add(BoardRequest{
+			Text: r.FormValue("text"), Board: r.FormValue("board"), Ink: ink, Track: r.FormValue("track"),
+			N: n, Months: months, Note: r.FormValue("note"),
+		}, orLocal(data.Viewer.Name))
+		if err != nil {
+			data.Error = "That board couldn't be added: " + err.Error() + "."
+		}
+	}))
+	mux.HandleFunc("/boards/extend", post(func(r *http.Request, data *pageData) {
+		id, err := strconv.Atoi(r.FormValue("id"))
+		if err != nil || !d.boards.Extend(id, orLocal(data.Viewer.Name)) {
+			data.Error = "That board couldn't be extended: its place may be someone else's now."
+		}
+	}))
+	mux.HandleFunc("/boards/delete", post(func(r *http.Request, data *pageData) {
+		id, err := strconv.Atoi(r.FormValue("id"))
+		if err != nil || !d.boards.Delete(id, orLocal(data.Viewer.Name)) {
+			data.Error = "That board couldn't be deleted. Try again."
+		}
 	}))
 }
 

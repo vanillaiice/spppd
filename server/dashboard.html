@@ -52,6 +52,12 @@ button:hover { border-color: var(--accent); color: var(--accent); }
 .who { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
 .row-form { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .row-form input { width: 180px; max-width: 100%; }
+.board-form input[type=color] { width: 40px; padding: 0 2px; vertical-align: middle; }
+.board-form input[type=checkbox] { width: auto; }
+.board-form input[type=number] { width: 90px; }
+.board-form label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.sponsor { display: inline-block; font-weight: 700; letter-spacing: .04em; padding: 2px 8px; border-radius: 2px; white-space: nowrap; }
+.badge.ended { color: inherit; opacity: .7; }
 .note { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .error { margin: 8px 0 0; font-size: 13px; color: var(--accent); }
 .notice { margin: 8px 0 0; font-size: 13px; color: var(--ok); }
@@ -101,6 +107,7 @@ a { color: var(--accent); }
   {{if .TracksOn}}<section id="tracks">{{template "tracks" .}}</section>{{end}}
   {{if .LapsOn}}<section id="laps">{{template "laps" .}}</section>{{end}}
   {{if .RankedOn}}<section id="ranked">{{template "ranked" .}}</section>{{end}}
+  {{if .BoardsOn}}<section id="boards">{{template "boards" .}}</section>{{end}}
   <section id="users">{{template "users" .}}</section>
 </div>
 <script src="/htmx.js"></script>
@@ -363,6 +370,39 @@ a { color: var(--accent); }
   </tr>{{end}}
 </table></div>{{else}}<p class="empty">Nobody.</p>{{end}}
 <p class="note">Putting a driver back clears their flags. They keep their rating throughout.</p>
+{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+{{end}}
+
+{{define "boards"}}
+<h2>Sponsor boards</h2>
+{{if .Boards}}<div class="table"><table>
+  <tr><th>Board</th><th>Where</th><th>Last day</th><th>Note</th><th></th></tr>
+  {{range .Boards}}<tr>
+    <td><span class="sponsor" style="background: {{.Board.Board}}; color: {{.Shown}}">{{.Text}}</span>{{if not .Showing}} <span class="badge ended">ENDED</span>{{end}}</td>
+    <td>{{.Where}}</td>
+    <td class="mono">{{.LastDay}}</td>
+    <td class="muted">{{.Note}}</td>
+    <td><div class="actions">
+      <form hx-post="/boards/extend" hx-target="#boards"><input type="hidden" name="id" value="{{.ID}}"><button>+1 month</button></form>
+      <form hx-post="/boards/delete" hx-target="#boards" hx-confirm="Delete {{.Text}} for good?"><input type="hidden" name="id" value="{{.ID}}"><button>Delete</button></form>
+    </div></td>
+  </tr>{{end}}
+</table></div>{{else}}<p class="empty">None yet.</p>{{end}}
+<p class="note">{{.PoolTaken}} of {{.PoolPlaces}} places in the pool are taken. Add a board once it's paid for: it shows from today until the last day, UTC, in games that start after that. +1 month counts on from the last day, or from today if it has ended. The note is only shown here.</p>
+<form class="row-form board-form" hx-post="/boards/add" hx-target="#boards">
+  <input name="text" placeholder="TEXT, 16 at most" aria-label="Text" maxlength="16" autocomplete="off" required>
+  <label>Board <input name="board" type="color" value="#f5c518" aria-label="Board colour"></label>
+  <label>Letters <input name="ink" type="color" value="#141820" aria-label="Lettering colour"></label>
+  <label><input name="autoInk" type="checkbox" checked> black or white</label>
+  <select name="track" aria-label="Where">
+    <option value="">The pool</option>
+    {{range .BoardTracks}}<option value="{{.ID}}">{{.Title}} (1-{{.Boards}})</option>{{end}}
+  </select>
+  <input name="n" type="number" min="1" max="99" placeholder="board no." aria-label="Board number">
+  <label>Months <input name="months" type="number" min="1" max="24" value="1" aria-label="Months"></label>
+  <input name="note" placeholder="who, paid how, contact" aria-label="Note" maxlength="500" autocomplete="off">
+  <button>Add board</button>
+</form>
 {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
 {{end}}
 

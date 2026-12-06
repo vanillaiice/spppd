@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Needs a relay with `-boards` for the supporters' boards; races 4.1 and later online.
+
+- Support SPPPD at [spppd.xyz/support](https://spppd.xyz/support/): put your name on a
+  board along the fences, by the month. The game fetches the boards when it starts and
+  keeps them for when it's offline.
+- The main menu says when a newer version is out, and opens the download page. Builds
+  from a store, which update themselves, don't.
+
 ## 4.4.0 (2026-12-06)
 
 Races 4.1 and later online. Nothing changes on the server.

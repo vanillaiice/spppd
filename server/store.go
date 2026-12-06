@@ -123,6 +123,17 @@ CREATE TABLE IF NOT EXISTS ranked_results (
 	reason TEXT NOT NULL DEFAULT '', -- flagged only
 	PRIMARY KEY (race, seat));
 CREATE INDEX IF NOT EXISTS ranked_results_driver ON ranked_results (driver, race);
+CREATE TABLE IF NOT EXISTS boards (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	text TEXT NOT NULL,
+	board TEXT NOT NULL,            -- #rrggbb
+	ink TEXT NOT NULL DEFAULT '',   -- #rrggbb, or empty for black or white
+	track TEXT NOT NULL DEFAULT '', -- a built-in track's id, or empty for the pool
+	n INTEGER NOT NULL DEFAULT 0,   -- the board's number on the track
+	last_day TEXT NOT NULL,         -- YYYY-MM-DD, UTC: the last day it shows
+	note TEXT NOT NULL DEFAULT '',  -- who paid and how to reach them, for the dashboard only
+	added INTEGER NOT NULL,
+	added_by TEXT NOT NULL DEFAULT '');
 `
 
 // migrate brings a database from an older relay up to date. Each step checks

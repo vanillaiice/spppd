@@ -20,11 +20,13 @@ laps.BOARD_ROWS = 20
 laps.HANDLINGS = { arcade = true, sport = true, sim = true }
 
 -- What the relay needs to know of this version, for server/lapdata.json: the
--- built-in tracks as they're built now, and the cars.
+-- built-in tracks as they're built now, with how many sponsor boards each has
+-- (for the dashboard's BOARDS), and the cars.
 function laps.serverData()
   local catalog = require("src.tracks.catalog")
   local trackStore = require("src.sim.track_store")
   local garage = require("src.entities.garage")
+  local renderer = require("src.render.track_renderer")
   local out = { tracks = {}, cars = {} }
   for _, entry in ipairs(catalog.builtin()) do
     local _, hash = catalog.fingerprint(entry.def)
@@ -32,9 +34,12 @@ function laps.serverData()
     out.tracks[#out.tracks + 1] = {
       id = entry.name, title = entry.title, hash = hash,
       metres = math.floor(track.length / config.METER * 10 + 0.5) / 10,
+      boards = #renderer.boardSpots(track),
     }
   end
   for _, spec in ipairs(garage) do out.cars[#out.cars + 1] = { id = spec.id, name = spec.name } end
+  -- Supporters' places in the pool: the made-up sponsors' (src/sponsors.lua).
+  out.poolPlaces = #require("src.sponsors").madeUp
   return out
 end
 
@@ -44,14 +49,15 @@ function laps.serverDataText()
   local data = laps.serverData()
   local lines = {}
   for i, t in ipairs(data.tracks) do
-    lines[i] = string.format('    {"id": %s, "title": %s, "hash": %s, "metres": %s}',
-      json.encode(t.id), json.encode(t.title), json.encode(t.hash), json.encode(t.metres))
+    lines[i] = string.format('    {"id": %s, "title": %s, "hash": %s, "metres": %s, "boards": %d}',
+      json.encode(t.id), json.encode(t.title), json.encode(t.hash), json.encode(t.metres), t.boards)
   end
   local cars = {}
   for i, car in ipairs(data.cars) do
     cars[i] = string.format('    {"id": %s, "name": %s}', json.encode(car.id), json.encode(car.name))
   end
-  return '{\n  "tracks": [\n' .. table.concat(lines, ",\n") .. '\n  ],\n  "cars": [\n' .. table.concat(cars, ",\n") .. '\n  ]\n}\n'
+  return '{\n  "tracks": [\n' .. table.concat(lines, ",\n") .. '\n  ],\n  "cars": [\n' .. table.concat(cars, ",\n")
+    .. '\n  ],\n  "poolPlaces": ' .. data.poolPlaces .. '\n}\n'
 end
 
 -- Whether a lap can go on a board: why not, or nil when it can.

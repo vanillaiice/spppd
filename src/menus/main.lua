@@ -8,6 +8,8 @@ local common = require("src.menus.common")
 local art = require("src.menus.art")
 local settings = require("src.settings")
 local web = require("src.web")
+local live = require("src.live")
+local config = require("src.config")
 
 local M = { quitting = false }
 
@@ -73,9 +75,13 @@ function M.draw(menu, w, h, s)
   if M.canQuit() and not ui.mobile then actions[#actions + 1] = { id = "QUIT", icon = "power" } end
   if M.quitting then ui.block() end
 
+  -- A newer version is out (src/live.lua): its download page.
+  local notice = live.newer and live.newer .. " IS OUT" or nil
   local bx, by, bw, bh, out = common.frame("main", w, h, s, { title = "SPPPD", titleRole = "display", back = false,
-    actions = actions, dim = 0.35 })
-  if out.action == "QUIT" then
+    actions = actions, dim = 0.35, notice = notice })
+  if out.notice then
+    love.system.openURL(config.DOWNLOAD_URL)
+  elseif out.action == "QUIT" then
     M.quitting = true
   elseif out.action then
     find(rows, out.action).activate()

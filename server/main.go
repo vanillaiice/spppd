@@ -1023,6 +1023,7 @@ func main() {
 	tempPath := flag.String("temp-db", "spppd-relay-temp.db", "SQLite file for rooms and recent activity, so a restart doesn't end races; empty for none")
 	rankedOn := flag.Bool("ranked", false, "ranked races for drivers, rated by the relay; with -status, the rankings at /api/rankings and /api/drivers")
 	lapsOn := flag.Bool("laps", false, "with -status, keep the lap boards: /api/laps takes drivers' best time-trial laps and serves the boards")
+	boardsOn := flag.Bool("boards", false, "with -status, supporters' sponsor boards: added on the dashboard, served to the game at /api/boards")
 	tracksOn := flag.Bool("tracks", false, "with -status, run the track server: /api/tracks takes tracks players send in, which wait on the dashboard for approval")
 	webFlag := flag.String("web", "", "where games find /api/tracks, like https://spppd.xyz behind a proxy; empty with -tracks: plain http on the -status port, at the relay's host")
 	analytics := flag.Bool("analytics", false, "count unique IPs (as keyed hashes), rooms, races and traffic")
@@ -1126,6 +1127,16 @@ func main() {
 		tracks = NewTrackServer(store, relay.Note)
 		log.Print("Track server on, at /api/tracks")
 	}
+	var boards *BoardServer
+	if *boardsOn {
+		if *statusAddr == "" {
+			log.Fatalf("-boards needs -status, which serves /api/boards")
+		}
+		if boards, err = NewBoardServer(store, relay.Note); err != nil {
+			log.Fatalf("Failed to set up the boards: %v", err)
+		}
+		log.Print("Sponsor boards on, at /api/boards")
+	}
 	var laps *LapServer
 	if *lapsOn {
 		if *statusAddr == "" {
@@ -1153,7 +1164,7 @@ func main() {
 	if *dashboard != "" {
 		server := &http.Server{
 			Addr:    *dashboard,
-			Handler: newDashboard(relay, store, *analyticsDays, tracks, laps, ranked),
+			Handler: newDashboard(relay, store, *analyticsDays, tracks, laps, ranked, boards),
 			// Nobody holds a connection open for nothing.
 			ReadHeaderTimeout: 5 * time.Second,
 			ReadTimeout:       10 * time.Second,
@@ -1170,7 +1181,7 @@ func main() {
 	if *statusAddr != "" {
 		server := &http.Server{
 			Addr:              *statusAddr,
-			Handler:           newStatusPage(relay, tracks, laps, ranked),
+			Handler:           newStatusPage(relay, tracks, laps, ranked, boards),
 			ReadHeaderTimeout: 5 * time.Second,
 			ReadTimeout:       10 * time.Second,
 			WriteTimeout:      10 * time.Second,

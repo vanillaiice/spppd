@@ -54,6 +54,19 @@ for i, a in ipairs(arg or {}) do
     end
     return
   end
+  -- `love . --board-maps <dir> <json>` draws each track's numbered sponsor boards,
+  -- for spppd.xyz/support: make board-maps.
+  if a == "--board-maps" then
+    local dir, out = arg[i + 1], arg[i + 2]
+    function love.errorhandler(msg)
+      print(debug.traceback(tostring(msg), 2))
+    end
+    function love.load()
+      require("tests.board_maps")(dir, out)
+      love.event.quit(0)
+    end
+    return
+  end
   -- `love . --icon <take> <out.png> [size] [zoom] [layer]` draws the app icon,
   -- for bin/icons.
   if a == "--icon" then
@@ -165,6 +178,8 @@ function love.load(args)
       return
     end
   end
+  -- Not in the tests and measurements above, which keep to what's in the game.
+  require("src.live").start()
 end
 
 -- Says goodbye, so nobody waits for the relay to notice.

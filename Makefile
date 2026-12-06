@@ -1,4 +1,4 @@
-.PHONY: run run-phone car-stats lap-data test test-serial test-visual test-server test-online test-online-visual listen sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: run run-phone car-stats lap-data board-maps test test-serial test-visual test-server test-online test-online-visual listen sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -30,6 +30,13 @@ car-stats:
 # until you do.
 lap-data:
 	$(LOVE) . --lap-data $(CURDIR)/server/lapdata.json
+
+# The tracks with their sponsor boards numbered, for spppd.xyz/support, and each
+# track's boards and start boards as site/src/boards.json. Only changes when the
+# boards do, which they mustn't once one is sold.
+board-maps:
+	mkdir -p site/public/media/boards
+	$(LOVE) . --board-maps $(CURDIR)/site/public/media/boards $(CURDIR)/site/src/boards.json
 
 # Simulation, rules, editor and support code. Needs no display. Runs on every core;
 # test-serial runs it in one process, in order.

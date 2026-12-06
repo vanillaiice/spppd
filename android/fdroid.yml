@@ -45,7 +45,10 @@ Builds:
       - android/love-android/love/src/jni/mpg123-1.17.0/src/libmpg123/.libs
       - android/love-android/love/src/jni/SDL2/Xcode
       - android/love-android/love/src/jni/libvorbis-1.3.5/macos
-    prebuild: ../../prepare.sh
+    # F-Droid updates the app itself, so its build says nothing of new versions.
+    prebuild:
+      - sed -i 's/UPDATE_NOTICE = true/UPDATE_NOTICE = false/' ../../../src/config.lua
+      - ../../prepare.sh
     scandelete:
       - android/love-android/love/src/jni/LuaJIT-2.1/android
     build: ../../luajit.sh $$NDK$$

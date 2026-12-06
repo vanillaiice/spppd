@@ -347,8 +347,9 @@ end
 
 -- The bar across a screen's top. opts: title (and titleRole), back (a BACK
 -- button, default true), actions ({ { id =, icon =, hint = } ... }, at the right), tabs and tab
--- (the tabs, and the one showing), titleColor. Returns the bar's height and
--- what was pressed: { back =, action =, tab = }.
+-- (the tabs, and the one showing), titleColor, notice (a short word to press,
+-- after the title). Returns the bar's height and what was pressed: { back =,
+-- action =, tab =, notice = }.
 function kit.header(id, x, y, w, s, opts)
   opts = opts or {}
   local h = theme.headerH(s)
@@ -373,6 +374,15 @@ function kit.header(id, x, y, w, s, opts)
     if opts.back == false and role == "display" then left = x + theme.gap("lg", s) end
     kit.label(role, s, opts.title, left, y, w, h - 2 * s, opts.titleColor or "accent")
     left = left + kit.width(role, s, opts.title) + 2 * pad
+  end
+  -- A word that wants a press, after the title: the main menu's "4.5.0 IS OUT".
+  if opts.notice then
+    local nh = math.floor(bh * 0.7)
+    local nw = kit.width("label", s, opts.notice) + nh
+    if kit.button(id .. "/notice", opts.notice, left, by + (bh - nh) / 2, nw, nh, s, { style = "primary" }) then
+      out.notice = true
+    end
+    left = left + nw + pad
   end
   local right = x + w - pad
   for i = #(opts.actions or {}), 1, -1 do

@@ -29,9 +29,9 @@ function common.backdrop(alpha)
 end
 
 -- A screen's header across the top, and the space under it. opts are the
--- header's (title, back, tabs, tab, actions), plus help: room at the foot for
+-- header's (title, back, tabs, tab, actions, notice), plus help: room at the foot for
 -- the focused thing's hint (true, or the text to show). Returns the body as x,
--- y, w, h and what the header said: { back, action, tab }.
+-- y, w, h and what the header said: { back, action, tab, notice }.
 function common.frame(id, w, h, s, opts)
   opts = opts or {}
   common.backdrop(opts.dim)

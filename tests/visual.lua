@@ -337,13 +337,21 @@ local SCENES = {
   end,
   -- Parked on the road beside a sponsor board: SPPPD_BOARD (its number, 1 by
   -- default), SPPPD_TRACK and SPPPD_TIME. SPPPD_SPOTS=1 shows the boards' numbers.
+  -- SPPPD_BACK parks that many metres short of it; SPPPD_SPONSOR letters it.
   boards = function()
-    race({ track = os.getenv("SPPPD_TRACK") or "mirage", time = os.getenv("SPPPD_TIME") or "day", opponents = 0 })
+    local track, n = os.getenv("SPPPD_TRACK") or "mirage", tonumber(os.getenv("SPPPD_BOARD")) or 1
+    local sponsors = require("src.sponsors")
+    if os.getenv("SPPPD_SPONSOR") then
+      sponsors.spots = { [track] = { [n] = { text = os.getenv("SPPPD_SPONSOR"), board = "#F5C518", ink = "#141820" } } }
+    end
+    race({ track = track, time = os.getenv("SPPPD_TIME") or "day", opponents = 0 })
     local r = rm.race()
     r.startDelay = 100
     local list = require("src.render.track_renderer").boardSpots(r.track)
-    local b = list[math.min(#list, tonumber(os.getenv("SPPPD_BOARD")) or 1)]
+    local b = list[math.min(#list, n)]
     local i = r.track:locate(b.x, b.y)
+    local back = (tonumber(os.getenv("SPPPD_BACK")) or 0) * require("src.config").METER / (r.track.length / r.track.count)
+    i = (i - 1 - math.floor(back + 0.5)) % r.track.count + 1
     local s = r.track.samples[i]
     r.player:teleport(s.x, s.y, math.atan2(s.ty, s.tx))
     rm.syncCamera(1)
@@ -626,6 +634,8 @@ function visual.start(args)
     if a == "--visual" then scene, out, frames = args[i + 1], args[i + 2], tonumber(args[i + 3]) end
   end
   waitFrames = frames or waitFrames
+  -- SPPPD_NEWER=4.5.0 shows the main menu's notice of a newer version.
+  require("src.live").newer = os.getenv("SPPPD_NEWER")
   local size = os.getenv("SPPPD_SIZE")
   if size then
     local w, h = size:match("(%d+)x(%d+)")

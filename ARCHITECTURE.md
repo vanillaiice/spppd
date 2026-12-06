@@ -135,6 +135,7 @@ src/
   render/track_renderer.lua  Track to meshes; road, ground and gravel shaders
   render/boards.lua       Sponsor boards along the fences: placement, meshes
   sponsors.lua            Who is on the boards: the pool and sold spots
+  live.lua                What the game asks spppd.xyz at start: newest version, supporters' boards
   sim/lot.lua             Freestyle's playground layout, as data
   sim/props.lua           Props placed on a city map: cones, tyres, containers, trees
   maps/map.lua            City maps: the grid, its text, and building it (pure)
@@ -1217,7 +1218,33 @@ board colour, and an optional `#rrggbb` ink colour. Without ink, the text is bla
 or white, whichever reads better. `sponsors.check` validates an entry, and the tests
 run it over every entry. `SPPPD_SPOTS=1` labels each board with its address instead
 of its sponsor, and `love . --visual boards` with `SPPPD_TRACK` and `SPPPD_BOARD`
-parks beside one board.
+parks beside one board (`SPPPD_BACK` metres short of it, `SPPPD_SPONSOR` lettering it).
+
+Supporters buy boards by the month on spppd.xyz/support. The operator adds each on the
+relay's dashboard once it's paid (`server/boards.go`, `-boards`): its text and colours,
+a track and number or the pool, how many months, and a private note of who paid. The
+relay checks the text like `sponsors.check`, the number against the track's board count
+and a spot against the boards still showing, and lets no more supporters into the pool
+than the made-up sponsors have places. Both counts come from `server/lapdata.json`,
+which `make lap-data` writes. `GET /api/boards` lists what's showing, without notes:
+`{ pool = [...], spots = { track = { ["3"] = ... } } }`, each with `until`, its last day.
+At start `src/live.lua` fetches it from spppd.xyz, whatever server the settings name,
+and `sponsors.use` puts it up: supporters take the made-up sponsors' places in the pool
+from the front, and a board is dropped the day after its last day, so a copy kept in
+the save folder for offline starts runs out too. Boards are painted when a track is
+loaded, so a list that comes in mid-race shows from the next one.
+
+The tests pin every track's board count and a fingerprint of where each board is
+(`FROZEN` in `tests/test_sponsors.lua`). A sold board is a number, so a change that
+moves one moves a supporter. `make board-maps` draws each track with its boards
+numbered (`tests/board_maps.lua`) into `site/public/media/boards/`, and writes
+`site/src/boards.json` with each track's count and its start boards, the ones within
+150 m of the line, which cost more.
+
+`src/live.lua` also reads `spppd.xyz/version.json`, which the site builds from the
+released version, and the main menu's header shows "4.5.0 IS OUT" when it's newer,
+opening the download page. `config.UPDATE_NOTICE` turns that off for builds a store
+updates; `android/fdroid.yml` sets it false before building.
 
 Freestyle's `loadApron` is a separate small scene: one huge quad and painted bays
 drawn around wherever the camera is, with the playground from `sim/lot.lua` in the
