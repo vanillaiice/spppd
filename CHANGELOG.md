@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 4.3.0 (2026-12-06)
 
-Needs a server with lap boards and ranked races: the relay deploys first.
+Races 4.1 and 4.2 online, except RANKED, which needs 4.3 on both ends.
 
 ### Ranked
 
