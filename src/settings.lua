@@ -50,6 +50,8 @@ local settings = {
   -- Who sent a track in from the editor, and how to reach them (optional).
   trackAuthor = "",
   trackContact = "",
+  -- A signed-in driver's best clean laps go on the server's lap boards.
+  sendLaps = true,
 }
 
 local records = {}

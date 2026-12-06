@@ -1,0 +1,175 @@
+local h = require("tests.harness")
+local json = require("src.lib.json")
+local settings = require("src.settings")
+local account = require("src.account")
+local ghostCode = require("src.ghost_code")
+local laps = require("src.laps")
+
+local KEY = string.char(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)
+local FRAMES = { 100, -200, 0.5, 110, -190, 0.6, 120, -180, 0.7, 130, -170, 0.8 }
+
+-- A driver of our own on a server of our own, then everything put back.
+local function withDriver(server, run)
+  local oldFile, oldServer, oldSend = account.FILE, settings.server, settings.sendLaps
+  account.FILE, settings.server, settings.sendLaps = "test-laps-account.lua", server, true
+  love.filesystem.write(account.FILE, "return " .. settings.serialize({
+    [server] = { id = 1001, name = "SPEEDY", key = account.base64url(KEY), recovery = "r" },
+  }))
+  account.load()
+  local ok, err = pcall(run)
+  love.filesystem.remove(account.FILE)
+  account.FILE, settings.server, settings.sendLaps = oldFile, oldServer, oldSend
+  account.load()
+  if not ok then error(err, 0) end
+end
+
+local function fakeNet(answer)
+  local net = require("src.net_http")
+  local saved = { net.askWeb, net.get, net.post }
+  local seen = {}
+  net.askWeb = function(_, _, done) done("https://laps.example") end
+  net.get = function(url, done) seen.url = url answer(done) end
+  net.post = function(url, body, done) seen.url, seen.body = url, body answer(done) end
+  return seen, function() net.askWeb, net.get, net.post = saved[1], saved[2], saved[3] end
+end
+
+local function builtin(name)
+  return require("src.tracks.catalog").find(name)
+end
+
+h.describe("ghost code", function()
+  h.it("comes back as it went", function()
+    local text = ghostCode.encode(FRAMES, 15)
+    local frames, hz = ghostCode.decode(text)
+    h.assertEq(hz, 15)
+    h.assertEq(#frames, #FRAMES)
+    for i = 1, #FRAMES do h.assertNear(frames[i], FRAMES[i], 1e-9, "value " .. i) end
+  end)
+
+  -- server/laps_test.go reads the same file.
+  h.it("is the one the relay reads", function()
+    local fixture = love.filesystem.read("server/testdata/ghost.txt")
+    h.assertEq(ghostCode.encode(FRAMES, 15), fixture:gsub("%s+$", ""))
+  end)
+
+  h.it("won't send or read what isn't a lap", function()
+    h.assertEq(ghostCode.encode({ 1, 2, 3 }, 15), nil, "one frame")
+    h.assertEq(ghostCode.encode({ 0, 0, 0, 40000, 0, 0 }, 15), nil, "a jump no car makes")
+    local long = {}
+    for i = 1, (ghostCode.MAX_FRAMES + 1) * 3 do long[i] = 0 end
+    h.assertEq(ghostCode.encode(long, 15), nil, "too long")
+    for _, text in ipairs({ "", "G1|15|", "G2|15|eJxLYWBgsPj//78RkObCgABhDgQm", "G1|0|eJxLYWBgsPj//78RkObCgABhDgQm",
+      "G1|15|!!!", "G1|15|" .. love.data.encode("string", "base64", "not zlib"), 42 }) do
+      h.assertEq(ghostCode.decode(text), nil, tostring(text))
+    end
+  end)
+end)
+
+h.describe("lap boards", function()
+  -- server/laps_test.go checks the same message.
+  h.it("signs a lap as the relay checks it", function()
+    h.assertEq(laps.message(1700000000, {
+      track = "boat", hash = "956696ae4b39c40d", car = "rocket", handling = "sport", gearbox = "manual",
+      ms = 41234, ghost = "G1|15|AAAA",
+    }), "lap|1700000000|ef1205650d6731bc319c21881f00ddbdad299921dd77b8d77d8c079879a6f984")
+  end)
+
+  h.it("the relay knows these tracks and cars (make lap-data)", function()
+    h.assertEq(love.filesystem.read("server/lapdata.json"), laps.serverDataText())
+  end)
+
+  h.it("only clean laps by a driver on a built-in track go up", function()
+    withDriver("laps.example", function()
+      local entry = builtin("boat")
+      local good = { mode = "trial", rules = "clean", entry = entry, handling = "arcade" }
+      h.assertEq(laps.refusal(good), nil)
+      local function without(change)
+        local lap = {}
+        for k, v in pairs(good) do lap[k] = v end
+        for k, v in pairs(change) do lap[k] = v end
+        return laps.refusal(lap)
+      end
+      h.assertTrue(without({ rules = "open" }), "open")
+      h.assertTrue(without({ mode = "race" }), "a race")
+      h.assertTrue(without({ handling = "easy" }), "EASY")
+      h.assertTrue(without({ entry = { name = "mine", builtin = false, def = entry.def } }), "a track of your own")
+      h.assertTrue(without({ entry = false }), "the editor's test drive")
+      settings.sendLaps = false
+      h.assertTrue(laps.refusal(good), "turned off")
+      settings.sendLaps = true
+      settings.server = "nobody.example"
+      h.assertTrue(laps.refusal(good), "no driver on this server")
+    end)
+  end)
+
+  h.it("sends a lap signed with the device key, and reads the answer", function()
+    withDriver("laps.example", function()
+      local seen, undo = fakeNet(function(done)
+        done(json.encode({ best = true, place = 4, of = 9, message = "4TH on BOAT" }), nil, 200)
+      end)
+      local got
+      laps.post({ entry = builtin("boat"), car = "rocket", handling = "sim", gearbox = "manual",
+        time = 41.2345, frames = FRAMES }, function(answer, why) got = answer or why end)
+      undo()
+      h.assertEq(seen.url, "https://laps.example/api/laps")
+      h.assertEq(got.place, 4)
+      local body = json.decode(seen.body)
+      h.assertEq(body.driver, 1001)
+      h.assertEq(body.track, "boat")
+      h.assertEq(body.ms, 41235, "milliseconds, rounded")
+      h.assertEq(body.handling, "sim")
+      h.assertEq(body.version, require("src.config").VERSION)
+      h.assertEq(body.proof, account.proofOf(KEY, laps.message(body.at, body)))
+      h.assertEq(#ghostCode.decode(body.ghost), #FRAMES)
+    end)
+  end)
+
+  h.it("passes on the server's reason for refusing", function()
+    withDriver("laps.example", function()
+      local _, undo = fakeNet(function(done)
+        done(nil, "HTTP 409", 409, json.encode({ error = "Update the game to post laps on this track" }))
+      end)
+      local answer, why
+      laps.post({ entry = builtin("boat"), car = "rocket", handling = "arcade", time = 40, frames = FRAMES },
+        function(a, b) answer, why = a, b end)
+      undo()
+      h.assertEq(answer, nil)
+      h.assertEq(why, "Update the game to post laps on this track")
+    end)
+  end)
+
+  h.it("reads a board, keeping only rows that make sense", function()
+    withDriver("laps.example", function()
+      local seen, undo = fakeNet(function(done)
+        done(json.encode({ drivers = 3, laps = {
+          { id = 7, place = 1, name = "ALICE", car = "wedge", handling = "arcade", gearbox = "auto", ms = 39000, date = "2026-12-06" },
+          { id = 8, place = 2, name = "BAD|NAME", car = "rocket", ms = 40000 },
+          { id = 9, place = 3, name = "BOB", car = "rocket", handling = "sim", gearbox = "manual", ms = 41000 },
+        } }), nil, 200)
+      end)
+      local board
+      laps.board("boat", "rocket", function(b) board = b end)
+      undo()
+      h.assertEq(seen.url, "https://laps.example/api/laps/boat?car=rocket")
+      h.assertEq(board.drivers, 3)
+      h.assertEq(#board.rows, 2)
+      h.assertEq(board.rows[1].name, "ALICE")
+      h.assertEq(board.rows[2].time, 41)
+    end)
+  end)
+
+  h.it("fetches a ghost to race", function()
+    withDriver("laps.example", function()
+      local seen, undo = fakeNet(function(done)
+        done(json.encode({ id = 7, car = "wedge", ms = 39000, ghost = ghostCode.encode(FRAMES, 15) }), nil, 200)
+      end)
+      local frames, hz, car
+      laps.ghost(7, function(a, b, c) frames, hz, car = a, b, c end)
+      undo()
+      h.assertEq(seen.url, "https://laps.example/api/laps/ghost/7")
+      h.assertEq(#frames, #FRAMES)
+      h.assertEq(hz, 15)
+      h.assertEq(car, "wedge")
+    end)
+  end)
+end)

@@ -39,6 +39,21 @@ for i, a in ipairs(arg or {}) do
     end
     return
   end
+  -- `love . --lap-data <file>` writes what the relay's lap boards need to know
+  -- of this version (server/lapdata.json): make lap-data.
+  if a == "--lap-data" then
+    local path = arg[i + 1]
+    function love.errorhandler(msg)
+      print(debug.traceback(tostring(msg), 2))
+    end
+    function love.load()
+      local out = assert(io.open(path, "w"))
+      out:write(require("src.laps").serverDataText())
+      out:close()
+      love.event.quit(0)
+    end
+    return
+  end
   -- `love . --icon <take> <out.png> [size] [zoom] [layer]` draws the app icon,
   -- for bin/icons.
   if a == "--icon" then

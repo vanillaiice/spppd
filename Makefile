@@ -1,4 +1,4 @@
-.PHONY: run car-stats test test-serial test-visual test-server test-online test-online-visual listen sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: run car-stats lap-data test test-serial test-visual test-server test-online test-online-visual listen sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -18,6 +18,12 @@ run:
 car-stats:
 	luajit -e 'package.path = "./?.lua;" .. package.path; io.write(require("src.sim.car_stats").file(require("src.entities.garage")))' > src/sim/car_stats_data.lua.tmp
 	mv src/sim/car_stats_data.lua.tmp src/sim/car_stats_data.lua
+
+# What the relay's lap boards know of the game: the built-in tracks as this
+# version builds them, and the cars. Rerun after changing either; a test fails
+# until you do.
+lap-data:
+	$(LOVE) . --lap-data $(CURDIR)/server/lapdata.json
 
 # Simulation, rules, editor and support code. Needs no display. Runs on every core;
 # test-serial runs it in one process, in order.

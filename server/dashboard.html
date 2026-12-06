@@ -99,6 +99,7 @@ a { color: var(--accent); }
   {{if .Analytics}}<section id="analytics" hx-get="/analytics" hx-trigger="every 60s" hx-swap="innerHTML">{{template "analytics" .}}</section>{{end}}
   <section id="drivers">{{template "drivers" .}}</section>
   {{if .TracksOn}}<section id="tracks">{{template "tracks" .}}</section>{{end}}
+  {{if .LapsOn}}<section id="laps">{{template "laps" .}}</section>{{end}}
   <section id="users">{{template "users" .}}</section>
 </div>
 <script src="/htmx.js"></script>
@@ -305,6 +306,34 @@ a { color: var(--accent); }
     <form hx-post="/tracks/rename" hx-target="#tracks" hx-prompt="New name for {{.Title}}"><input type="hidden" name="id" value="{{.ID}}"><button>Rename</button></form>
     <form hx-post="/tracks/review" hx-target="#tracks" hx-confirm="Delete {{.Title}} for good?"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="delete"><button>Delete</button></form>
   </div></div>{{end}}</div>{{end}}
+{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+{{end}}
+
+{{define "laps"}}
+<h2>Laps</h2>
+<form class="row-form" hx-get="/laps" hx-target="#laps" hx-trigger="change">
+  <select name="track" aria-label="Track">
+    <option value="">Every track</option>
+    {{$picked := .LapTrack}}{{range .LapTracks}}<option value="{{.ID}}"{{if eq .ID $picked}} selected{{end}}>{{.Title}}</option>{{end}}
+  </select>
+</form>
+{{if .Laps}}<div class="table" style="margin-top: 10px"><table>
+  <tr><th>Driver</th><th>Track</th><th class="num">Time</th><th>Car</th><th>Setup</th><th>Driven</th><th></th></tr>
+  {{$track := .LapTrack}}{{range .Laps}}<tr>
+    <td class="mono">{{.Name}}{{if .Hidden}} <span class="badge">HIDDEN</span>{{end}}{{if .Old}} <span class="badge">OLD TRACK</span>{{end}}</td>
+    <td>{{.Track}}</td>
+    <td class="num mono">{{laptime .MS}}</td>
+    <td class="mono">{{.Car}}</td>
+    <td class="muted">{{.Handling}} · {{.Gearbox}} · {{.Version}}</td>
+    <td><time data-date datetime="{{instant .Set}}">{{date .Set}}</time></td>
+    <td><div class="actions">
+      {{if .Hidden}}<form hx-post="/laps/review" hx-target="#laps"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="show"><input type="hidden" name="track" value="{{$track}}"><button>Show again</button></form>
+      {{else}}<form hx-post="/laps/review" hx-target="#laps"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="hide"><input type="hidden" name="track" value="{{$track}}"><button>Hide</button></form>{{end}}
+      <form hx-post="/laps/review" hx-target="#laps" hx-confirm="Delete {{.Name}}'s lap for good?"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="action" value="delete"><input type="hidden" name="track" value="{{$track}}"><button>Delete</button></form>
+    </div></td>
+  </tr>{{end}}
+</table></div>{{else}}<p class="empty" style="margin-top: 10px">No laps yet.</p>{{end}}
+<p class="note">The newest 50. A driver keeps one lap a car on each track, their best. A hidden lap is off the boards until shown again, or beaten. Ban the driver under Drivers to keep all their laps off.</p>
 {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
 {{end}}
 

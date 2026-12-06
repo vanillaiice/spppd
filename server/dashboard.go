@@ -177,8 +177,13 @@ type pageData struct {
 	PendingTracks []Track
 	LiveTracks    []Track
 	HiddenTracks  []Track
-	Error         string
-	Notice        string
+	// The laps section: the newest laps, on one track or all. Only with -laps.
+	LapsOn    bool
+	Laps      []LapView
+	LapTracks []lapTrack
+	LapTrack  string
+	Error     string
+	Notice    string
 }
 
 type analyticsView struct {
@@ -194,6 +199,7 @@ type dashboard struct {
 	pages         *template.Template
 	limiter       *loginLimiter
 	tracks        *TrackServer
+	laps          *LapServer
 	analyticsDays int
 	now           func() time.Time
 }
@@ -202,15 +208,15 @@ type dashboard struct {
 // takes a login. Until then it only answers this machine: the connection has to
 // come from loopback, and so does the name it asked for, which stops a web page
 // using DNS tricks to reach it through a local browser.
-func newDashboard(relay *Relay, store *Store, analyticsDays int, tracks *TrackServer) http.Handler {
+func newDashboard(relay *Relay, store *Store, analyticsDays int, tracks *TrackServer, laps *LapServer) http.Handler {
 	d := &dashboard{
-		relay: relay, store: store, analyticsDays: analyticsDays, tracks: tracks,
+		relay: relay, store: store, analyticsDays: analyticsDays, tracks: tracks, laps: laps,
 		limiter: &loginLimiter{fails: make(map[string]*loginFails)},
 		now:     time.Now,
 	}
 	d.pages = template.Must(template.New("dashboard").Funcs(template.FuncMap{
 		"age": formatAge, "bytes": formatBytes, "clock": formatClock, "date": formatDate, "instant": formatInstant,
-		"code": TrackCode, "points": outlinePath, "km": func(m float64) string { return fmt.Sprintf("%.1f km", m/1000) },
+		"code": TrackCode, "points": outlinePath, "laptime": formatMS, "km": func(m float64) string { return fmt.Sprintf("%.1f km", m/1000) },
 	}).Parse(dashboardHTML))
 
 	mux := http.NewServeMux()
@@ -267,6 +273,9 @@ func newDashboard(relay *Relay, store *Store, analyticsDays int, tracks *TrackSe
 	if tracks != nil {
 		d.trackRoutes(mux)
 	}
+	if laps != nil {
+		d.lapRoutes(mux)
+	}
 
 	mux.HandleFunc("/users/add", d.usersAction(d.addUser))
 	mux.HandleFunc("/users/password", d.usersAction(d.changePassword))
@@ -321,6 +330,9 @@ func (d *dashboard) full(r *http.Request) pageData {
 	d.findDrivers(r, &data)
 	if d.tracks != nil {
 		d.listTracks(&data)
+	}
+	if d.laps != nil {
+		d.listLaps(r, &data)
 	}
 	if d.relay.AnalyticsOn() {
 		data.Analytics = d.analytics()
@@ -458,6 +470,35 @@ func (d *dashboard) trackRoutes(mux *http.ServeMux) {
 		d.listTracks(&data)
 		d.render(w, "tracks", data)
 	}))
+}
+
+// lapRoutes is the Laps section, there only when the relay runs with -laps.
+func (d *dashboard) lapRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("/laps", d.authed(func(w http.ResponseWriter, r *http.Request) {
+		data := d.data(r)
+		d.listLaps(r, &data)
+		d.render(w, "laps", data)
+	}))
+	mux.HandleFunc("/laps/review", d.authed(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		data := d.data(r)
+		id, err := strconv.Atoi(r.FormValue("id"))
+		if err != nil || !d.laps.Review(id, r.FormValue("action"), orLocal(data.Viewer.Name)) {
+			data.Error = "That lap couldn't be changed. Try again."
+		}
+		d.listLaps(r, &data)
+		d.render(w, "laps", data)
+	}))
+}
+
+func (d *dashboard) listLaps(r *http.Request, data *pageData) {
+	data.LapsOn = true
+	data.LapTracks = d.laps.Tracks()
+	data.LapTrack = r.FormValue("track")
+	data.Laps = d.laps.Newest(data.LapTrack, 50)
 }
 
 func (d *dashboard) listTracks(data *pageData) {

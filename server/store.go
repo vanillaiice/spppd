@@ -86,6 +86,20 @@ CREATE TABLE IF NOT EXISTS tracks (
 	reviewed INTEGER NOT NULL DEFAULT 0,
 	reviewed_by TEXT NOT NULL DEFAULT '');
 CREATE INDEX IF NOT EXISTS tracks_state ON tracks (state);
+CREATE TABLE IF NOT EXISTS laps (
+	id INTEGER PRIMARY KEY,         -- given by the relay, kept when the lap is beaten
+	driver INTEGER NOT NULL REFERENCES drivers(id) ON DELETE CASCADE,
+	track TEXT NOT NULL,            -- a built-in track's id
+	hash TEXT NOT NULL,             -- the version of it the lap was driven on
+	car TEXT NOT NULL,
+	handling TEXT NOT NULL,         -- arcade, sport or sim
+	gearbox TEXT NOT NULL,          -- auto or manual
+	version TEXT NOT NULL,          -- the game's
+	ms INTEGER NOT NULL,
+	at INTEGER NOT NULL,            -- when it was driven
+	ghost TEXT NOT NULL,            -- src/ghost_code.lua
+	hidden INTEGER NOT NULL DEFAULT 0,
+	UNIQUE (driver, hash, car));
 `
 
 // migrate brings a database from an older relay up to date. Each step checks

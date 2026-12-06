@@ -13,6 +13,10 @@ local config = {
   -- Where TRACKS ONLINE reads every approved track, as JSON, on the SERVER the
   -- settings name (spppd.xyz unless you run your own): https://<host> plus this.
   TRACKS_API_PATH = "/api/tracks",
+  -- The lap boards: best clean time-trial laps on the built-in tracks, as JSON on
+  -- the same server (server/laps.go), and their page.
+  LAPS_API_PATH = "/api/laps",
+  LAPS_URL = "https://spppd.xyz/laps/",
 
   -- World units are pixels; the vehicle model works in SI units.
   METER = 12,          -- world px per metre

@@ -1,0 +1,15 @@
+{
+  "tracks": [
+    {"id": "mirage", "title": "MIRAGE", "hash": "daefb8b0870c2498", "metres": 2395.7},
+    {"id": "highlands", "title": "HIGHLANDS", "hash": "c98821591947aa9f", "metres": 2072.7},
+    {"id": "harbour", "title": "HARBOUR", "hash": "e4c65df0eab32a75", "metres": 1203.7},
+    {"id": "boat", "title": "BOAT", "hash": "956696ae4b39c40d", "metres": 786.8},
+    {"id": "speedway", "title": "SPEEDWAY", "hash": "fa33d093f9331da7", "metres": 1374.6},
+    {"id": "temple", "title": "TEMPLE", "hash": "665a1841168fcefb", "metres": 2236.5},
+    {"id": "riviera", "title": "RIVIERA", "hash": "b102c4726df444fa", "metres": 1089.3},
+    {"id": "ardennes", "title": "ARDENNES", "hash": "27ccd4511fecff27", "metres": 2605.5},
+    {"id": "touge", "title": "TOUGE", "hash": "d0014430a8ca0981", "metres": 2267.7},
+    {"id": "oasis", "title": "OASIS", "hash": "336195558cac82be", "metres": 2415.2}
+  ],
+  "cars": ["hot_hatch", "4wd_monster", "rocket", "samurai", "big_bull", "muscle_monster", "cyber", "tofu_runner", "wedge", "quad_turbo", "baja_beast", "open_wheeler", "formula_kid", "smiley", "apex"]
+}
