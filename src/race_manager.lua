@@ -1,7 +1,7 @@
 -- The running race as the player sees it: owns the session, drives the
 -- simulation at a fixed rate and draws each frame.
 local config = require("src.config")
-local speedFeel = require("src.speed_feel")
+local speedCues = require("src.speed_cues")
 local speedLines = require("src.render.speed_lines")
 local Race = require("src.sim.race")
 local trackStore = require("src.sim.track_store")
@@ -678,7 +678,7 @@ local function syncView(view, blend)
   local _, _, sw, sh = viewRect(view.index, fullW, fullH)
   local base = math.min(fullW / 1280, fullH / 720) * (session.split and SPLIT_ZOOM or 1)
   local framing = ZOOM[settings.zoom] or ZOOM.near
-  local speedFade = speedFeel.pullBack(speed)
+  local speedFade = speedCues.pullBack(speed)
   local targetZoom = base * framing.close * (1 - framing.pullBack * speedFade)
 
   -- The camera breathes with the car: it falls back under power and leans
@@ -746,12 +746,12 @@ local function updateFinish(dt)
   rumble.stop()
 end
 
--- SPEED FEEL C: a whoosh as the driver's car passes each board, from its side.
+-- A whoosh as the driver's car passes each board, from its side.
 local WHOOSH_FROM = 20      -- m/s
 local WHOOSH_REACH = 18     -- metres past the board's own half length
 local function updateWhoosh(view)
   local boardList = session.scene and session.scene.boardList
-  if not speedFeel.extras() or not boardList or session.demo or view.index ~= 1 then return end
+  if not boardList or session.demo or view.index ~= 1 then return end
   local car = view.car
   local speed = car:getSpeed()
   local near
@@ -782,7 +782,7 @@ local function updateCamera(view, dt)
   end
   cam.trauma = math.max(0, cam.trauma - dt * 1.8)
   local speed = car:getSpeed()
-  local buffet = speedFeel.buffet(speed)
+  local buffet = speedCues.buffet(speed)
   if car.model.boostState == "active" then buffet = buffet + 0.05 end
   local shake = cam.trauma * cam.trauma + rumble * math.min(1, speed / 30) + buffet
   cam.shakeX = (love.math.random() - 0.5) * 22 * shake
@@ -1090,7 +1090,7 @@ local function drawView(view, x, y, sw, sh)
     vignette = env.vignette,
     punch = boosting and 0.25 or 0,
     speedBlur = settings.quality == "low" and 0
-      or speedFeel.sideBlur(car:getSpeed()) + (boosting and 0.014 or 0),
+      or speedCues.sideBlur(car:getSpeed()) + (boosting and 0.014 or 0),
   })
 end
 

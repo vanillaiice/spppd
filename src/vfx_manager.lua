@@ -146,10 +146,10 @@ function vfx.scrape(x, y, nx, ny, strength)
   vfx.sparks:emit(math.min(26, math.floor(4 + strength * 10)))
 end
 
-function vfx.backfire(x, y, angle)
+function vfx.backfire(x, y, angle, count)
   vfx.pop:setPosition(x, y)
   vfx.pop:setDirection(angle)
-  vfx.pop:emit(4)
+  vfx.pop:emit(count or 4)
 end
 
 -- vx, vy is how the fire leaves: the car's own velocity plus the jet.

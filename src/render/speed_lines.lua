@@ -1,10 +1,9 @@
--- SPEED FEEL C: streaks of air going past the car at speed. Each is pinned to a
+-- Streaks of air going past the car at speed. Each is pinned to a
 -- spot in the world ahead and off to the side, so the car runs past it, and is
 -- drawn trailing back along the way it's going. Never over the car or the road
 -- straight ahead; none on LOW effects.
 local config = require("src.config")
 local settings = require("src.settings")
-local speedFeel = require("src.speed_feel")
 
 local M = config.METER
 local lines = {}
@@ -16,7 +15,7 @@ local function clamp01(v) return math.max(0, math.min(1, v)) end
 
 -- How strong they are at speed (m/s), boosting or not: 0 for none.
 function lines.strength(speed, boosting)
-  if not speedFeel.extras() or settings.quality == "low" then return 0 end
+  if settings.quality == "low" then return 0 end
   local k = clamp01((speed - START) / (FULL - START))
   if boosting and k > 0 then k = math.min(1.3, k + 0.3) end
   return k

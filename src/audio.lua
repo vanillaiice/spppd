@@ -10,7 +10,7 @@
 -- simple filters, slides and short envelopes.
 -- SOUND.md is the style guide: the levels and conventions a new sound has to meet.
 local sfxr = require("src.lib.sfxr")
-local speedFeel = require("src.speed_feel")
+local speedCues = require("src.speed_cues")
 local cache = require("src.sound_cache")
 local garage = require("src.entities.garage")
 local unpack = unpack or table.unpack
@@ -436,7 +436,7 @@ function audio.roadData()
   return bandNoise(ROAD, 1.5, 0.25)
 end
 
--- A board flicking past (SPEED FEEL C): air rushing up to it, then its pitch
+-- A board flicking past: air rushing up to it, then its pitch
 -- falling away as it goes by.
 local WHOOSH_SECONDS, WHOOSH_PEAK = 0.55, 0.7
 MODELLED.whoosh = function()
@@ -1652,7 +1652,7 @@ local function place(source, x)
   end
 end
 
--- A board going past (SPEED FEEL C), louder and higher the faster, heard from
+-- A board going past, louder and higher the faster, heard from
 -- its side: pan -1 to 1.
 function audio.whoosh(volume, pitch, pan)
   if not audio.ready or not audio.shots.whoosh then return end
@@ -1824,12 +1824,12 @@ function audio.update(dt, car, rival, rivalDistance, who)
   local grinding = audio.grindLevel(car.scraping or 0, speed)
   fadeCh(ch, ch.grind, grinding, dt, grinding * ch.gain > ch.grind:getVolume() and GRIND_IN or GRIND_OUT)
   ch.road:setPitch(0.7 + math.min(0.7, speed / 100))
-  fadeCh(ch, ch.road, speedFeel.road(speed), dt, 3)
+  fadeCh(ch, ch.road, speedCues.road(speed), dt, 3)
   ch.loose:setPitch(0.75 + math.min(0.35, speed / 70))
   local looseLevel = audio.looseLevel(offRoad, speed)
   fadeCh(ch, ch.loose, looseLevel, dt, looseLevel * ch.gain > ch.loose:getVolume() and LOOSE_IN or LOOSE_OUT)
   ch.wind:setPitch(0.85 + math.min(0.35, speed / 200) + model.slipstream * 0.1)
-  fadeCh(ch, ch.wind, speedFeel.wind(speed) + model.slipstream * 0.25, dt, 2)
+  fadeCh(ch, ch.wind, speedCues.wind(speed) + model.slipstream * 0.25, dt, 2)
   local boosting = model.boostState == "active"
   local tank = model.boostTank / spec.boostTime
   ch.boostGas:setPitch(audio.boostGasPitch(tank))

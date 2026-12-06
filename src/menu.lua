@@ -1863,11 +1863,6 @@ function menu.pauseRows()
     end }
   end
   rows[#rows + 1] = { label = fromEditor and "BACK TO EDITOR" or "QUIT TO MENU", activate = quitRace }
-  -- TEMPORARY, until a take is picked: how fast it looks and sounds (src/speed_feel.lua).
-  local speedFeel = require("src.speed_feel")
-  rows[#rows + 1] = { label = "SPEED FEEL", value = function() return speedFeel.take end,
-    left = function() speedFeel.next(-1) end, right = function() speedFeel.next(1) end,
-    hint = "A as it was. B: camera closer through the middle, wind and buffet earlier. C: B plus streaks and board whooshes." }
   -- An online race can't stop for one player, and their car is coasting.
   return rows, rm.isOnline() and "RACE STILL RUNNING" or "PAUSED", "pause"
 end

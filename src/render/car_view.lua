@@ -240,14 +240,17 @@ function view.updateFx(car, dt)
   local x, y = car.body:getPosition()
   local a = car.body:getAngle()
   local back = a + math.pi
-  local ex = x + math.cos(back) * (car.length / 2 + 2)
-  local ey = y + math.sin(back) * (car.length / 2 + 2)
 
-  -- An upshift at high revs pops through the exhaust.
+  -- An upshift at high revs pops out of every tailpipe, where boost's air comes
+  -- from. A car with none, the electric one, doesn't pop.
   fx.popTimer = fx.popTimer - dt
   if model.gear ~= fx.gear then
     if model.gear > fx.gear and model.rpm > car.spec.redline * 0.75 and fx.popTimer <= 0 then
-      vfx.backfire(ex, ey, back)
+      local tips = exhaustTips(car, fx)
+      local ca, sa = math.cos(a), math.sin(a)
+      for _, tip in ipairs(tips) do
+        vfx.backfire(x + tip[1] * ca - tip[2] * sa, y + tip[1] * sa + tip[2] * ca, back, #tips > 1 and 3 or 4)
+      end
       fx.popTimer = 0.3
     end
     fx.gear = model.gear
