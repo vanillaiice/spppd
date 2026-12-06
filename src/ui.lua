@@ -1,5 +1,7 @@
--- Immediate-mode UI: one list widget that works the same with mouse,
--- keyboard and gamepad, plus text and shape helpers.
+-- Immediate-mode UI: the input under every widget (taps that fire on the lift,
+-- drags, focus moved by keys and pads), one list widget, and text and shape
+-- helpers. The components screens are built from are in src/ui/kit.lua, the
+-- sizes and colours they use in src/ui/theme.lua.
 local colors = require("src.colors")
 
 local ui = {
@@ -10,7 +12,13 @@ local ui = {
   editing = nil,
   fonts = {},
   usingMouse = false,
+  -- The pointer last used was a finger, not a mouse: nothing hovers.
+  usingTouch = false,
   mobile = love._os == "Android" or love._os == "iOS",
+  -- Above zero, widgets draw but take no input: a sheet is open over them.
+  blocked = 0,
+  -- What the focused thing says about itself, for the help bar.
+  hint = nil,
 }
 
 local FONT = "assets/fonts/PressStart2P.ttf"
@@ -75,6 +83,21 @@ function ui.font(size)
   return font
 end
 
+-- A font by face, from theme.FACES: the pixel one stays sharp-edged, the others
+-- are smoothed like any type.
+function ui.fontFace(face, size)
+  if face == "pixel" then return ui.font(size) end
+  size = math.max(6, math.floor(size + 0.5))
+  local key = face .. size
+  local font = ui.fonts[key]
+  if not font then
+    font = love.graphics.newFont(require("src.ui.theme").FACES[face], size)
+    font:setLineHeight(1.15)
+    ui.fonts[key] = font
+  end
+  return font
+end
+
 function ui.text(str, x, y, size, color, align, width)
   love.graphics.setFont(ui.font(size))
   love.graphics.setColor(color or colors.paint)
@@ -91,12 +114,13 @@ end
 -- the button it landed on, so sliding off cancels the tap. ui.press is where it
 -- landed; the list drawn that frame claims it for whatever row is under it.
 -- ui.clicked means "lifted this frame".
-function ui.mousepressed(x, y, button)
+function ui.mousepressed(x, y, button, istouch)
   ui.mx, ui.my = x, y
   -- A tap arrives with no movement before it.
   ui.usingMouse = true
+  if istouch ~= nil then ui.usingTouch = istouch end
   if button == 1 then
-    ui.press = { x = x, y = y, fresh = true }
+    ui.press = { x = x, y = y, cx = x, cy = y, fresh = true, drags = {} }
     ui.down = true
   end
 end
@@ -118,9 +142,32 @@ function ui.wheelmoved(_, y)
   ui.wheel = (ui.wheel or 0) + y
 end
 
-function ui.mousemoved(x, y)
+-- How far a finger goes before a press becomes a drag, in units.
+ui.DRAG_SLOP = 10
+
+function ui.mousemoved(x, y, _, _, istouch)
   ui.mx, ui.my = x, y
   ui.usingMouse = true
+  if istouch ~= nil then ui.usingTouch = istouch end
+  local p = ui.press
+  if not (p and ui.down) then return end
+  p.cx, p.cy = x, y
+  -- Past the slop, a press on something that scrolls becomes a drag along the
+  -- way it went, taken by the innermost area that moves that way. A drag never
+  -- fires the button it started on.
+  if not p.dragging and #p.drags > 0 then
+    local dx, dy = x - p.x, y - p.y
+    if dx * dx + dy * dy > ui.DRAG_SLOP * ui.DRAG_SLOP then
+      local axis = math.abs(dx) > math.abs(dy) and "x" or "y"
+      for i = #p.drags, 1, -1 do
+        local d = p.drags[i]
+        if d.axis == axis or d.axis == "xy" then
+          p.dragging, p.dragOwner, p.rx, p.ry = true, d.id, p.x, p.y
+          break
+        end
+      end
+    end
+  end
 end
 
 local NAV_KEYS = {
@@ -128,11 +175,14 @@ local NAV_KEYS = {
   w = "up", s = "down", a = "left", d = "right",
   ["return"] = "ok", kpenter = "ok", space = "ok",
   escape = "back", backspace = "back",
+  -- A screen's tabs.
+  q = "prevTab", e = "nextTab", pageup = "prevTab", pagedown = "nextTab",
 }
 
 local PAD_NAV = {
   dpup = "up", dpdown = "down", dpleft = "left", dpright = "right",
   a = "ok", b = "back", start = "ok",
+  leftshoulder = "prevTab", rightshoulder = "nextTab",
 }
 
 local function stopEditing()
@@ -204,6 +254,7 @@ end
 -- Clicks and key presses live for one frame only, so changing screen can't
 -- carry a press through to whatever appears underneath.
 function ui.endFrame()
+  ui.endFocusFrame()
   ui.clicked = false
   ui.nav = {}
   ui.wheel = 0
@@ -227,10 +278,39 @@ local function pointer()
   return love.graphics.inverseTransformPoint(ui.mx, ui.my)
 end
 
+-- Where presses can land, in screen coordinates: a scrolling area's window, so
+-- rows scrolled out of it can't be pressed. A stack, innermost last.
+local hitClips = {}
+
+function ui.pushHit(x, y, w, h)
+  local x1, y1 = love.graphics.transformPoint(x, y)
+  local x2, y2 = love.graphics.transformPoint(x + w, y + h)
+  local top = hitClips[#hitClips]
+  if top then
+    x1, y1 = math.max(x1, top[1]), math.max(y1, top[2])
+    x2, y2 = math.min(x2, top[3]), math.min(y2, top[4])
+  end
+  hitClips[#hitClips + 1] = { x1, y1, x2, y2 }
+end
+
+function ui.popHit()
+  hitClips[#hitClips] = nil
+end
+
+local function hittable(px, py)
+  local c = hitClips[#hitClips]
+  return not c or (px >= c[1] and px < c[3] and py >= c[2] and py < c[4])
+end
+
 local function within(px, py, x, y, w, h)
+  if not hittable(px, py) then return false end
   local mx, my = love.graphics.inverseTransformPoint(px, py)
   return mx >= x and mx < x + w and my >= y and my < y + h
 end
+
+-- While a sheet is open, everything drawn under it is blocked.
+function ui.block() ui.blocked = ui.blocked + 1 end
+function ui.unblock() ui.blocked = math.max(0, ui.blocked - 1) end
 
 local function inside(x, y, w, h)
   return within(ui.mx, ui.my, x, y, w, h)
@@ -240,7 +320,7 @@ end
 -- is claimed by the first part drawn under it.
 local function claims(id, item, part, x, y, w, h)
   local p = ui.press
-  if not p then return false end
+  if not p or ui.blocked > 0 then return false end
   if p.fresh and not p.claim and within(p.x, p.y, x, y, w, h) then
     p.claim = { list = id, item = item, part = part }
     ui.played = "click"
@@ -253,8 +333,193 @@ end
 -- lifts there.
 local function pressState(id, item, part, x, y, w, h)
   if not claims(id, item, part, x, y, w, h) then return false, false end
+  if ui.press.dragging then return false, false end
   local on = inside(x, y, w, h)
   return on and ui.down, on and ui.clicked
+end
+
+-- The same for a widget of the kit: whether a finger holds it, and whether it
+-- lifted on it this frame. A fired press is used up.
+function ui.hit(id, part, x, y, w, h)
+  local held, fired = pressState(id, part or "", "hit", x, y, w, h)
+  if fired then ui.clicked = false end
+  return held, fired
+end
+
+-- Whether the pointer is over this, for a mouse's hover.
+function ui.hovering(x, y, w, h)
+  return ui.usingMouse and not ui.usingTouch and ui.blocked == 0 and inside(x, y, w, h)
+end
+
+-- Where the pointer is, in the coordinates being drawn in.
+function ui.pointer()
+  return love.graphics.inverseTransformPoint(ui.mx, ui.my)
+end
+
+-- Dragging -------------------------------------------------------------------
+
+-- An area that moves under a finger, along "x", "y" or "xy". Call it each frame
+-- before drawing what's in it.
+function ui.dragArea(id, axis, x, y, w, h)
+  local p = ui.press
+  if not p or not p.fresh or ui.blocked > 0 then return end
+  if within(p.x, p.y, x, y, w, h) then p.drags[#p.drags + 1] = { id = id, axis = axis } end
+end
+
+-- Whether this area is being dragged, how far the finger went since last asked,
+-- how far in all, and whether it lifted this frame.
+function ui.drag(id)
+  local p = ui.press
+  if not (p and p.dragging and p.dragOwner == id) then return false, 0, 0, 0, 0, false end
+  local dx, dy = p.cx - p.rx, p.cy - p.ry
+  p.rx, p.ry = p.cx, p.cy
+  return true, dx, dy, p.cx - p.x, p.cy - p.y, not ui.down
+end
+
+-- Focus -------------------------------------------------------------------------
+-- Keys and pads move the focus between whatever was drawn last frame, to the
+-- nearest thing in the way pressed. A widget can keep some ways for itself: a
+-- row with choices keeps left and right to change its value.
+
+ui.focusId = nil
+local registered, previous = {}, {}
+local resolved = false
+local forget = false
+local scrolls = {}
+
+-- Takes up to the nearest edge in the way pressed, and twice how far off to the
+-- side it is, so a thing straight ahead beats a nearer one at an angle.
+local function directional(a, b, dir)
+  local acx, acy, bcx, bcy = a.x + a.w / 2, a.y + a.h / 2, b.x + b.w / 2, b.y + b.h / 2
+  local along, across
+  if dir == "down" or dir == "up" then
+    if (dir == "down" and bcy <= acy + 1) or (dir == "up" and bcy >= acy - 1) then return nil end
+    along = dir == "down" and b.y - (a.y + a.h) or a.y - (b.y + b.h)
+    local overlap = math.min(a.x + a.w, b.x + b.w) - math.max(a.x, b.x)
+    across = overlap > 0 and 0 or math.abs(bcx - acx)
+  else
+    if (dir == "right" and bcx <= acx + 1) or (dir == "left" and bcx >= acx - 1) then return nil end
+    along = dir == "right" and b.x - (a.x + a.w) or a.x - (b.x + b.w)
+    local overlap = math.min(a.y + a.h, b.y + b.h) - math.max(a.y, b.y)
+    across = overlap > 0 and 0 or math.abs(bcy - acy)
+  end
+  return math.max(0, along) + 2 * across
+end
+
+local function find(list, id)
+  for _, f in ipairs(list) do
+    if f.id == id then return f end
+  end
+end
+
+-- Moves the focus for this frame's keys, once, before anything is drawn on it.
+local function resolveNav()
+  if resolved then return end
+  resolved = true
+  local dir = (ui.nav.up and "up") or (ui.nav.down and "down") or (ui.nav.left and "left")
+    or (ui.nav.right and "right")
+  if #previous == 0 then return end
+  local current = find(previous, ui.focusId)
+  if not current then
+    -- Nothing focused yet: the first key shows where it is, and moves nothing.
+    if not (dir or ui.nav.ok) then return end
+    local pick = previous[1]
+    for _, f in ipairs(previous) do
+      if f.default then pick = f break end
+    end
+    ui.focusId = pick.id
+    if dir then ui.nav[dir] = nil end
+    ui.nav.ok = nil
+    ui.played = "click"
+    return
+  end
+  if not dir or (current.keeps and current.keeps[dir]) then return end
+  local best, bestScore
+  for _, f in ipairs(previous) do
+    if f ~= current then
+      local score = directional(current, f, dir)
+      if score and (not bestScore or score < bestScore) then best, bestScore = f, score end
+    end
+  end
+  if best then
+    ui.focusId = best.id
+    ui.played = "click"
+    ui.focusMoved = true
+  end
+  ui.nav[dir] = nil
+end
+
+-- Says this can take the focus, at x, y, w, h in the coordinates being drawn in,
+-- and returns whether it has it. opts: keeps = { left = true, ... }, default
+-- (where the focus starts), hint (for the help bar).
+function ui.focusable(id, x, y, w, h, opts)
+  resolveNav()
+  if ui.blocked > 0 then return false end
+  local x1, y1 = love.graphics.transformPoint(x, y)
+  local x2, y2 = love.graphics.transformPoint(x + w, y + h)
+  local scroll = scrolls[#scrolls]
+  local f = { id = id, x = x1, y = y1, w = x2 - x1, h = y2 - y1,
+    keeps = opts and opts.keeps, default = opts and opts.default, hint = opts and opts.hint,
+    scroll = scroll and scroll.id, ly = scroll and (y - scroll.y0), lh = h }
+  registered[#registered + 1] = f
+  -- A mouse over it takes the focus, as it does in a list.
+  if ui.hovering(x, y, w, h) and not (ui.press and ui.press.dragging) then
+    if ui.focusId ~= id then ui.played = ui.played or "click" end
+    ui.focusId = id
+  end
+  if ui.focusId == id and f.hint then ui.nextHint = f.hint end
+  return ui.focusId == id
+end
+
+-- Whether to draw the focus: only for keys and pads. A finger or a mouse sees
+-- what it touches instead.
+function ui.showFocus()
+  return not ui.usingMouse
+end
+
+-- Gives the focus to id, as a tap on it does.
+function ui.setFocus(id)
+  ui.focusId = id
+end
+
+-- The screen changed: last frame's widgets are gone, so the next key waits for
+-- this frame's. focusId, if given, is where the focus goes.
+function ui.newScreen(focusId)
+  forget = true
+  ui.focusId = focusId
+end
+
+-- A scrolling area tells the focus about itself while its contents draw, so
+-- it can be scrolled to whatever the keys focus in it. y0 is where its contents
+-- start, in the coordinates they are drawn in.
+function ui.pushScroll(id, y0)
+  scrolls[#scrolls + 1] = { id = id, y0 = y0 }
+end
+
+function ui.popScroll()
+  scrolls[#scrolls] = nil
+end
+
+-- The focused thing inside scrolling area id, as it was last frame, in its
+-- contents' coordinates: y and height. Only once the keys moved it there.
+function ui.focusIn(id)
+  resolveNav()
+  if not ui.focusMoved then return nil end
+  local f = find(previous, ui.focusId)
+  if f and f.scroll == id then return f.ly, f.lh end
+end
+
+function ui.endFocusFrame()
+  previous = forget and {} or registered
+  registered, resolved, forget = {}, false, false
+  ui.hint, ui.nextHint = ui.nextHint, nil
+  ui.focusMoved = false
+  hitClips, scrolls = {}, {}
+end
+
+-- For tests: what was drawn last frame that can take the focus.
+function ui.focusables()
+  return previous
 end
 
 -- Drawing helpers ----------------------------------------------------------
@@ -364,8 +629,9 @@ function ui.list(id, items, x, y, w, rowH, size, s, maxRows)
       if not items[focus].disabled then break end
     end
   end
-  if ui.nav.up then step(-1) ui.played = "click" end
-  if ui.nav.down then step(1) ui.played = "click" end
+  local live = ui.blocked == 0
+  if live and ui.nav.up then step(-1) ui.played = "click" end
+  if live and ui.nav.down then step(1) ui.played = "click" end
   if items[focus].disabled then step(1) end
 
   -- Which rows show, and the MORE rows around them.
@@ -428,7 +694,7 @@ function ui.list(id, items, x, y, w, rowH, size, s, maxRows)
   for _, at in ipairs(shown) do
     local i, ry = at[1], at[2]
     local item = items[i]
-    local hovered = ui.usingMouse and inside(x, ry, w, rowH) and not item.disabled
+    local hovered = live and ui.usingMouse and inside(x, ry, w, rowH) and not item.disabled
     if hovered then
       if focus ~= i then ui.played = "click" end
       focus = i
@@ -495,7 +761,7 @@ function ui.list(id, items, x, y, w, rowH, size, s, maxRows)
   end
 
   local current = items[focus]
-  if not current.disabled then
+  if live and not current.disabled then
     if ui.nav.left and current.left then current.left() ui.played = "click" end
     if ui.nav.right and current.right then current.right() ui.played = "click" end
     if ui.nav.ok and current.activate then

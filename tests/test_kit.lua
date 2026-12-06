@@ -1,0 +1,365 @@
+local h = require("tests.harness")
+local fake = require("tests.fake_graphics")
+local ui = require("src.ui")
+local kit = require("src.ui.kit")
+local theme = require("src.ui.theme")
+
+local function fresh(mobile)
+  ui.press, ui.down, ui.clicked, ui.nav = nil, false, false, {}
+  ui.focus, ui.focusId, ui.blocked = {}, nil, 0
+  ui.usingMouse, ui.usingTouch = false, false
+  ui.mobile = mobile or false
+  ui.newScreen()
+  ui.endFrame()
+  kit.scrollTop("list")
+end
+
+-- One frame of fn, as love.draw runs one, then the frame ends.
+local function frame(fn)
+  love.graphics.push()
+  love.graphics.origin()
+  fn()
+  love.graphics.pop()
+  ui.endFrame()
+  ui.played = nil
+end
+
+local function key(nav)
+  ui.nav[nav] = true
+  ui.usingMouse = false
+end
+
+local function press(x, y)
+  ui.mousemoved(x, y, 0, 0, true)
+  ui.mousepressed(x, y, 1, true)
+end
+
+local function move(x, y)
+  ui.mousemoved(x, y, 0, 0, true)
+end
+
+local function lift(x, y)
+  ui.mousemoved(x, y, 0, 0, true)
+  ui.mousereleased(x, y, 1)
+end
+
+-- Four buttons, two by two, 100 square with 20 between: A B over C D.
+local function grid(log)
+  for i, name in ipairs({ "A", "B", "C", "D" }) do
+    local x = ((i - 1) % 2) * 120
+    local y = math.floor((i - 1) / 2) * 120
+    if kit.button(name, name, x, y, 100, 100, 1, { default = name == "A" }) then log[#log + 1] = name end
+  end
+end
+
+h.describe("design kit", function()
+  h.it("the first key shows the focus where it starts, and moves nothing", function()
+    fake.around(function()
+      fresh()
+      local log = {}
+      frame(function() grid(log) end)
+      key("down")
+      frame(function() grid(log) end)
+      h.assertEq(ui.focusId, "A")
+    end)
+  end)
+
+  h.it("keys move the focus to the nearest thing that way", function()
+    fake.around(function()
+      fresh()
+      local log = {}
+      frame(function() grid(log) end)
+      ui.setFocus("A")
+      key("down")
+      frame(function() grid(log) end)
+      h.assertEq(ui.focusId, "C")
+      key("right")
+      frame(function() grid(log) end)
+      h.assertEq(ui.focusId, "D")
+      key("up")
+      frame(function() grid(log) end)
+      h.assertEq(ui.focusId, "B")
+      key("ok")
+      frame(function() grid(log) end)
+      h.assertEq(table.concat(log, ","), "B")
+    end)
+  end)
+
+  h.it("a key with nothing that way leaves the focus where it is", function()
+    fake.around(function()
+      fresh()
+      local log = {}
+      frame(function() grid(log) end)
+      ui.setFocus("A")
+      key("left")
+      frame(function() grid(log) end)
+      h.assertEq(ui.focusId, "A")
+    end)
+  end)
+
+  h.it("a row with choices keeps left and right to change its value", function()
+    fake.around(function()
+      fresh()
+      local index = 1
+      local function draw()
+        kit.option("pick", 0, 0, 400, 30, 1, { kind = "choice", label = "PICK", choices = { "ONE", "TWO", "THREE" },
+          index = function() return index end, set = function(i) index = i end })
+        kit.button("below", "BELOW", 0, 40, 400, 30, 1)
+        kit.button("beside", "BESIDE", 420, 0, 100, 30, 1)
+      end
+      frame(draw)
+      ui.setFocus("pick")
+      key("right")
+      frame(draw)
+      h.assertEq(index, 2)
+      h.assertEq(ui.focusId, "pick")
+      key("left")
+      frame(draw)
+      h.assertEq(index, 1)
+      key("down")
+      frame(draw)
+      h.assertEq(ui.focusId, "below")
+    end)
+  end)
+
+  h.it("a tap on a choice picks it, and a tap beside the choices steps on", function()
+    fake.around(function()
+      fresh()
+      local index = 1
+      local function draw()
+        kit.option("pick", 0, 0, 600, 30, 1, { kind = "choice", label = "PICK", choices = { "A", "B", "C" },
+          index = function() return index end, set = function(i) index = i end })
+      end
+      frame(draw)
+      -- The control fills the right part; its third choice is at the far right.
+      press(590, 15)
+      frame(draw)
+      lift(590, 15)
+      frame(draw)
+      h.assertEq(index, 3)
+      press(20, 15)
+      frame(draw)
+      lift(20, 15)
+      frame(draw)
+      h.assertEq(index, 1, "the row's label steps on, wrapping round")
+    end)
+  end)
+
+  h.it("a drag in a scrolling list scrolls it and fires nothing", function()
+    fake.around(function()
+      fresh(true)
+      local log = {}
+      local function draw()
+        kit.scroll("list", 0, 0, 300, 100, 1, function(x, y, w)
+          for i = 1, 10 do
+            if kit.listRow("row" .. i, "ROW " .. i, nil, x, y + (i - 1) * 44, w, 44, 1) then log[#log + 1] = i end
+          end
+          return 440
+        end)
+      end
+      frame(draw)
+      press(100, 20)
+      frame(draw)
+      move(100, 0)
+      frame(draw)
+      move(100, -60)
+      frame(draw)
+      lift(100, -60)
+      frame(draw)
+      h.assertEq(#log, 0, "the drag fired a row")
+      -- Now scrolled 80 down: a tap at 20 lands on row 3 (80 + 20 = 100, rows 44 tall).
+      press(100, 20)
+      frame(draw)
+      lift(100, 20)
+      frame(draw)
+      h.assertEq(table.concat(log, ","), "3")
+    end)
+  end)
+
+  h.it("a small wobble in a scrolling list still taps", function()
+    fake.around(function()
+      fresh(true)
+      local log = {}
+      local function draw()
+        kit.scroll("list", 0, 0, 300, 100, 1, function(x, y, w)
+          for i = 1, 10 do
+            if kit.listRow("row" .. i, "ROW " .. i, nil, x, y + (i - 1) * 44, w, 44, 1) then log[#log + 1] = i end
+          end
+          return 440
+        end)
+      end
+      frame(draw)
+      press(100, 20)
+      frame(draw)
+      move(104, 24)
+      frame(draw)
+      lift(104, 24)
+      frame(draw)
+      h.assertEq(table.concat(log, ","), "1")
+    end)
+  end)
+
+  h.it("rows scrolled out of a list's window can't be pressed", function()
+    fake.around(function()
+      fresh(true)
+      local log = {}
+      local function draw()
+        kit.scroll("list", 0, 0, 300, 100, 1, function(x, y, w)
+          for i = 1, 10 do
+            if kit.listRow("row" .. i, "ROW " .. i, nil, x, y + (i - 1) * 44, w, 44, 1) then log[#log + 1] = i end
+          end
+          return 440
+        end)
+      end
+      frame(draw)
+      -- Row 3 is drawn at 88 to 132, half under the window's foot at 100.
+      press(100, 120)
+      frame(draw)
+      lift(100, 120)
+      frame(draw)
+      h.assertEq(#log, 0)
+    end)
+  end)
+
+  h.it("the keys scroll a list to the row they focus", function()
+    fake.around(function()
+      fresh()
+      local scrolledTo = 0
+      local function draw()
+        scrolledTo = kit.scroll("list", 0, 0, 300, 100, 1, function(x, y, w)
+          for i = 1, 10 do kit.listRow("row" .. i, "ROW " .. i, nil, x, y + (i - 1) * 44, w, 44, 1) end
+          return 440
+        end)
+      end
+      frame(draw)
+      ui.setFocus("row1")
+      for _ = 1, 5 do
+        key("down")
+        frame(draw)
+      end
+      frame(draw)
+      h.assertEq(ui.focusId, "row6")
+      -- Row 6 runs 220 to 264: the window's foot is at least there.
+      h.assertTrue(scrolledTo + 100 >= 264, "row 6 still out of view, scrolled to " .. scrolledTo)
+    end)
+  end)
+
+  h.it("a sheet's widgets take the press, and what's under it doesn't", function()
+    fake.around(function()
+      fresh()
+      local log = {}
+      local function draw()
+        ui.block()
+        if kit.button("under", "UNDER", 0, 0, 200, 200, 1) then log[#log + 1] = "under" end
+        ui.unblock()
+        if kit.button("sheet", "SHEET", 50, 50, 50, 50, 1) then log[#log + 1] = "sheet" end
+      end
+      frame(draw)
+      press(10, 10)
+      frame(draw)
+      lift(10, 10)
+      frame(draw)
+      h.assertEq(#log, 0, "the button under the sheet fired")
+      press(60, 60)
+      frame(draw)
+      lift(60, 60)
+      frame(draw)
+      h.assertEq(table.concat(log, ","), "sheet")
+      key("down")
+      frame(draw)
+      h.assertEq(ui.focusId, "sheet", "the keys only reach the sheet")
+    end)
+  end)
+
+  h.it("a swipe or an arrow turns a carousel", function()
+    fake.around(function()
+      fresh(true)
+      local index = 1
+      local function draw()
+        local got = kit.carousel("cars", 5, index, 0, 0, 400, 200, 1, function() end)
+        if got then index = got end
+      end
+      frame(draw)
+      press(250, 100)
+      frame(draw)
+      move(200, 100)
+      frame(draw)
+      move(120, 100)
+      frame(draw)
+      lift(120, 100)
+      frame(draw)
+      h.assertEq(index, 2, "a swipe left brings the next one")
+      press(10, 100)
+      frame(draw)
+      lift(10, 100)
+      frame(draw)
+      h.assertEq(index, 1, "< brings the one before")
+      press(10, 100)
+      frame(draw)
+      lift(10, 100)
+      frame(draw)
+      h.assertEq(index, 5, "and wraps round")
+    end)
+  end)
+
+  h.it("the shoulder buttons change tab from anywhere", function()
+    fake.around(function()
+      fresh()
+      local tab = 1
+      local function draw()
+        local _, out = kit.header("head", 0, 0, 800, 1, { title = "SETTINGS", tabs = { "ONE", "TWO", "THREE" }, tab = tab })
+        if out.tab then tab = out.tab end
+        kit.button("x", "X", 0, 100, 100, 30, 1)
+      end
+      frame(draw)
+      ui.setFocus("x")
+      key("nextTab")
+      frame(draw)
+      h.assertEq(tab, 2)
+      key("prevTab")
+      frame(draw)
+      key("prevTab")
+      frame(draw)
+      h.assertEq(tab, 3)
+    end)
+  end)
+
+  h.it("on a phone, what a finger presses is at least the platforms' minimum", function()
+    fake.around(function()
+      for _, size in ipairs({ { 853, 384 }, { 852, 393 }, { 667, 375 }, { 1024, 768 } }) do
+        fresh(true)
+        local s = ui.scale(size[1], size[2])
+        for name, height in pairs({ row = theme.rowH(s), button = theme.buttonH(s), tab = theme.tabH(s),
+          header = theme.headerH(s) - 2 * s }) do
+          h.assertTrue(height >= theme.TOUCH, name .. " is " .. height .. " at " .. size[1] .. "x" .. size[2])
+        end
+        for role in pairs(theme.type) do
+          h.assertTrue(theme.textSize(role, s) >= theme.type[role].min, role .. " too small")
+        end
+      end
+    end)
+  end)
+
+  h.it("a slider follows a finger along it", function()
+    fake.around(function()
+      fresh(true)
+      local v = 0
+      local function draw()
+        kit.option("vol", 0, 0, 600, 44, 1, { kind = "slider", label = "VOLUME", min = 0, max = 10,
+          get = function() return v end, set = function(n) v = n end })
+      end
+      frame(draw)
+      -- The track runs from the control's left edge to 40 + 8 short of the right.
+      press(600 - 8 - 210 + 2, 22)
+      frame(draw)
+      h.assertEq(v, 0)
+      move(600 - 8 - 40 - 8, 22)
+      frame(draw)
+      move(600 - 8 - 40 - 8 - 1, 22)
+      frame(draw)
+      lift(600 - 8 - 40 - 8 - 1, 22)
+      frame(draw)
+      h.assertEq(v, 10)
+    end)
+  end)
+end)

@@ -174,7 +174,7 @@ win64: zip
 	./bin/win-icon dist/love-win64/love-12.0-win64/love.exe icons/spppd.ico
 	cat dist/love-win64/love-12.0-win64/love.exe dist/${name}-${ver}.love > dist/win64/${name}.exe
 	cp LICENSE dist/win64/LICENSE.txt
-	cp assets/fonts/OFL.txt dist/win64/
+	cp assets/fonts/OFL.txt assets/fonts/OFL-Barlow.txt dist/win64/
 	rm -rf dist/love-win64 dist/${name}-${ver}-win64.zip
 	cd dist/win64/ && zip -q -9 -r ../${name}-${ver}-win64.zip .
 
@@ -203,7 +203,7 @@ linux: zip $(appimagetool) $(appimage_runtime)
 	rm -f dist/linux/SPPPD.AppDir/love.desktop dist/linux/SPPPD.AppDir/love.svg dist/linux/SPPPD.AppDir/.DirIcon
 	cp assets/icon.png dist/linux/SPPPD.AppDir/spppd.png
 	printf '[Desktop Entry]\nName=SPPPD\nComment=Top-down arcade racing\nExec=spppd\nType=Application\nCategories=Game;\nTerminal=false\nIcon=spppd\n' > dist/linux/SPPPD.AppDir/spppd.desktop
-	cp LICENSE assets/fonts/OFL.txt dist/linux/SPPPD.AppDir/
+	cp LICENSE assets/fonts/OFL.txt assets/fonts/OFL-Barlow.txt dist/linux/SPPPD.AppDir/
 	rm -f dist/${name}-${ver}-linux.AppImage
 	APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 $(appimagetool) --no-appstream --runtime-file $(appimage_runtime) dist/linux/SPPPD.AppDir dist/${name}-${ver}-linux.AppImage
 

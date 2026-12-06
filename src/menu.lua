@@ -1920,7 +1920,8 @@ end
 local function drawCredits(sw, sh, s, w)
   local drop = headerDrop(s)
   ui.text("Created by VANILLAIICE", 14 * s, 76 * s - drop, 6 * s, colors.paint)
-  ui.text("Font: Press Start 2P by CodeMan38", 14 * s, 92 * s - drop, 6 * s, colors.muted, "left", w - 28 * s)
+  ui.text("Fonts: Press Start 2P by CodeMan38, Barlow by Jeremy Tribby", 14 * s, 92 * s - drop, 6 * s, colors.muted,
+    "left", w - 28 * s)
   ui.text("Built with LOVE", 14 * s, 118 * s - drop, 6 * s, colors.muted)
 end
 

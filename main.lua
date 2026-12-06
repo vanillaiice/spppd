@@ -294,7 +294,7 @@ function love.touchreleased(id)
 end
 
 function love.mousepressed(x, y, button, istouch)
-  ui.mousepressed(x, y, button)
+  ui.mousepressed(x, y, button, istouch)
   if state.screen == "editor" then editor.mousepressed(x, y, button) end
   if button == 1 and not istouch and drivingByTouch() then
     touch.pressed("mouse", safeTouch(x, y))
@@ -308,7 +308,7 @@ function love.mousereleased(x, y, button, istouch)
 end
 
 function love.mousemoved(x, y, dx, dy, istouch)
-  ui.mousemoved(x, y)
+  ui.mousemoved(x, y, dx, dy, istouch)
   if state.screen == "editor" then editor.mousemoved(x, y, dx, dy) end
   if not istouch then touch.moved("mouse", safeTouch(x, y)) end
 end

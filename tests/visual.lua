@@ -485,6 +485,117 @@ local SCENES = {
   finish = function() race({ track = "boat", time = "day", opponents = 3 }) autopilot() end,
 }
 
+-- The design kit's contact sheet: every component, over the menu's live race.
+-- SPPPD_SHEET=1 opens a sheet over it. On a phone with SPPPD_PHONE=1.
+local kitState = { tab = 1, choice = 2, toggle = true, laps = 3, volume = 8, car = 1, typing = false }
+
+local function kitSheet(sw, sh)
+  local kit = require("src.ui.kit")
+  local theme = require("src.ui.theme")
+  ui.inSafeArea(sw, sh, function(w, h)
+    local s = ui.scale(w, h)
+    local open = os.getenv("SPPPD_SHEET") == "1"
+    if open then ui.block() end
+    local hh, out = kit.header("kit", 0, 0, w, s, { title = "KIT", tabs = { "AUDIO", "VIEW", "HUD", "CONTROLS", "MORE" },
+      tab = kitState.tab, actions = { { id = "news", icon = "news" }, { id = "gear", icon = "gear" } } })
+    if out.tab then kitState.tab = out.tab end
+    local pad = theme.gap("lg", s)
+    local colW = (w - 3 * pad) / 2
+    local x, y = pad, hh + pad
+    local rowH = theme.rowH(s)
+    kit.option("k/choice", x, y, colW, rowH, s, { kind = "choice", label = "DIFFICULTY",
+      choices = { "ROOKIE", "PRO", "ACE" }, index = function() return kitState.choice end,
+      set = function(i) kitState.choice = i end, hint = "How hard the other cars drive." })
+    y = y + rowH
+    kit.option("k/toggle", x, y, colW, rowH, s, { kind = "toggle", label = "MINIMAP",
+      get = function() return kitState.toggle end, set = function(v) kitState.toggle = v end })
+    y = y + rowH
+    kit.option("k/number", x, y, colW, rowH, s, { kind = "number", label = "LAPS", min = 1, max = 20,
+      get = function() return kitState.laps end, set = function(v) kitState.laps = v end })
+    y = y + rowH
+    kit.option("k/slider", x, y, colW, rowH, s, { kind = "slider", label = "VOLUME", min = 0, max = 10,
+      get = function() return kitState.volume end, set = function(v) kitState.volume = v end,
+      format = function(v) return (v * 10) .. "%" end })
+    y = y + rowH
+    kit.option("k/action", x, y, colW, rowH, s, { kind = "action", label = "TOUCH LAYOUT", value = "EDIT" })
+    y = y + rowH
+    kit.option("k/off", x, y, colW, rowH, s, { kind = "choice", label = "DISABLED", disabled = true,
+      choices = { "A", "B" }, index = function() return 1 end, set = function() end })
+    y = y + rowH + pad
+    local bw = (colW - 2 * pad) / 3
+    local bh = theme.buttonH(s)
+    kit.button("k/primary", "START", x, y, bw, bh, s, { style = "primary" })
+    kit.button("k/secondary", "HOST", x + bw + pad, y, bw, bh, s)
+    kit.button("k/ghost", "BACK", x + 2 * (bw + pad), y, bw, bh, s, { style = "ghost", icon = "back" })
+    y = y + bh + pad
+    kit.textField("k/text", kitState.typing and "ABC" or "", kitState.typing, x, y, colW, bh, s,
+      function() kitState.typing = not kitState.typing end, { placeholder = "ENTER ROOM CODE" })
+
+    local rx = 2 * pad + colW
+    local ty = hh + pad
+    local tileH = 60 * s
+    kit.tile("k/hero", "QUICK RACE", rx, ty, colW, tileH, s, { hero = true, sub = "HARBOUR  .  HOT HATCH  .  3 LAPS" })
+    ty = ty + tileH + pad
+    local cols, cw = kit.columns(rx, colW, 3, pad)
+    for i, name in ipairs({ "RACE", "TRIAL", "ONLINE" }) do
+      kit.tile("k/tile" .. i, name, cols[i], ty, cw, 40 * s, s, { sub = i == 3 and "4 ROOMS OPEN" or nil })
+    end
+    ty = ty + 40 * s + pad
+    local got = kit.carousel("k/car", 6, kitState.car, rx, ty, colW, 50 * s, s, function(i, cx, cy, cw2, ch)
+      kit.label("heading", s, "CAR " .. i, cx, cy, cw2, ch, "text", "center")
+    end)
+    if got then kitState.car = got end
+    ty = ty + 50 * s + pad
+    local listH = h - ty - pad - 14 * s
+    kit.scroll("k/list", rx, ty, colW, listH, s, function(lx, ly, lw)
+      for i = 1, 12 do
+        kit.listRow("k/row" .. i, i .. "  DRIVER " .. i, string.format("1:%02d.%03d", 10 + i, i * 37), lx, ly + (i - 1) * rowH,
+          lw, rowH, s, { selected = i == 3, valueColor = i == 1 and "record" or nil })
+      end
+      return 12 * rowH
+    end)
+    kit.helpBar(pad, h - 14 * s, w - 2 * pad, s, ui.hint or "The focused thing's hint shows here.")
+    kit.toast("NEW BEST LAP", w / 2, hh + 4 * s, s, theme.color.record)
+    if open then
+      ui.unblock()
+      local sw2, sh2 = math.min(w - 2 * pad, 300 * s), 120 * s
+      local ix, iy, iw = kit.sheet((w - sw2) / 2, (h - sh2) / 2, sw2, sh2, s, "QUIT SPPPD?")
+      kit.text("body", s, "Your settings are saved. See you on the grid.", ix, iy, "text", "center", iw)
+      local bw2 = (iw - pad) / 2
+      kit.button("k/no", "STAY", ix, iy + sh2 * 0.4, bw2, bh, s)
+      kit.button("k/yes", "QUIT", ix + bw2 + pad, iy + sh2 * 0.4, bw2, bh, s, { style = "danger" })
+    end
+  end)
+end
+
+-- Swaps the body font for a take from SPPPD_FONTDIR: b is Chakra Petch, c is
+-- Atkinson Hyperlegible. a, the default, is the game's own.
+local function fontTake()
+  local take, dir = os.getenv("SPPPD_FONT_TAKE"), os.getenv("SPPPD_FONTDIR")
+  if not take or take == "a" or not dir then return end
+  local files = { b = { "ChakraPetch-Medium.ttf", "ChakraPetch-SemiBold.ttf" },
+    c = { "AtkinsonHyperlegible-Regular.ttf", "AtkinsonHyperlegible-Bold.ttf" } }
+  local theme = require("src.ui.theme")
+  for i, face in ipairs({ "medium", "bold" }) do
+    local f = assert(io.open(dir .. "/" .. files[take][i], "rb"))
+    theme.FACES[face] = love.filesystem.newFileData(f:read("*a"), files[take][i])
+    f:close()
+  end
+end
+
+SCENES.kit = function()
+  if os.getenv("SPPPD_PHONE") == "1" then phone() end
+  fontTake()
+  menu.enter()
+  ui.focusId = "k/choice"
+  visual.overlay = function(sw, sh)
+    love.graphics.setColor(0.06, 0.065, 0.075, 0.97)
+    love.graphics.rectangle("fill", 0, 0, sw, sh)
+    ui.usingMouse = false
+    kitSheet(sw, sh)
+  end
+end
+
 local waitFrames = 180
 local PAUSED = { pause = true, freepause = true, phonefreepause = true, splitpause = true, phonepause = true }
 local RESULTS = { results = true, phoneresults = true, rankedresults = true, phonerankedresults = true }
@@ -547,6 +658,7 @@ function visual.start(args)
   end
   love.draw = function()
     draw()
+    if visual.overlay then visual.overlay(love.graphics.getDimensions()) end
     if frame == waitFrames then
       love.graphics.captureScreenshot(function(data)
         data:encode("png", out or "shot.png")

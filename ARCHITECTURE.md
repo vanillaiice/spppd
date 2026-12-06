@@ -1546,17 +1546,64 @@ one driver alone does.
 
 ### UI model
 
-`ui.lua` is immediate mode: `menu.draw` rebuilds its rows every frame and `ui.list`
-handles drawing and interaction together. A row is:
+The UI is immediate mode: each screen redraws its widgets every frame, and each widget
+draws itself and reports what happened in the same call. It has three layers:
+
+| Layer | File | Holds |
+| --- | --- | --- |
+| Input | `src/ui.lua` | Taps that fire on the lift, drags, focus moved by keys and pads, hit clipping, blocking under a sheet, fonts, `ui.list` |
+| Tokens | `src/ui/theme.lua` | Colour roles, type roles, the spacing scale, control heights, the touch minimum |
+| Components | `src/ui/kit.lua` | `button`, `iconButton`, `tile`, `card`, `sheet`, `header`, `tabs`, `option`, `segmented`, `carousel`, `scroll`, `listRow`, `textField`, `toast`, `helpBar` |
+
+**Rules for screens.** Colours, text sizes and gaps come from the theme, by role
+(`"surface"`, `"label"`, `"md"`), never as numbers. Chrome (panels, bars, buttons,
+outlines, the kerb) comes from the kit, not from `love.graphics`. Every component takes a
+rectangle and `s` (`ui.scale`).
+
+**Sizes.** `s` is 1 at 640x360 and 2 at 1280x720, and phones get 1.5x. On a phone the
+type roles also have floors in real units, and anything a finger presses is at least
+`theme.TOUCH` (44) tall. LÖVE 12 gives units in dp on Android and pt on iOS, so this is
+Apple's 44 pt and, at the A04's density, Android's 48 dp. `tests/test_kit.lua` checks
+the floors at phone sizes.
+
+**Type.** Press Start 2P (`pixel`) is the game's voice: the logo, titles and big numbers.
+Barlow Semi Condensed (`medium`, `bold`; OFL, `assets/fonts/OFL-Barlow.txt`) carries rows,
+buttons, hints and notes, which have to read at small sizes on a phone. `--visual kit`
+with `SPPPD_FONT_TAKE=b` or `c` and `SPPPD_FONTDIR` renders the screens in Chakra Petch or
+Atkinson Hyperlegible to compare.
+
+**Presses.** A press is claimed by the first widget drawn under it in the frame it
+lands. It fires on the lift if the finger is still on that widget, so sliding off
+cancels it. Inside an area that scrolls (`kit.scroll`, `kit.carousel`, a slider), a
+press that moves past `ui.DRAG_SLOP` becomes a drag. The drag goes to the innermost
+area that moves that way, and the press fires nothing. `ui.pushHit` limits presses to
+a scrolling area's window, so rows scrolled out of it can't be pressed.
+
+**Focus.** Every focusable widget registers its rectangle with `ui.focusable`. Up,
+down, left and right move the focus to the nearest widget that way, measured on last
+frame's rectangles. A widget can keep directions for itself: a row with choices keeps
+left and right to change its value. The first key on a screen only shows where the
+focus is. The focus is drawn for keys and pads only. A mouse hovering moves it, and a
+tap sets it, so the help bar shows the hint of whatever was last touched. The shoulder
+buttons, Q/E and Page Up/Down change tabs from anywhere. `ui.newScreen` drops the old
+screen's rectangles.
+
+**Sheets.** Whatever is drawn between `ui.block()` and `ui.unblock()` takes no presses
+and no focus. A screen draws its own widgets blocked, then a `kit.sheet` over them.
+
+**Rows.** `kit.option` is a settings row: a label, and on the right a control for its
+`kind`. The kinds are `choice` (segments, or `< >` when they don't fit), `toggle`,
+`number`, `slider` and `action`. The older row list, `ui.list`, still drives the track
+editor's tool panel:
 
 ```lua
 { label = "LAPS", value = function() ... end, left = fn, right = fn,
   activate = fn, disabled = bool }
 ```
 
-One-frame input lives in `ui.nav` (up, down, left, right, ok, back) and `ui.clicked`,
-and `ui.endFrame` clears them, so a press can't carry through to a new screen. Hovering
-moves focus only while the mouse is in use.
+One-frame input lives in `ui.nav` (up, down, left, right, ok, back, prevTab, nextTab) and
+`ui.clicked`, and `ui.endFrame` clears them, so a press can't carry through to a new
+screen. `--visual kit` draws every component in its states: the design reference.
 
 Most screens show a panel down the left with a live demo race behind it.
 
