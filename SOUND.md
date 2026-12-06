@@ -3,8 +3,10 @@
 The style guide for the game's sound, then the measurements behind it and what the
 2026-11 pass changed.
 
-Every sound is synthesised by `src/audio.lua` on first launch and cached in the save
-folder. No audio files ship, and that stays true: a sound's parameters are the source.
+Every sound is synthesised by `src/audio.lua` and cached; the builds ship the cache
+already made. No audio files ship yet, and a sound's parameters are its source. Sounds
+recorded or made by people are wanted, to replace these a piece at a time: see
+[CONTRIBUTING.md](CONTRIBUTING.md). They have to meet this guide too.
 
 **How to read the numbers.** "Measured" means a tool produced the figure from the
 rendered samples or from the real `audio.update`. "Inferred" means it's reasoning from

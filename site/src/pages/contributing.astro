@@ -1,0 +1,12 @@
+---
+import { getEntry, render } from 'astro:content';
+import Page from '../layouts/Page.astro';
+
+// CONTRIBUTING.md in the repository, unchanged.
+const doc = (await getEntry('docs', 'contributing'))!;
+const { Content } = await render(doc);
+---
+
+<Page title={doc.data.title} description="How to help with SPPPD: art and sound most of all.">
+  <div class="prose table-scroll"><Content /></div>
+</Page>

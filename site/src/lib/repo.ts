@@ -63,6 +63,7 @@ const PAGES: Record<string, { href: string; name: string }> = {
   'TERMS.md': { href: '/terms/', name: 'terms of use' },
   'CHANGELOG.md': { href: '/changelog/', name: 'changelog' },
   'ROADMAP.md': { href: '/roadmap/', name: 'roadmap' },
+  'CONTRIBUTING.md': { href: '/contributing/', name: 'contributing guide' },
 };
 
 export function siteLinks(markdown: string): string {
