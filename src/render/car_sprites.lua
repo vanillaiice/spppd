@@ -398,6 +398,12 @@ end
 
 -- sharpness: canvas px per sprite px, for drawing a car far bigger than a race
 -- does (the app icon). Leave it out in the game.
+-- How long a car's sprite is, margin and all, in metres of car: what a size
+-- given for the whole sprite is measured against.
+function sprites.spanOf(spec)
+  return spec.length + 16 / RES
+end
+
 function sprites.get(spec, sharpness)
   sprites.cache = sprites.cache or {}
   local key = sharpness and spec.id .. "@" .. sharpness or spec.id

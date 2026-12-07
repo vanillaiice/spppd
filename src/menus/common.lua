@@ -186,34 +186,47 @@ function common.carStats(spec, x, y, w, s)
   return common.statsHeight(spec, w, s)
 end
 
--- A car's card: picture, name, power, drive and mass, its blurb, and its stats
--- if there's room for them.
+-- A car's card, in rows: its name, power, drive and mass, and its blurb; the
+-- car, as big as the room left allows; and its stats if there's room for them.
 function common.carCard(spec, color, x, y, w, h, s, opts)
   opts = opts or {}
   local pad = theme.gap("md", s)
-  local pic = math.min(h - 2 * pad, w * 0.3, 90 * s)
-  local statsH = common.statsHeight(spec, w - 2 * pad, s)
+  local innerW = w - 2 * pad
+  local statsH = common.statsHeight(spec, innerW, s)
   local headH = theme.textSize("heading", s) + theme.textSize("caption", s) + 8 * s
-  local withStats = opts.stats ~= false and h >= math.max(pic * 0.6, headH) + statsH + 3 * pad
-  local top = y + pad
-  local picH = withStats and (h - statsH - 3 * pad) or (h - 2 * pad)
-  pic = math.min(pic, picH)
-  common.car(spec, color, x + pad + pic / 2, top + picH / 2, pic, 0)
-  local tx = x + 2 * pad + pic
-  local tw = x + w - pad - tx
-  -- The blurb gives way to the stats where there isn't room for both.
+  -- The car needs at least this much height, or the stats and then the blurb give way.
+  local minCar = math.max(28 * s, h * 0.28)
+  local withStats = opts.stats ~= false and h >= headH + minCar + statsH + 4 * pad
   local blurb = spec.blurb
-  if blurb and withStats and headH + kit.wrapHeight("caption", s, blurb, tw) + statsH + 3 * pad > h then
-    blurb = nil
+  if blurb then
+    local blurbH = kit.wrapHeight("caption", s, blurb, innerW) + 4 * s
+    if headH + blurbH + minCar + (withStats and statsH + pad or 0) + 3 * pad > h then
+      blurb = nil
+    else
+      headH = headH + blurbH
+    end
   end
-  kit.text("heading", s, spec.name, tx, top, "text")
+
+  local top = y + pad
+  kit.text("heading", s, spec.name, x + pad, top, "text")
   local ly = top + theme.textSize("heading", s) + 4 * s
   kit.text("caption", s, string.format("%.0f KW  .  %s  .  %.0f KG", dynamics.peakPower(spec) / 1000, spec.drive,
-    spec.mass), tx, ly, "accent")
+    spec.mass), x + pad, ly, "accent")
   ly = ly + theme.textSize("caption", s) + 4 * s
-  if blurb then kit.text("caption", s, blurb, tx, ly, "dim", "left", tw) end
+  if blurb then kit.text("caption", s, blurb, x + pad, ly, "dim", "left", innerW) end
   if opts.tag then kit.text("title", s, opts.tag, x, top, "accent", "right", w - pad) end
-  if withStats then common.carStats(spec, x + pad, y + h - pad - statsH, w - 2 * pad, s) end
+
+  -- The car fills the row between, kept clear of the carousel's arrows at the sides.
+  local carTop = top + headH + pad
+  local carBottom = y + h - pad - (withStats and statsH + pad or 0)
+  local rowH = carBottom - carTop
+  -- common.car sizes the whole sprite, which has a margin round the body: fit
+  -- the body itself, by the car's length and width.
+  local perMetre = math.min(w * 0.42 / spec.length, rowH * 0.6 / spec.width)
+  local size = perMetre * sprites.spanOf(spec)
+  if size > 0 then common.car(spec, color, x + w / 2, carTop + rowH / 2, size, 0) end
+
+  if withStats then common.carStats(spec, x + pad, y + h - pad - statsH, innerW, s) end
 end
 
 -- A track's outline, fitted in a square size across, centred at cx, cy.
