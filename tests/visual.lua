@@ -22,7 +22,7 @@ local function race(opts)
   rm.start({
     mode = opts.mode or "race", entry = opts.track and catalog.find(opts.track), spec = opts.spec or garage[3],
     laps = 3, opponents = opts.opponents or 5, difficulty = "pro", time = opts.time or "day",
-    startDelay = 0.2, seed = 3, assist = "sport",
+    startDelay = 0.2, seed = 3, assist = opts.assist or "sport",
   })
   state.screen = "race"
 end
@@ -356,6 +356,34 @@ local SCENES = {
     r.player:teleport(s.x, s.y, math.atan2(s.ty, s.tx))
     rm.syncCamera(1)
     r.player.driver = { update = function(_, c) c.input.throttle, c.input.handbrake = 0, true end }
+  end,
+  -- TOUGE at dusk on ARCADE, the autopilot tapping the handbrake into its hairpins:
+  -- drifts past the gutters. SPPPD_CAR picks the car (TOFU RUNNER).
+  touge = function()
+    race({ track = "touge", time = os.getenv("SPPPD_TIME") or "dusk", opponents = 2, assist = "arcade",
+      spec = garage.byId(os.getenv("SPPPD_CAR") or "tofu_runner") })
+    autopilot()
+    local r = rm.race()
+    local ai, t = r.player.driver, r.track
+    local M = require("src.config").METER
+    local tapped, tap = nil, 0
+    r.player.driver = { update = function(self, car, rc, dt)
+      ai:update(car, rc, dt)
+      local i = car.trackIndex or 1
+      local corner
+      for k = 4, 14 do
+        local s = t.samples[(i + k - 1) % t.count + 1]
+        if math.abs(s.k) > 1 / (30 * M) then corner = (i + k - 1) % t.count + 1 break end
+      end
+      local speed = car:getSpeed()
+      if corner and tapped ~= corner and math.abs(corner - (tapped or -99)) > 20 and speed > 16 then
+        tapped, tap = corner, 0.3
+      end
+      if tap > 0 then
+        tap = tap - dt
+        car.input.handbrake, car.input.brake = true, 0
+      end
+    end }
   end,
   -- Parked at TOUGE's tightest corner, hard by the gutter on its inside.
   gutter = function()
