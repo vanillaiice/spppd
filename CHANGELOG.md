@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 4.6.0 (2026-12-07)
+
+Races 4.1 and later online. The server now keeps gutters on shared tracks.
 
 ### Handling
 
@@ -21,6 +23,11 @@
   tyres alone. TOUGE has them on all its hairpins, and GUTTERS in the editor puts them
   on any track. They go with a track's code and file, and through spppd.xyz/tracks.
 - TOUGE's lap board starts again, because the gutters make it a different track.
+
+### Menus
+
+- The car card in race setup reads top to bottom: the name and details, a bigger car,
+  then its stats.
 
 ## 4.5.0 (2026-12-06)
 
