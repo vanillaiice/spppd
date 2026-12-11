@@ -7,6 +7,7 @@ return {
   rocket = { speed = 322.8, accel = 2.92, brake = 27.9, handling = 1.003, tires = 1.293 },
   six_shooter = { speed = 338, accel = 3.5, brake = 31.3, handling = 1.04, tires = 1.29 },
   muscle_monster = { speed = 339.7, accel = 3.52, brake = 32.4, handling = 0.868, tires = 1.228 },
+  screamer = { speed = 335.5, accel = 2.97, brake = 28.4, handling = 0.977, tires = 1.295 },
   samurai = { speed = 272.9, accel = 3.77, brake = 33.8, handling = 0.921, tires = 1.224 },
   big_bull = { speed = 301.7, accel = 3.31, brake = 31.5, handling = 0.898, tires = 1.263 },
   cyber = { speed = 327.5, accel = 2.62, brake = 28.8, handling = 0.995, tires = 1.284 },

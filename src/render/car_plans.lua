@@ -775,4 +775,50 @@ plans.tartan = {
   },
 }
 
+-- A mid-engined coupe all in sharp creases: the cabin pushed forward, big
+-- intakes cut in ahead of the hips, the engine under glass, and a wide tail.
+plans.screamer = {
+  corner = 0.08, axleShift = -0.3,
+  headlamp = { 0.88, 0.72 }, taillamp = { 0.98, 0.7 },
+  outline = {
+    { -1, 0.62 }, { -0.98, 0.84 }, { -0.9, 0.96 }, { -0.78, 1 }, { -0.42, 1 }, { -0.3, 0.94 },
+    { 0.2, 0.9 }, { 0.36, 0.94 }, { 0.72, 0.95 }, { 0.9, 0.84 }, { 0.97, 0.68 }, { 1, 0.44 }, { 1, 0 },
+  },
+  parts = {
+    -- Flanks that fall in to the intakes, and the hips standing out behind.
+    { SHADE, pair = { 0.34, 0.86, -0.1, 0.82, -0.3, 0.94, 0.2, 0.9 } },
+    { LIGHT, pair = { -0.42, 0.86, -0.82, 0.88, -0.84, 0.97, -0.42, 0.99 }, soft = 1 },
+    { BLACK, pair = { -0.08, 0.86, -0.36, 0.98, -0.4, 0.88, -0.12, 0.82 }, soft = 1 },
+    { TRIM, pair = { -0.14, 0.86, -0.34, 0.95, -0.36, 0.9, -0.16, 0.84 } },
+    -- A short sharp nose: creased lid, a vent, and lamps swept back like blades.
+    { SEAM, trace = { 0.97, 0.56, 0.72, 0.66, 0.44, 0.7 } },
+    { SEAM, trace = { 0.96, 0.22, 0.46, 0.3 } },
+    { BLACK, across = { 0.8, 0.26, 0.76, 0.3, 0.68, 0.3, 0.7, 0.22 } },
+    { TRIM, pair = { 0.985, 0.5, 0.95, 0.72, 0.84, 0.9, 0.8, 0.84, 0.9, 0.62 } },
+    { LAMP, pair = { 0.975, 0.52, 0.94, 0.7, 0.85, 0.86, 0.83, 0.83, 0.91, 0.64 } },
+    { BLACK, across = { 0.998, 0.4, 0.985, 0.4 } },
+    -- The cabin sits forward: screen, a short roof, side glass, and a slot of
+    -- rear window before the engine.
+    { GLASS, across = { 0.42, 0.08, 0.39, 0.56, 0.3, 0.68, 0.16, 0.72, 0.14, 0.08 }, soft = 1 },
+    { SHEEN, solo = { 0.36, 0.42, 0.37, 0.16, 0.2, 0.1, 0.18, 0.32 } },
+    { GLASS, pair = { 0.28, 0.76, 0.14, 0.74, -0.14, 0.68, -0.22, 0.74, -0.06, 0.8 }, soft = 1 },
+    { SEAM, trace = { 0.14, 0.72, -0.16, 0.64 } },
+    { LIGHT, solo = { 0.12, -0.08, 0.12, -0.5, -0.14, -0.48, -0.14, -0.08 } },
+    { GLASS, across = { -0.17, 0.08, -0.17, 0.44, -0.23, 0.44, -0.23, 0.08 } },
+    -- Buttresses each side of the engine glass, the V8 under it.
+    { SHADE, pair = { -0.24, 0.5, -0.24, 0.66, -0.7, 0.6, -0.68, 0.46 } },
+    { GLASS, across = { -0.28, 0.08, -0.28, 0.44, -0.62, 0.4, -0.64, 0.08 }, soft = 1 },
+    { TRIM, across = { -0.34, 0.2, -0.58, 0.2 }, soft = 1 },
+    { TRIM, pair = { -0.34, 0.26, -0.34, 0.36, -0.58, 0.34, -0.58, 0.26 } },
+    { SHEEN, solo = { -0.3, 0.4, -0.3, 0.3, -0.6, 0.28, -0.6, 0.36 } },
+    -- The deck lid, a lip of spoiler, and blade lamps across the tail corners.
+    { SEAM, trace = { -0.7, 0, -0.7, 0.7, -0.96, 0.8 } },
+    { SEAM, across = { -0.88, 0.06, -0.88, 0.84, -0.92, 0.84, -0.92, 0.06 } },
+    { LIGHT, across = { -0.885, 0.06, -0.885, 0.82, -0.915, 0.82, -0.915, 0.06 } },
+    { TAIL, pair = { -0.995, 0.5, -0.985, 0.8, -0.92, 0.95, -0.9, 0.9, -0.955, 0.76, -0.975, 0.5 } },
+    { BLACK, across = { -0.985, 0.06, -0.985, 0.2, -1, 0.2, -1, 0.06 } },
+    { BLACK, pair = { 0.32, 0.92, 0.32, 1.04, 0.26, 1.04, 0.26, 0.92 }, soft = 1 },
+  },
+}
+
 return plans

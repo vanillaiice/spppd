@@ -12,6 +12,7 @@ local FILES = {
   "rocket",
   "six_shooter",
   "muscle_monster",
+  "screamer",
   "samurai",
   "big_bull",
   "cyber",

@@ -134,6 +134,7 @@ there's no QUIT there.
 | ROCKET | Twin-turbo 6-cyl | RWD | 360 kW (482 hp) | 1350 kg | 2.6 s | 8.6 s | 323 km/h |
 | SIX SHOOTER | Turbo 6-cyl | RWD | 393 kW (528 hp) | 1510 kg | 3.1 s | 9.2 s | 338 km/h |
 | MUSCLE MONSTER | Supercharged 8-cyl | RWD | 601 kW (806 hp) | 1980 kg | 3.0 s | 8.2 s | 340 km/h |
+| SCREAMER | 8-cyl, mid-engined | RWD | 457 kW (613 hp) | 1560 kg | 2.6 s | 8.1 s | 336 km/h |
 | SAMURAI | 8-cyl | AWD | 349 kW (469 hp) | 1950 kg | 3.5 s | 13.5 s | 273 km/h |
 | BIG BULL | Twin-turbo 8-cyl | AWD | 453 kW (607 hp) | 2250 kg | 3.2 s | 11.6 s | 302 km/h |
 | CYBER | Tri-motor electric | AWD | 774 kW (1038 hp) | 2160 kg | 2.4 s | 6.4 s | 328 km/h |
