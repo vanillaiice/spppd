@@ -7,8 +7,8 @@ return {
   class = "electric",
   blurb = "An electric hot hatch that fakes an engine and its gearbox, for fun.",
   chassis = {
-    mass = 2200, weightFront = 0.54, cgHeight = 0.5, wheelbase = 3, track = 1.64,
-    length = 4.72, width = 1.94,
+    mass = 2100, weightFront = 0.54, cgHeight = 0.5, wheelbase = 2.85, track = 1.62,
+    length = 4.45, width = 1.88,
   },
   suspension = { rollBalance = 0.55 },
   tyres = { compound = "sport", frontGrip = 1.24, rearGrip = 1.26 },

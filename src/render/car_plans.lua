@@ -870,91 +870,99 @@ plans.killer_b = {
   },
 }
 
--- A short square off-roader: black flares, round lamps in a grille across the
--- nose, little sights on the wing tops, a black hardtop in panels and the spare
--- on the back door.
+-- A short off-roader with its corners rounded off: a bonnet set down between
+-- raised wings with a sight on each, round lamps ringed in the grille, black
+-- flares, a hardtop in panels with rounded edges and the spare on the back door.
 plans.buckaroo = {
-  corner = 0.08, axleShift = 0.2,
-  headlamp = { 0.98, 0.68 }, taillamp = { 1, 0.8 },
+  corner = 0.22, axleShift = 0.2,
+  headlamp = { 0.97, 0.68 }, taillamp = { 0.99, 0.78 },
   outline = {
-    { -1, 0.84 }, { -0.98, 0.9 }, { -0.84, 0.9 }, { -0.8, 1 }, { -0.32, 1 }, { -0.28, 0.9 },
-    { 0.36, 0.9 }, { 0.4, 1 }, { 0.84, 1 }, { 0.88, 0.92 }, { 0.98, 0.9 }, { 1, 0.82 }, { 1, 0 },
+    { -1, 0.74 }, { -0.99, 0.86 }, { -0.95, 0.91 }, { -0.86, 0.92 }, { -0.82, 0.99, 0.12 }, { -0.32, 0.99, 0.12 },
+    { -0.28, 0.92 }, { 0.36, 0.92 }, { 0.4, 0.99, 0.12 }, { 0.84, 0.99, 0.12 }, { 0.88, 0.93 }, { 0.95, 0.9 },
+    { 0.99, 0.82 }, { 1, 0.62 }, { 1, 0 },
   },
   parts = {
-    -- Black flares and the step between them.
-    { BLACK, pair = { 0.84, 0.9, 0.4, 0.9, 0.4, 1, 0.84, 1 } },
-    { BLACK, pair = { -0.32, 0.9, -0.8, 0.9, -0.8, 1, -0.32, 1 } },
-    { TRIM, pair = { 0.36, 0.9, 0.36, 0.96, -0.28, 0.96, -0.28, 0.9 } },
-    -- A flat bonnet with a sight on each wing top.
-    { SEAM, trace = { 0.98, 0.72, 0.5, 0.74 } },
-    { LIGHT, solo = { 0.9, -0.08, 0.9, -0.56, 0.52, -0.58, 0.52, -0.1 } },
-    { TRIM, pair = { 0.9, 0.78, 0.9, 0.84, 0.84, 0.84, 0.84, 0.78 }, soft = 1 },
-    -- The grille across the nose with a round lamp at each end.
-    { BLACK, across = { 1.0, 0.8, 0.97, 0.8 } },
-    { LAMP, pair = { 1.0, 0.58, 1.0, 0.76, 0.975, 0.76, 0.975, 0.58 }, soft = 3 },
-    { TRIM, across = { 0.995, 0.08, 0.98, 0.08 } },
-    -- An upright screen, then the hardtop in black panels with a door's glass
-    -- and a long window behind it each side.
-    { GLASS, across = { 0.47, 0.12, 0.47, 0.8, 0.37, 0.76, 0.37, 0.12 } },
-    { SHEEN, solo = { 0.45, 0.62, 0.45, 0.2, 0.39, 0.16, 0.39, 0.52 } },
-    { BLACK, across = { 0.35, 0.78, -0.86, 0.78 } },
-    { TRIM, trace = { 0.06, 0, 0.06, 0.78 } },
-    { TRIM, trace = { -0.28, 0, -0.28, 0.78 } },
-    { TRIM, trace = { 0.35, 0, -0.86, 0 } },
-    { LIGHT, solo = { 0.3, -0.1, 0.3, -0.6, -0.8, -0.6, -0.8, -0.1 } },
-    { GLASS, pair = { 0.42, 0.88, 0.36, 0.8, 0.02, 0.8, 0.02, 0.88 } },
-    { GLASS, pair = { -0.02, 0.88, -0.02, 0.8, -0.84, 0.8, -0.84, 0.88 } },
-    -- Lamps up the tail corners and the spare on the back door.
-    { TAIL, pair = { -0.985, 0.66, -0.985, 0.88, -1, 0.88, -1, 0.66 } },
-    { BLACK, across = { -0.98, 0.34, -1.09, 0.32 }, soft = 3 },
-    { TRIM, across = { -1.0, 0.18, -1.06, 0.18 }, soft = 2 },
-    { BLACK, pair = { 0.42, 0.95, 0.42, 1.12, 0.35, 1.12, 0.35, 0.95 } },
+    -- Black flares round the wheels, rounded at their ends.
+    { BLACK, pair = { 0.86, 0.92, 0.84, 0.99, 0.4, 0.99, 0.38, 0.92, 0.42, 0.9, 0.82, 0.9 }, soft = 2 },
+    { BLACK, pair = { -0.3, 0.92, -0.32, 0.99, -0.82, 0.99, -0.84, 0.92, -0.8, 0.9, -0.34, 0.9 }, soft = 2 },
+    { SHADE, pair = { 0.36, 0.88, -0.28, 0.88, -0.28, 0.92, 0.36, 0.92 } },
+    -- The bonnet sits down between raised wings, with a ridge each side of its
+    -- middle, and a sight on each wing top.
+    { LIGHT, pair = { 0.97, 0.76, 0.97, 0.9, 0.5, 0.9, 0.5, 0.78 }, soft = 1 },
+    { SEAM, trace = { 0.97, 0.74, 0.5, 0.77 } },
+    { SEAM, trace = { 0.96, 0.32, 0.52, 0.36 } },
+    { LIGHT, pair = { 0.96, 0.36, 0.96, 0.42, 0.52, 0.42, 0.52, 0.36 }, soft = 1 },
+    { TRIM, pair = { 0.92, 0.8, 0.91, 0.86, 0.85, 0.86, 0.85, 0.8 }, soft = 2 },
+    -- The grille across the nose, a round lamp ringed at each end.
+    { BLACK, across = { 0.998, 0.6, 0.99, 0.74, 0.972, 0.74, 0.975, 0.6 }, soft = 1 },
+    { TRIM, pair = { 1.0, 0.54, 0.996, 0.84, 0.95, 0.84, 0.955, 0.54 }, soft = 4 },
+    { LAMP, pair = { 0.995, 0.58, 0.992, 0.8, 0.958, 0.8, 0.962, 0.58 }, soft = 4 },
+    { TRIM, across = { 0.994, 0.12, 0.982, 0.12 } },
+    -- An upright screen, then the hardtop, its edges rounded, with a door's
+    -- glass and a long window behind it each side.
+    { GLASS, across = { 0.47, 0.12, 0.47, 0.76, 0.38, 0.74, 0.38, 0.12 }, soft = 1 },
+    { SHEEN, solo = { 0.45, 0.6, 0.45, 0.2, 0.39, 0.16, 0.39, 0.5 } },
+    { SEAM, trace = { 0.36, 0, 0.36, 0.7, 0.3, 0.78, -0.8, 0.78, -0.86, 0.7, -0.86, 0 }, width = 0.8 },
+    { SEAM, trace = { 0.06, 0, 0.06, 0.78 } },
+    { SEAM, trace = { -0.28, 0, -0.28, 0.78 } },
+    { SEAM, trace = { 0.36, 0, -0.86, 0 } },
+    { LIGHT, across = { 0.3, 0.1, 0.3, 0.62, -0.8, 0.62, -0.8, 0.1 }, soft = 1 },
+    { GLASS, pair = { 0.4, 0.86, 0.34, 0.8, 0.02, 0.8, 0.02, 0.87 }, soft = 1 },
+    { GLASS, pair = { -0.02, 0.87, -0.02, 0.8, -0.78, 0.8, -0.82, 0.86 }, soft = 1 },
+    -- Lamps up the tail corners and the round spare on the back door.
+    { TAIL, pair = { -0.975, 0.6, -0.97, 0.84, -0.99, 0.84, -0.995, 0.6 }, soft = 1 },
+    { BLACK, across = { -0.98, 0.32, -1.09, 0.32 }, soft = 4 },
+    { TRIM, across = { -1.0, 0.16, -1.06, 0.16 }, soft = 3 },
+    { BLACK, pair = { 0.42, 0.94, 0.42, 1.1, 0.35, 1.1, 0.35, 0.94 }, soft = 1 },
   },
 }
 
--- A boxy electric hatch: a clamshell bonnet, square pixel lamps at both ends,
--- a glass roof in two panels, a spoiler off the roof and a red line at the lip.
+-- An electric hatch in soft-cornered slabs: a clamshell bonnet wrapping a
+-- rounded nose, pixel lamps in a dark band at each end, a crease running down
+-- the doors, a glass roof and a spoiler curling off it.
 plans.zapper = {
-  corner = 0.12, axleShift = 0.12,
-  headlamp = { 0.97, 0.72 }, taillamp = { 0.99, 0.6 },
+  corner = 0.2, axleShift = 0.07,
+  headlamp = { 0.96, 0.66 }, taillamp = { 0.97, 0.6 },
   outline = {
-    { -1, 0.78 }, { -0.99, 0.9 }, { -0.95, 0.96 }, { -0.86, 0.98 }, { -0.8, 1 }, { -0.46, 1 },
-    { -0.42, 0.96 }, { 0.44, 0.96 }, { 0.48, 1 }, { 0.82, 1 }, { 0.9, 0.97 }, { 0.97, 0.9 },
-    { 0.995, 0.76 }, { 1, 0.5 }, { 1, 0 },
+    { -1, 0.58 }, { -0.99, 0.76 }, { -0.96, 0.87 }, { -0.9, 0.94 }, { -0.8, 0.98 }, { -0.62, 1 },
+    { -0.44, 0.98 }, { -0.2, 0.95 }, { 0.3, 0.95 }, { 0.5, 0.99 }, { 0.7, 0.99 }, { 0.84, 0.95 },
+    { 0.94, 0.88 }, { 0.99, 0.76 }, { 1, 0.5 }, { 1, 0 },
   },
   parts = {
-    -- Black arches, and the clamshell's shut line along the top of the wings.
-    { BLACK, pair = { 0.82, 0.97, 0.48, 0.97, 0.48, 1, 0.82, 1 } },
-    { BLACK, pair = { -0.46, 0.97, -0.8, 0.97, -0.8, 1, -0.46, 1 } },
-    { SHADE, pair = { 0.44, 0.92, -0.42, 0.92, -0.42, 0.96, 0.44, 0.96 } },
-    { SEAM, trace = { 0.97, 0.84, 0.52, 0.88 } },
-    { LIGHT, solo = { 0.9, -0.06, 0.9, -0.6, 0.56, -0.64, 0.56, -0.08 }, soft = 2 },
-    -- Square pixel lamps in the nose corners, and the red line at the lip.
-    { BLACK, pair = { 0.995, 0.56, 0.985, 0.86, 0.94, 0.86, 0.94, 0.56 } },
-    { LAMP, pair = { 0.99, 0.6, 0.99, 0.69, 0.97, 0.69, 0.97, 0.6 } },
-    { LAMP, pair = { 0.99, 0.73, 0.985, 0.82, 0.97, 0.82, 0.97, 0.73 } },
-    { LAMP, pair = { 0.96, 0.6, 0.96, 0.69, 0.945, 0.69, 0.945, 0.6 } },
-    { LAMP, pair = { 0.96, 0.73, 0.96, 0.82, 0.945, 0.82, 0.945, 0.73 } },
-    { RED, across = { 1.0, 0.5, 0.996, 0.5 } },
-    -- Screen, two windows a side, and a glass roof in two panels.
-    { GLASS, across = { 0.5, 0.12, 0.47, 0.76, 0.26, 0.72, 0.28, 0.12 }, soft = 1 },
-    { SHEEN, solo = { 0.43, 0.56, 0.44, 0.16, 0.3, 0.1, 0.29, 0.44 } },
-    { GLASS, pair = { 0.45, 0.86, 0.26, 0.8, -0.2, 0.8, -0.2, 0.9 }, soft = 1 },
-    { GLASS, pair = { -0.24, 0.9, -0.24, 0.8, -0.64, 0.78, -0.7, 0.88 }, soft = 1 },
-    { SEAM, trace = { -0.22, 0.9, -0.22, 0.96 } },
-    { GLASS, across = { 0.2, 0.62, -0.62, 0.62 } },
-    { SEAM, across = { -0.18, 0.62, -0.21, 0.62 } },
-    { SHEEN, solo = { 0.14, -0.1, 0.14, -0.5, -0.14, -0.46, -0.14, -0.1 } },
-    -- A spoiler off the end of the roof, the short tailgate glass under it.
-    { TRIM, across = { -0.66, 0.76, -0.73, 0.76 } },
-    { GLASS, across = { -0.75, 0.1, -0.75, 0.6, -0.88, 0.56, -0.89, 0.1 } },
-    -- Pixel lamps in a row across the tail.
-    { BLACK, across = { -0.975, 0.86, -1.0, 0.86 } },
-    { TAIL, across = { -0.98, 0.08, -0.995, 0.08 } },
-    { TAIL, pair = { -0.98, 0.16, -0.98, 0.3, -0.995, 0.3, -0.995, 0.16 } },
-    { TAIL, pair = { -0.98, 0.38, -0.98, 0.52, -0.995, 0.52, -0.995, 0.38 } },
-    { TAIL, pair = { -0.98, 0.6, -0.98, 0.74, -0.995, 0.74, -0.995, 0.6 } },
-    { BLACK, pair = { 0.46, 0.94, 0.46, 1.06, 0.4, 1.06, 0.4, 0.94 }, soft = 1 },
+    -- Black arches round the wheels, and the crease falling down the doors.
+    { BLACK, pair = { 0.8, 0.96, 0.7, 0.99, 0.5, 0.99, 0.42, 0.96, 0.46, 0.94, 0.52, 0.96, 0.7, 0.96, 0.77, 0.94 }, soft = 2 },
+    { BLACK, pair = { -0.44, 0.95, -0.62, 0.99, -0.8, 0.97, -0.86, 0.93, -0.8, 0.94, -0.62, 0.96, -0.47, 0.93 }, soft = 2 },
+    { SHADE, pair = { 0.36, 0.92, -0.06, 0.88, -0.44, 0.95, -0.2, 0.95, 0.3, 0.95 } },
+    { SEAM, trace = { 0.36, 0.93, -0.06, 0.88, -0.42, 0.94 } },
+    -- The clamshell's shut line, over the wing tops and round the nose.
+    { SEAM, trace = { 0.97, 0.62, 0.92, 0.78, 0.8, 0.86, 0.52, 0.89 } },
+    { LIGHT, solo = { 0.9, -0.06, 0.88, -0.52, 0.56, -0.6, 0.54, -0.08 }, soft = 3 },
+    -- Pixel lamps in a dark band along the nose, the red line at the lip.
+    { BLACK, pair = { 0.998, 0.46, 0.993, 0.72, 0.975, 0.84, 0.93, 0.84, 0.945, 0.72, 0.95, 0.46 } },
+    { LAMP, pair = { 0.99, 0.5, 0.99, 0.6, 0.97, 0.6, 0.97, 0.5 } },
+    { LAMP, pair = { 0.986, 0.64, 0.982, 0.74, 0.962, 0.74, 0.966, 0.64 } },
+    { LAMP, pair = { 0.962, 0.5, 0.962, 0.6, 0.952, 0.6, 0.952, 0.5 } },
+    { LAMP, pair = { 0.958, 0.64, 0.955, 0.74, 0.944, 0.74, 0.946, 0.64 } },
+    { RED, across = { 1.0, 0.4, 0.996, 0.4 }, soft = 1 },
+    -- A raked, curved screen, the side glass sweeping down at the back, and a
+    -- glass roof in two panels.
+    { GLASS, across = { 0.5, 0.1, 0.48, 0.6, 0.42, 0.74, 0.28, 0.77, 0.25, 0.1 }, soft = 1 },
+    { SHEEN, solo = { 0.44, 0.48, 0.45, 0.16, 0.3, 0.1, 0.29, 0.38 } },
+    { GLASS, pair = { 0.42, 0.86, 0.25, 0.81, -0.2, 0.8, -0.2, 0.89 }, soft = 1 },
+    { GLASS, pair = { -0.24, 0.89, -0.24, 0.8, -0.58, 0.75, -0.68, 0.8 }, soft = 1 },
+    { GLASS, across = { 0.21, 0.1, 0.2, 0.62, -0.58, 0.6, -0.6, 0.1 }, soft = 1 },
+    { SEAM, across = { -0.18, 0.6, -0.21, 0.6 } },
+    { SHEEN, solo = { 0.14, -0.1, 0.14, -0.46, -0.12, -0.44, -0.12, -0.1 }, soft = 2 },
+    -- The spoiler curling off the roof, the tailgate glass under it.
+    { TRIM, across = { -0.63, 0.1, -0.63, 0.66, -0.68, 0.74, -0.73, 0.7, -0.72, 0.1 }, soft = 2 },
+    { GLASS, across = { -0.75, 0.1, -0.75, 0.54, -0.85, 0.5, -0.88, 0.1 }, soft = 2 },
+    -- Pixel lamps in a dark band round the tail.
+    { BLACK, across = { -0.975, 0.06, -0.97, 0.6, -0.94, 0.8, -0.95, 0.86, -0.985, 0.7, -0.995, 0.06 }, soft = 1 },
+    { TAIL, across = { -0.98, 0.08, -0.99, 0.08 } },
+    { TAIL, pair = { -0.98, 0.18, -0.978, 0.32, -0.99, 0.32, -0.992, 0.18 } },
+    { TAIL, pair = { -0.976, 0.42, -0.97, 0.56, -0.985, 0.56, -0.99, 0.42 } },
+    { TAIL, pair = { -0.962, 0.66, -0.95, 0.78, -0.962, 0.8, -0.976, 0.66 } },
+    { BLACK, pair = { 0.44, 0.93, 0.44, 1.05, 0.38, 1.05, 0.38, 0.93 }, soft = 1 },
   },
 }
 

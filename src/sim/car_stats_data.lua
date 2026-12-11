@@ -11,7 +11,7 @@ return {
   samurai = { speed = 272.9, accel = 3.77, brake = 33.8, handling = 0.921, tires = 1.224 },
   big_bull = { speed = 301.7, accel = 3.31, brake = 31.5, handling = 0.898, tires = 1.263 },
   cyber = { speed = 327.5, accel = 2.62, brake = 28.8, handling = 0.995, tires = 1.284 },
-  zapper = { speed = 275.4, accel = 3.04, brake = 30.1, handling = 1.009, tires = 1.328 },
+  zapper = { speed = 275.4, accel = 2.94, brake = 30.4, handling = 1.065, tires = 1.326 },
   wedge = { speed = 330.2, accel = 3.16, brake = 29, handling = 1.057, tires = 1.268 },
   quad_turbo = { speed = 381.3, accel = 2.52, brake = 29, handling = 1.044, tires = 1.275 },
   baja_beast = { speed = 274.7, accel = 3.98, brake = 32.9, handling = 0.637, tires = 1.18 },
