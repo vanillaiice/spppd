@@ -1,7 +1,7 @@
 -- Written by `make car-stats` from src/sim/car_stats.lua. Don't edit by hand.
 return {
-  hot_hatch = { speed = 270, accel = 4.71, brake = 32.4, handling = 1.066, tires = 1.302 },
-  ["4wd_monster"] = { speed = 257.9, accel = 3.3, brake = 31.7, handling = 1.07, tires = 1.339 },
+  hot_hatch = { speed = 270.7, accel = 4.53, brake = 32.4, handling = 1.087, tires = 1.288 },
+  ["4wd_monster"] = { speed = 257.9, accel = 3.17, brake = 31.7, handling = 1.078, tires = 1.322 },
   rocket = { speed = 322.8, accel = 2.92, brake = 27.9, handling = 1.003, tires = 1.293 },
   six_shooter = { speed = 338, accel = 3.5, brake = 31.3, handling = 1, tires = 1.293 },
   muscle_monster = { speed = 339.7, accel = 3.52, brake = 32.4, handling = 0.868, tires = 1.228 },
@@ -13,7 +13,7 @@ return {
   baja_beast = { speed = 274.7, accel = 3.98, brake = 32.9, handling = 0.637, tires = 1.18 },
   open_wheeler = { speed = 337.7, accel = 3.68, brake = 27.4, handling = 0.904, tires = 1.428 },
   formula_kid = { speed = 227.7, accel = 3.2, brake = 28.3, handling = 1.027, tires = 1.447 },
-  smiley = { speed = 252.3, accel = 4.21, brake = 31, handling = 1.163, tires = 1.367 },
+  smiley = { speed = 252.3, accel = 4.21, brake = 31, handling = 1.199, tires = 1.365 },
   tofu_runner = { speed = 257.5, accel = 4.03, brake = 32.2, handling = 1.147, tires = 1.349 },
   apex = { speed = 301.6, accel = 3.58, brake = 29.8, handling = 1.109, tires = 1.319 },
 }

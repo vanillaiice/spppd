@@ -4,8 +4,8 @@ return {
   class = "hot_hatch",
   blurb = "Light, friendly, front driven. The best car to learn in.",
   chassis = {
-    mass = 1380, weightFront = 0.59, cgHeight = 0.5, wheelbase = 2.6, length = 4.3,
-    width = 1.82,
+    mass = 1180, weightFront = 0.6, cgHeight = 0.5, wheelbase = 2.62, track = 1.48,
+    length = 4.2, width = 1.72,
   },
   suspension = { rollBalance = 0.62 },
   tyres = { compound = "sport", frontGrip = 1.25, rearGrip = 1.22, looseDrag = 0.95 },

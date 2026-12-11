@@ -7,7 +7,7 @@ return {
   blurb = "A tiny open two-seater. Light, balanced, always grinning.",
   chassis = {
     mass = 960, weightFront = 0.5, cgHeight = 0.46, wheelbase = 2.27, track = 1.41,
-    length = 4.1, width = 1.68,
+    length = 3.97, width = 1.68,
   },
   suspension = { rollBalance = 0.56 },
   tyres = { compound = "sport", grip = 1.32, peakSlip = 0.14 },

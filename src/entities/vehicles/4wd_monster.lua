@@ -3,7 +3,10 @@ return {
   name = "4WD MONSTER",
   class = "awd",
   blurb = "Rally bred. Huge grip out of corners, short on top speed.",
-  chassis = { mass = 1540, weightFront = 0.55, cgHeight = 0.54 },
+  chassis = {
+    mass = 1450, weightFront = 0.55, cgHeight = 0.54, wheelbase = 2.63, track = 1.52,
+    length = 4.49, width = 1.78,
+  },
   tyres = { compound = "allterrain", frontGrip = 1.28, rearGrip = 1.3, looseDrag = 0.65 },
   engine = {
     type = "inline", cylinders = 4, displacement = 2, aspiration = "turbo", turboSize = 0.8,
