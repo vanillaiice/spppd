@@ -911,8 +911,8 @@ plans.buckaroo = {
     { GLASS, pair = { -0.02, 0.87, -0.02, 0.8, -0.78, 0.8, -0.82, 0.86 }, soft = 1 },
     -- Lamps up the tail corners and the round spare on the back door.
     { TAIL, pair = { -0.975, 0.6, -0.97, 0.84, -0.99, 0.84, -0.995, 0.6 }, soft = 1 },
-    { BLACK, across = { -0.98, 0.32, -1.09, 0.32 }, soft = 4 },
-    { TRIM, across = { -1.0, 0.16, -1.06, 0.16 }, soft = 3 },
+    { BLACK, across = { -0.97, 0.44, -1.12, 0.44 }, soft = 5 },
+    { TRIM, across = { -1.0, 0.2, -1.09, 0.2 }, soft = 3 },
     { BLACK, pair = { 0.42, 0.94, 0.42, 1.1, 0.35, 1.1, 0.35, 0.94 }, soft = 1 },
   },
 }
