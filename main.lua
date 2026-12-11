@@ -173,6 +173,10 @@ function love.load(args)
           require("tests.sound.listen").start()
           return
         end
+        if b == "fx" then
+          require("tests.fx_bench").start()
+          return
+        end
       end
       require("tests.visual").start(args)
       return

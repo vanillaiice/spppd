@@ -16,21 +16,27 @@ local FLAME_TAPER = 0.4    -- seconds it takes to die away at the end
 local FLAME_CRACKLE = 6    -- pops a second, on average
 -- Into top gear, or flat out with nowhere left to go, the car's own tailpipes
 -- light in three goes: a bang, a short flame licking out, then a long roaring
--- jet that dies away. Ends of each stage, in seconds from the bang.
-local BLAZE_BANG, BLAZE_SMALL, BLAZE_FULL, BLAZE_OUT = 0.18, 0.5, 1.8, 2.2
-local BLAZE_GROW = 0.15    -- seconds the long jet takes to reach its length
-local BLAZE_REARM = 5      -- seconds before top speed can light it again
--- Lengths and widths of the flame, in metres: the short one, then the long one.
-local SMALL_LEN, SMALL_WIDTH = 1.3, 0.7
-local LONG_LEN, LONG_WIDTH = 5, 1.05
-local FIREBALL = 2.6       -- metres across the bang's fireball at its biggest
--- The long flame in layers, laid over each other in added light: a red-orange
--- outside, a yellow body, a blue heart at the pipe. Shares of width and length.
-local FLAME_LAYERS = {
-  { w = 1, l = 1, r = 1, g = 0.3, b = 0.06, a = 0.6 },
-  { w = 0.6, l = 0.72, r = 1, g = 0.7, b = 0.22, a = 0.75 },
-  { w = 0.32, l = 0.3, r = 0.3, g = 0.48, b = 1, a = 0.95 },
+-- jet that dies away. One table, so the effects bench (`make fx`) can tune it live.
+local BLAZE = {
+  -- Ends of each stage, in seconds from the bang.
+  bang = 0.18, small = 0.5, full = 1.8, out = 2.2,
+  grow = 0.15,                      -- seconds the long jet takes to reach its length
+  -- Lengths and widths of the flame, in metres: the short one, then the long one.
+  smallLen = 1.3, smallWidth = 0.7,
+  longLen = 5, longWidth = 1.05,
+  fireball = 2.6,                   -- metres across the bang's fireball at its biggest
+  -- The flame in layers, laid over each other in added light: a red-orange
+  -- outside, a yellow body, a blue heart at the pipe. Shares of the width and
+  -- length, and from: how far back (a share of the length) a layer starts, so the
+  -- blue at the pipe isn't washed white by the colours over it.
+  layers = {
+    { w = 1, l = 1, from = 0.14, r = 1, g = 0.3, b = 0.06, a = 0.6 },
+    { w = 0.6, l = 0.72, from = 0.1, r = 1, g = 0.7, b = 0.22, a = 0.75 },
+    { w = 0.45, l = 0.25, from = 0, r = 0.25, g = 0.45, b = 1, a = 1 },
+  },
 }
+view.BLAZE = BLAZE
+local BLAZE_REARM = 5      -- seconds before top speed can light it again
 local FLAME_SEGMENTS = 10
 local TOP_HOLD = 0.5       -- seconds of flat-out, not gaining, that is top speed
 -- The two pipes the flame cheat puts out the back: how far past the bumper they
@@ -334,7 +340,7 @@ function view.updateFx(car, dt, alpha)
   if fx.blaze then
     local age = fx.blaze
     fx.blaze = age + dt
-    if fx.blaze >= BLAZE_OUT then fx.blaze = nil end
+    if fx.blaze >= BLAZE.out then fx.blaze = nil end
     if age == 0 then
       -- The bang: a ball of fire thrown out of every pipe at once.
       for _, p in ipairs(tips) do
@@ -344,9 +350,9 @@ function view.updateFx(car, dt, alpha)
         vfx.backfire(tx, ty, back, 6)
       end
     end
-    if age >= BLAZE_SMALL and fx.blaze then
+    if age >= BLAZE.small and fx.blaze then
       -- Sparks of it torn off the long jet; the jet itself is drawn on the car.
-      local left = BLAZE_OUT - age
+      local left = BLAZE.out - age
       fx.flameCarry = (fx.flameCarry or 0) + FLAME_RATE * 0.25 * math.min(1, left / FLAME_TAPER) * vfx.density * dt
       local count = math.floor(fx.flameCarry)
       fx.flameCarry = fx.flameCarry - count
@@ -530,22 +536,22 @@ end
 -- The top-gear fire at age seconds from the bang: how strong it is (0..1), the
 -- flame's length and width in metres, and the fireball's size in metres.
 function view.blazeShape(age)
-  if not age or age >= BLAZE_OUT then return 0, 0, 0, 0 end
-  if age < BLAZE_BANG then
-    local k = age / BLAZE_BANG
-    return 1, SMALL_LEN * k, SMALL_WIDTH, FIREBALL * (0.4 + 0.6 * k)
-  elseif age < BLAZE_SMALL then
-    return 0.85, SMALL_LEN, SMALL_WIDTH, 0
-  elseif age < BLAZE_FULL then
-    local grow = math.min(1, (age - BLAZE_SMALL) / BLAZE_GROW)
+  local B = BLAZE
+  if not age or age >= B.out then return 0, 0, 0, 0 end
+  if age < B.bang then
+    local k = age / B.bang
+    return 1, B.smallLen * k, B.smallWidth, B.fireball * (0.4 + 0.6 * k)
+  elseif age < B.small then
+    return 0.85, B.smallLen, B.smallWidth, 0
+  elseif age < B.full then
+    local grow = math.min(1, (age - B.small) / B.grow)
     grow = 1 - (1 - grow) ^ 2
-    return 0.85 + 0.15 * grow, SMALL_LEN + (LONG_LEN - SMALL_LEN) * grow,
-      SMALL_WIDTH + (LONG_WIDTH - SMALL_WIDTH) * grow, 0
+    return 0.85 + 0.15 * grow, B.smallLen + (B.longLen - B.smallLen) * grow,
+      B.smallWidth + (B.longWidth - B.smallWidth) * grow, 0
   end
-  local k = (BLAZE_OUT - age) / (BLAZE_OUT - BLAZE_FULL)
-  return k, LONG_LEN * math.sqrt(k), LONG_WIDTH * (0.5 + 0.5 * k), 0
+  local k = (B.out - age) / (B.out - B.full)
+  return k, B.longLen * math.sqrt(k), B.longWidth * (0.5 + 0.5 * k), 0
 end
-view.BLAZE_OUT = BLAZE_OUT
 
 local flameMesh
 local flameVerts = {}
@@ -590,14 +596,16 @@ local function drawBlaze(car, x, y, angle)
   for i, tip in ipairs(fx.tips) do
     local seed = i * 1.7
     local flicker = 0.85 + 0.15 * math.sin(clock * 53 + seed) * math.sin(clock * 31 + seed * 2)
-    for _, layer in ipairs(FLAME_LAYERS) do
-      drawTongue(tip[1], tip[2], len * M * layer.l * flicker, width * M * layer.w, layer, strength, clock, seed)
+    for _, layer in ipairs(BLAZE.layers) do
+      local reach = len * M * flicker
+      drawTongue(tip[1] - reach * (layer.from or 0), tip[2], reach * layer.l, width * M * layer.w, layer, strength,
+        clock, seed)
     end
     love.graphics.setColor(1, 1, 1, 1)
     if ball > 0 then
       local blob = textures.blob
       local size = ball * M / blob:getWidth() * 2
-      love.graphics.setColor(1, 0.8, 0.45, math.sqrt(1 - fx.blaze / BLAZE_BANG))
+      love.graphics.setColor(1, 0.8, 0.45, math.sqrt(math.max(0, 1 - fx.blaze / BLAZE.bang)))
       love.graphics.draw(blob, tip[1] - ball * M * 0.3, tip[2], 0, size, size, blob:getWidth() / 2, blob:getHeight() / 2)
     end
   end
