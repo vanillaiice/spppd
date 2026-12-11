@@ -30,6 +30,9 @@ local SEAT = { 0.07, 0.07, 0.08, 1 }
 local STRIPE = { 0.96, 0.96, 0.95, 0.92 }
 local CHROME = { 0.72, 0.73, 0.76, 1 }
 local HELMET = { 0.96, 0.84, 0.16, 1 }
+local NAVY = { 0.06, 0.13, 0.36, 1 }
+local SKY = { 0.26, 0.6, 0.86, 1 }
+local RED = { 0.82, 0.1, 0.1, 1 }
 
 local plans = {}
 
@@ -818,6 +821,52 @@ plans.screamer = {
     { TAIL, pair = { -0.995, 0.5, -0.985, 0.8, -0.92, 0.95, -0.9, 0.9, -0.955, 0.76, -0.975, 0.5 } },
     { BLACK, across = { -0.985, 0.06, -0.985, 0.2, -1, 0.2, -1, 0.06 } },
     { BLACK, pair = { 0.32, 0.92, 0.32, 1.04, 0.26, 1.04, 0.26, 0.92 }, soft = 1 },
+  },
+}
+
+-- A boxy little hatch blown out over a mid-engined rally frame: square flares,
+-- square lamps, a scoop on the roof, louvres where the back window was, and
+-- racing stripes in three colours down both sides.
+plans.killer_b = {
+  corner = 0.12, axleShift = -0.26,
+  headlamp = { 0.97, 0.66 }, taillamp = { 0.99, 0.72 },
+  outline = {
+    { -1, 0.72 }, { -0.98, 0.88 }, { -0.92, 0.92 }, { -0.86, 1 }, { -0.38, 1 }, { -0.32, 0.92 },
+    { 0.36, 0.92 }, { 0.42, 1 }, { 0.82, 1 }, { 0.88, 0.92 }, { 0.98, 0.86 }, { 1, 0.6 }, { 1, 0 },
+  },
+  parts = {
+    -- Flares bolted on past the doors.
+    { LIGHT, pair = { 0.82, 0.92, 0.42, 0.92, 0.42, 0.99, 0.82, 0.99 } },
+    { LIGHT, pair = { -0.38, 0.92, -0.86, 0.92, -0.86, 0.99, -0.38, 0.99 } },
+    { SHADE, pair = { 0.36, 0.86, -0.32, 0.86, -0.32, 0.92, 0.36, 0.92 } },
+    -- The stripes, nose to tail; the glass goes over them.
+    { RED, pair = { 0.99, 0.5, 0.99, 0.56, -0.99, 0.56, -0.99, 0.5 } },
+    { SKY, pair = { 0.99, 0.56, 0.99, 0.63, -0.99, 0.63, -0.99, 0.56 } },
+    { NAVY, pair = { 0.99, 0.63, 0.99, 0.7, -0.99, 0.7, -0.99, 0.63 } },
+    -- Vents in the bonnet, square lamps and a grille across the nose.
+    { BLACK, pair = { 0.78, 0.14, 0.76, 0.42, 0.72, 0.42, 0.74, 0.14 } },
+    { BLACK, pair = { 0.7, 0.14, 0.68, 0.42, 0.64, 0.42, 0.66, 0.14 } },
+    { BLACK, across = { 1.0, 0.46, 0.975, 0.46 } },
+    { LAMP, pair = { 1.0, 0.5, 1.0, 0.84, 0.975, 0.84, 0.975, 0.5 } },
+    { TRIM, pair = { 1.0, 0.66, 1.0, 0.68, 0.975, 0.68, 0.975, 0.66 } },
+    -- Upright screen, side glass and a roof scoop feeding the engine.
+    { GLASS, across = { 0.42, 0.12, 0.4, 0.76, 0.2, 0.72, 0.22, 0.12 }, soft = 1 },
+    { SHEEN, solo = { 0.38, 0.56, 0.39, 0.16, 0.25, 0.1, 0.24, 0.44 } },
+    { GLASS, pair = { 0.38, 0.84, 0.2, 0.78, -0.12, 0.78, -0.12, 0.86 } },
+    { GLASS, pair = { -0.16, 0.86, -0.16, 0.78, -0.36, 0.76, -0.4, 0.84 } },
+    { SEAM, trace = { -0.14, 0.88, -0.14, 0.92 } },
+    { SEAM, across = { 0.08, 0.26, -0.24, 0.3 }, soft = 1 },
+    { LIGHT, across = { 0.06, 0.22, -0.22, 0.26 }, soft = 1 },
+    { BLACK, across = { 0.08, 0.2, 0.04, 0.2 } },
+    -- A spoiler off the end of the roof, then louvres over the engine.
+    { BLACK, across = { -0.4, 0.74, -0.45, 0.74 } },
+    { BLACK, across = { -0.52, 0.46, -0.55, 0.46 } },
+    { BLACK, across = { -0.6, 0.46, -0.63, 0.46 } },
+    { BLACK, across = { -0.68, 0.46, -0.71, 0.46 } },
+    { BLACK, across = { -0.76, 0.46, -0.79, 0.46 } },
+    -- Square lamps at the tail corners.
+    { TAIL, pair = { -0.985, 0.54, -0.985, 0.86, -1, 0.86, -1, 0.54 } },
+    { BLACK, pair = { 0.38, 0.9, 0.38, 1.02, 0.32, 1.02, 0.32, 0.9 } },
   },
 }
 

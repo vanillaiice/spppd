@@ -19,4 +19,5 @@ return {
   smiley = { speed = 252.3, accel = 4.21, brake = 31, handling = 1.199, tires = 1.365 },
   tofu_runner = { speed = 257.5, accel = 4.03, brake = 32.2, handling = 1.147, tires = 1.349 },
   apex = { speed = 301.6, accel = 3.58, brake = 29.8, handling = 1.109, tires = 1.319 },
+  killer_b = { speed = 249.2, accel = 2.61, brake = 28.3, handling = 1.213, tires = 1.335 },
 }

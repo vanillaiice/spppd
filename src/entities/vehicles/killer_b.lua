@@ -1,0 +1,29 @@
+-- A rally monster from the years with no rules: a small hatch body on a
+-- mid-engined frame, a 1.8 litre four with a supercharger for the low revs and
+-- a turbo for the top, and all-wheel drive leaning to the rear.
+return {
+  id = "killer_b",
+  name = "KILLER B",
+  class = "exotic",
+  blurb = "A banned rally car. Supercharged and turbocharged, light as a feather.",
+  chassis = {
+    mass = 1050, weightFront = 0.4, cgHeight = 0.5, wheelbase = 2.44, track = 1.5,
+    length = 4, width = 1.8, layout = "mid",
+  },
+  suspension = { rollBalance = 0.5 },
+  tyres = { compound = "allterrain", frontGrip = 1.26, rearGrip = 1.3, looseDrag = 0.5 },
+  engine = {
+    type = "inline", cylinders = 4, displacement = 1.8, aspiration = "twincharged",
+    turboSize = 0.7, race = true, peakTorque = 450, redline = 8400,
+  },
+  drivetrain = {
+    drive = "AWD", awdFront = 0.33, gears = { 2.9, 1.95, 1.45, 1.15, 0.93 }, finalDrive = 4.6,
+    diff = "lsd", lsdLock = 0.4,
+  },
+  aero = { dragArea = 0.74, liftArea = 0.22 },
+  brakes = { brakeG = 1.35, handbrake = 0.7 },
+  steering = { lock = 36, speed = 480 },
+  boost = { push = 0.5 },
+  handling = { driftHold = 2.6 },
+  looks = { body = "killer_b", color = { 0.95, 0.95, 0.93 }, exhaust = "center" },
+}

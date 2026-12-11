@@ -24,6 +24,7 @@ local FILES = {
   "smiley",
   "tofu_runner",
   "apex",
+  "killer_b",
 }
 
 local rank = {}

@@ -146,6 +146,7 @@ there's no QUIT there.
 | SMILEY | 4-cyl | RWD | 150 kW (201 hp) | 960 kg | 4.1 s | 16.9 s | 252 km/h |
 | TOFU RUNNER | 4-cyl | RWD | 175 kW (235 hp) | 1040 kg | 4.0 s | 15.5 s | 259 km/h |
 | APEX | Twin-turbo rotary | RWD | 290 kW (389 hp) | 1280 kg | 3.2 s | 11.0 s | 301 km/h |
+| KILLER B | Twincharged 4-cyl, mid-engined | AWD | 323 kW (433 hp) | 1050 kg | 2.3 s | 7.9 s | 249 km/h |
 
 The times and speeds come from the game's own physics on Arcade handling: full throttle
 from a standstill, without boost. A good launch at the lights takes about half a second

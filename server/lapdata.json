@@ -30,7 +30,8 @@
     {"id": "formula_kid", "name": "FORMULA KID"},
     {"id": "smiley", "name": "SMILEY"},
     {"id": "tofu_runner", "name": "TOFU RUNNER"},
-    {"id": "apex", "name": "APEX"}
+    {"id": "apex", "name": "APEX"},
+    {"id": "killer_b", "name": "KILLER B"}
   ],
   "poolPlaces": 14
 }
