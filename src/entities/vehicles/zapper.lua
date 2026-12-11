@@ -1,0 +1,25 @@
+-- An electric hot hatch that pretends: speakers play a four-cylinder that rises
+-- and falls with the revs, and the motors drive as that engine would, through
+-- eight gears with a shift you feel. Underneath it's a heavy battery.
+return {
+  id = "zapper",
+  name = "ZAPPER",
+  class = "electric",
+  blurb = "An electric hot hatch that fakes an engine and its gearbox, for fun.",
+  chassis = {
+    mass = 2200, weightFront = 0.54, cgHeight = 0.5, wheelbase = 3, track = 1.64,
+    length = 4.72, width = 1.94,
+  },
+  suspension = { rollBalance = 0.55 },
+  tyres = { compound = "sport", frontGrip = 1.24, rearGrip = 1.26 },
+  engine = { type = "electric", speaker = true, peakTorque = 770, redline = 7000 },
+  drivetrain = {
+    drive = "AWD", awdFront = 0.4, gears = { 3.9, 2.7, 2.05, 1.65, 1.38, 1.18, 1.05, 0.95 },
+    finalDrive = 3.6, diff = "lsd", lsdLock = 0.3, wheelRadius = 0.35, shiftTime = 0.06,
+  },
+  aero = { dragArea = 0.8, liftArea = 0.16 },
+  brakes = { brakeG = 1.38, handbrake = 0.58 },
+  boost = { push = 0.36 },
+  handling = { driftHold = 2.4 },
+  looks = { body = "zapper", color = { 0.38, 0.6, 0.82 } },
+}

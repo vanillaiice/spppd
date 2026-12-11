@@ -912,4 +912,50 @@ plans.buckaroo = {
   },
 }
 
+-- A boxy electric hatch: a clamshell bonnet, square pixel lamps at both ends,
+-- a glass roof in two panels, a spoiler off the roof and a red line at the lip.
+plans.zapper = {
+  corner = 0.12, axleShift = 0.12,
+  headlamp = { 0.97, 0.72 }, taillamp = { 0.99, 0.6 },
+  outline = {
+    { -1, 0.78 }, { -0.99, 0.9 }, { -0.95, 0.96 }, { -0.86, 0.98 }, { -0.8, 1 }, { -0.46, 1 },
+    { -0.42, 0.96 }, { 0.44, 0.96 }, { 0.48, 1 }, { 0.82, 1 }, { 0.9, 0.97 }, { 0.97, 0.9 },
+    { 0.995, 0.76 }, { 1, 0.5 }, { 1, 0 },
+  },
+  parts = {
+    -- Black arches, and the clamshell's shut line along the top of the wings.
+    { BLACK, pair = { 0.82, 0.97, 0.48, 0.97, 0.48, 1, 0.82, 1 } },
+    { BLACK, pair = { -0.46, 0.97, -0.8, 0.97, -0.8, 1, -0.46, 1 } },
+    { SHADE, pair = { 0.44, 0.92, -0.42, 0.92, -0.42, 0.96, 0.44, 0.96 } },
+    { SEAM, trace = { 0.97, 0.84, 0.52, 0.88 } },
+    { LIGHT, solo = { 0.9, -0.06, 0.9, -0.6, 0.56, -0.64, 0.56, -0.08 }, soft = 2 },
+    -- Square pixel lamps in the nose corners, and the red line at the lip.
+    { BLACK, pair = { 0.995, 0.56, 0.985, 0.86, 0.94, 0.86, 0.94, 0.56 } },
+    { LAMP, pair = { 0.99, 0.6, 0.99, 0.69, 0.97, 0.69, 0.97, 0.6 } },
+    { LAMP, pair = { 0.99, 0.73, 0.985, 0.82, 0.97, 0.82, 0.97, 0.73 } },
+    { LAMP, pair = { 0.96, 0.6, 0.96, 0.69, 0.945, 0.69, 0.945, 0.6 } },
+    { LAMP, pair = { 0.96, 0.73, 0.96, 0.82, 0.945, 0.82, 0.945, 0.73 } },
+    { RED, across = { 1.0, 0.5, 0.996, 0.5 } },
+    -- Screen, two windows a side, and a glass roof in two panels.
+    { GLASS, across = { 0.5, 0.12, 0.47, 0.76, 0.26, 0.72, 0.28, 0.12 }, soft = 1 },
+    { SHEEN, solo = { 0.43, 0.56, 0.44, 0.16, 0.3, 0.1, 0.29, 0.44 } },
+    { GLASS, pair = { 0.45, 0.86, 0.26, 0.8, -0.2, 0.8, -0.2, 0.9 }, soft = 1 },
+    { GLASS, pair = { -0.24, 0.9, -0.24, 0.8, -0.64, 0.78, -0.7, 0.88 }, soft = 1 },
+    { SEAM, trace = { -0.22, 0.9, -0.22, 0.96 } },
+    { GLASS, across = { 0.2, 0.62, -0.62, 0.62 } },
+    { SEAM, across = { -0.18, 0.62, -0.21, 0.62 } },
+    { SHEEN, solo = { 0.14, -0.1, 0.14, -0.5, -0.14, -0.46, -0.14, -0.1 } },
+    -- A spoiler off the end of the roof, the short tailgate glass under it.
+    { TRIM, across = { -0.66, 0.76, -0.73, 0.76 } },
+    { GLASS, across = { -0.75, 0.1, -0.75, 0.6, -0.88, 0.56, -0.89, 0.1 } },
+    -- Pixel lamps in a row across the tail.
+    { BLACK, across = { -0.975, 0.86, -1.0, 0.86 } },
+    { TAIL, across = { -0.98, 0.08, -0.995, 0.08 } },
+    { TAIL, pair = { -0.98, 0.16, -0.98, 0.3, -0.995, 0.3, -0.995, 0.16 } },
+    { TAIL, pair = { -0.98, 0.38, -0.98, 0.52, -0.995, 0.52, -0.995, 0.38 } },
+    { TAIL, pair = { -0.98, 0.6, -0.98, 0.74, -0.995, 0.74, -0.995, 0.6 } },
+    { BLACK, pair = { 0.46, 0.94, 0.46, 1.06, 0.4, 1.06, 0.4, 0.94 }, soft = 1 },
+  },
+}
+
 return plans

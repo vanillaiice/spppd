@@ -102,7 +102,7 @@ heard is what pulls.
 
 | Field | Default | Range | What it does |
 | --- | --- | --- | --- |
-| `type` | `v` | inline, v, flat, rotary, electric | How the cylinders sit. `flat` is a boxer. `electric` is a motor: full torque from a standstill, then constant power, no gears to hear and no pipes; it takes none of the other fields but `peakTorque` and `redline`. |
+| `type` | `v` | inline, v, flat, rotary, electric | How the cylinders sit. `flat` is a boxer. `electric` is a motor: full torque from a standstill, then constant power, no gears to hear and no pipes; it takes none of the other fields but `peakTorque`, `redline` and `speaker`. |
 | `cylinders` | 8 | 3-16, rotors 1-4 | An inline has at most 6; a V or a boxer an even number. A rotary's are its rotors. |
 | `crank` | `cross` | cross, flat | V8s only. A cross-plane crank fires each bank unevenly, the burble; a flat-plane one evenly, the scream. |
 | `displacement` | 5 | 0.5-10 | Litres. A bigger engine holds the car back harder off the throttle. |
@@ -111,6 +111,7 @@ heard is what pulls.
 | `turboSize` | 0.5 | 0-1 | Turbo only. 0 is small and quick: boost low in the revs and 0.1 s of lag. 1 is big: boost later and 0.35 s of lag. |
 | `sequential` | false | | Turbo only, with two: the small one alone low down, then both. |
 | `race` | false | | A race engine: it idles high, wails rather than rumbles, and its light internals spin freely, so it holds the car back half as much. |
+| `speaker` | false | | Electric only: it plays a made-up two-litre four through speakers, over a little of the motor's whine, and drives as that engine would: its torque curve, tick-over, clutch and limiter, through whatever gears it's given, torque cut and all. |
 | `peakTorque` | 400 | 30-4000 | Nm at the peak of the curve, on full boost. Peak power comes from this and `redline`. |
 | `redline` | 7000 | 1500-25000 | rpm. |
 
@@ -191,7 +192,7 @@ Diffs:
 Bodies: every car is drawn by hand from above, and its drawing goes by the car's id:
 hot_hatch, 4wd_monster, rocket, muscle_monster, samurai, big_bull, cyber, wedge,
 quad_turbo, baja_beast, open_wheeler, formula_kid, smiley, tofu_runner, apex,
-six_shooter, boxer, tartan, screamer, killer_b, buckaroo. The drawings are in
+six_shooter, boxer, tartan, screamer, killer_b, buckaroo, zapper. The drawings are in
 `src/render/car_plans.lua`; a new car can wear any of them.
 
 Exhausts: `none`, `center` (one in the middle), `corner` (one at a rear corner),

@@ -17,7 +17,7 @@ schema.BODIES = {
   "hot_hatch", "4wd_monster", "rocket", "muscle_monster", "samurai", "big_bull", "cyber",
   "wedge", "quad_turbo", "baja_beast", "open_wheeler", "formula_kid", "smiley",
   "tofu_runner", "apex", "six_shooter", "boxer", "tartan", "screamer", "killer_b",
-  "buckaroo",
+  "buckaroo", "zapper",
 }
 schema.DRIVES = { "RWD", "FWD", "AWD" }
 -- The classes the garage is sorted into, in the order it shows them, and the
@@ -104,6 +104,7 @@ local SECTIONS = {
     { "turboSize", default = 0.5, min = 0, max = 1 },              -- 0 small and quick, 1 big and laggy
     { "sequential", default = false, bool = true },                -- two turbos, the small one alone low down
     { "race", default = false, bool = true },                      -- a race engine: idles high, wails
+    { "speaker", default = false, bool = true },                   -- electric only: plays and drives as a made-up four
     { "peakTorque", default = 400, min = 30, max = 4000 },         -- Nm
     { "redline", default = 7000, min = 1500, max = 25000 },        -- rpm
   } },
@@ -254,6 +255,7 @@ function schema.check(data)
         if e[k] ~= nil then bad("engine." .. k, "isn't for an electric motor") end
       end
     else
+      if e.speaker then bad("engine.speaker", "is for an electric motor") end
       local n = e.cylinders or 8
       local most = { inline = 6, v = 16, flat = 12, rotary = 4 }
       if kind ~= "rotary" and n < 3 then bad("engine.cylinders", "a piston engine has at least 3, got " .. n) end

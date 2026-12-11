@@ -587,6 +587,17 @@ h.describe("audio", function()
     h.assertEq(audio.voiceOf(car({ cylinders = 0 })), nil)
   end)
 
+  h.it("an electric car with speakers plays a made-up engine over a little whine", function()
+    local plain = audio.engineMix(car({ cylinders = 0 }), 0.8, 1, 0)
+    local speaker = car({ cylinders = 0, speaker = true, redline = 7000, idleRpm = 910 })
+    local mix = audio.engineMix(speaker, 0.8, 1, 0)
+    h.assertTrue(mix.exhaust > 0.05 and mix.idle > 0 and mix.limiter > 0, "the engine is heard")
+    h.assertBetween(mix.motor, 0.01, plain.motor * 0.5, "the whine stays under it")
+    local voice = audio.voiceOf(speaker)
+    h.assertTrue(voice ~= nil, "it has a voice")
+    h.assertEq(voice.rpms[3], 5600, "revving to the motor's redline")
+  end)
+
   h.it("every piston engine can hit the limiter", function()
     for _, spec in ipairs(garage) do
       if spec.cylinders > 0 then h.assertTrue(audio.engineMix(spec, 1, 1, 0).limiter > 0.3, spec.name) end

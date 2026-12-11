@@ -138,6 +138,7 @@ there's no QUIT there.
 | SAMURAI | 8-cyl | AWD | 349 kW (469 hp) | 1950 kg | 3.5 s | 13.5 s | 273 km/h |
 | BIG BULL | Twin-turbo 8-cyl | AWD | 453 kW (607 hp) | 2250 kg | 3.2 s | 11.6 s | 302 km/h |
 | CYBER | Tri-motor electric | AWD | 774 kW (1038 hp) | 2160 kg | 2.4 s | 6.4 s | 328 km/h |
+| ZAPPER | Dual-motor electric, fake 4-cyl | AWD | 460 kW (617 hp) | 2200 kg | 3.0 s | 10.6 s | 275 km/h |
 | WEDGE | 12-cyl, mid-engined | RWD | 435 kW (584 hp) | 1520 kg | 2.7 s | 8.4 s | 331 km/h |
 | QUAD TURBO | Quad-turbo 16-cyl | AWD | 683 kW (916 hp) | 1950 kg | 2.2 s | 6.5 s | 381 km/h |
 | BAJA BEAST | Supercharged 8-cyl | AWD | 466 kW (625 hp) | 2900 kg | 3.9 s | 15.0 s | 276 km/h |

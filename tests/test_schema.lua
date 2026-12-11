@@ -95,6 +95,8 @@ h.describe("car files", function()
     h.assertTrue(motor.motor and motor.cylinders == 0 and motor.turbos == 0, "a motor")
     rejects(minimal({ engine = { type = "electric", cylinders = 4 } }), "engine.cylinders")
     rejects(minimal({ engine = { type = "electric", aspiration = "turbo" } }), "engine.aspiration")
+    h.assertTrue(schema.define(minimal({ engine = { type = "electric", speaker = true } })).speaker, "speakers")
+    rejects(minimal({ engine = { type = "inline", cylinders = 4, speaker = true } }), "engine.speaker")
     rejects(minimal({ engine = { type = "inline", cylinders = 2 } }), "engine.cylinders")
     rejects(minimal({ engine = { type = "inline", cylinders = 8 } }), "engine.cylinders")
     rejects(minimal({ engine = { type = "flat", cylinders = 5 } }), "engine.cylinders")
@@ -221,7 +223,7 @@ h.describe("car files", function()
   end)
 
   h.it("are all in the garage, and every one is valid", function()
-    h.assertEq(#garage, 21)
+    h.assertEq(#garage, 22)
     for _, spec in ipairs(garage) do
       h.assertTrue(type(spec.id) == "string" and spec.mass > 0, spec.name)
     end

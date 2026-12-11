@@ -16,6 +16,7 @@ local FILES = {
   "samurai",
   "big_bull",
   "cyber",
+  "zapper",
   "wedge",
   "quad_turbo",
   "baja_beast",

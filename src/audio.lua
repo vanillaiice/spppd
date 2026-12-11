@@ -1571,8 +1571,19 @@ function audio.engineVoice(build)
   return voice
 end
 
+-- The engine an electric car with speakers plays, and drives as (see
+-- src/sim/engine.lua): a two-litre four, to the car's own redline.
+local SPEAKER_BUILD = { kind = "inline", cylinders = 4, litres = 2 }
+-- How much of the motor's own whine still comes through under it.
+local SPEAKER_WHINE = 0.4
+
 -- What a car's spec says of how its engine is built, for engineVoice.
 function audio.buildOf(spec)
+  if spec.speaker then
+    local b = SPEAKER_BUILD
+    return { kind = b.kind, cylinders = b.cylinders, crank = "cross", race = false, litres = b.litres,
+      redline = spec.redline, idle = spec.idleRpm }
+  end
   local cylinders = spec.cylinders
   return {
     kind = spec.engineType or (spec.rotary and "rotary" or cylinders == 8 and "v" or "inline"),
@@ -1581,10 +1592,11 @@ function audio.buildOf(spec)
   }
 end
 
--- The voice a car's engine uses, or nil for an electric car: no cylinders.
+-- The voice a car's engine uses, or nil for an electric car without speakers:
+-- no cylinders.
 local voiceBySpec = setmetatable({}, { __mode = "k" })
 function audio.voiceOf(spec)
-  if spec.cylinders == 0 then return nil end
+  if spec.cylinders == 0 and not spec.speaker then return nil end
   local known = voiceBySpec[spec]
   if known then return known end
   local voice = audio.engineVoice(audio.buildOf(spec))
@@ -1602,7 +1614,8 @@ end
 -- spool2 is a sequential car's second turbo, which the pair's loop follows.
 function audio.engineMix(spec, revs, load, spool, boost, spool2)
   boost = boost or 0
-  local electric = spec.cylinders == 0
+  local motor = spec.cylinders == 0
+  local electric = motor and not spec.speaker
   local turbo = TURBOS[spec.turbos]
   local primary = 0
   if spec.sequential then
@@ -1622,8 +1635,10 @@ function audio.engineMix(spec, revs, load, spool, boost, spool2)
     turboBoost = turbo and turbo.hiss * boost or 0,
     -- A supercharger is geared to the crank, so it whines the instant the revs rise.
     blower = spec.supercharged and (0.096 + revs * 0.384) * load + BOOST_BLOWER * boost or 0,
-    -- An electric car has no pistons to hear: the motor stands in for them.
-    motor = electric and math.min(1, revs * 3) * (0.1 + load * 0.2) + BOOST_MOTOR * boost or 0,
+    -- An electric car has no pistons to hear: the motor stands in for them,
+    -- and still whines a little under its speakers' engine.
+    motor = motor and math.min(1, revs * 3) * (0.1 + load * 0.2) * (electric and 1 or SPEAKER_WHINE)
+      + BOOST_MOTOR * boost or 0,
   }
 end
 

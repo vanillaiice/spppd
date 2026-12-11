@@ -92,8 +92,11 @@ end
 
 -- Works out everything the engine table leaves to the engine itself: the torque
 -- curve, the turbo's lag, tick-over, engine braking, and what the sound reads.
+-- An electric car with speakers drives as the engine they play: a plain four's
+-- curve, tick-over, clutch and limiter, with no cylinders or pipes of its own.
 function engine.build(spec)
-  local motor = spec.engineType == "electric"
+  local electric = spec.engineType == "electric"
+  local motor = electric and not spec.speaker
   local turbo = spec.aspiration == "turbo" or spec.aspiration == "twincharged"
   spec.motor = motor
   spec.curve = motor and "motor" or spec.aspiration == "na" and "piston" or spec.aspiration
@@ -102,7 +105,7 @@ function engine.build(spec)
   spec.spool = turbo and TURBO_LAG_MIN + TURBO_LAG_SPAN * spec.turboSize or 0
   spec.turboKnee = turbo and KNEE_MIN + KNEE_SPAN * spec.turboSize or nil
   if not turbo then spec.turbos, spec.sequential = 0, false end
-  if motor then spec.cylinders = 0 end
+  if electric then spec.cylinders = 0 end
   spec.rotary = spec.engineType == "rotary"
   spec.supercharged = spec.aspiration == "supercharged" or spec.aspiration == "twincharged"
   spec.raceExhaust = spec.race
@@ -113,7 +116,7 @@ function engine.build(spec)
   else
     spec.idleRpm = max(IDLE_LOW, min(IDLE_HIGH, spec.redline * IDLE_SHARE))
   end
-  local litres = motor and BRAKE_LITRES or spec.displacement * (spec.rotary and 2 or 1)
+  local litres = electric and BRAKE_LITRES or spec.displacement * (spec.rotary and 2 or 1)
   spec.engineBrake = ENGINE_BRAKE * (litres / BRAKE_LITRES) ^ BRAKE_POWER * (spec.race and RACE_BRAKE or 1)
   return spec
 end
