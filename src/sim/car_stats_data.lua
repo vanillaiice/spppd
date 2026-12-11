@@ -14,6 +14,7 @@ return {
   wedge = { speed = 330.2, accel = 3.16, brake = 29, handling = 1.057, tires = 1.268 },
   quad_turbo = { speed = 381.3, accel = 2.52, brake = 29, handling = 1.044, tires = 1.275 },
   baja_beast = { speed = 274.7, accel = 3.98, brake = 32.9, handling = 0.637, tires = 1.18 },
+  buckaroo = { speed = 245.1, accel = 4.28, brake = 34.8, handling = 0.708, tires = 1.15 },
   open_wheeler = { speed = 337.7, accel = 3.68, brake = 27.4, handling = 0.904, tires = 1.428 },
   formula_kid = { speed = 227.7, accel = 3.2, brake = 28.3, handling = 1.027, tires = 1.447 },
   smiley = { speed = 252.3, accel = 4.21, brake = 31, handling = 1.199, tires = 1.365 },

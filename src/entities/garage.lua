@@ -19,6 +19,7 @@ local FILES = {
   "wedge",
   "quad_turbo",
   "baja_beast",
+  "buckaroo",
   "open_wheeler",
   "formula_kid",
   "smiley",

@@ -870,4 +870,46 @@ plans.killer_b = {
   },
 }
 
+-- A short square off-roader: black flares, round lamps in a grille across the
+-- nose, little sights on the wing tops, a black hardtop in panels and the spare
+-- on the back door.
+plans.buckaroo = {
+  corner = 0.08, axleShift = 0.2,
+  headlamp = { 0.98, 0.68 }, taillamp = { 1, 0.8 },
+  outline = {
+    { -1, 0.84 }, { -0.98, 0.9 }, { -0.84, 0.9 }, { -0.8, 1 }, { -0.32, 1 }, { -0.28, 0.9 },
+    { 0.36, 0.9 }, { 0.4, 1 }, { 0.84, 1 }, { 0.88, 0.92 }, { 0.98, 0.9 }, { 1, 0.82 }, { 1, 0 },
+  },
+  parts = {
+    -- Black flares and the step between them.
+    { BLACK, pair = { 0.84, 0.9, 0.4, 0.9, 0.4, 1, 0.84, 1 } },
+    { BLACK, pair = { -0.32, 0.9, -0.8, 0.9, -0.8, 1, -0.32, 1 } },
+    { TRIM, pair = { 0.36, 0.9, 0.36, 0.96, -0.28, 0.96, -0.28, 0.9 } },
+    -- A flat bonnet with a sight on each wing top.
+    { SEAM, trace = { 0.98, 0.72, 0.5, 0.74 } },
+    { LIGHT, solo = { 0.9, -0.08, 0.9, -0.56, 0.52, -0.58, 0.52, -0.1 } },
+    { TRIM, pair = { 0.9, 0.78, 0.9, 0.84, 0.84, 0.84, 0.84, 0.78 }, soft = 1 },
+    -- The grille across the nose with a round lamp at each end.
+    { BLACK, across = { 1.0, 0.8, 0.97, 0.8 } },
+    { LAMP, pair = { 1.0, 0.58, 1.0, 0.76, 0.975, 0.76, 0.975, 0.58 }, soft = 3 },
+    { TRIM, across = { 0.995, 0.08, 0.98, 0.08 } },
+    -- An upright screen, then the hardtop in black panels with a door's glass
+    -- and a long window behind it each side.
+    { GLASS, across = { 0.47, 0.12, 0.47, 0.8, 0.37, 0.76, 0.37, 0.12 } },
+    { SHEEN, solo = { 0.45, 0.62, 0.45, 0.2, 0.39, 0.16, 0.39, 0.52 } },
+    { BLACK, across = { 0.35, 0.78, -0.86, 0.78 } },
+    { TRIM, trace = { 0.06, 0, 0.06, 0.78 } },
+    { TRIM, trace = { -0.28, 0, -0.28, 0.78 } },
+    { TRIM, trace = { 0.35, 0, -0.86, 0 } },
+    { LIGHT, solo = { 0.3, -0.1, 0.3, -0.6, -0.8, -0.6, -0.8, -0.1 } },
+    { GLASS, pair = { 0.42, 0.88, 0.36, 0.8, 0.02, 0.8, 0.02, 0.88 } },
+    { GLASS, pair = { -0.02, 0.88, -0.02, 0.8, -0.84, 0.8, -0.84, 0.88 } },
+    -- Lamps up the tail corners and the spare on the back door.
+    { TAIL, pair = { -0.985, 0.66, -0.985, 0.88, -1, 0.88, -1, 0.66 } },
+    { BLACK, across = { -0.98, 0.34, -1.09, 0.32 }, soft = 3 },
+    { TRIM, across = { -1.0, 0.18, -1.06, 0.18 }, soft = 2 },
+    { BLACK, pair = { 0.42, 0.95, 0.42, 1.12, 0.35, 1.12, 0.35, 0.95 } },
+  },
+}
+
 return plans

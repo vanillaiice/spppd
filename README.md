@@ -141,6 +141,7 @@ there's no QUIT there.
 | WEDGE | 12-cyl, mid-engined | RWD | 435 kW (584 hp) | 1520 kg | 2.7 s | 8.4 s | 331 km/h |
 | QUAD TURBO | Quad-turbo 16-cyl | AWD | 683 kW (916 hp) | 1950 kg | 2.2 s | 6.5 s | 381 km/h |
 | BAJA BEAST | Supercharged 8-cyl | AWD | 466 kW (625 hp) | 2900 kg | 3.9 s | 15.0 s | 276 km/h |
+| BUCKAROO | Twin-turbo 6-cyl | AWD | 288 kW (387 hp) | 1950 kg | 4.1 s | 17.8 s | 245 km/h |
 | OPEN WHEELER | Turbo 6-cyl | RWD | 502 kW (673 hp) | 920 kg | 2.8 s | 6.0 s | 338 km/h |
 | FORMULA KID | Turbo 4-cyl | RWD | 154 kW (206 hp) | 640 kg | 3.0 s | 11.4 s | 228 km/h |
 | SMILEY | 4-cyl | RWD | 150 kW (201 hp) | 960 kg | 4.1 s | 16.9 s | 252 km/h |

@@ -17,6 +17,7 @@ schema.BODIES = {
   "hot_hatch", "4wd_monster", "rocket", "muscle_monster", "samurai", "big_bull", "cyber",
   "wedge", "quad_turbo", "baja_beast", "open_wheeler", "formula_kid", "smiley",
   "tofu_runner", "apex", "six_shooter", "boxer", "tartan", "screamer", "killer_b",
+  "buckaroo",
 }
 schema.DRIVES = { "RWD", "FWD", "AWD" }
 -- The classes the garage is sorted into, in the order it shows them, and the
