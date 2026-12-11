@@ -2,7 +2,7 @@
 return {
   hot_hatch = { speed = 270, accel = 4.71, brake = 32.4, handling = 1.066, tires = 1.302 },
   ["4wd_monster"] = { speed = 257.9, accel = 3.3, brake = 31.7, handling = 1.07, tires = 1.339 },
-  rocket = { speed = 322.4, accel = 3.06, brake = 27.9, handling = 0.967, tires = 1.312 },
+  rocket = { speed = 322.8, accel = 2.92, brake = 27.9, handling = 1.003, tires = 1.293 },
   six_shooter = { speed = 338, accel = 3.5, brake = 31.3, handling = 0.994, tires = 1.293 },
   muscle_monster = { speed = 339.7, accel = 3.52, brake = 32.4, handling = 0.868, tires = 1.228 },
   samurai = { speed = 272.9, accel = 3.77, brake = 33.8, handling = 0.921, tires = 1.224 },

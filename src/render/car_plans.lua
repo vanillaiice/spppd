@@ -79,7 +79,7 @@ plans.wedge = {
 -- A rear-engined coupe: a teardrop cabin between round front wings and wide
 -- hips, with its lamps on the tips of the wings and a tail that overhangs.
 plans.rocket = {
-  corner = 0.5, axleShift = -0.22,
+  corner = 0.5, axleShift = -0.19,
   headlamp = { 0.84, 0.68 }, taillamp = { 0.97, 0.66 },
   outline = {
     { -1, 0.54 }, { -0.95, 0.82 }, { -0.78, 0.97 }, { -0.52, 1 }, { -0.28, 0.98 }, { -0.04, 0.94 }, { 0.2, 0.94 },

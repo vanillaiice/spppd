@@ -2,10 +2,10 @@ return {
   id = "rocket",
   name = "ROCKET",
   class = "rwd",
-  blurb = "Rear engined and very fast. The tail will bite if you let it.",
+  blurb = "Small, light and rear engined. Very fast, and the tail will bite.",
   chassis = {
-    mass = 1500, weightFront = 0.39, cgHeight = 0.46, wheelbase = 2.45, track = 1.62,
-    length = 4.45, width = 1.88, layout = "rear",
+    mass = 1350, weightFront = 0.39, cgHeight = 0.46, wheelbase = 2.27, track = 1.44,
+    length = 4.25, width = 1.74, layout = "rear",
   },
   suspension = { rollBalance = 0.47 },
   tyres = { compound = "semi", peakSlip = 0.135, frontGrip = 1.21, rearGrip = 1.245, looseDrag = 1 },
