@@ -1,6 +1,5 @@
 -- A bench for judging the sounds by ear: `love . --visual listen`, or `make listen`.
--- TAB swaps between the sounds before engines were worked out from how they're
--- built (tests/sound/audio_before.lua) and the current ones while
+-- TAB swaps between the sounds before the 2026-11 pass and the current ones while
 -- anything is playing. Both sides are the real modules, each running its own
 -- audio.update on the same fake car, so this compares what the game does and not
 -- only the samples. The old side renders on every start, so opening takes a moment.
@@ -58,7 +57,7 @@ local function loadOriginal()
     open = nothing, finish = nothing,
     get = function(_, render, ...) return render(...) end,
   }
-  local old = require("tests.sound.audio_before")
+  local old = require("tests.sound.audio_original")
   package.loaded["src.sound_cache"] = real
   old.load()
   return old
