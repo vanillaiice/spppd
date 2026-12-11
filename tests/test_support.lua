@@ -680,8 +680,42 @@ h.describe("audio", function()
     h.assertTrue(race.rpms[3] >= 12000, "it has to reach the revs")
     h.assertTrue(race.noise < road.noise and race.drive < road.drive, "smooth")
     h.assertTrue(race.pipeScale > road.pipeScale, "short pipes")
-    h.assertEq(audio.voiceOf(garage.byId("open_wheeler")).key, "6race")
-    h.assertEq(garage.byId("open_wheeler").cylinders, 6)
+    local wheeler = garage.byId("open_wheeler")
+    h.assertEq(wheeler.cylinders, 6)
+    h.assertTrue(audio.voiceOf(wheeler).key:find("race", 1, true) ~= nil, "OPEN WHEELER has a race voice")
+  end)
+
+  h.it("an engine's voice comes from how it's built", function()
+    local function voice(fields)
+      local build = { kind = "v", cylinders = 8, crank = "cross", race = false, litres = 5, redline = 7000, idle = 900 }
+      for k, v in pairs(fields) do build[k] = v end
+      return audio.engineVoice(build)
+    end
+    -- Gaps between pulses, as shares of a cycle.
+    local function gaps(v)
+      local out = {}
+      for i = 1, #v.firing do out[i] = ((v.firing[i % #v.firing + 1] - v.firing[i]) % 1) end
+      return out
+    end
+    local function spread(v)
+      local least, most = 1, 0
+      for _, g in ipairs(gaps(v)) do least, most = math.min(least, g), math.max(most, g) end
+      return most - least
+    end
+    h.assertTrue(spread(voice({})) > 0.05, "a cross-plane V8 lopes")
+    h.assertTrue(spread(voice({ crank = "flat" })) < 1e-9, "a flat-plane V8 fires dead even")
+    h.assertTrue(voice({ crank = "flat" }).key ~= voice({}).key, "and has a voice of its own")
+    h.assertTrue(spread(voice({ kind = "flat", cylinders = 4 })) > 0.05, "a boxer four rumbles")
+    h.assertTrue(spread(voice({ kind = "flat", cylinders = 6 })) < spread(voice({ kind = "flat", cylinders = 4 })), "a boxer six doesn't")
+    h.assertTrue(voice({ litres = 7 }).pipeScale < voice({ litres = 3 }).pipeScale, "a bigger engine rings lower")
+    local screamer, lazy = voice({ redline = 9000 }), voice({ redline = 6000 })
+    h.assertTrue(screamer.rpms[3] > lazy.rpms[3], "loops rendered up its own revs")
+    h.assertNear(screamer.rpms[3] / 9000, 0.8, 0.01, "the top one near the redline")
+    h.assertEq(voice({ idle = 1100 }).idleAt, 1100, "ticks over at its own idle")
+    for _, spec in ipairs(garage) do
+      local v = audio.voiceOf(spec)
+      if v then h.assertTrue(v.rpms[3] < spec.redline and v.rpms[3] > spec.redline * 0.7, spec.name .. " top loop") end
+    end
   end)
 
   h.it("the horn loops, and is loud enough to cut through", function()
@@ -1199,7 +1233,8 @@ h.describe("sound cache", function()
       h.assertTrue(type(job.render) == "function", job.name .. " has no render")
       seen[job.name] = true
     end
-    for _, name in ipairs({ "engine4_1", "engine4_limiter", "turbo1", "wind", "motor", "startup", "scrape" }) do
+    local four = "engine" .. audio.voiceOf(require("src.entities.garage").byId("hot_hatch")).key
+    for _, name in ipairs({ four .. "_1", four .. "_limiter", "turbo1", "wind", "motor", "startup", "scrape" }) do
       h.assertTrue(seen[name], "missing " .. name)
     end
   end)
@@ -1214,7 +1249,7 @@ h.describe("sound cache", function()
       h.assertTrue(love.filesystem.getInfo(folder .. "/" .. job.name .. ".wav"), "not rendered: " .. job.name)
     end
     -- What a thread wrote is what this thread would have made.
-    for _, name in ipairs({ "horn", "engine4_2", "turbo2" }) do
+    for _, name in ipairs({ "horn", "engine" .. audio.voiceOf(require("src.entities.garage").byId("hot_hatch")).key .. "_2", "turbo2" }) do
       local job
       for _, j in ipairs(audio.jobs()) do if j.name == name then job = j end end
       local here = job.render(unpack(job.args))

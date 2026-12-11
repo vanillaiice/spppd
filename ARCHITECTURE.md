@@ -1476,15 +1476,27 @@ on a phone, and the bass goes on top for anything with a woofer. The saturation 
 before the shelf so the extra top end adds no fuzz. The tone is aimed at the startup's
 flare: compare octave by octave at the same rpm before changing `presence` or `rasp`.
 
-`audio.voice(cylinders, race)` derives the parameters. More cylinders means rougher,
-against real physics, by choice. The V8 keeps its original hand-set firing table.
-`raceExhaust` ignores all that for dead-even firing through short pipes, which is why
-OPEN WHEELER's V6 differs from ROCKET's.
+`audio.voice(cylinders, race, rotary)` sets an engine's character from its cylinder
+count: more cylinders means rougher, against real physics, by choice. A race engine
+ignores that for dead-even firing through short pipes, which is why OPEN WHEELER's V6
+differs from ROCKET's six. `audio.engineVoice` then takes the rest from how the car's
+engine is built (`audio.buildOf(spec)`):
+
+- **Firing:** `audio.firingOf`. A cross-plane V8 keeps its original hand-set table,
+  the lope. A flat-plane V8 fires dead even, its banks barely apart. A boxer four's
+  unequal headers bring one bank's pulses in 4% of a cycle late and weaker, the rumble.
+  Everything else keeps the voice's own even firing.
+- **Pipes:** `pipeScale` is (5 / litres)^0.3, a rotary's litres doubled, so a bigger
+  engine rings lower. Race engines keep their short pipes.
+- **Speeds:** loops at 20%, 45% and 80% of the car's redline, and its idle at its own
+  tick-over, so a high-revving engine isn't a lazy one pitched up.
+
+The turbo whistle sits lower for a bigger turbo (`audio.turboSizePitch`).
 
 Each distinct voice renders **six loops**: three steady speeds, one throttle-closed
-overrun, one rev limiter and one idle. Seven voices (4, 5, 6, 8, 12, 16 and race 6)
-make 42 engine loops. Every loop is a whole number of engine cycles and crossfaded, so
-it joins cleanly.
+overrun, one rev limiter and one idle. The garage's fourteen engines make thirteen
+voices (HOT HATCH and 4WD MONSTER share one), 78 engine loops. Every loop is a whole
+number of engine cycles and crossfaded, so it joins cleanly.
 
 `crossfade` takes how much of a sound is unrelated noise. Noise adds by power, so a
 straight fade dips by 3 dB halfway and the loop breathes. Engine cycles line up across

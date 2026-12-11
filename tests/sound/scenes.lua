@@ -10,7 +10,7 @@ function scenes.car(spec)
   local car = {
     spec = spec, horn = false, speed = 0, scraping = 0,
     model = {
-      rpm = spec.idleRpm, throttle = 0, brake = 0, shiftTimer = 0, limiting = false, slipstream = 0,
+      spec = spec, spool = 0, rpm = spec.idleRpm, throttle = 0, brake = 0, shiftTimer = 0, limiting = false, slipstream = 0,
       boostState = "ready", boostTank = spec.boostTime, wheels = wheels,
     },
   }

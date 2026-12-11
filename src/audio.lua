@@ -1514,12 +1514,88 @@ function audio.engineLoad(throttle, shifting)
   return 0.45 + (shifting and 0 or math.min(1, throttle) * 0.55)
 end
 
+-- The voice of a car's engine, from how it's built (src/sim/engine.lua), or nil
+-- for an electric car. It starts from audio.voice's character for the cylinder
+-- count, then the build decides the rest:
+--   when each pulse leaves the pipes, from the crank and the headers;
+--   the pipes' size, from the litres: a bigger engine rings lower;
+--   the speeds its loops are rendered at, across its own revs, so a screamer isn't
+--   a lazy engine pitched up, and its tick-over.
+local VOICE_RPMS = { 0.2, 0.45, 0.8 }   -- shares of the redline
+local PIPE_LITRES, PIPE_POWER = 5, 0.3  -- a V8 of this size has pipes of the written size
+-- A boxer four's headers aren't all one length: one bank's pulses reach the pipe
+-- late by this share of a cycle, and weaker. That's the rumble.
+local BOXER_LAG, BOXER_LEVEL = 0.04, 0.85
+-- A flat-plane V8 fires its banks in turn, evenly, so neither bank lopes: the
+-- other bank's pulses are only a little weaker on the way round.
+local FLAT_PLANE_LEVEL = 0.92
+
+local function nearest(x, step) return math.floor(x / step + 0.5) * step end
+
+-- When each cylinder's pulse leaves the pipes, as shares of a two-turn cycle, and
+-- how strong, for an engine whose build sets them; nil keeps the voice's own.
+function audio.firingOf(kind, cylinders, crank)
+  local firing, levels = {}, {}
+  if kind == "v" and cylinders == 8 and crank == "flat" then
+    for i = 1, 8 do
+      firing[i] = (i - 0.9) / 8
+      levels[i] = i % 2 == 1 and 1 or FLAT_PLANE_LEVEL
+    end
+    return firing, levels
+  elseif kind == "flat" and cylinders == 4 then
+    -- Firing 1-3-2-4: a bank fires twice running, then the other, the late one.
+    for i = 1, 4 do
+      local late = i > 2
+      firing[i] = (i - 0.9) / 4 + (late and BOXER_LAG or 0)
+      levels[i] = late and BOXER_LEVEL or 1
+    end
+    return firing, levels
+  end
+end
+
+function audio.engineVoice(build)
+  local kind, cylinders, crank = build.kind, build.cylinders, build.crank
+  local rotary, race = kind == "rotary", build.race
+  local voice = audio.voice(cylinders, race, rotary)
+  local firing, levels = audio.firingOf(kind, cylinders, crank)
+  if firing then voice.firing, voice.levels = firing, levels end
+  if not race then
+    local litres = build.litres * (rotary and 2 or 1)
+    voice.pipeScale = (PIPE_LITRES / litres) ^ PIPE_POWER
+  end
+  local rpms = {}
+  for i, share in ipairs(VOICE_RPMS) do rpms[i] = nearest(build.redline * share, 50) end
+  voice.rpms, voice.idleAt = rpms, math.max(600, nearest(build.idle, 50))
+  voice.key = string.format("%s%d%s%s_%d_%d", kind, cylinders, firing and crank or "",
+    race and "race" or "", rpms[3], nearest(voice.pipeScale * 100, 1))
+  return voice
+end
+
+-- What a car's spec says of how its engine is built, for engineVoice.
+function audio.buildOf(spec)
+  local cylinders = spec.cylinders
+  return {
+    kind = spec.engineType or (spec.rotary and "rotary" or cylinders == 8 and "v" or "inline"),
+    cylinders = cylinders, crank = spec.crank or "cross", race = spec.raceExhaust or false,
+    litres = spec.displacement or 5, redline = spec.redline or 7000, idle = spec.idleRpm or 900,
+  }
+end
+
 -- The voice a car's engine uses, or nil for an electric car: no cylinders.
+local voiceBySpec = setmetatable({}, { __mode = "k" })
 function audio.voiceOf(spec)
   if spec.cylinders == 0 then return nil end
-  local key = spec.cylinders .. (spec.rotary and "rotary" or spec.raceExhaust and "race" or "")
-  voices[key] = voices[key] or audio.voice(spec.cylinders, spec.raceExhaust, spec.rotary)
-  return voices[key]
+  local known = voiceBySpec[spec]
+  if known then return known end
+  local voice = audio.engineVoice(audio.buildOf(spec))
+  voices[voice.key] = voices[voice.key] or voice
+  voiceBySpec[spec] = voices[voice.key]
+  return voices[voice.key]
+end
+
+-- A bigger turbo spins slower and whistles lower.
+function audio.turboSizePitch(spec)
+  return 1.1 - 0.2 * (spec.turboSize or 0.5)
 end
 
 -- How loud each part of a car's engine should be.
@@ -1754,12 +1830,12 @@ local function updateEngineLayers(ch, dt, model, spec, revs, load)
   if whistle then
     -- Boost is full pressure, whatever the turbo has built by itself.
     local pressure = spec.sequential and (ch.spool2 or 0) or ch.spool
-    whistle:setPitch(audio.turboPitch(math.max(pressure, ch.boost)) * lift)
+    whistle:setPitch(audio.turboPitch(math.max(pressure, ch.boost)) * lift * audio.turboSizePitch(spec))
     fadeCh(ch, whistle, mix.turbo, dt, 10)
   end
   local small = spec.sequential and ch.turbos[1]
   if small then
-    small:setPitch(audio.sequentialPitch(ch.spool, ch.handover) * lift)
+    small:setPitch(audio.sequentialPitch(ch.spool, ch.handover) * lift * audio.turboSizePitch(spec))
     fadeCh(ch, small, mix.turboPrimary, dt, 10)
   end
   local tank = model.boostTank / spec.boostTime

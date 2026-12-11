@@ -1,10 +1,12 @@
 -- A bench for judging the sounds by ear: `love . --visual listen`, or `make listen`.
--- TAB swaps between the sounds before the 2026-11 pass and the current ones while
+-- TAB swaps between the sounds before engines were worked out from how they're
+-- built (tests/sound/audio_before.lua) and the current ones while
 -- anything is playing. Both sides are the real modules, each running its own
 -- audio.update on the same fake car, so this compares what the game does and not
 -- only the samples. The old side renders on every start, so opening takes a moment.
 local garage = require("src.entities.garage")
 local audio = require("src.audio")
+local engine = require("src.sim.engine")
 local scenes = require("tests.sound.scenes")
 
 local listen = {}
@@ -56,7 +58,7 @@ local function loadOriginal()
     open = nothing, finish = nothing,
     get = function(_, render, ...) return render(...) end,
   }
-  local old = require("tests.sound.audio_original")
+  local old = require("tests.sound.audio_before")
   package.loaded["src.sound_cache"] = real
   old.load()
   return old
@@ -136,6 +138,8 @@ local function drive(dt)
   model.limiting = toggles.limiter and spec.cylinders > 0
   model.boostState = toggles.boost and "active" or "ready"
   model.shiftTimer = math.max(0, model.shiftTimer - dt)
+  -- The turbo spools as the engine's does in a race.
+  if (spec.spool or 0) > 0 then engine.spoolStep(model, model.shiftTimer > 0 and 0 or model.throttle, dt) end
   car.speed = slider("speed").value
   car.scraping = toggles.wall and 1 or 0
   for _, wheel in ipairs(model.wheels) do

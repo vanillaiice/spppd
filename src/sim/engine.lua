@@ -141,6 +141,12 @@ function engine.peakPower(spec)
   return best
 end
 
+-- A turbo's spool (c.spool, 0..1) for one step towards want, the throttle.
+function engine.spoolStep(c, want, dt)
+  local step = want > c.spool and 1 / c.spec.spool or SPOOL_DROP
+  c.spool = c.spool + max(-step * dt, min(step * dt, want - c.spool))
+end
+
 -- Runs the engine for one step and returns its torque (Nm) for this pedal.
 -- coupled is the rpm the wheels turn it at through the gears; rev is the
 -- throttle on a free-spinning engine (at the lights, or in a burnout), else nil.
@@ -174,9 +180,7 @@ function engine.run(c, pedal, coupled, dt, rev)
   -- quickly on a lift, or while a gear goes in with the throttle shut.
   local spool = 1
   if (spec.spool or 0) > 0 then
-    local want = c.shiftTimer > 0 and 0 or max(pedal, rev or 0)
-    local step = want > c.spool and 1 / spec.spool or SPOOL_DROP
-    c.spool = c.spool + max(-step * dt, min(step * dt, want - c.spool))
+    engine.spoolStep(c, c.shiftTimer > 0 and 0 or max(pedal, rev or 0), dt)
     spool = SPOOL_LOW + (1 - SPOOL_LOW) * c.spool
   end
 
