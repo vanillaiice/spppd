@@ -8,7 +8,7 @@ return {
   blurb = "A banned rally car. Supercharged and turbocharged, light as a feather.",
   chassis = {
     mass = 1050, weightFront = 0.4, cgHeight = 0.5, wheelbase = 2.44, track = 1.5,
-    length = 4, width = 1.8, layout = "mid",
+    length = 3.85, width = 1.74, layout = "mid", inertia = 1644,
   },
   suspension = { rollBalance = 0.5 },
   tyres = { compound = "allterrain", frontGrip = 1.26, rearGrip = 1.3, looseDrag = 0.5 },

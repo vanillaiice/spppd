@@ -828,7 +828,7 @@ plans.screamer = {
 -- square lamps, a scoop on the roof, louvres where the back window was, and
 -- racing stripes in three colours down both sides.
 plans.killer_b = {
-  corner = 0.12, axleShift = -0.26,
+  corner = 0.12, axleShift = -0.24,
   headlamp = { 0.97, 0.66 }, taillamp = { 0.99, 0.72 },
   outline = {
     { -1, 0.72 }, { -0.98, 0.88 }, { -0.92, 0.92 }, { -0.86, 1 }, { -0.38, 1 }, { -0.32, 0.92 },
