@@ -745,6 +745,12 @@ a file sets its own), `aeroFront`, each axle's grip, and `grip` as their average
 weighed by `weightFront`. CARS.md describes every field; `_template.lua` lists them
 all. `engine.build` works out the engine's curve, lag, tick-over, engine braking and
 the sound's fields (`cylinders`, `turbos`, `supercharged`, `rotary`, `raceExhaust`).
+A tune (`schema.TUNABLE`: gears, final drive, LSD lock, roll balance, brake bias,
+downforce, tyre compound, turbo size) goes through the same build:
+`schema.define(data, tune)` applies it to the file and checks it like one, so derived
+numbers follow. `garage.tuned(id, tune)` returns that spec, or the stock one with no
+tune. Caches keyed by spec (`cornerGrip`, voices) treat a tuned car as its own; car
+stats still go by id. CARS.md has the rules.
 `garage` sorts the cars by their `class`, in `schema.CLASSES` order, and keeps the order
 of `FILES` within a class. Settings save a car's id, so the order can change freely;
 saves from before 4.7 held a position, which `settings.load` maps through the old order.
