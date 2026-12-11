@@ -4,6 +4,7 @@ local SERVER_PORT = 8080  -- when the address doesn't name one
 
 local settings = {
   assists = "arcade",
+  handlingTake = "a",  -- which ARCADE handling take is on trial (see dynamics.TAKES)
   camera = "chase",
   zoom = "near",
   units = "kmh",

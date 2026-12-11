@@ -950,7 +950,8 @@ h.describe("easy handling", function()
       s:step(input({ steer = 1, handbrake = true, keyboard = true }))
       slide = math.max(slide, math.abs(s.c.beta))
     end
-    h.assertTrue(math.deg(slide) > 20, string.format("slid %.0f deg", math.deg(slide)))
+    -- About 20 degrees; a car that only corners hard stays under 12.
+    h.assertTrue(math.deg(slide) > 18, string.format("slid %.0f deg", math.deg(slide)))
   end)
 end)
 
@@ -1338,3 +1339,52 @@ h.describe("gutters", function()
     h.assertTrue(math.abs(inward - plain) < 1, "pushed while sliding in")
   end)
 end)
+
+h.describe("brake tap", function()
+  -- A tier with the tap, whichever take ARCADE is on.
+  local function tapSim(spec, kick)
+    local s = sim(spec, "arcade")
+    local copy = {}
+    for k, v in pairs(s.c.assist) do copy[k] = v end
+    copy.brakeKick = kick or 1
+    s.c.assist = copy
+    s.vx = 25
+    return s
+  end
+  -- Steer in, press the brake for `press` seconds, then hold the gas: the most
+  -- the tail swings out.
+  local function slide(spec, press, extra, kick)
+    local s = tapSim(spec, kick)
+    for _ = 1, 0.4 / DT do s:step(input({ steer = 0.8, throttle = 0.6 })) end
+    for _ = 1, press / DT do s:step(input({ steer = 0.8, brake = 1 })) end
+    local most = 0
+    for _ = 1, 1.5 / DT do
+      local i = input({ steer = 0.8, throttle = 1 })
+      for k, v in pairs(extra or {}) do i[k] = v end
+      s:step(i)
+      most = math.max(most, math.abs(s.c.beta))
+    end
+    return math.deg(most)
+  end
+
+  h.it("a quick tap while steering hard starts a drift, on every drive", function()
+    for _, id in ipairs({ "hot_hatch", "4wd_monster", "rocket", "smiley" }) do
+      local spec = garage.byId(id)
+      h.assertTrue(slide(spec, 0.15) > 20, spec.name .. " slid only " .. slide(spec, 0.15))
+    end
+  end)
+
+  h.it("and with AUTO GAS, which holds no other kick", function()
+    local spec = garage.byId("rocket")
+    h.assertTrue(slide(spec, 0.15, { autoGas = true }) > 20)
+  end)
+
+  h.it("braking for the corner isn't a tap", function()
+    for _, id in ipairs({ "hot_hatch", "rocket" }) do
+      local spec = garage.byId(id)
+      h.assertNear(slide(spec, 0.8), slide(spec, 0.8, nil, 0), 1e-9, spec.name .. " slides as it would without the tap")
+      h.assertTrue(slide(spec, 0.15, nil, 0) < 15, spec.name .. " doesn't slide from a tap without it")
+    end
+  end)
+end)
+

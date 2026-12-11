@@ -150,6 +150,13 @@ K.KICK_TIME = 0.3                          -- s a kick of 1 lasts
 K.KICK_CUT = 0.45                          -- share of rear grip a full kick takes
 K.KICK_DRIFT = 0.3                         -- a kick past this takes the car into a drift
 K.CLUTCH_SPIN = 25                         -- m/s of wheelspin a clutch kick shows
+-- A brake tap (tiers with `brakeKick`): the brake on and off again quickly
+-- while steering hard. Unlike the others it's a pedal pressed on purpose, so it
+-- works with AUTO GAS too.
+K.TAP_ON, K.TAP_OFF = 0.3, 0.1             -- brake pressed past this, then let go below this
+K.TAP_TIME = 0.4                           -- s: held longer, it was braking for the corner
+K.TAP_STEER = 0.5
+K.KICK_TAP = 1.4
 -- Downshift bite (SPORT and SIM, manual box): a downshift off the gas spins the
 -- engine up through the driven wheels. A big jump in revs drags them past their
 -- grip for a moment, and on rear drive the tail steps out.
@@ -193,10 +200,14 @@ dynamics.SURFACES = {
 --   push      how firmly the turn help is held to what the front tyres carry
 --   downshift how hard a manual downshift off the gas drags the driven wheels;
 --             real, but the other tiers blip the throttle for the driver
+--   brakeKick a quick tap of the brake while steering hard kicks the car into a drift
+--   brakeCarry share of `carry` left on the brake: braking for a corner isn't cut short
+--   catchRate, catchDamp  how fast a countersteered hold lets go, and how hard it's
+--             damped: stickier tyres catch harder, so need a gentler hand
 local NEUTRAL = {
   grip = 1, tyreC = TYRE_C, transfer = 1, keyRate = 1, turn = 0, carry = 0,
   drift = 0, hold = 0, offroad = 0, brake = 1, shift = 1, tow = 0,
-  slideDrop = 0, push = 0, downshift = 0,
+  slideDrop = 0, push = 0, downshift = 0, brakeKick = 0,
 }
 
 local function tier(values)
@@ -224,6 +235,20 @@ local EASY = {}
 for k, v in pairs(ARCADE) do EASY[k] = v end
 EASY.grip = ARCADE.grip * dynamics.EASY_GRIP
 
+-- Takes on ARCADE (and EASY with it), tried by feel from the pause menu before
+-- one is kept. A is the handling as it was; B turns in without running wide and
+-- keeps more speed through a corner; C is B with a brake tap into a drift; D is
+-- C on stickier tyres.
+dynamics.TAKES = {
+  a = {},
+  b = { push = 0.4, turn = 8, carry = 0.9, brakeCarry = 0 },
+  c = { push = 0.4, turn = 8, carry = 0.9, brakeCarry = 0, brakeKick = 1 },
+  d = { push = 0.4, turn = 8, carry = 0.9, brakeCarry = 0, brakeKick = 1, grip = 1.4, catchRate = 0.7 },
+}
+dynamics.TAKE_ORDER = { "a", "b", "c", "d" }
+local ARCADE_BASE = {}
+for k, v in pairs(ARCADE) do ARCADE_BASE[k] = v end
+
 dynamics.ASSISTS = {
   easy = tier(EASY),
   arcade = tier(ARCADE),
@@ -232,6 +257,22 @@ dynamics.ASSISTS = {
     slideDrop = 0.05, downshift = 1 }),
   sim   = tier({ tc = 0.0, abs = 0.0, esc = 0.0, steer = 0.0, caster = 0.35, slideDrop = 0.06, downshift = 1 }),
 }
+
+-- Puts a take on ARCADE and EASY, in place, so cars already made follow it.
+dynamics.take = "a"
+function dynamics.setTake(name)
+  local take = dynamics.TAKES[name]
+  if not take then return end
+  dynamics.take = name
+  for k in pairs(ARCADE) do ARCADE[k] = nil end
+  for k, v in pairs(ARCADE_BASE) do ARCADE[k] = v end
+  for k, v in pairs(take) do ARCADE[k] = v end
+  tier(ARCADE)
+  for k in pairs(EASY) do EASY[k] = nil end
+  for k, v in pairs(ARCADE) do EASY[k] = v end
+  EASY.grip = ARCADE.grip * dynamics.EASY_GRIP
+  if dynamics.clearCornerCache then dynamics.clearCornerCache() end
+end
 
 -- Engine torque shape over rpm / redline.
 local TORQUE_CURVE = {
@@ -381,6 +422,9 @@ end
 -- What it ends up at depends on the whole car, not just its tyres, so the AI
 -- plans its corners from it. Worked out once for each car and tier.
 local cornerCache = setmetatable({}, { __mode = "k" })
+function dynamics.clearCornerCache()
+  cornerCache = setmetatable({}, { __mode = "k" })
+end
 function dynamics.cornerGrip(spec, assist)
   local key = assist or dynamics.DEFAULT_ASSIST
   local byTier = cornerCache[spec]
@@ -497,7 +541,7 @@ local function updateHold(c, input, vx, dt)
   end
   if c.holdArmed then c.hold, c.holdArmed = 1, false end
   if c.hold == 0 then return end
-  local rate = countersteering(c) and HOLD_CATCH or HOLD_END
+  local rate = countersteering(c) and HOLD_CATCH * (c.assist.catchRate or 1) or HOLD_END
   if holdingDrift(c, input, vx) then rate = 1 / ((c.spec.driftHold or 2) * strength) end
   c.hold = max(0, c.hold - rate * dt)
 end
@@ -575,6 +619,18 @@ end
 function K.updateEntries(c, input, speed, dt)
   c.kick = max(0, c.kick - dt / K.KICK_TIME)
   local assist, spec = c.assist, c.spec
+  if assist.brakeKick > 0 and not input.ai then
+    if input.brake > K.TAP_ON then
+      c.tapTime = (c.tapTime or 0) + dt
+    elseif input.brake < K.TAP_OFF and c.tapTime then
+      if c.tapTime < K.TAP_TIME and speed > K.ENTRY_SPEED and not c.reverse and not input.handbrake
+        and abs(c.steerInput) > K.TAP_STEER and abs(c.beta) < HOLD_ARM_BETA and c.hold == 0
+        and c.drift < K.KICK_DRIFT then
+        K.kick(c, K.KICK_TAP * assist.brakeKick)
+      end
+      c.tapTime = nil
+    end
+  end
   if input.ai or input.autoGas or (assist.drift == 0 and assist.hold == 0) then return end
   local clock = c.clock + dt
   c.clock = clock
@@ -978,7 +1034,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
       local wanted, holding = holdAngle(c, input)
       local rate = max(-3, min(3, betaRate))
       local damp = DRIFT_HOLD_DAMP
-      if not holding and countersteering(c) then damp = damp * HOLD_CATCH_DAMP end
+      if not holding and countersteering(c) then damp = damp * HOLD_CATCH_DAMP * (assist.catchDamp or 1) end
       local hold = spec.inertia * (damp * rate - DRIFT_HOLD_PULL * (wanted - beta))
       local limit = spec.mass * G * spec.wheelbase * 0.5
       escMoment = escMoment * (1 - held) + max(-limit, min(limit, hold)) * held
@@ -1265,7 +1321,9 @@ function dynamics.step(c, input, vx, vy, r, dt)
     mzTotal = mzTotal + axle * push
   end
   if vx > 0 then
-    fxTotal = fxTotal + scrub * assist.carry + spec.mass * assist.tow * c.slipstream * pedal
+    local carry = assist.carry
+    if assist.brakeCarry then carry = carry * (1 - (1 - assist.brakeCarry) * min(1, brakeInput * 2)) end
+    fxTotal = fxTotal + scrub * carry + spec.mass * assist.tow * c.slipstream * pedal
   end
   -- A launch is a shove, not more torque, so it isn't lost to wheelspin. It only
   -- lasts while the driver stays on the throttle.
