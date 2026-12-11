@@ -8,6 +8,7 @@ local FILES = {
   "hot_hatch",
   "4wd_monster",
   "rocket",
+  "six_shooter",
   "muscle_monster",
   "samurai",
   "big_bull",
