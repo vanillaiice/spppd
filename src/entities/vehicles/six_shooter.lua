@@ -7,7 +7,7 @@ return {
   blurb = "One big turbo on a straight six. Nothing, nothing, then everything.",
   chassis = {
     mass = 1510, weightFront = 0.53, cgHeight = 0.48, wheelbase = 2.55, track = 1.52,
-    length = 4.52, width = 1.81,
+    length = 4.52, width = 1.76,
   },
   suspension = { rollBalance = 0.54 },
   tyres = { compound = "sport", frontGrip = 1.2, rearGrip = 1.23 },

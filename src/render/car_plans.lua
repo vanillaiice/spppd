@@ -639,41 +639,44 @@ plans.formula_kid = {
   },
 }
 
--- A long-nosed grand tourer: a round nose with swept lamps in its corners, a
--- bubble cabin set back behind a long bonnet, wide hips and a tall hoop wing.
+-- A long-nosed grand tourer: a narrow round nose with long teardrop lamps on
+-- the wing tops, a bonnet that runs half the car, a bubble cabin pushed back,
+-- round hips and a tall hoop wing over a short tail.
 plans.six_shooter = {
   corner = 0.35, axleShift = 0,
   headlamp = { 0.86, 0.66 }, taillamp = { 0.97, 0.64 },
   outline = {
-    { -1, 0.28 }, { -0.985, 0.56 }, { -0.95, 0.78 }, { -0.87, 0.93 }, { -0.72, 1 }, { -0.46, 0.99 },
-    { -0.26, 0.93 }, { 0.14, 0.92 }, { 0.34, 0.97 }, { 0.6, 0.98 }, { 0.78, 0.93 }, { 0.9, 0.82 },
-    { 0.965, 0.62 }, { 0.995, 0.34 }, { 1, 0 },
+    { -1, 0.3 }, { -0.985, 0.58 }, { -0.95, 0.78 }, { -0.86, 0.93 }, { -0.7, 1 }, { -0.5, 0.99 },
+    { -0.3, 0.9 }, { 0.2, 0.88 }, { 0.4, 0.94 }, { 0.58, 0.95 }, { 0.74, 0.89 }, { 0.86, 0.77 },
+    { 0.94, 0.61 }, { 0.985, 0.4 }, { 1, 0 },
   },
   parts = {
     -- Doors tucked in between round hips and front wings.
-    { SHADE, pair = { 0.3, 0.85, -0.28, 0.85, -0.46, 0.92, -0.46, 0.99, -0.26, 0.93, 0.14, 0.92, 0.34, 0.97 } },
-    { LIGHT, pair = { -0.36, 0.84, -0.66, 0.87, -0.88, 0.8, -0.85, 0.93, -0.7, 0.99, -0.46, 0.98 }, soft = 2 },
-    { LIGHT, pair = { 0.36, 0.86, 0.62, 0.86, 0.86, 0.72, 0.84, 0.84, 0.66, 0.96, 0.4, 0.96 }, soft = 2 },
-    -- A long bonnet, its shut lines running into the wings, a bulge down the
-    -- middle.
-    { SEAM, trace = { 0.97, 0.5, 0.78, 0.6, 0.36, 0.68 } },
-    { LIGHT, solo = { 0.9, -0.06, 0.9, -0.3, 0.38, -0.4, 0.36, -0.08 }, soft = 2 },
-    { SEAM, trace = { 0.86, 0.24, 0.4, 0.3 } },
-    -- Lamps swept back into the nose corners, the mouth a sliver under the tip.
-    { TRIM, pair = { 0.985, 0.4, 0.96, 0.66, 0.86, 0.82, 0.82, 0.74, 0.9, 0.58 }, soft = 1 },
-    { LAMP, pair = { 0.975, 0.42, 0.95, 0.64, 0.86, 0.78, 0.84, 0.73, 0.91, 0.6 }, soft = 1 },
-    { BLACK, across = { 1.0, 0.3, 0.992, 0.36, 0.978, 0.3, 0.978, 0.06 }, soft = 1 },
-    -- A bubble cabin: curved screen, side glass round a short roof, and a long
-    -- rear window sloping to the boot.
-    { GLASS, across = { 0.26, 0.08, 0.24, 0.48, 0.16, 0.68, 0.08, 0.73, -0.08, 0.6, -0.06, 0.08 }, soft = 1 },
-    { SHEEN, solo = { 0.21, 0.42, 0.22, 0.18, 0, 0.1, -0.02, 0.3 } },
-    { GLASS, pair = { 0.06, 0.77, -0.08, 0.64, -0.36, 0.58, -0.52, 0.6, -0.44, 0.72 }, soft = 1 },
-    { SEAM, trace = { -0.08, 0.62, -0.38, 0.56 } },
-    { LIGHT, pair = { -0.09, 0.5, -0.09, 0.16, -0.36, 0.18, -0.36, 0.46 }, soft = 3 },
-    { GLASS, across = { -0.39, 0.08, -0.38, 0.52, -0.5, 0.56, -0.62, 0.46, -0.66, 0.3, -0.67, 0.08 }, soft = 1 },
-    { SHEEN, solo = { -0.42, 0.4, -0.42, 0.14, -0.58, 0.12, -0.6, 0.3 } },
+    { SHADE, pair = { 0.22, 0.82, -0.32, 0.82, -0.5, 0.9, -0.5, 0.99, -0.3, 0.9, 0.2, 0.88, 0.4, 0.94 } },
+    { LIGHT, pair = { -0.38, 0.84, -0.66, 0.86, -0.86, 0.8, -0.84, 0.93, -0.7, 0.99, -0.5, 0.98 }, soft = 2 },
+    { LIGHT, pair = { 0.28, 0.84, 0.54, 0.84, 0.64, 0.76, 0.68, 0.88, 0.56, 0.94, 0.36, 0.93 }, soft = 2 },
+    -- The long bonnet, its shut lines running back to the foot of the screen.
+    { SEAM, trace = { 0.96, 0.44, 0.7, 0.6, 0.16, 0.66 } },
+    { LIGHT, solo = { 0.88, -0.06, 0.88, -0.26, 0.22, -0.36, 0.18, -0.08 }, soft = 2 },
+    { SEAM, trace = { 0.84, 0.2, 0.2, 0.26 } },
+    -- Long teardrop lamps along the tops of the wings, the mouth a sliver under
+    -- the tip of the nose.
+    { TRIM, pair = { 0.97, 0.46, 0.945, 0.64, 0.84, 0.81, 0.64, 0.87, 0.62, 0.77, 0.8, 0.6, 0.9, 0.5 }, soft = 2 },
+    { LAMP, pair = { 0.958, 0.48, 0.935, 0.63, 0.84, 0.78, 0.67, 0.84, 0.66, 0.78, 0.81, 0.62, 0.9, 0.52 }, soft = 2 },
+    { TRIM, pair = { 0.9, 0.6, 0.87, 0.68, 0.84, 0.66 }, soft = 1 },
+    { TRIM, pair = { 0.8, 0.72, 0.76, 0.79, 0.73, 0.76 }, soft = 1 },
+    { BLACK, across = { 1.0, 0.24, 0.994, 0.3, 0.98, 0.26, 0.98, 0.06 }, soft = 1 },
+    -- A bubble cabin pushed well back: curved screen, side glass round a short
+    -- roof, and a rear window sloping to the boot.
+    { GLASS, across = { 0.13, 0.08, 0.11, 0.46, 0.05, 0.64, -0.01, 0.7, -0.15, 0.58, -0.13, 0.08 }, soft = 1 },
+    { SHEEN, solo = { 0.08, 0.4, 0.09, 0.16, -0.09, 0.1, -0.11, 0.28 } },
+    { GLASS, pair = { -0.03, 0.74, -0.15, 0.62, -0.42, 0.56, -0.56, 0.58, -0.5, 0.68 }, soft = 1 },
+    { SEAM, trace = { -0.15, 0.6, -0.42, 0.54 } },
+    { LIGHT, pair = { -0.16, 0.48, -0.16, 0.16, -0.4, 0.18, -0.4, 0.44 }, soft = 3 },
+    { GLASS, across = { -0.43, 0.08, -0.42, 0.5, -0.53, 0.54, -0.63, 0.44, -0.67, 0.28, -0.68, 0.08 }, soft = 1 },
+    { SHEEN, solo = { -0.46, 0.38, -0.46, 0.14, -0.6, 0.12, -0.62, 0.28 } },
     -- The boot lid, then the hoop wing standing over it from hip to hip.
-    { SEAM, trace = { -0.7, 0.6, -0.95, 0.66 } },
+    { SEAM, trace = { -0.71, 0.58, -0.95, 0.66 } },
     { SEAM, across = { -0.8, 0.06, -0.8, 0.78, -0.74, 0.9, -0.79, 0.94, -0.9, 0.84, -0.92, 0.06 }, soft = 1 },
     { SEAM, across = { -0.82, 0.06, -0.82, 0.76, -0.78, 0.86, -0.87, 0.8, -0.89, 0.06 }, soft = 1 },
     { LIGHT, across = { -0.76, 0.06, -0.76, 0.76, -0.7, 0.88, -0.75, 0.92, -0.84, 0.8, -0.85, 0.06 }, soft = 1 },
@@ -682,7 +685,7 @@ plans.six_shooter = {
     { BLACK, across = { -0.98, 0.06, -0.975, 0.34, -0.992, 0.34, -1.0, 0.06 } },
     { TAIL, pair = { -0.99, 0.36, -0.975, 0.56, -0.95, 0.7, -0.92, 0.66, -0.945, 0.54, -0.96, 0.36 }, soft = 2 },
     { TAIL, pair = { -0.94, 0.74, -0.9, 0.84, -0.87, 0.82, -0.9, 0.72 }, soft = 2 },
-    { BLACK, pair = { 0.12, 0.91, 0.12, 1.04, 0.06, 1.04, 0.06, 0.91 }, soft = 1 },
+    { BLACK, pair = { 0.03, 0.87, 0.03, 1.0, -0.03, 1.0, -0.03, 0.87 }, soft = 1 },
   },
 }
 
