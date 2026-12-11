@@ -736,4 +736,43 @@ plans.boxer = {
   },
 }
 
+-- A squared-off two-box hatch: a short bonnet, slim lamps across the nose
+-- joined by a red line through the grille, a long roof and a thick back pillar.
+plans.tartan = {
+  corner = 0.25, axleShift = 0.23,
+  headlamp = { 0.95, 0.68 }, taillamp = { 0.98, 0.72 },
+  outline = {
+    { -1, 0.7 }, { -0.99, 0.86 }, { -0.95, 0.94 }, { -0.86, 0.98 }, { -0.5, 1 }, { 0.3, 0.99 },
+    { 0.6, 0.98 }, { 0.82, 0.94 }, { 0.94, 0.86 }, { 0.99, 0.7 }, { 1, 0.4 }, { 1, 0 },
+  },
+  parts = {
+    { SHADE, pair = { 0.42, 0.9, -0.62, 0.9, -0.62, 0.99, 0.42, 0.99 } },
+    -- A short bonnet with two pressed lines.
+    { SEAM, trace = { 0.95, 0.6, 0.5, 0.74 } },
+    { SEAM, trace = { 0.94, 0.24, 0.52, 0.3 } },
+    { LIGHT, solo = { 0.88, -0.06, 0.88, -0.4, 0.52, -0.5, 0.52, -0.1 }, soft = 2 },
+    -- Slim lamps across the nose, the grille between them, and the red line
+    -- running through it from lamp to lamp.
+    { TRIM, pair = { 0.99, 0.46, 0.985, 0.8, 0.95, 0.86, 0.93, 0.8, 0.955, 0.46 }, soft = 1 },
+    { LAMP, pair = { 0.985, 0.5, 0.978, 0.78, 0.95, 0.82, 0.94, 0.78, 0.958, 0.5 }, soft = 1 },
+    { BLACK, across = { 0.998, 0.46, 0.97, 0.46 } },
+    { TAIL, across = { 0.976, 0.5, 0.966, 0.5 } },
+    -- Screen, two windows a side, the thick back pillar, a roof spoiler and the
+    -- small hatch glass under it.
+    { GLASS, across = { 0.44, 0.12, 0.41, 0.72, 0.2, 0.66, 0.22, 0.12 }, soft = 1 },
+    { SHEEN, solo = { 0.37, 0.5, 0.38, 0.16, 0.24, 0.1, 0.22, 0.4 } },
+    { GLASS, pair = { 0.38, 0.82, 0.18, 0.72, -0.18, 0.72, -0.18, 0.84 }, soft = 1 },
+    { GLASS, pair = { -0.22, 0.84, -0.22, 0.72, -0.46, 0.72, -0.5, 0.8 }, soft = 1 },
+    { SEAM, trace = { -0.2, 0.86, -0.2, 0.99 } },
+    { SEAM, trace = { 0.4, 0.86, 0.4, 0.99 } },
+    { SEAM, trace = { 0.2, 0.7, -0.66, 0.7 } },
+    { LIGHT, solo = { 0.14, -0.1, 0.14, -0.52, -0.6, -0.5, -0.6, -0.1 } },
+    { BLACK, across = { -0.66, 0.66, -0.71, 0.66 } },
+    { GLASS, across = { -0.72, 0.1, -0.72, 0.6, -0.9, 0.54, -0.91, 0.1 }, soft = 1 },
+    -- Lamps wrapping the tail corners.
+    { TAIL, pair = { -0.992, 0.52, -0.982, 0.84, -0.93, 0.95, -0.92, 0.86, -0.955, 0.52 }, soft = 1 },
+    { BLACK, pair = { 0.42, 0.97, 0.42, 1.09, 0.36, 1.09, 0.36, 0.97 }, soft = 1 },
+  },
+}
+
 return plans

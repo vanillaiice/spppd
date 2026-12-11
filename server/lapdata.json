@@ -13,6 +13,7 @@
   ],
   "cars": [
     {"id": "hot_hatch", "name": "HOT HATCH"},
+    {"id": "tartan", "name": "TARTAN"},
     {"id": "4wd_monster", "name": "4WD MONSTER"},
     {"id": "boxer", "name": "BOXER"},
     {"id": "rocket", "name": "ROCKET"},

@@ -221,7 +221,7 @@ h.describe("car files", function()
   end)
 
   h.it("are all in the garage, and every one is valid", function()
-    h.assertEq(#garage, 17)
+    h.assertEq(#garage, 18)
     for _, spec in ipairs(garage) do
       h.assertTrue(type(spec.id) == "string" and spec.mass > 0, spec.name)
     end

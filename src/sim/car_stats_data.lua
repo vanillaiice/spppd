@@ -1,6 +1,7 @@
 -- Written by `make car-stats` from src/sim/car_stats.lua. Don't edit by hand.
 return {
   hot_hatch = { speed = 270.7, accel = 4.53, brake = 32.4, handling = 1.087, tires = 1.288 },
+  tartan = { speed = 276.7, accel = 4.64, brake = 33.3, handling = 1.053, tires = 1.294 },
   ["4wd_monster"] = { speed = 257.9, accel = 3.17, brake = 31.7, handling = 1.078, tires = 1.322 },
   boxer = { speed = 269.8, accel = 3.36, brake = 32.4, handling = 1.008, tires = 1.304 },
   rocket = { speed = 322.8, accel = 2.92, brake = 27.9, handling = 1.003, tires = 1.293 },
