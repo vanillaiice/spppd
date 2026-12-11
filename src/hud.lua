@@ -10,7 +10,7 @@ local dynamics = require("src.sim.dynamics")
 local hud = {}
 
 local DASH_W, DASH_H = 112, 44
-local ROUND_D = 66  -- the ROUND dash, across
+local ROUND_D = 80  -- the ROUND dash, across: room inside the ticks for three digits
 -- With touch controls up the car sits low in the middle, where a dash would hide
 -- it, so the dash is see-through there and goes to the top unless asked not to.
 local DASH_ALPHA, TOUCH_DASH_ALPHA = 0.8, 0.5
@@ -196,6 +196,11 @@ local function drawDrift(view, sw, sh, s)
   end
 end
 
+-- The nearest size the pixel font draws cleanly at: a whole multiple of 8.
+local function crisp(size)
+  return math.max(8, math.floor(size / 8 + 0.5) * 8)
+end
+
 -- The ROUND dash: a rev dial with the speed in the middle, the gear under it and
 -- the boost tank round the rim.
 local DIAL_FROM, DIAL_SWEEP = math.pi * 0.75, math.pi * 1.5
@@ -249,14 +254,22 @@ local function drawRound(car, x, y, d, s, alpha)
   love.graphics.line(cx + math.cos(a) * r * 0.5, cy + math.sin(a) * r * 0.5,
     cx + math.cos(a) * (r - 9 * s), cy + math.sin(a) * (r - 9 * s))
 
+  -- The pixel font only holds together at whole multiples of its 8-pixel grid, so
+  -- the dial's words are snapped to one, and the gear set in its box by the ink,
+  -- since each glyph carries a blank column and row on its right and bottom.
   local speed, unit = speedText(car)
-  ui.text(tostring(speed), x, cy - 10 * s, 12 * s, colors.paint, "center", d)
-  ui.text(unit, x, cy + 4 * s, 4 * s, colors.muted, "center", d)
+  local big, small = crisp(14 * s), crisp(4 * s)
+  local speedY = math.floor(cy - big * 0.8)
+  ui.text(tostring(speed), x, speedY, big, colors.paint, "center", d)
+  ui.text(unit, x, speedY + big + 2 * s, small, colors.muted, "center", d)
   local gear = model.reverse and "R" or tostring(model.gear)
-  local box = 11 * s
+  local size = crisp(9 * s)
+  local box = size + 2 * math.floor(2 * s + 0.5)
+  local bx, by = math.floor(cx - box / 2 + 0.5), math.floor(y + d - box - 3 * s + 0.5)
   love.graphics.setColor(colors.paint)
-  love.graphics.rectangle("fill", cx - box / 2, y + d - box - 3 * s, box, box)
-  ui.text(gear, cx - box / 2, y + d - box - 2 * s, 9 * s, colors.asphaltDeep, "center", box + 1)
+  love.graphics.rectangle("fill", bx, by, box, box)
+  local ink = size * 7 / 8
+  ui.text(gear, bx + (box - ink) / 2, by + (box - ink) / 2, size, colors.asphaltDeep)
 end
 
 local function drawDash(car, sw, sh, s, left)

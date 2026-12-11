@@ -256,8 +256,13 @@ function common.trackCard(x, y, w, h, s, title, drawShape, lines)
   local pad = theme.gap("md", s)
   local textH = theme.textSize("title", s) + 4 * s + #(lines or {}) * (theme.textSize("caption", s) + 3 * s)
   local size = math.min(w - 2 * pad, h - 3 * pad - textH)
-  if size > 20 * s then drawShape(x + w / 2, y + pad + size / 2, size) end
   local ty = y + h - pad - textH
+  if size > 20 * s then
+    drawShape(x + w / 2, y + pad + size / 2, size)
+  else
+    -- No room for the map over the words, as on a phone: the words in the middle.
+    ty = y + math.floor((h - textH) / 2)
+  end
   kit.text("title", s, title, x + pad, ty, "accent")
   ty = ty + theme.textSize("title", s) + 4 * s
   for _, l in ipairs(lines or {}) do
