@@ -1,6 +1,7 @@
 return {
   id = "4wd_monster",
   name = "4WD MONSTER",
+  class = "awd",
   blurb = "Rally bred. Huge grip out of corners, short on top speed.",
   chassis = { mass = 1540, weightFront = 0.55, cgHeight = 0.54 },
   tyres = { frontGrip = 1.28, rearGrip = 1.3, looseGrip = 1.2, looseDrag = 0.65 },

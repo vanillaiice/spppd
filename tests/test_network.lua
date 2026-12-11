@@ -432,7 +432,7 @@ h.describe("network", function()
     rows = labels()
     h.assertTrue(rows.CAR and rows.PAINT and rows.HANDLING and rows.GEARBOX and rows.DONE)
     rows.CAR.right()
-    h.assertEq(network.me.car, garage[settings.car].id, "the change goes to the others")
+    h.assertEq(network.me.car, garage.byId(settings.car).id, "the change goes to the others")
     rows.DONE.activate()
     h.assertTrue(labels()["CHANGE CAR"], "and DONE goes back")
     network.role, network.leader = "join", 2

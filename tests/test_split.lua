@@ -29,7 +29,7 @@ local function twoUp(opts)
   local race = Race.new({
     mode = opts.mode or "race", track = track, lot = opts.lot, laps = opts.laps or 1,
     opponents = opts.opponents or 0, spec = garage[3], seed = 5, startDelay = 0.2,
-    playerName = "P1", player2 = { spec = garage[5], color = { 1, 0, 0 }, name = "P2" },
+    playerName = "P1", player2 = { spec = garage.byId("big_bull"), color = { 1, 0, 0 }, name = "P2" },
   })
   return race, race.players[1], race.players[2]
 end
@@ -55,7 +55,7 @@ h.describe("two at one screen", function()
     h.assertTrue(p1.isPlayer and p2.isPlayer, "both are players")
     h.assertEq(p1.name, "P1")
     h.assertEq(p2.name, "P2")
-    h.assertEq(p2.spec, garage[5])
+    h.assertEq(p2.spec, garage.byId("big_bull"))
     local x4, y4 = race.track:gridSlot(4)
     local x5, y5 = race.track:gridSlot(5)
     h.assertBetween(p1.body:getX(), x4 - 1, x4 + 1, "P1 in the first slot behind the field")
@@ -114,12 +114,12 @@ h.describe("two at one screen", function()
 
   h.it("swapping P2's car leaves P1's alone, and P2 keeps their handling", function()
     local race = Race.new({ mode = "freestyle", lot = true, spec = garage[3], seed = 5, startDelay = 0,
-      assist = "sim", player2 = { spec = garage[5], name = "P2", assist = "arcade" } })
+      assist = "sim", player2 = { spec = garage.byId("big_bull"), name = "P2", assist = "arcade" } })
     local p1, p2 = race.players[1], race.players[2]
     local p1Model = p1.model
-    race:swapCar(p2, garage[8])
-    h.assertEq(p2.spec, garage[8])
-    h.assertEq(p2.model.assist, dynamics.new(garage[8], "arcade").assist, "P2 still on arcade")
+    race:swapCar(p2, garage.byId("tofu_runner"))
+    h.assertEq(p2.spec, garage.byId("tofu_runner"))
+    h.assertEq(p2.model.assist, dynamics.new(garage.byId("tofu_runner"), "arcade").assist, "P2 still on arcade")
     h.assertEq(p1.spec, garage[3], "P1's car is P1's")
     h.assertEq(p1.model, p1Model)
     h.assertEq(race.cars[2], p2)

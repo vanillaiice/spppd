@@ -260,7 +260,7 @@ function perf.start()
       map = case.city and maps.build(maps.find(case.city)) or nil,
       laps = 99, opponents = free and 0 or 5,
       difficulty = "pro", time = case.time, startDelay = 0.2, seed = 3, assist = "arcade",
-      player2 = case.split and { spec = garage[6], name = "P2" } or nil,
+      player2 = case.split and { spec = garage.byId("muscle_monster"), name = "P2" } or nil,
       readers = case.split and { input.reader(true, nil), input.reader(false, idlePad) } or nil,
     })
     state.screen = "race"

@@ -60,7 +60,7 @@ local function split()
     mode = mode, entry = mode == "race" and catalog.find(os.getenv("SPPPD_TRACK") or "mirage") or nil,
     spec = garage[3], color = { 0.78, 0.07, 0.09 }, laps = 3, opponents = mode == "race" and 4 or 0,
     difficulty = "pro", time = os.getenv("SPPPD_TIME") or "day", startDelay = 0.2, seed = 3, assist = "sport",
-    playerName = "P1", player2 = { spec = garage[6], color = { 0.07, 0.2, 0.62 }, name = "P2" },
+    playerName = "P1", player2 = { spec = garage.byId("muscle_monster"), color = { 0.07, 0.2, 0.62 }, name = "P2" },
     readers = { input.reader(true, nil), input.reader(false, pad) },
   })
   state.screen = "race"
@@ -83,7 +83,7 @@ local function splitSetup()
   local pad = { isConnected = function() return true end, getID = function() return 99 end,
     getName = function() return "Xbox Wireless Controller" end }
   input.gamepads = function() return { pad } end
-  settings.players, settings.car2, settings.hue2 = 2, 6, 6
+  settings.players, settings.car2, settings.hue2 = 2, "muscle_monster", 6
   menu.enter()
   settings.mode = os.getenv("SPPPD_MODE") or "race"
   menu.go("setup")
@@ -285,11 +285,11 @@ local SCENES = {
   splitfinish = split,
   menu = function() state.screen = "splash" require("src.splash").timer = 99 end,
   setup = function() menu.enter() settings.mode = "race" menu.go("setup") end,
-  newestcar = function() settings.car = #garage menu.enter() settings.mode = "race" menu.go("setup") end,
+  newestcar = function() settings.car = garage[#garage].id menu.enter() settings.mode = "race" menu.go("setup") end,
   -- Any one car's panel in race setup: SPPPD_CAR=cyber.
   carcard = function()
     for i, spec in ipairs(garage) do
-      if spec.id == os.getenv("SPPPD_CAR") then settings.car = i end
+      if spec.id == os.getenv("SPPPD_CAR") then settings.car = spec.id end
     end
     menu.enter() settings.mode = "race" menu.go("setup")
   end,

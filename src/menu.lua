@@ -127,7 +127,7 @@ local function freestyleEntry()
 end
 
 local function currentCar()
-  return garage[math.max(1, math.min(#garage, settings.car))]
+  return garage.byId(settings.car)
 end
 
 local function currentColor(spec, hue)
@@ -153,7 +153,7 @@ end
 -- Driver i's car and its paint.
 local function driverCar(i)
   local keys = DRIVER_KEYS[i]
-  local spec = garage[math.max(1, math.min(#garage, settings[keys.car]))]
+  local spec = garage.byId(settings[keys.car])
   return spec, currentColor(spec, settings[keys.hue])
 end
 
@@ -444,10 +444,10 @@ local function carRow(label, key, apply)
   key = key or "car"
   local ids, names = {}, {}
   for i, spec in ipairs(garage) do
-    ids[i] = i
-    names[i] = spec.name
+    ids[i] = spec.id
+    names[spec.id] = spec.name
   end
-  return stepper(label or "CAR", function() return settings[key] end, function(v)
+  return stepper(label or "CAR", function() return garage.byId(settings[key]).id end, function(v)
     settings[key] = v
     if apply then apply() end
   end, ids, names)

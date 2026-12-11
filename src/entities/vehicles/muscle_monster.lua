@@ -1,6 +1,7 @@
 return {
   id = "muscle_monster",
   name = "MUSCLE MONSTER",
+  class = "american",
   blurb = "Too much engine, not enough tyre. A smoke machine.",
   chassis = {
     mass = 1980, weightFront = 0.52, cgHeight = 0.54, wheelbase = 2.95, track = 1.65,

@@ -10,11 +10,11 @@ out, and turns it into the spec that the physics, sound and drawing read.
 
 1. Copy `src/entities/vehicles/_template.lua` to `src/entities/vehicles/<id>.lua`.
    The template lists every field at its default.
-2. Give it an `id` (letters, digits and `_`), a `name` (20 characters at most) and a
-   `blurb`. Then delete every line you don't need to change: a field you leave out
-   takes its default.
-3. Add the id to the end of `FILES` in `src/entities/garage.lua`. Settings save a
-   car's position in that list, so a new car always goes last.
+2. Give it an `id` (letters, digits and `_`), a `name` (20 characters at most), a
+   `class` and a `blurb`. Then delete every line you don't need to change: a field you
+   leave out takes its default.
+3. Add the id to `FILES` in `src/entities/garage.lua`. The garage shows the cars class
+   by class, so where it goes in `FILES` only orders it among its own class.
 4. Run `make car-stats` to measure the race setup's bars, then `make test`.
 
 A mistake in a file stops the game at load with one message that names the car and
@@ -23,6 +23,25 @@ every bad field, for example:
 ```
 car "my_car": chassis.mas isn't a field this section has; tyres.grip must be from 0.5 to 2, got 3
 ```
+
+## Classes
+
+`class` puts the car in a group. The garage shows the groups in this order, and the
+car card names the group:
+
+| Class | On the card |
+| --- | --- |
+| `hot_hatch` | HOT HATCH |
+| `awd` | AWD MONSTER |
+| `rwd` | RWD ROCKET |
+| `american` | AMERICAN |
+| `suv` | FAST SUV |
+| `electric` | ELECTRIC |
+| `supercar` | SUPERCAR |
+| `offroad` | OFF ROAD |
+| `formula` | FORMULA |
+| `lightweight` | CORNER DEMON |
+| `exotic` | EXOTIC |
 
 ## Fields
 

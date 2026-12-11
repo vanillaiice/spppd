@@ -6,6 +6,7 @@ local theme = require("src.ui.theme")
 local sprites = require("src.render.car_sprites")
 local carStats = require("src.sim.car_stats")
 local dynamics = require("src.sim.dynamics")
+local schema = require("src.entities.vehicles.schema")
 local minimap = require("src.minimap")
 local config = require("src.config")
 
@@ -210,8 +211,14 @@ function common.carCard(spec, color, x, y, w, h, s, opts)
   local top = y + pad
   kit.text("heading", s, spec.name, x + pad, top, "text")
   local ly = top + theme.textSize("heading", s) + 4 * s
-  kit.text("caption", s, string.format("%.0f KW  .  %s  .  %.0f KG", dynamics.peakPower(spec) / 1000, spec.drive,
-    spec.mass), x + pad, ly, "accent")
+  local facts = string.format("%.0f KW  .  %s  .  %.0f KG", dynamics.peakPower(spec) / 1000, spec.drive, spec.mass)
+  kit.text("caption", s, facts, x + pad, ly, "accent")
+  -- Its class on the right, when there's room beside the numbers.
+  local class = schema.CLASS_NAMES[spec.class]
+  local font = kit.font("caption", s)
+  if class and font:getWidth(facts) + font:getWidth(class) + 2 * pad <= innerW then
+    kit.text("caption", s, class, x, ly, "dim", "right", w - pad)
+  end
   ly = ly + theme.textSize("caption", s) + 4 * s
   if blurb then kit.text("caption", s, blurb, x + pad, ly, "dim", "left", innerW) end
   if opts.tag then kit.text("title", s, opts.tag, x, top, "accent", "right", w - pad) end

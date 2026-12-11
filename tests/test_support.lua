@@ -72,6 +72,18 @@ h.describe("settings", function()
     settings.save()
   end)
 
+  h.it("turns a car saved as its old place in the list into its id", function()
+    love.filesystem.write("settings.lua", "return { car = 6, car2 = 15 }")
+    settings.load()
+    h.assertEq(settings.car, "muscle_monster")
+    h.assertEq(settings.car2, "apex")
+    love.filesystem.write("settings.lua", "return { car = 99 }")
+    settings.car = "rocket"
+    settings.load()
+    h.assertEq(settings.car, "rocket", "a place there never was is ignored")
+    love.filesystem.remove("settings.lua")
+  end)
+
   h.it("survives a corrupted settings file", function()
     love.filesystem.write("settings.lua", "this is not lua (")
     settings.load()

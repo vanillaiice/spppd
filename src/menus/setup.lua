@@ -67,7 +67,7 @@ end
 
 -- One choice of a CAR row, as its card.
 local function drawCar(menu, row, value, x, y, w, h, s, driver)
-  local spec = garage[value] or garage[1]
+  local spec = garage.byId(value)
   local _, color = menu.driverCar(driver or 1)
   -- The paint shows on the car being looked at; the others wear their own.
   if value ~= row.values[row.index()] then color = spec.color end

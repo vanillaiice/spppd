@@ -1,36 +1,56 @@
--- The selectable cars, in menu order. Settings save a position in this list,
--- so new cars go on the end. Each file is plain data; the schema checks it and
--- turns it into the spec the game drives (see CARS.md).
+-- The selectable cars, in menu order: by class (schema.CLASSES), and within a
+-- class as FILES lists them. Settings save a car's id, so the order is free to
+-- change. Each file is plain data; the schema checks it and turns it into the
+-- spec the game drives (see CARS.md).
 local schema = require("src.entities.vehicles.schema")
 
 local FILES = {
   "hot_hatch",
   "4wd_monster",
   "rocket",
+  "muscle_monster",
   "samurai",
   "big_bull",
-  "muscle_monster",
   "cyber",
-  "tofu_runner",
   "wedge",
   "quad_turbo",
   "baja_beast",
   "open_wheeler",
   "formula_kid",
   "smiley",
+  "tofu_runner",
   "apex",
 }
 
-local garage = {}
+local rank = {}
+for i, class in ipairs(schema.CLASSES) do rank[class] = i end
+
+local specs = {}
 for i, name in ipairs(FILES) do
-  garage[i] = schema.define(require("src.entities.vehicles." .. name))
+  specs[i] = schema.define(require("src.entities.vehicles." .. name))
+  specs[i].fileOrder = i
+end
+table.sort(specs, function(a, b)
+  if a.class ~= b.class then return rank[a.class] < rank[b.class] end
+  return a.fileOrder < b.fileOrder
+end)
+
+local garage = {}
+local index = {}
+for i, spec in ipairs(specs) do
+  spec.fileOrder = nil
+  garage[i] = spec
+  index[spec.id] = i
 end
 
+-- The car with this id; the first car if there's none.
 function garage.byId(id)
-  for _, spec in ipairs(garage) do
-    if spec.id == id then return spec end
-  end
-  return garage[1]
+  return garage[index[id] or 1]
+end
+
+-- Where the car with this id sits in the list, or nil.
+function garage.indexOf(id)
+  return index[id]
 end
 
 return garage

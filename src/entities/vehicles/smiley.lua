@@ -3,6 +3,7 @@
 return {
   id = "smiley",
   name = "SMILEY",
+  class = "lightweight",
   blurb = "A tiny open two-seater. Light, balanced, always grinning.",
   chassis = {
     mass = 960, weightFront = 0.5, cgHeight = 0.46, wheelbase = 2.27, track = 1.41,

@@ -1,6 +1,7 @@
 return {
   id = "samurai",
   name = "SAMURAI",
+  class = "suv",
   blurb = "A rugged off-roader. Barely notices grass and gravel.",
   chassis = {
     mass = 1950, weightFront = 0.54, cgHeight = 0.7, wheelbase = 2.85, track = 1.68,

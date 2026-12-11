@@ -1,6 +1,7 @@
 return {
   id = "hot_hatch",
   name = "HOT HATCH",
+  class = "hot_hatch",
   blurb = "Light, friendly, front driven. The best car to learn in.",
   chassis = {
     mass = 1380, weightFront = 0.59, cgHeight = 0.5, wheelbase = 2.6, length = 4.3,

@@ -1,6 +1,7 @@
 return {
   id = "quad_turbo",
   name = "QUAD TURBO",
+  class = "supercar",
   blurb = "Sixteen cylinders, four turbos. Nothing catches it on a straight.",
   chassis = {
     mass = 1950, weightFront = 0.44, cgHeight = 0.46, wheelbase = 2.71, track = 1.72,

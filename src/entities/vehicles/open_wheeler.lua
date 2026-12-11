@@ -1,6 +1,7 @@
 return {
   id = "open_wheeler",
   name = "OPEN WHEELER",
+  class = "formula",
   blurb = "Pure Grand Prix. Glued down at speed, and it hates the grass.",
   chassis = {
     mass = 920, weightFront = 0.45, cgHeight = 0.3, wheelbase = 2.9, track = 1.7, length = 5,

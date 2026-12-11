@@ -685,25 +685,26 @@ works out `brakeForce`, `inertia` (from the size, times 0.93 for a `mid` layout,
 a file sets its own), `aeroFront`, each axle's grip, and `grip` as their average
 weighed by `weightFront`. CARS.md describes every field; `_template.lua` lists them
 all.
-`garage` order matters: settings save a position in that list, so new cars go on the
-end of `FILES`.
+`garage` sorts the cars by their `class`, in `schema.CLASSES` order, and keeps the order
+of `FILES` within a class. Settings save a car's id, so the order can change freely;
+saves from before 4.7 held a position, which `settings.load` maps through the old order.
 
 | # | Car | Body | Drive | Diff | kg | kW | N·m | Curve | Gears | Gearing limit km/h | Engine sound | Boost kW |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | HOT HATCH | hatch | FWD | lsd | 1380 | 239 | 400 | turbo | 6 | 266 | 4, 1 turbo | 110 |
 | 2 | 4WD MONSTER | sedan | AWD | lsd | 1540 | 311 | 520 | turbo | 6 | 253 | 4, 1 turbo | 130 |
 | 3 | ROCKET | coupe | RWD | lsd | 1500 | 360 | 540 | turbo | 6 | 320 | 6, 2 turbos | 150 |
-| 4 | SAMURAI | offroad | AWD | open | 1950 | 349 | 660 | piston | 6 | 275 | 8 | 130 |
-| 5 | BIG BULL | suv | AWD | lsd | 2250 | 453 | 780 | turbo | 6 | 303 | 8, 2 turbos | 150 |
-| 6 | MUSCLE MONSTER | muscle | RWD | lsd | 1980 | 601 | 1100 | piston | 6 | 338 | 8, supercharged | 190 |
+| 4 | MUSCLE MONSTER | muscle | RWD | lsd | 1980 | 601 | 1100 | piston | 6 | 338 | 8, supercharged | 190 |
+| 5 | SAMURAI | offroad | AWD | open | 1950 | 349 | 660 | piston | 6 | 275 | 8 | 130 |
+| 6 | BIG BULL | suv | AWD | lsd | 2250 | 453 | 780 | turbo | 6 | 303 | 8, 2 turbos | 150 |
 | 7 | CYBER | fastback | AWD | open | 2160 | 774 | 1510 | motor | 1 | 321 | Electric | 150 |
-| 8 | TOFU RUNNER | notch | RWD | lsd | 1040 | 175 | 250 | piston | 6 | 311 | 4 | 90 |
-| 9 | WEDGE | wedge | RWD | lsd | 1520 | 435 | 600 | piston | 6 | 343 | 12 | 170 |
-| 10 | QUAD TURBO | hyper | AWD | lsd | 1950 | 683 | 1250 | turbo | 7 | 374 | 16, 4 turbos | 190 |
-| 11 | BAJA BEAST | truck | AWD | locked | 2900 | 466 | 880 | piston | 8 | 415 | 8, supercharged | 210 |
-| 12 | OPEN WHEELER | formula | RWD | lsd | 920 | 502 | 470 | turbo | 8 | 337 | 6 race, 1 turbo | 120 |
-| 13 | FORMULA KID | formula | RWD | lsd | 640 | 154 | 250 | turbo | 6 | 223 | 4 race, 1 turbo | 90 |
-| 14 | SMILEY | roadster | RWD | lsd | 960 | 150 | 234 | piston | 6 | 278 | 4 | 90 |
+| 8 | WEDGE | wedge | RWD | lsd | 1520 | 435 | 600 | piston | 6 | 343 | 12 | 170 |
+| 9 | QUAD TURBO | hyper | AWD | lsd | 1950 | 683 | 1250 | turbo | 7 | 374 | 16, 4 turbos | 190 |
+| 10 | BAJA BEAST | truck | AWD | locked | 2900 | 466 | 880 | piston | 8 | 415 | 8, supercharged | 210 |
+| 11 | OPEN WHEELER | formula | RWD | lsd | 920 | 502 | 470 | turbo | 8 | 337 | 6 race, 1 turbo | 120 |
+| 12 | FORMULA KID | formula | RWD | lsd | 640 | 154 | 250 | turbo | 6 | 223 | 4 race, 1 turbo | 90 |
+| 13 | SMILEY | roadster | RWD | lsd | 960 | 150 | 234 | piston | 6 | 278 | 4 | 90 |
+| 14 | TOFU RUNNER | notch | RWD | lsd | 1040 | 175 | 250 | piston | 6 | 311 | 4 | 90 |
 | 15 | APEX | rotary | RWD | lsd | 1280 | 290 | 400 | turbo | 5 | 344 | 2 rotors, 2 sequential turbos | 140 |
 
 Balance by car: ROCKET, WEDGE, QUAD TURBO, OPEN WHEELER and MUSCLE MONSTER have wider
@@ -2746,8 +2747,8 @@ test runs.
 
 `settings.load` only accepts keys that already exist with the same type as the
 default, and both data files run in an empty environment. A corrupted file is ignored
-without any error reaching the player. `settings.car` and `settings.hue` are list
-positions, hence "new cars go on the end".
+without any error reaching the player. `settings.car` and `settings.car2` are car ids
+(numbers from older saves are mapped to ids); `settings.hue` is a list position.
 
 ### Builds
 

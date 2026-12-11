@@ -4,6 +4,7 @@
 return {
   id = "template",
   name = "TEMPLATE",
+  class = "exotic",         -- see CARS.md for the classes
   blurb = "One line about how it drives.",
   chassis = {
     mass = 1400,            -- kg

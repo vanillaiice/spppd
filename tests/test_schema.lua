@@ -6,7 +6,7 @@ local dynamics = require("src.sim.dynamics")
 local sprites = require("src.render.car_sprites")
 
 local function minimal(extra)
-  local car = { id = "test_car", name = "TEST CAR" }
+  local car = { id = "test_car", name = "TEST CAR", class = "exotic" }
   for k, v in pairs(extra or {}) do car[k] = v end
   return car
 end
@@ -25,7 +25,7 @@ local function rejects(car, needle, message)
 end
 
 h.describe("car files", function()
-  h.it("need only an id and a name to make a car that drives", function()
+  h.it("need only an id, a name and a class to make a car that drives", function()
     local spec = schema.define(minimal())
     h.assertEq(spec.mass, 1400)
     h.assertEq(spec.bodyStyle, "sedan")
@@ -53,6 +53,8 @@ h.describe("car files", function()
 
   h.it("only take the choices there are", function()
     rejects(minimal({ drivetrain = { drive = "4WD" } }), "drivetrain.drive")
+    rejects(minimal({ class = "spaceship" }), "class")
+    rejects(minimal({ class = false }), "class")
     rejects(minimal({ looks = { body = "spaceship" } }), "looks.body")
     rejects(minimal({ sound = { turbos = 3 } }), "sound.turbos")
     rejects(minimal({ sound = { cylinders = 5.5 } }), "sound.cylinders")
@@ -105,7 +107,7 @@ h.describe("car files", function()
 
   h.it("have a template that lists every field at its default", function()
     local template = require("src.entities.vehicles._template")
-    local spec, plain = schema.define(template), schema.define({ id = "template", name = "TEMPLATE" })
+    local spec, plain = schema.define(template), schema.define({ id = "template", name = "TEMPLATE", class = "exotic" })
     for k, v in pairs(plain) do
       if type(v) == "table" then
         for i, x in ipairs(v) do h.assertEq(spec[k][i], x, k .. "[" .. i .. "]") end

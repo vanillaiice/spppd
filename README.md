@@ -129,17 +129,17 @@ there's no QUIT there.
 | HOT HATCH | Turbo 4-cyl | FWD | 239 kW (321 hp) | 1380 kg | 4.1 s | 14.3 s | 271 km/h |
 | 4WD MONSTER | Turbo 4-cyl | AWD | 311 kW (417 hp) | 1540 kg | 3.1 s | 11.5 s | 258 km/h |
 | ROCKET | Twin-turbo 6-cyl | RWD | 360 kW (482 hp) | 1500 kg | 2.9 s | 9.6 s | 323 km/h |
+| MUSCLE MONSTER | Supercharged 8-cyl | RWD | 601 kW (806 hp) | 1980 kg | 3.3 s | 8.5 s | 340 km/h |
 | SAMURAI | 8-cyl | AWD | 349 kW (469 hp) | 1950 kg | 3.5 s | 13.5 s | 273 km/h |
 | BIG BULL | Twin-turbo 8-cyl | AWD | 453 kW (607 hp) | 2250 kg | 3.2 s | 11.6 s | 302 km/h |
-| MUSCLE MONSTER | Supercharged 8-cyl | RWD | 601 kW (806 hp) | 1980 kg | 3.3 s | 8.5 s | 340 km/h |
 | CYBER | Tri-motor electric | AWD | 774 kW (1038 hp) | 2160 kg | 2.4 s | 6.4 s | 328 km/h |
-| TOFU RUNNER | 4-cyl | RWD | 175 kW (235 hp) | 1040 kg | 4.0 s | 15.5 s | 259 km/h |
 | WEDGE | 12-cyl, mid-engined | RWD | 435 kW (584 hp) | 1520 kg | 3.0 s | 8.6 s | 331 km/h |
 | QUAD TURBO | Quad-turbo 16-cyl | AWD | 683 kW (916 hp) | 1950 kg | 2.2 s | 6.5 s | 381 km/h |
 | BAJA BEAST | Supercharged 8-cyl | AWD | 466 kW (625 hp) | 2900 kg | 3.9 s | 15.1 s | 276 km/h |
 | OPEN WHEELER | Turbo 6-cyl | RWD | 502 kW (673 hp) | 920 kg | 3.1 s | 6.4 s | 338 km/h |
 | FORMULA KID | Turbo 4-cyl | RWD | 154 kW (206 hp) | 640 kg | 3.0 s | 11.4 s | 228 km/h |
 | SMILEY | 4-cyl | RWD | 150 kW (201 hp) | 960 kg | 4.1 s | 16.9 s | 252 km/h |
+| TOFU RUNNER | 4-cyl | RWD | 175 kW (235 hp) | 1040 kg | 4.0 s | 15.5 s | 259 km/h |
 | APEX | Twin-turbo rotary | RWD | 290 kW (389 hp) | 1280 kg | 3.4 s | 11.3 s | 301 km/h |
 
 The times and speeds come from the game's own physics on Arcade handling: full throttle

@@ -17,6 +17,17 @@ schema.BODIES = {
   "muscle", "fastback", "notch", "hyper", "formula", "truck",
 }
 schema.DRIVES = { "RWD", "FWD", "AWD" }
+-- The classes the garage is sorted into, in the order it shows them, and the
+-- name each goes by on the car card.
+schema.CLASSES = {
+  "hot_hatch", "awd", "rwd", "american", "suv", "electric", "supercar", "offroad",
+  "formula", "lightweight", "exotic",
+}
+schema.CLASS_NAMES = {
+  hot_hatch = "HOT HATCH", awd = "AWD MONSTER", rwd = "RWD ROCKET", american = "AMERICAN",
+  suv = "FAST SUV", electric = "ELECTRIC", supercar = "SUPERCAR", offroad = "OFF ROAD",
+  formula = "FORMULA", lightweight = "CORNER DEMON", exotic = "EXOTIC",
+}
 schema.CURVES = { "piston", "turbo", "motor" }
 schema.LAYOUTS = { "front", "mid", "rear" }
 schema.DIFFS = { "even", "open", "lsd", "locked" }
@@ -121,7 +132,7 @@ local SECTIONS = {
 }
 schema.SECTIONS = SECTIONS
 
-local TOP = { id = true, name = true, blurb = true }
+local TOP = { id = true, name = true, class = true, blurb = true }
 
 local function contains(list, v)
   for _, x in ipairs(list) do
@@ -182,6 +193,11 @@ function schema.check(data)
   end
   if type(data.name) ~= "string" or #data.name == 0 or #data.name > 20 then
     bad("name", "must be 1 to 20 characters, got " .. show(data.name))
+  end
+  if not contains(schema.CLASSES, data.class) then
+    local names = {}
+    for i, x in ipairs(schema.CLASSES) do names[i] = show(x) end
+    bad("class", "must be one of " .. table.concat(names, ", ") .. ", got " .. show(data.class))
   end
   if data.blurb ~= nil and type(data.blurb) ~= "string" then bad("blurb", "must be text") end
 
@@ -251,7 +267,7 @@ function schema.define(data)
     local who = type(data) == "table" and type(data.id) == "string" and data.id or "?"
     error("car " .. show(who) .. ": " .. table.concat(errors, "; "), 2)
   end
-  local spec = { id = data.id, name = data.name, blurb = data.blurb }
+  local spec = { id = data.id, name = data.name, class = data.class, blurb = data.blurb }
   for _, section in ipairs(SECTIONS) do
     local given = data[section.name] or {}
     for _, f in ipairs(section.fields) do

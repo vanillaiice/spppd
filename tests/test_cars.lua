@@ -36,12 +36,30 @@ h.describe("car stats", function()
   end)
 end)
 
+h.describe("the garage", function()
+  h.it("goes class by class, in the classes' order", function()
+    local schema = require("src.entities.vehicles.schema")
+    local rank = {}
+    for i, class in ipairs(schema.CLASSES) do rank[class] = i end
+    for i = 2, #garage do
+      h.assertTrue(rank[garage[i - 1].class] <= rank[garage[i].class],
+        garage[i - 1].name .. " comes before " .. garage[i].name)
+    end
+    for _, spec in ipairs(garage) do
+      h.assertTrue(schema.CLASS_NAMES[spec.class] ~= nil, spec.name .. "'s class has a name")
+      h.assertEq(garage.byId(spec.id), spec)
+      h.assertEq(garage[garage.indexOf(spec.id)], spec)
+    end
+    h.assertEq(garage.byId("no_such_car"), garage[1], "an unknown id gets the first car")
+  end)
+end)
+
 h.describe("formula kid", function()
   local kid = garage.byId("formula_kid")
 
-  h.it("is in the garage, after the cars before it so saved picks keep their car", function()
+  h.it("is in the garage, after OPEN WHEELER in its class", function()
     h.assertEq(kid.id, "formula_kid")
-    h.assertEq(garage[13], kid)
+    h.assertEq(garage.indexOf("formula_kid"), garage.indexOf("open_wheeler") + 1)
   end)
 
   h.it("has the grippiest tyres and the lowest top speed", function()
@@ -57,9 +75,9 @@ h.describe("formula kid", function()
 end)
 
 h.describe("smiley and apex", function()
-  h.it("go on the end, so saved picks keep their car", function()
-    h.assertEq(garage[14].id, "smiley")
-    h.assertEq(garage[15].id, "apex")
+  h.it("are in their classes", function()
+    h.assertEq(garage.byId("smiley").class, "lightweight")
+    h.assertEq(garage.byId("apex").class, "exotic")
   end)
 
   h.it("SMILEY is a lighter TOFU RUNNER that gives up the straights for the corners", function()

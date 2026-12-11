@@ -1,6 +1,7 @@
 return {
   id = "tofu_runner",
   name = "TOFU RUNNER",
+  class = "lightweight",
   blurb = "A light old rear-drive coupe. Slow on paper, born to slide.",
   chassis = {
     mass = 1040, weightFront = 0.53, cgHeight = 0.5, wheelbase = 2.4, track = 1.42,

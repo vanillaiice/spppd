@@ -144,7 +144,7 @@ local function steps()
   step(3, function()
     expect(menu.screen == "setup", "enter opens race setup")
     settings.track = "harbour"
-    settings.car = 1
+    settings.car = "hot_hatch"
     settings.opponents = 3
     settings.laps = 1
     press("left") press("right")
@@ -628,8 +628,8 @@ local function steps()
   step(2, function() press("right") end)
   step(2, function()
     local car = rm.race().player
-    expect(settings.car == flow.car % #garage + 1, "CAR in the pause menu moves to the next car")
-    expect(car.spec == garage[settings.car] and rm.isPaused(), "and swaps it in on the road")
+    expect(settings.car == garage[garage.indexOf(flow.car) % #garage + 1].id, "CAR in the pause menu moves to the next car")
+    expect(car.spec == garage.byId(settings.car) and rm.isPaused(), "and swaps it in on the road")
     press("down")
   end)
   step(2, function() press("right") end)
@@ -644,7 +644,7 @@ local function steps()
   end)
   step(3, function()
     local car = rm.race().player
-    expect(rm.race().phase == "countdown" and car.spec == garage[settings.car], "RESTART keeps the new car")
+    expect(rm.race().phase == "countdown" and car.spec == garage.byId(settings.car), "RESTART keeps the new car")
     press("escape")
   end)
   step(2, function()
@@ -752,7 +752,7 @@ local function steps()
     press("right")
   end)
   step(3, function()
-    expect(settings.car2 == flow.car2 % #garage + 1 and settings.car == flow.car, "CAR then sets P2's car alone")
+    expect(settings.car2 == garage[garage.indexOf(flow.car2) % #garage + 1].id and settings.car == flow.car, "CAR then sets P2's car alone")
     ui.setFocus("setup/GEARBOX")
     press("right")
   end)

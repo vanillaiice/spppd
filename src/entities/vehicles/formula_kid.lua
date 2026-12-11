@@ -3,6 +3,7 @@
 return {
   id = "formula_kid",
   name = "FORMULA KID",
+  class = "formula",
   blurb = "A junior single-seater. Sticky slicks, short gears, not much top end.",
   chassis = {
     mass = 640, weightFront = 0.42, cgHeight = 0.28, wheelbase = 2.9, track = 1.65,

@@ -37,7 +37,7 @@ local settings = {
   mode = "race",
   track = "mirage",
   freestyleTrack = "lot",  -- or any track's name
-  car = 1,
+  car = "hot_hatch",  -- a car's id (see src/entities/garage.lua)
   hue = 1,
   laps = 3,
   opponents = 5,
@@ -45,7 +45,7 @@ local settings = {
   time = "day",
   trialRules = "open",  -- or "clean": see Race.new
   players = 1,       -- 2 splits the screen, with a pad for the second
-  car2 = 2,          -- the second driver's car, paint, handling and gearbox
+  car2 = "4wd_monster",  -- the second driver's car, paint, handling and gearbox
   hue2 = 1,
   assists2 = "arcade",
   gearbox2 = "auto",
@@ -100,9 +100,19 @@ end
 settings.serialize = serialize
 settings.loadTable = loadTable
 
+-- The garage's order up to 4.6, when settings saved a car as its place in it.
+local OLD_CARS = {
+  "hot_hatch", "4wd_monster", "rocket", "samurai", "big_bull", "muscle_monster", "cyber",
+  "tofu_runner", "wedge", "quad_turbo", "baja_beast", "open_wheeler", "formula_kid",
+  "smiley", "apex",
+}
+
 function settings.load()
   local data = loadTable(FILE)
   if data then
+    for _, k in ipairs({ "car", "car2" }) do
+      if type(data[k]) == "number" then data[k] = OLD_CARS[data[k]] end
+    end
     for k, v in pairs(data) do
       if type(settings[k]) == type(v) then settings[k] = v end
     end

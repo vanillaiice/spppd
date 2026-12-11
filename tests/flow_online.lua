@@ -163,15 +163,15 @@ local function steps()
     parkBots()
     -- A bot changes car as the race is built, so its hello lands after.
     local bot = bots[1].client
-    bot.me = { car = garage[6].id, paint = 1, handling = "arcade", gearbox = "auto" }
+    bot.me = { car = garage.byId("muscle_monster").id, paint = 1, handling = "arcade", gearbox = "auto" }
   end)
   step(1, function()
     local slot = bots[1].client.slot
     for _, car in ipairs(rm.race().cars) do
       if car.slot == slot and car ~= rm.race().player then
         local onGrid = rm.race().phase == "countdown"
-        if car.spec ~= garage[6] and onGrid then return "again" end
-        expect(car.spec == garage[6] and onGrid, "a car changed late arrives on the grid, before the lights go out")
+        if car.spec ~= garage.byId("muscle_monster") and onGrid then return "again" end
+        expect(car.spec == garage.byId("muscle_monster") and onGrid, "a car changed late arrives on the grid, before the lights go out")
       end
     end
   end)

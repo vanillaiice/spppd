@@ -110,7 +110,7 @@ local function drawIdle(menu, rows, w, h, s)
   local cardH = math.min(bh * 0.5, 110 * s)
   kit.panel(rx, by, rw, cardH, s)
   local got = kit.carousel("online/car", #car.values, car.index(), rx, by, rw, cardH, s, function(i, x, cy, cw, ch)
-    local shown = garage[car.values[i]]
+    local shown = garage.byId(car.values[i])
     common.carCard(shown, shown == spec and color or shown.color, x, cy, cw, ch, s, { stats = false })
   end, { dots = false })
   if got then car.pick(got) end

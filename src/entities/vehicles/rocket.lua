@@ -1,6 +1,7 @@
 return {
   id = "rocket",
   name = "ROCKET",
+  class = "rwd",
   blurb = "Rear engined and very fast. The tail will bite if you let it.",
   chassis = {
     mass = 1500, weightFront = 0.39, cgHeight = 0.46, wheelbase = 2.45, track = 1.62,
