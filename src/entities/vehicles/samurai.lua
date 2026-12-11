@@ -7,7 +7,7 @@ return {
     mass = 1950, weightFront = 0.54, cgHeight = 0.62, wheelbase = 2.85, track = 1.68,
     length = 4.9, width = 1.98,
   },
-  tyres = { grip = 1.18, looseGrip = 1.6, looseDrag = 0.6 },
+  tyres = { compound = "offroad" },
   engine = {
     type = "v", cylinders = 8, displacement = 5.7, peakTorque = 660, redline = 6200,
   },
@@ -16,8 +16,8 @@ return {
     diff = "open",
   },
   aero = { dragArea = 1 },
-  brakes = { brakeG = 1.25 },
-  boost = { power = 130000 },
+  brakes = { brakeG = 1.25, handbrake = 0.47 },
+  boost = { push = 0.31 },
   handling = { driftHold = 2.1 },
   looks = { body = "samurai", color = { 0.32, 0.36, 0.26 }, exhaust = "corner" },
 }

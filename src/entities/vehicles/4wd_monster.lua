@@ -4,7 +4,7 @@ return {
   class = "awd",
   blurb = "Rally bred. Huge grip out of corners, short on top speed.",
   chassis = { mass = 1540, weightFront = 0.55, cgHeight = 0.54 },
-  tyres = { frontGrip = 1.28, rearGrip = 1.3, looseGrip = 1.2, looseDrag = 0.65 },
+  tyres = { compound = "allterrain", frontGrip = 1.28, rearGrip = 1.3, looseDrag = 0.65 },
   engine = {
     type = "inline", cylinders = 4, displacement = 2, aspiration = "turbo", turboSize = 0.8,
     peakTorque = 520, redline = 7000,
@@ -14,7 +14,8 @@ return {
     diff = "lsd", lsdLock = 0.35,
   },
   aero = { dragArea = 0.74, liftArea = 0.28 },
-  boost = { power = 130000 },
+  brakes = { handbrake = 0.6 },
+  boost = { push = 0.39 },
   handling = { driftHold = 2.1 },
   looks = { body = "4wd_monster", color = { 0.1, 0.25, 0.62 }, exhaust = "corner" },
 }

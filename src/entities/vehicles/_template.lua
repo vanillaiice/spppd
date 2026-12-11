@@ -22,14 +22,15 @@ return {
     rollBalance = 0.55,     -- share of the sideways load transfer on the front axle
   },
   tyres = {
-    grip = 1.1,             -- friction coefficient
-    peakSlip = 0.15,        -- slip angle at peak grip (rad)
+    compound = "street",    -- street, sport, semi, slick, allterrain or offroad: sets the rest
+    -- grip = 1.1,          -- friction coefficient, to trim the compound's
+    -- peakSlip = 0.15,     -- slip angle at peak grip (rad)
     -- frontGrip = 1.1,     -- each axle's own grip, for staggered tyres
     -- rearGrip = 1.1,
     -- frontPeakSlip = 0.15,
     -- rearPeakSlip = 0.15,
-    looseGrip = 1,          -- grip multiplier on grass and gravel
-    looseDrag = 1,          -- share of the off-road speed penalty it pays
+    -- looseGrip = 1,       -- grip multiplier on grass and gravel
+    -- looseDrag = 1,       -- share of the off-road speed penalty it pays
   },
   engine = {                -- the engine as it's built; the rest is worked out from it
     type = "v",             -- inline, v, flat (a boxer), rotary or electric
@@ -64,14 +65,14 @@ return {
   brakes = {
     brakeG = 1.35,          -- peak brake force as a multiple of the weight
     bias = 0.64,            -- share of the braking on the front axle
-    handbrakeForce = 9000,  -- N
+    handbrake = 0.65,       -- force on the rear wheels, times the weight
   },
   steering = {
     lock = 34,              -- degrees at full lock
     speed = 420,            -- degrees per second at a standstill
   },
   boost = {
-    power = 150000,         -- W
+    push = 0.5,             -- g it pushes the car with
     time = 3,               -- s of boost in a full tank
     cooldown = 10,          -- s to fill it when not sliding
   },

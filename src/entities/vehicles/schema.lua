@@ -31,6 +31,19 @@ schema.CLASS_NAMES = {
   formula = "FORMULA", lightweight = "CORNER DEMON", exotic = "EXOTIC",
 }
 schema.LAYOUTS = { "front", "mid", "rear" }
+-- Tyre compounds: what each sets, unless the file gives its own. grip is the
+-- friction coefficient, peakSlip the slip angle (rad) where it peaks, looseGrip
+-- the grip kept on grass and gravel and looseDrag the share of the off-road speed
+-- penalty paid. A car file can trim any of them for its own balance.
+schema.COMPOUNDS = { "street", "sport", "semi", "slick", "allterrain", "offroad" }
+schema.TYRES = {
+  street = { grip = 1.1, peakSlip = 0.15, looseGrip = 1, looseDrag = 1 },
+  sport = { grip = 1.22, peakSlip = 0.15, looseGrip = 1, looseDrag = 0.85 },
+  semi = { grip = 1.28, peakSlip = 0.14, looseGrip = 1, looseDrag = 0.85 },
+  slick = { grip = 1.3, peakSlip = 0.12, looseGrip = 1, looseDrag = 1 },
+  allterrain = { grip = 1.2, peakSlip = 0.15, looseGrip = 1.2, looseDrag = 0.7 },
+  offroad = { grip = 1.18, peakSlip = 0.15, looseGrip = 1.6, looseDrag = 0.6 },
+}
 schema.DIFFS = { "even", "open", "lsd", "locked" }
 
 -- How the engine's place in the car sets its yaw inertia, against a box of its
@@ -38,6 +51,10 @@ schema.DIFFS = { "even", "open", "lsd", "locked" }
 -- A rear engine hangs out past the axle, so it doesn't: what it does is put the
 -- weight on the back, which `weightFront` says.
 schema.LAYOUT_INERTIA = { front = 1, mid = 0.93, rear = 1 }
+-- Yaw inertia against a box of the car's size and mass. Measured road cars come
+-- out near 0.85 (Previati, Mastinu and Gobbi, 2024); the game's cars carry more,
+-- so they turn in with a little more weight to them. By choice.
+schema.INERTIA_BOX = 1.05
 -- Where the tailpipes come out, which is where boost blows its air: one in the
 -- middle, one at a corner, one each side, or two each side.
 schema.EXHAUSTS = { "none", "center", "corner", "split", "quad" }
@@ -63,14 +80,15 @@ local SECTIONS = {
     { "rollBalance", default = 0.55, min = 0.2, max = 0.8 },       -- share of sideways load transfer on the front axle
   } },
   { name = "tyres", fields = {
-    { "grip", default = 1.1, min = 0.5, max = 2 },                 -- friction coefficient
-    { "peakSlip", default = 0.15, min = 0.05, max = 0.35 },        -- slip angle at peak grip (rad)
+    { "compound", default = "street", oneOf = schema.COMPOUNDS },  -- sets the four below; see TYRES
+    { "grip", optional = true, min = 0.5, max = 2 },               -- friction coefficient
+    { "peakSlip", optional = true, min = 0.05, max = 0.35 },       -- slip angle at peak grip (rad)
     { "frontGrip", optional = true, min = 0.5, max = 2 },          -- each axle's own grip, for staggered tyres
     { "rearGrip", optional = true, min = 0.5, max = 2 },
     { "frontPeakSlip", optional = true, min = 0.05, max = 0.35 },
     { "rearPeakSlip", optional = true, min = 0.05, max = 0.35 },
-    { "looseGrip", default = 1.0, min = 0.2, max = 2.5 },          -- grip multiplier on grass and gravel
-    { "looseDrag", default = 1.0, min = 0, max = 1 },              -- share of the off-road speed penalty this car pays
+    { "looseGrip", optional = true, min = 0.2, max = 2.5 },        -- grip multiplier on grass and gravel
+    { "looseDrag", optional = true, min = 0, max = 1 },            -- share of the off-road speed penalty this car pays
   } },
   -- The engine as it's built. Everything else about it (the torque curve, a
   -- turbo's lag, tick-over, engine braking, the sound) is worked out from these
@@ -108,14 +126,14 @@ local SECTIONS = {
   { name = "brakes", fields = {
     { "brakeG", default = 1.35, min = 0.5, max = 3 },              -- peak brake force as a multiple of the weight
     { "bias", spec = "brakeBias", default = 0.64, min = 0.3, max = 0.9 },
-    { "handbrakeForce", default = 9000, min = 0, max = 40000 },    -- N
+    { "handbrake", default = 0.65, min = 0, max = 1.5 },           -- handbrake force on the rear wheels, times the weight
   } },
   { name = "steering", fields = {
     { "lock", spec = "steerLock", default = 34, min = 10, max = 60, deg = true },     -- degrees
     { "speed", spec = "steerSpeed", default = 420, min = 90, max = 1200, deg = true }, -- degrees per second
   } },
   { name = "boost", fields = {
-    { "power", spec = "boostPower", default = 150000, min = 0, max = 500000 },  -- W
+    { "push", spec = "boostPush", default = 0.5, min = 0, max = 1.5 },          -- g it pushes the car with
     { "time", spec = "boostTime", default = 3, min = 0.5, max = 10 },           -- s of boost in a full tank
     { "cooldown", spec = "boostCooldown", default = 10, min = 1, max = 60 },    -- s to fill it when not sliding
   } },
@@ -256,13 +274,20 @@ end
 -- Numbers the spec works out from the rest.
 local function derive(spec)
   engine.build(spec)
-  spec.brakeForce = spec.mass * config.GRAVITY * spec.brakeG
+  local weight = spec.mass * config.GRAVITY
+  spec.brakeForce = weight * spec.brakeG
+  spec.handbrakeForce = weight * spec.handbrake
+  spec.boostForce = weight * spec.boostPush
   local scale = spec.inertiaScale or schema.LAYOUT_INERTIA[spec.layout]
-  spec.inertia = spec.inertia or spec.mass * (spec.length ^ 2 + spec.width ^ 2) / 12 * 1.05 * scale
+  spec.inertia = spec.inertia or spec.mass * (spec.length ^ 2 + spec.width ^ 2) / 12 * schema.INERTIA_BOX * scale
   spec.aeroFront = spec.aeroFront or spec.weightFront
   spec.exhaust = spec.exhaust or (spec.cylinders == 0 and "none" or "split")
   -- Each axle's tyres, and the grip of the car as a whole, weighed by the load
   -- each axle carries, for the steering limit, stability control and the AI.
+  local tyre = schema.TYRES[spec.compound]
+  for _, k in ipairs({ "grip", "peakSlip", "looseGrip", "looseDrag" }) do
+    if spec[k] == nil then spec[k] = tyre[k] end
+  end
   spec.frontGrip = spec.frontGrip or spec.grip
   spec.rearGrip = spec.rearGrip or spec.grip
   spec.frontPeakSlip = spec.frontPeakSlip or spec.peakSlip

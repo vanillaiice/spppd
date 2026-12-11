@@ -8,7 +8,7 @@ return {
     length = 5, width = 1.95,
   },
   suspension = { rollBalance = 0.6 },
-  tyres = { frontGrip = 1.15, rearGrip = 1.215, looseDrag = 0.9 },
+  tyres = { compound = "sport", frontGrip = 1.15, rearGrip = 1.215, looseDrag = 0.9 },
   engine = {
     type = "v", cylinders = 8, displacement = 6.2, aspiration = "supercharged",
     peakTorque = 1100, redline = 6400,
@@ -17,8 +17,8 @@ return {
     gears = { 3.2, 2.1, 1.55, 1.2, 0.95, 0.76 }, finalDrive = 3.1, diff = "lsd", lsdLock = 0.4,
   },
   aero = { dragArea = 0.88 },
-  brakes = { brakeG = 1.25, handbrakeForce = 12000 },
-  boost = { power = 190000 },
+  brakes = { brakeG = 1.25, handbrake = 0.62 },
+  boost = { push = 0.45 },
   handling = { driftHold = 3.1, driftAngle = 1.05 },
   looks = { body = "muscle_monster", color = { 0.55, 0.05, 0.08 }, exhaust = "split" },
 }

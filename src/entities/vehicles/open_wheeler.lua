@@ -8,7 +8,7 @@ return {
     width = 2, layout = "mid",
   },
   suspension = { rollBalance = 0.5 },
-  tyres = { peakSlip = 0.13, frontGrip = 1.175, rearGrip = 1.2, looseGrip = 1, looseDrag = 1 },
+  tyres = { compound = "slick", peakSlip = 0.13, frontGrip = 1.175, rearGrip = 1.2 },
   engine = {
     type = "v", cylinders = 6, displacement = 1.6, aspiration = "turbo", turboSize = 0, race = true,
     peakTorque = 470, redline = 12500,
@@ -18,9 +18,9 @@ return {
     lsdLock = 0.5,
   },
   aero = { dragArea = 0.75, liftArea = 1.9, front = 0.4 },
-  brakes = { brakeG = 1.6, handbrakeForce = 5000 },
+  brakes = { brakeG = 1.6, handbrake = 0.55 },
   steering = { speed = 480 },
-  boost = { power = 120000 },
+  boost = { push = 0.6 },
   handling = { driftHold = 1.9, driftAngle = 0.9 },
   looks = { body = "open_wheeler", color = { 0.8, 0.05, 0.08 }, exhaust = "center" },
 }

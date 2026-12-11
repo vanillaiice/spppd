@@ -10,7 +10,7 @@ return {
     length = 4.4, width = 1.7, inertiaScale = 1.1,
   },
   suspension = { rollBalance = 0.5 },
-  tyres = { peakSlip = 0.12, frontGrip = 1.275, rearGrip = 1.315, looseDrag = 1 },
+  tyres = { compound = "slick", frontGrip = 1.275, rearGrip = 1.315 },
   engine = {
     type = "inline", cylinders = 4, displacement = 1.6, aspiration = "turbo", turboSize = 0.4,
     race = true, peakTorque = 250, redline = 7200,
@@ -19,9 +19,9 @@ return {
     gears = { 3, 2.3, 1.85, 1.55, 1.34, 1.18 }, finalDrive = 3.4, diff = "lsd", lsdLock = 0.45,
   },
   aero = { dragArea = 0.65, liftArea = 0.3 },
-  brakes = { brakeG = 1.4, handbrakeForce = 4000 },
+  brakes = { brakeG = 1.4, handbrake = 0.64 },
   steering = { speed = 380 },
-  boost = { power = 90000 },
+  boost = { push = 0.65 },
   handling = { driftHold = 1.9 },
   looks = { body = "formula_kid", color = { 0.08, 0.32, 0.78 }, exhaust = "center" },
 }

@@ -8,7 +8,7 @@ return {
     length = 4.2, width = 2, layout = "mid",
   },
   suspension = { rollBalance = 0.5 },
-  tyres = { peakSlip = 0.135, frontGrip = 1.16, rearGrip = 1.195, looseDrag = 0.85 },
+  tyres = { compound = "semi", peakSlip = 0.135, frontGrip = 1.16, rearGrip = 1.195 },
   engine = {
     type = "v", cylinders = 12, displacement = 6.5, peakTorque = 600, redline = 8500,
   },
@@ -16,9 +16,9 @@ return {
     gears = { 3.5, 2.3, 1.72, 1.33, 1.07, 0.88 }, finalDrive = 3.5, diff = "lsd", lsdLock = 0.3,
   },
   aero = { dragArea = 0.76, liftArea = 0.3 },
-  brakes = { brakeG = 1.42 },
+  brakes = { brakeG = 1.42, handbrake = 0.6 },
   steering = { speed = 460 },
-  boost = { power = 170000 },
+  boost = { push = 0.52 },
   handling = { driftHold = 3.1 },
   looks = { body = "wedge", color = { 0.86, 0.12, 0.1 }, exhaust = "quad" },
 }

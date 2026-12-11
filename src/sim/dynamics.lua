@@ -61,7 +61,6 @@ local HOLD_FADE = 2.5              -- a hold is at full strength until it's down
 local LAUNCH_FADE = 0.15        -- share of redline over which a launch goes from full to none
 local LAUNCH_PUSH = 7.5           -- extra pull from a perfect launch (m/s^2), fading away
 local LAUNCH_TIME = 1.2
-local BOOST_RATED_SPEED = 22    -- speed (m/s) at which the push equals boostPower
 local BOOST_MIN_TANK = 0.25     -- seconds of boost needed to light it again
 -- Boost takes the car where its nose points: the way it's travelling is swung
 -- towards the nose, faster the further apart they are, up to this much
@@ -1317,7 +1316,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
   -- Boost pushes the car itself. Sent through the tyres it would be cut by
   -- traction control just where it's wanted, in low gears and out of corners.
   if boosting and not c.reverse then
-    fxTotal = fxTotal + spec.boostPower / BOOST_RATED_SPEED
+    fxTotal = fxTotal + spec.boostForce
     -- The bite: a push across the direction of travel, towards the nose. It
     -- leaves the nose alone, so the driver still has to point it somewhere.
     if vx > 0 and speed > BOOST_BITE_MIN_SPEED then

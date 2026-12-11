@@ -10,7 +10,7 @@ return {
     length = 4.29, width = 1.76, inertiaScale = 0.94,
   },
   suspension = { rollBalance = 0.52 },
-  tyres = { frontGrip = 1.23, rearGrip = 1.25, looseDrag = 0.9 },
+  tyres = { compound = "sport", frontGrip = 1.23, rearGrip = 1.25, looseDrag = 0.9 },
   engine = {
     type = "rotary", cylinders = 2, displacement = 1.3, aspiration = "turbo", turbos = 2,
     sequential = true, turboSize = 0.8, peakTorque = 400, redline = 8500,
@@ -19,9 +19,9 @@ return {
     gears = { 3.48, 2.02, 1.39, 1, 0.75 }, finalDrive = 4.1, diff = "lsd", lsdLock = 0.3,
   },
   aero = { dragArea = 0.66, liftArea = 0.26 },
-  brakes = { brakeG = 1.4 },
+  brakes = { brakeG = 1.4, handbrake = 0.72 },
   steering = { speed = 450 },
-  boost = { power = 140000 },
+  boost = { push = 0.51 },
   handling = { driftHold = 3.1 },
   looks = { body = "apex", color = { 0.94, 0.94, 0.92 }, exhaust = "split" },
 }

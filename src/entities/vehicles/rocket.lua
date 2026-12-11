@@ -8,7 +8,7 @@ return {
     length = 4.45, width = 1.88, layout = "rear",
   },
   suspension = { rollBalance = 0.47 },
-  tyres = { peakSlip = 0.135, frontGrip = 1.21, rearGrip = 1.245, looseDrag = 1 },
+  tyres = { compound = "semi", peakSlip = 0.135, frontGrip = 1.21, rearGrip = 1.245, looseDrag = 1 },
   engine = {
     type = "flat", cylinders = 6, displacement = 3.8, aspiration = "turbo", turbos = 2,
     turboSize = 0.4, peakTorque = 540, redline = 7800,
@@ -18,8 +18,9 @@ return {
     lsdLock = 0.3,
   },
   aero = { dragArea = 0.6, liftArea = 0.34, front = 0.3 },
-  brakes = { brakeG = 1.45 },
+  brakes = { brakeG = 1.45, handbrake = 0.61 },
   steering = { speed = 470 },
+  boost = { push = 0.46 },
   handling = { driftHold = 3.1 },
   looks = { body = "rocket", color = { 0.95, 0.72, 0.1 }, exhaust = "split" },
 }

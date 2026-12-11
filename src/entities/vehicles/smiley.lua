@@ -10,7 +10,7 @@ return {
     length = 4.1, width = 1.68,
   },
   suspension = { rollBalance = 0.56 },
-  tyres = { grip = 1.32, peakSlip = 0.14, looseDrag = 0.85 },
+  tyres = { compound = "sport", grip = 1.32, peakSlip = 0.14 },
   engine = {
     type = "inline", cylinders = 4, displacement = 1.8, peakTorque = 234, redline = 7500,
   },
@@ -18,8 +18,8 @@ return {
     gears = { 3.6, 2.2, 1.6, 1.25, 1, 0.82 }, finalDrive = 4.1, diff = "lsd", lsdLock = 0.3,
   },
   aero = { dragArea = 0.58 },
-  brakes = { brakeG = 1.32, handbrakeForce = 6800 },
-  boost = { power = 90000 },
+  brakes = { brakeG = 1.32, handbrake = 0.72 },
+  boost = { push = 0.43 },
   handling = { driftHold = 3.4, driftAngle = 1.05 },
   looks = { body = "smiley", color = { 0.78, 0.07, 0.1 }, exhaust = "corner" },
 }

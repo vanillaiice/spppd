@@ -8,13 +8,14 @@ return {
     length = 4.97, width = 1.96, inertiaScale = 0.92,
   },
   suspension = { rollBalance = 0.52 },
-  tyres = { grip = 1.2, looseDrag = 0.85 },
+  tyres = { compound = "sport", grip = 1.2 },
   engine = {
     type = "electric", peakTorque = 1510, redline = 16000,
   },
   drivetrain = { drive = "AWD", awdFront = 0.45, gears = { 1 }, finalDrive = 6.2, diff = "open" },
   aero = { dragArea = 0.49 },
-  brakes = { brakeG = 1.4, handbrakeForce = 11000 },
+  brakes = { brakeG = 1.4, handbrake = 0.52 },
+  boost = { push = 0.32 },
   handling = { driftHold = 1.6 },
   looks = { body = "cyber", color = { 0.72, 0.74, 0.77 }, exhaust = "none" },
 }

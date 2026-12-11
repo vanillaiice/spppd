@@ -642,7 +642,7 @@ rules:
   press.
 
 While active, the pedal is at least 0.75, and the car gets a force of
-`boostPower / 22` N directly on the chassis. It bypasses the tyres because traction
+`boostPush` g (`spec.boostForce`, N) directly on the chassis. It bypasses the tyres because traction
 control would otherwise cut it exactly where it's wanted, in low gears and out of
 corners.
 
@@ -749,23 +749,23 @@ the sound's fields (`cylinders`, `turbos`, `supercharged`, `rotary`, `raceExhaus
 of `FILES` within a class. Settings save a car's id, so the order can change freely;
 saves from before 4.7 held a position, which `settings.load` maps through the old order.
 
-| # | Car | Body | Drive | Diff | kg | kW | N·m | Curve | Gears | Gearing limit km/h | Engine sound | Boost kW |
+| # | Car | Body | Drive | Diff | kg | kW | N·m | Curve | Gears | Gearing limit km/h | Engine sound | Boost g |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | HOT HATCH | hot_hatch | FWD | lsd | 1380 | 239 | 400 | turbo | 6 | 266 | 4, 1 turbo | 110 |
-| 2 | 4WD MONSTER | 4wd_monster | AWD | lsd | 1540 | 311 | 520 | turbo | 6 | 253 | 4, 1 turbo | 130 |
-| 3 | ROCKET | rocket | RWD | lsd | 1500 | 360 | 540 | turbo | 6 | 320 | 6, 2 turbos | 150 |
-| 4 | MUSCLE MONSTER | muscle_monster | RWD | lsd | 1980 | 601 | 1100 | supercharged | 6 | 338 | 8, supercharged | 190 |
-| 5 | SAMURAI | samurai | AWD | open | 1950 | 349 | 660 | piston | 6 | 275 | 8 | 130 |
-| 6 | BIG BULL | big_bull | AWD | lsd | 2250 | 453 | 780 | turbo | 6 | 303 | 8, 2 turbos | 150 |
-| 7 | CYBER | cyber | AWD | open | 2160 | 774 | 1510 | motor | 1 | 321 | Electric | 150 |
-| 8 | WEDGE | wedge | RWD | lsd | 1520 | 435 | 600 | piston | 6 | 343 | 12 | 170 |
-| 9 | QUAD TURBO | quad_turbo | AWD | lsd | 1950 | 683 | 1250 | turbo | 7 | 374 | 16, 4 turbos | 190 |
-| 10 | BAJA BEAST | baja_beast | AWD | locked | 2900 | 466 | 880 | supercharged | 8 | 415 | 8, supercharged | 210 |
-| 11 | OPEN WHEELER | open_wheeler | RWD | lsd | 920 | 502 | 470 | turbo | 8 | 337 | 6 race, 1 turbo | 120 |
-| 12 | FORMULA KID | formula_kid | RWD | lsd | 640 | 154 | 250 | turbo | 6 | 223 | 4 race, 1 turbo | 90 |
-| 13 | SMILEY | smiley | RWD | lsd | 960 | 150 | 234 | piston | 6 | 278 | 4 | 90 |
-| 14 | TOFU RUNNER | tofu_runner | RWD | lsd | 1040 | 175 | 250 | piston | 6 | 311 | 4 | 90 |
-| 15 | APEX | apex | RWD | lsd | 1280 | 290 | 400 | turbo | 5 | 344 | 2 rotors, 2 sequential turbos | 140 |
+| 1 | HOT HATCH | hot_hatch | FWD | lsd | 1380 | 239 | 400 | turbo | 6 | 266 | 4, 1 turbo | 0.37 |
+| 2 | 4WD MONSTER | 4wd_monster | AWD | lsd | 1540 | 311 | 520 | turbo | 6 | 253 | 4, 1 turbo | 0.39 |
+| 3 | ROCKET | rocket | RWD | lsd | 1500 | 360 | 540 | turbo | 6 | 320 | 6, 2 turbos | 0.46 |
+| 4 | MUSCLE MONSTER | muscle_monster | RWD | lsd | 1980 | 601 | 1100 | supercharged | 6 | 338 | 8, supercharged | 0.45 |
+| 5 | SAMURAI | samurai | AWD | open | 1950 | 349 | 660 | piston | 6 | 275 | 8 | 0.31 |
+| 6 | BIG BULL | big_bull | AWD | lsd | 2250 | 453 | 780 | turbo | 6 | 303 | 8, 2 turbos | 0.31 |
+| 7 | CYBER | cyber | AWD | open | 2160 | 774 | 1510 | motor | 1 | 321 | Electric | 0.32 |
+| 8 | WEDGE | wedge | RWD | lsd | 1520 | 435 | 600 | piston | 6 | 343 | 12 | 0.52 |
+| 9 | QUAD TURBO | quad_turbo | AWD | lsd | 1950 | 683 | 1250 | turbo | 7 | 374 | 16, 4 turbos | 0.45 |
+| 10 | BAJA BEAST | baja_beast | AWD | locked | 2900 | 466 | 880 | supercharged | 8 | 415 | 8, supercharged | 0.34 |
+| 11 | OPEN WHEELER | open_wheeler | RWD | lsd | 920 | 502 | 470 | turbo | 8 | 337 | 6 race, 1 turbo | 0.6 |
+| 12 | FORMULA KID | formula_kid | RWD | lsd | 640 | 154 | 250 | turbo | 6 | 223 | 4 race, 1 turbo | 0.65 |
+| 13 | SMILEY | smiley | RWD | lsd | 960 | 150 | 234 | piston | 6 | 278 | 4 | 0.43 |
+| 14 | TOFU RUNNER | tofu_runner | RWD | lsd | 1040 | 175 | 250 | piston | 6 | 311 | 4 | 0.4 |
+| 15 | APEX | apex | RWD | lsd | 1280 | 290 | 400 | turbo | 5 | 344 | 2 rotors, 2 sequential turbos | 0.51 |
 
 Balance by car: ROCKET, WEDGE, QUAD TURBO, OPEN WHEELER and MUSCLE MONSTER have wider
 rear tyres than front (2-6% more grip); OPEN WHEELER (0.4) and QUAD TURBO (0.4) put

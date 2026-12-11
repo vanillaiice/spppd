@@ -58,26 +58,41 @@ schema computes it from other fields.
 | `wheelbase` | 2.65 | 1.5-5 | m. Longer is calmer, shorter turns in sooner. |
 | `track` | 1.6 | 1-2.5 | m between the wheels across. Wider moves less weight from side to side. |
 | `length`, `width` | 4.5, 1.85 | 2-8, 1-3 | m. The body's size on screen and in collisions. |
-| `inertia` | worked out | 100-30000 | kg m². Yaw inertia. Left out, it comes from the size, the mass and the layout. |
+| `inertia` | worked out | 100-30000 | kg m². Yaw inertia. Left out, it's 1.05 × mass × (length² + width²) / 12, times what the layout does. Real road cars measure near 0.85 of that box; the game's carry a little more by choice. |
 | `layout` | `front` | front, mid, rear | Where the engine sits. `mid` keeps the mass near the middle, so the car rotates sooner. `rear` leaves the inertia alone and lets `weightFront` carry the character. |
-| `inertiaScale` | worked out | 0.5-1.5 | Overrides what `layout` does to the inertia. |
+| `inertiaScale` | worked out | 0.5-1.5 | How far the mass is spread from the middle, overriding what `layout` does to the inertia: lower turns in sooner. |
 
 ### `suspension`
 
 | Field | Default | Range | What it does |
 | --- | --- | --- | --- |
-| `rollBalance` | 0.55 | 0.2-0.8 | Share of the sideways weight transfer the front axle takes. Higher pushes wide (understeer); lower lets the tail go (oversteer). |
+| `rollBalance` | 0.55 | 0.2-0.8 | The front axle's share of the roll stiffness (springs and anti-roll bars), so of the sideways weight transfer. Higher pushes wide (understeer); lower lets the tail go (oversteer). |
 
 ### `tyres`
 
 | Field | Default | Range | What it does |
 | --- | --- | --- | --- |
-| `grip` | 1.1 | 0.5-2 | Friction coefficient of all four tyres. |
-| `peakSlip` | 0.15 | 0.05-0.35 | Slip angle (rad) at peak grip. Lower is sharper and gives less warning. |
+| `compound` | `street` | see below | The tyres. Sets `grip`, `peakSlip`, `looseGrip` and `looseDrag`, unless the file gives its own. |
+| `grip` | the compound's | 0.5-2 | Friction coefficient of all four tyres. |
+| `peakSlip` | the compound's | 0.05-0.35 | Slip angle (rad) at peak grip. Lower is sharper and gives less warning. |
 | `frontGrip`, `rearGrip` | worked out | 0.5-2 | Each axle's own grip, for staggered tyres. Set both and the car's overall `grip` becomes their average, weighed by `weightFront`. |
 | `frontPeakSlip`, `rearPeakSlip` | worked out | 0.05-0.35 | Each axle's own peak slip angle. |
-| `looseGrip` | 1 | 0.2-2.5 | Grip multiplier on grass and gravel. Off-roaders sit above 1. |
-| `looseDrag` | 1 | 0-1 | Share of the off-road speed penalty the car pays. |
+| `looseGrip` | the compound's | 0.2-2.5 | Grip multiplier on grass and gravel. Off-roaders sit above 1. |
+| `looseDrag` | the compound's | 0-1 | Share of the off-road speed penalty the car pays. |
+
+Compounds (`schema.TYRES`):
+
+| Compound | grip | peakSlip | looseGrip | looseDrag |
+| --- | --- | --- | --- | --- |
+| `street` | 1.1 | 0.15 | 1 | 1 |
+| `sport` | 1.22 | 0.15 | 1 | 0.85 |
+| `semi` | 1.28 | 0.14 | 1 | 0.85 |
+| `slick` | 1.3 | 0.12 | 1 | 1 |
+| `allterrain` | 1.2 | 0.15 | 1.2 | 0.7 |
+| `offroad` | 1.18 | 0.15 | 1.6 | 0.6 |
+
+Pick the compound, then trim a car's own balance with the fields above: most cars
+in the garage run a little stagger, more grip at the back than the front.
 
 ### `engine`
 
@@ -141,7 +156,7 @@ Diffs:
 | --- | --- | --- | --- |
 | `brakeG` | 1.35 | 0.5-3 | Peak brake force as a multiple of the car's weight. |
 | `bias` | 0.64 | 0.3-0.9 | Share of the braking on the front axle. |
-| `handbrakeForce` | 9000 | 0-40000 | N on the rear wheels. |
+| `handbrake` | 0.65 | 0-1.5 | Force on the rear wheels, as a multiple of the car's weight. |
 
 ### `steering`
 
@@ -154,7 +169,7 @@ Diffs:
 
 | Field | Default | Range | What it does |
 | --- | --- | --- | --- |
-| `power` | 150000 | 0-500000 | W of push at 22 m/s. |
+| `push` | 0.5 | 0-1.5 | g it pushes the car with, whatever it weighs. |
 | `time` | 3 | 0.5-10 | Seconds of boost in a full tank. |
 | `cooldown` | 10 | 1-60 | Seconds to fill the tank when not sliding. A slide fills it three times faster. |
 

@@ -8,7 +8,7 @@ return {
     width = 2.02,
   },
   suspension = { rollBalance = 0.58 },
-  tyres = { frontGrip = 1.2, rearGrip = 1.22, looseGrip = 1.2, looseDrag = 0.75 },
+  tyres = { compound = "allterrain", frontGrip = 1.2, rearGrip = 1.22, looseDrag = 0.75 },
   engine = {
     type = "v", cylinders = 8, displacement = 4, aspiration = "turbo", turbos = 2, turboSize = 0.6,
     peakTorque = 780, redline = 6800,
@@ -18,7 +18,8 @@ return {
     finalDrive = 3.4, diff = "lsd", lsdLock = 0.3,
   },
   aero = { dragArea = 0.95 },
-  brakes = { brakeG = 1.35, handbrakeForce = 14000 },
+  brakes = { brakeG = 1.35, handbrake = 0.63 },
+  boost = { push = 0.31 },
   handling = { driftHold = 1.6 },
   looks = { body = "big_bull", color = { 0.72, 0.84, 0.16 }, exhaust = "quad" },
 }
