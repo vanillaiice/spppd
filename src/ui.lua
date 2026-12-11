@@ -256,6 +256,7 @@ end
 -- carry a press through to whatever appears underneath.
 function ui.endFrame()
   ui.endFocusFrame()
+  require("src.ui.motion").endFrame()
   ui.clicked = false
   ui.nav = {}
   ui.wheel = 0
@@ -487,6 +488,9 @@ end
 -- this frame's. focusId, if given, is where the focus goes.
 function ui.newScreen(focusId)
   forget = true
+  -- On a new screen the focus starts where it lands, not gliding in from the old one.
+  local motion = require("src.ui.motion")
+  for _, k in ipairs({ "ring:x", "ring:y", "ring:w", "ring:h" }) do motion.snap(k) end
   ui.focusId = focusId
 end
 

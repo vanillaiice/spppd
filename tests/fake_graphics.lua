@@ -29,6 +29,8 @@ function fake.new(sw, sh)
     end,
     origin = function() ox, oy = 0, 0 end,
     translate = function(x, y) ox, oy = ox + x, oy + y end,
+    -- Only a pressed button's squeeze scales, after its press is worked out.
+    scale = nothing,
     transformPoint = function(x, y) return x + ox, y + oy end,
     inverseTransformPoint = function(x, y) return x - ox, y - oy end,
     getDimensions = function() return sw or 800, sh or 400 end,

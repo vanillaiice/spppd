@@ -8,6 +8,7 @@
 -- (panels, bars, buttons, outlines) comes from here, not from love.graphics.
 local ui = require("src.ui")
 local theme = require("src.ui.theme")
+local motion = require("src.ui.motion")
 
 local kit = {}
 local set = theme.set
@@ -87,6 +88,9 @@ end
 
 -- The focus, for keys and pads: an accent outline just outside the box.
 function kit.focusRing(x, y, w, h, s, cut)
+  -- It glides from one thing to the next rather than jumping.
+  x, y = motion.to("ring:x", x, 28), motion.to("ring:y", y, 28)
+  w, h = motion.to("ring:w", w, 28), motion.to("ring:h", h, 28)
   local g = 2 * s
   set("accent")
   outline(x - g, y - g, w + 2 * g, h + 2 * g, s, (cut or 0) + g, theme.FOCUS)
@@ -213,7 +217,29 @@ function kit.button(id, label, x, y, w, h, s, opts)
   local hovered = ui.hovering(x, y, w, h)
   local fill, ink, line = looks(opts.style, held, hovered, opts.disabled, opts.on)
   local cut = theme.CUT * s
-  if fill then
+  -- A press squeezes it a little, and the hover fades in. Only the drawing
+  -- moves: the press still lands on the button as it is.
+  local press = motion.to(id .. ":press", held and 1 or 0, 40)
+  local glow = motion.to(id .. ":hover", hovered and 1 or 0, 22)
+  local squeezed = press > 0.01
+  if squeezed then
+    local k = 1 - 0.05 * press
+    love.graphics.push()
+    love.graphics.translate(x + w / 2, y + h / 2)
+    love.graphics.scale(k, k)
+    love.graphics.translate(-(x + w / 2), -(y + h / 2))
+  end
+  if not held and not opts.disabled and glow < 1 then
+    local rest = looks(opts.style, false, false, false, opts.on)
+    if rest then
+      set(rest)
+      kit.shape("fill", x, y, w, h, cut)
+    end
+    if fill and glow > 0.01 then
+      set(fill, glow)
+      kit.shape("fill", x, y, w, h, cut)
+    end
+  elseif fill then
     set(fill)
     kit.shape("fill", x, y, w, h, cut)
   end
@@ -234,6 +260,7 @@ function kit.button(id, label, x, y, w, h, s, opts)
   else
     kit.label(role, s, label, x, y, w, h, ink, "center")
   end
+  if squeezed then love.graphics.pop() end
   if focused and ui.showFocus() then kit.focusRing(x, y, w, h, s, cut) end
   return fired
 end
@@ -255,6 +282,17 @@ function kit.tile(id, title, x, y, w, h, s, opts)
   local held, fired, focused = pressable(id, x, y, w, h, opts)
   local hovered = ui.hovering(x, y, w, h)
   local cut = theme.CUT * 2 * s
+  -- Picked out, by the pointer or the keys, it lifts off the page on a shadow,
+  -- and settles back down as it's pressed.
+  local up = (hovered or (focused and ui.showFocus())) and not held and not opts.disabled
+  local lift = motion.to(id .. ":lift", up and 1 or 0, 18)
+  local rise = math.floor(lift * 3 * s + 0.5)
+  if lift > 0.01 then
+    love.graphics.setColor(0, 0, 0, 0.3 * lift)
+    kit.shape("fill", x + 2 * s, y + 2 * s, w, h, cut)
+  end
+  love.graphics.push()
+  love.graphics.translate(0, -rise)
   set(held and "accent" or (hovered and "raised" or "surface"), held and 1 or theme.alpha.card)
   kit.shape("fill", x, y, w, h, cut)
   local pad = theme.gap("lg", s)
@@ -301,7 +339,8 @@ function kit.tile(id, title, x, y, w, h, s, opts)
   if (focused and ui.showFocus()) or hovered then
     kit.kerb(x + pad, y + h - 5 * s, math.min(w - 2 * pad, 40 * s), 3 * s, s)
   end
-  if focused and ui.showFocus() then kit.focusRing(x, y, w, h, s, cut) end
+  love.graphics.pop()
+  if focused and ui.showFocus() then kit.focusRing(x, y - rise, w, h, s, cut) end
   return fired
 end
 
@@ -437,8 +476,11 @@ function kit.tabs(id, labels, current, x, y, w, h, s)
     end
     kit.label("label", s, l, tx, y, tw, h, held and "onAccent" or (on and "accent" or "dim"), "center")
     if on then
+      -- The underline slides over to a new tab.
+      local ux = motion.to(id .. ":tabx", tx + pad * 0.5, 22)
+      local uw = motion.to(id .. ":tabw", tw - pad, 22)
       set("accent")
-      love.graphics.rectangle("fill", tx + pad * 0.5, y + h - 3 * s, tw - pad, 3 * s)
+      love.graphics.rectangle("fill", ux, y + h - 3 * s, uw, 3 * s)
     end
     tx = tx + tw
   end
@@ -481,13 +523,19 @@ local function segments(id, choices, current, x, y, w, h, s, active, hy, hh)
   local picked
   set("bg", 0.6)
   kit.shape("fill", x, y, w, h, theme.CUT * s)
+  -- The picked one's block slides along to a new pick.
+  if current and current >= 1 and current <= n then
+    local at = motion.to(id .. ":seg", current, 24)
+    set(active and "accent" or "raisedHi")
+    kit.shape("fill", x + (at - 1) * cw + 2 * s, y + 2 * s, cw - 4 * s, h - 4 * s, theme.CUT * s)
+  end
   for i, name in ipairs(choices) do
     local cx = x + (i - 1) * cw
     local held, fired = ui.hit(id, "seg" .. i, cx, hy or y, cw, hh or h)
     if fired then picked = i end
     local on = i == current
-    if on or held then
-      set(held and "text" or (active and "accent" or "raisedHi"))
+    if held then
+      set("text")
       kit.shape("fill", cx + 2 * s, y + 2 * s, cw - 4 * s, h - 4 * s, theme.CUT * s)
     end
     local ink = (on or held) and (active and "onAccent" or "text") or "dim"
@@ -523,14 +571,19 @@ local function arrows(id, text, x, y, w, h, s, active, canLeft, canRight, hy, hh
   return step
 end
 
+-- on is how far on it is, 0..1, so the knob can slide across.
 local function toggleSwitch(on, x, y, h, s)
   local tw, th = h * 1.7, h * 0.62
   local tx, ty = x, y + (h - th) / 2
-  set(on and "accent" or "line")
+  set("line")
   love.graphics.rectangle("fill", tx, ty, tw, th, th / 2)
+  if on > 0.01 then
+    set("accent", on)
+    love.graphics.rectangle("fill", tx, ty, tw, th, th / 2)
+  end
   local k = th - 4 * s
-  local kx = on and (tx + tw - k - 2 * s) or (tx + 2 * s)
-  set(on and "onAccent" or "text")
+  local kx = tx + 2 * s + (tw - k - 4 * s) * on
+  set(on > 0.5 and "onAccent" or "text")
   love.graphics.rectangle("fill", kx, ty + 2 * s, k, k, k / 2)
   return tw
 end
@@ -658,7 +711,7 @@ function kit.option(id, x, y, w, h, s, spec)
     local text = spec.format and spec.format(v) or tostring(v)
     kit.label("label", s, text, tx + tw, y, numW + pad, h, off and "faint" or "text", "right")
   elseif kind == "toggle" then
-    toggleSwitch(spec.get(), x + w - pad - ch * 1.7, cy, ch, s)
+    toggleSwitch(motion.to(id .. ":on", spec.get() and 1 or 0, 22), x + w - pad - ch * 1.7, cy, ch, s)
   end
 
   local rowHeld, rowFired = false, false

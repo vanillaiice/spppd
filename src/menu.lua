@@ -1694,8 +1694,49 @@ menu.ranksState = function() return ranks end
 menu.TIME_NAMES = TIME_NAMES
 
 -- The demo race fills the screen; the menu itself keeps clear of a notch.
+-- A new screen fades in and rises into place over SCREEN_IN seconds. It's drawn
+-- into a canvas for that long only, so the rest of the time costs nothing, and
+-- only the picture moves: a press lands where it always would.
+local SCREEN_IN, SCREEN_RISE = 0.2, 10
+local shownScreen, shownAt
+local screenCanvas
+
+local function transitionCanvas(w, h)
+  if not love.graphics.newCanvas then return nil end
+  if not screenCanvas or screenCanvas:getWidth() ~= w or screenCanvas:getHeight() ~= h then
+    local ok, canvas = pcall(love.graphics.newCanvas, w, h)
+    screenCanvas = ok and canvas or nil
+  end
+  return screenCanvas
+end
+
 function menu.draw(fullW, fullH)
   rm.drawScene(fullW, fullH)
+  local now = love.timer.getTime()
+  if menu.screen ~= shownScreen then shownScreen, shownAt = menu.screen, now end
+  local age = now - shownAt
+  local canvas = age < SCREEN_IN and transitionCanvas(fullW, fullH)
+  local before
+  if canvas then
+    before = love.graphics.getCanvas()
+    love.graphics.setCanvas(canvas)
+    love.graphics.clear(0, 0, 0, 0)
+  end
+  menu.drawScreen(fullW, fullH)
+  if canvas then
+    love.graphics.setCanvas(before)
+    local k = require("src.ui.motion").out(age, SCREEN_IN)
+    love.graphics.push()
+    love.graphics.origin()
+    love.graphics.setColor(k, k, k, k)
+    love.graphics.setBlendMode("alpha", "premultiplied")
+    love.graphics.draw(canvas, 0, math.floor((1 - k) * SCREEN_RISE * ui.scale(fullW, fullH)))
+    love.graphics.setBlendMode("alpha")
+    love.graphics.pop()
+  end
+end
+
+function menu.drawScreen(fullW, fullH)
   ui.inSafeArea(fullW, fullH, function(w, h)
     local s = ui.scale(w, h)
     -- A click or tap anywhere lets go of a waiting key or pad row, and does

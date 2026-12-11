@@ -93,6 +93,30 @@ function hud.towerHeight(s, cars, compact)
   return 11 * s * (rows + 1)
 end
 
+-- A flash over the tower when something on it changes: a new lap, a place won
+-- or lost. Marks are kept on the car, by race time, so a pause holds them.
+local PULSE = 0.8
+local function pulse(race, car, key, value)
+  local marks = car.hudMarks or {}
+  car.hudMarks = marks
+  local m = marks[key]
+  if not m then
+    m = { value = value, at = -math.huge }
+    marks[key] = m
+  elseif m.value ~= value then
+    m.up, m.value, m.at = value < m.value, value, race.time
+  end
+  local t = race.time - m.at
+  if t < 0 or t >= PULSE then return 0, m end
+  return (1 - t / PULSE) ^ 2, m
+end
+
+local function flash(c, amount, x, y, w, h)
+  if amount <= 0 then return end
+  love.graphics.setColor(c[1], c[2], c[3], 0.55 * amount)
+  love.graphics.rectangle("fill", x, y, w, h)
+end
+
 local function drawTower(race, s, x, y, focus, compact)
   local order = race.order
   x, y = x or 8 * s, y or 8 * s
@@ -102,6 +126,7 @@ local function drawTower(race, s, x, y, focus, compact)
   local shown = towerRows(order, focus, compact)
   ui.panel(x, y, w, rowH * (#shown + 1), 0.8)
   local lap = race:currentLap(focus)
+  flash(colors.marshal, (pulse(race, focus, "lap", lap)), x, y, w, rowH)
   ui.text("LAP " .. lap .. "/" .. race.laps, x + 4 * s, y + 3 * s, size, colors.marshal)
   ui.text(hud.formatTime(race.time - focus.lapStart):sub(1, 7), x, y + 3 * s, size, colors.paint, "right", w - 4 * s)
   y = y + rowH
@@ -113,6 +138,9 @@ local function drawTower(race, s, x, y, focus, compact)
     if car.isPlayer then
       love.graphics.setColor(colors.marshal[1], colors.marshal[2], colors.marshal[3], 0.2)
       love.graphics.rectangle("fill", x, ry, w, rowH)
+      -- Green for a place won, red for one lost.
+      local amount, m = pulse(race, car, "place", i)
+      flash(m.up and colors.sectorGreen or colors.kerb, amount, x, ry, w, rowH)
     end
     love.graphics.setColor(car.color)
     love.graphics.rectangle("fill", x + 2 * s, ry + 2 * s, 2 * s, rowH - 4 * s)

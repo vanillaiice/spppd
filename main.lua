@@ -227,6 +227,11 @@ function love.update(dt)
   end
 end
 
+-- Seconds the picture takes to come up out of black after the game changes
+-- between menus, race and editor.
+local FADE_IN = 0.35
+local shownScreen, shownAt = nil, 0
+
 function love.draw()
   local sw, sh = love.graphics.getDimensions()
   if state.screen == "splash" then
@@ -242,6 +247,14 @@ function love.draw()
     end
   elseif state.screen == "editor" then
     editor.draw(sw, sh)
+  end
+
+  -- Into a race, back to the menus, or into the editor: up out of black.
+  if state.screen ~= shownScreen then shownScreen, shownAt = state.screen, love.timer.getTime() end
+  local dark = 1 - (love.timer.getTime() - shownAt) / FADE_IN
+  if dark > 0 and shownScreen ~= "splash" then
+    love.graphics.setColor(0, 0, 0, dark * dark)
+    love.graphics.rectangle("fill", 0, 0, sw, sh)
   end
 
   if ui.played then

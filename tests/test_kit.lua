@@ -623,3 +623,57 @@ h.describe("menu screens", function()
   end)
 end)
 
+
+-- Eased looks: a value follows its target, and only the picture moves.
+h.describe("motion", function()
+  local motion = require("src.ui.motion")
+  local function withDelta(dt, fn)
+    local get = love.timer.getDelta
+    love.timer.getDelta = function() return dt end
+    local ok, err = pcall(fn)
+    love.timer.getDelta = get
+    if not ok then error(err, 0) end
+  end
+
+  h.it("starts at its target, then eases towards a new one", function()
+    withDelta(1 / 60, function()
+      h.assertEq(motion.to("t:a", 1, 20), 1, "new: at its target")
+      local v = motion.to("t:a", 0, 20)
+      h.assertTrue(v > 0 and v < 1, "part way: " .. v)
+      for _ = 1, 60 do v = motion.to("t:a", 0, 20) end
+      h.assertEq(v, 0, "there in the end")
+    end)
+  end)
+
+  h.it("with no time passing it's simply there", function()
+    withDelta(0, function()
+      motion.to("t:b", 0, 20)
+      h.assertEq(motion.to("t:b", 1, 20), 1)
+    end)
+  end)
+
+  h.it("forgets what wasn't drawn in a frame", function()
+    withDelta(1 / 60, function()
+      motion.to("t:c", 0, 20)
+      motion.endFrame()
+      motion.endFrame()
+      h.assertEq(motion.to("t:c", 1, 20), 1, "comes back at its target")
+    end)
+  end)
+
+  h.it("a pressed button still fires where it is", function()
+    fake.around(function()
+      withDelta(1 / 60, function()
+        fresh()
+        local fired
+        for _ = 1, 3 do
+          frame(function() fired = kit.button("t/b", "GO", 10, 10, 100, 30, 1) or fired end)
+          if not ui.down then ui.mousepressed(60, 25, 1, false) end
+        end
+        ui.mousereleased(60, 25, 1)
+        frame(function() fired = kit.button("t/b", "GO", 10, 10, 100, 30, 1) or fired end)
+        h.assertTrue(fired, "fired on the lift")
+      end)
+    end)
+  end)
+end)
