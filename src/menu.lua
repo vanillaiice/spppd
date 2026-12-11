@@ -1898,17 +1898,6 @@ function menu.pauseRows()
   end
   -- After RESTART, so RESUME and RESTART stay where hands know them.
   pauseCarRows(rows)
-  -- On trial: which ARCADE handling take, changed by restarting the race on it.
-  if not rm.isOnline() then
-    local dynamics = require("src.sim.dynamics")
-    local names = {}
-    for _, t in ipairs(dynamics.TAKE_ORDER) do names[t] = "TAKE " .. t:upper() end
-    rows[#rows + 1] = stepper("ARCADE", function() return dynamics.take end, function(v)
-      settings.handlingTake = v
-      dynamics.setTake(v)
-      rm.restart()
-    end, dynamics.TAKE_ORDER, names)
-  end
   if canVote then
     rows[#rows + 1] = { label = "VOTE OUT", activate = function()
       menu.voting = true

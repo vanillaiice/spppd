@@ -202,8 +202,8 @@ dynamics.SURFACES = {
 --             real, but the other tiers blip the throttle for the driver
 --   brakeKick a quick tap of the brake while steering hard kicks the car into a drift
 --   brakeCarry share of `carry` left on the brake: braking for a corner isn't cut short
---   catchRate, catchDamp  how fast a countersteered hold lets go, and how hard it's
---             damped: stickier tyres catch harder, so need a gentler hand
+--   catchRate how fast a countersteered hold lets go, against the rest: stickier
+--             tyres catch harder, so need a gentler hand
 local NEUTRAL = {
   grip = 1, tyreC = TYRE_C, transfer = 1, keyRate = 1, turn = 0, carry = 0,
   drift = 0, hold = 0, offroad = 0, brake = 1, shift = 1, tow = 0,
@@ -223,9 +223,9 @@ dynamics.LAUNCH_LOW, dynamics.LAUNCH_HIGH = 0.62, 0.82
 dynamics.DEFAULT_ASSIST = "arcade"
 local ARCADE = {
   tc = 0.9, abs = 1.0, esc = 0.7, steer = 1.0, caster = 0.85,
-  grip = 1.3, tyreC = 1.15, transfer = 0.6, keyRate = 1.9, turn = 7, carry = 0.75,
+  grip = 1.4, tyreC = 1.15, transfer = 0.7, keyRate = 1.9, turn = 8, carry = 0.9,
   drift = 1, hold = 1, offroad = 0.6, brake = 1.25, shift = 0.5, tow = 0.9,
-  slideDrop = 0.03, push = 1,
+  slideDrop = 0.03, push = 0.4, brakeCarry = 0, brakeKick = 1, catchRate = 0.7,
 }
 
 -- EASY is ARCADE with half as much grip again, on every car. The AI drives ARCADE
@@ -235,44 +235,26 @@ local EASY = {}
 for k, v in pairs(ARCADE) do EASY[k] = v end
 EASY.grip = ARCADE.grip * dynamics.EASY_GRIP
 
--- Takes on ARCADE (and EASY with it), tried by feel from the pause menu before
--- one is kept. A is the handling as it was; B turns in without running wide and
--- keeps more speed through a corner; C is B with a brake tap into a drift; D is
--- C on stickier tyres.
-dynamics.TAKES = {
-  a = {},
-  b = { push = 0.4, turn = 8, carry = 0.9, brakeCarry = 0 },
-  c = { push = 0.4, turn = 8, carry = 0.9, brakeCarry = 0, brakeKick = 1 },
-  d = { push = 0.4, turn = 8, carry = 0.9, brakeCarry = 0, brakeKick = 1, grip = 1.4, catchRate = 0.7 },
-}
-dynamics.TAKE_ORDER = { "a", "b", "c", "d" }
-local ARCADE_BASE = {}
-for k, v in pairs(ARCADE) do ARCADE_BASE[k] = v end
+
+-- Grip on the realistic tiers: more than real tyres, less than ARCADE's.
+local REAL_GRIP = 1.15
 
 dynamics.ASSISTS = {
   easy = tier(EASY),
   arcade = tier(ARCADE),
-  full  = tier({ tc = 1.0, abs = 1.0, esc = 1.0, steer = 1.0, caster = 0.85, slideDrop = 0.04 }),
+  -- The others get a share of ARCADE's tyres and corner help. FULL is what
+  -- the AI drives in SPORT and SIM races, so all three share one grip; its
+  -- firmer stability control keeps the AI's rear-engined cars on the road on
+  -- that grip. SIM keeps only the grip and a little carry: no driver aids.
+  full  = tier({ tc = 1.0, abs = 1.0, esc = 1.6, steer = 1.0, caster = 0.85, slideDrop = 0.04,
+    grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0 }),
   sport = tier({ tc = 0.8, abs = 1.0, esc = 0.5, steer = 0.9, caster = 0.75, offroad = 0.14, hold = 0.75,
-    slideDrop = 0.05, downshift = 1 }),
-  sim   = tier({ tc = 0.0, abs = 0.0, esc = 0.0, steer = 0.0, caster = 0.35, slideDrop = 0.06, downshift = 1 }),
+    slideDrop = 0.05, downshift = 1,
+    grip = REAL_GRIP, turn = 0, push = 0.4, carry = 0.5, brakeCarry = 0, brakeKick = 0.6 }),
+  sim   = tier({ tc = 0.0, abs = 0.0, esc = 0.0, steer = 0.0, caster = 0.35, slideDrop = 0.06, downshift = 1,
+    grip = REAL_GRIP, carry = 0.3, brakeCarry = 0 }),
 }
 
--- Puts a take on ARCADE and EASY, in place, so cars already made follow it.
-dynamics.take = "a"
-function dynamics.setTake(name)
-  local take = dynamics.TAKES[name]
-  if not take then return end
-  dynamics.take = name
-  for k in pairs(ARCADE) do ARCADE[k] = nil end
-  for k, v in pairs(ARCADE_BASE) do ARCADE[k] = v end
-  for k, v in pairs(take) do ARCADE[k] = v end
-  tier(ARCADE)
-  for k in pairs(EASY) do EASY[k] = nil end
-  for k, v in pairs(ARCADE) do EASY[k] = v end
-  EASY.grip = ARCADE.grip * dynamics.EASY_GRIP
-  if dynamics.clearCornerCache then dynamics.clearCornerCache() end
-end
 
 -- Engine torque shape over rpm / redline.
 local TORQUE_CURVE = {
@@ -342,6 +324,7 @@ function dynamics.new(spec, assist)
     ax = 0, ay = 0,
     slip = 0,
     beta = 0,
+    slideAngle = 0,
     tcActive = 0,
     absActive = 0,
     escActive = 0,
@@ -422,9 +405,6 @@ end
 -- What it ends up at depends on the whole car, not just its tyres, so the AI
 -- plans its corners from it. Worked out once for each car and tier.
 local cornerCache = setmetatable({}, { __mode = "k" })
-function dynamics.clearCornerCache()
-  cornerCache = setmetatable({}, { __mode = "k" })
-end
 function dynamics.cornerGrip(spec, assist)
   local key = assist or dynamics.DEFAULT_ASSIST
   local byTier = cornerCache[spec]
@@ -683,7 +663,7 @@ end
 
 -- A real slide, not hard cornering: this is what fills the tank faster.
 function dynamics.sliding(c, speed)
-  return abs(c.beta) > SLIDE_MIN_BETA and speed > SLIDE_MIN_SPEED and not c.reverse
+  return (c.slideAngle or abs(c.beta)) > SLIDE_MIN_BETA and speed > SLIDE_MIN_SPEED and not c.reverse
 end
 
 -- Each press switches the boost on or off, so a tank can be spent in sips. It
@@ -953,6 +933,11 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local beta = speed > 2 and atan2(vy, max(abs(vx), 1)) or 0
   local betaRate = (beta - c.beta) / dt
   c.beta = beta
+  -- A slide is the tail's. In a slow, tight turn the middle of the car runs at
+  -- an angle to the nose while the rear tyres hardly slip; in a drift the tail
+  -- slips further than the middle. So a slide is the lesser of the two.
+  local rearBeta = speed > 2 and atan2(vy - r * c.b, max(abs(vx), 1)) or 0
+  c.slideAngle = abs(rearBeta) < abs(beta) and abs(rearBeta) or abs(beta)
 
   -- Stability control ----------------------------------------------------
   local escMoment = 0
@@ -989,7 +974,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
     end
 
     -- A drift is allowed to run wide of what stability control would accept.
-    local slide = max(0, abs(beta) - (0.11 + (DRIFT_MAX_BETA - 0.11) * loose)) / 0.3
+    local slide = max(0, c.slideAngle - (0.11 + (DRIFT_MAX_BETA - 0.11) * loose)) / 0.3
     local over = max(0, abs(yawErr) - 0.18 - loose * 2)
     if over > 0 or slide > 0 then
       local amount = min(1, over * 1.1 + slide)
@@ -1034,11 +1019,16 @@ function dynamics.step(c, input, vx, vy, r, dt)
       local wanted, holding = holdAngle(c, input)
       local rate = max(-3, min(3, betaRate))
       local damp = DRIFT_HOLD_DAMP
-      if not holding and countersteering(c) then damp = damp * HOLD_CATCH_DAMP * (assist.catchDamp or 1) end
+      if not holding and countersteering(c) then damp = damp * HOLD_CATCH_DAMP end
       local hold = spec.inertia * (damp * rate - DRIFT_HOLD_PULL * (wanted - beta))
       local limit = spec.mass * G * spec.wheelbase * 0.5
       escMoment = escMoment * (1 - held) + max(-limit, min(limit, hold)) * held
     end
+    -- These are turning forces, not brakes as on a real car, so at walking pace
+    -- a correction the tyres hold off pours energy into the car: it crabbed
+    -- round a tight turn, gaining speed with no gas. They come in with speed,
+    -- all there by the slowest a drift runs.
+    escMoment = escMoment * min(1, (speed - 4) / (DRIFT_MIN_SPEED - 4))
   end
 
   -- Vertical loads -------------------------------------------------------
@@ -1210,10 +1200,16 @@ function dynamics.step(c, input, vx, vy, r, dt)
     if bite > 0 and w.driven then fx = fx - bite * (w.front and frontShare or rearShare) end
     fx = fx + brakeF
     -- A locked axle turns both its wheels at one speed, so in a turn the inside
-    -- one is driven along and the outside one held back.
+    -- one is driven along and the outside one held back. Nothing turns the axle
+    -- but the engine, so the two pull equally hard against each other: a couple
+    -- that fights the turn. Each pulling by its own load, the heavier one won
+    -- and could push the car along for free.
     if diff == "locked" and w.driven and vx > 1 then
-      local most = maxForce * 0.6
-      fx = fx + max(-most, min(most, K.LOCKED_STIFF * w.fz * (vx - wvx) / max(vx, 5)))
+      local other = wheels[i % 2 == 1 and i + 1 or i - 1]
+      local apart = (r * other.y - r * w.y) / 2  -- how much faster this wheel runs
+      local load = (w.fz + other.fz) / 2
+      local most = maxForce * 0.6 * min(1, other.fz / w.fz)  -- the lighter wheel sets it
+      fx = fx + max(-most, min(most, -K.LOCKED_STIFF * load * apart / max(vx, 5)))
     end
 
     -- Friction circle: anything past the limit scales both axes down, so a
@@ -1287,11 +1283,14 @@ function dynamics.step(c, input, vx, vy, r, dt)
     fxTotal = fxTotal + bfx
     fyTotal = fyTotal + bfy
     mzTotal = mzTotal + (w.x * bfy - w.y * bfx)
-    -- How hard this tyre's side force is pulling against the car's motion.
+    -- The power this tyre's side force takes out of the car, sliding the tyre
+    -- across the road. Measured at the wheel: at the middle of the car a side
+    -- force that only turns it would count too, and giving that back as speed
+    -- made energy out of nothing in slow, tight turns.
     if speed > 1 then
       local sideX = w.front and -tfy * sinS or 0
       local sideY = w.front and tfy * cosS or tfy
-      scrub = scrub + max(0, -(sideX * vx + sideY * vy) / speed)
+      scrub = scrub + max(0, -(sideX * wvx + sideY * wvy))
     end
     slipSum = slipSum + w.slide
     accSum = accSum + 1
@@ -1323,7 +1322,8 @@ function dynamics.step(c, input, vx, vy, r, dt)
   if vx > 0 then
     local carry = assist.carry
     if assist.brakeCarry then carry = carry * (1 - (1 - assist.brakeCarry) * min(1, brakeInput * 2)) end
-    fxTotal = fxTotal + scrub * carry + spec.mass * assist.tow * c.slipstream * pedal
+    -- Along the car, so the power given back is never more than `carry` of it.
+    fxTotal = fxTotal + scrub / max(speed, 1) * carry + spec.mass * assist.tow * c.slipstream * pedal
   end
   -- A launch is a shove, not more torque, so it isn't lost to wheelspin. It only
   -- lasts while the driver stays on the throttle.

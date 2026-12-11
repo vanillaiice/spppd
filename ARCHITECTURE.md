@@ -401,27 +401,42 @@ Set in `dynamics.ASSISTS`. `steer` and `caster` are real effects. Everything fro
 | | ARCADE | FULL | SPORT | SIM |
 | --- | --- | --- | --- | --- |
 | Selectable | Yes, default (EASY is this with 1.5× `grip`) | No | Yes | Yes |
-| `tc`, `abs`, `esc` | 0.9, 1, 0.7 | 1, 1, 1 | 0.8, 1, 0.5 | 0, 0, 0 |
+| `tc`, `abs`, `esc` | 0.9, 1, 0.7 | 1, 1, 1.6 | 0.8, 1, 0.5 | 0, 0, 0 |
 | `steer`, `caster` | 1, 0.85 | 1, 0.85 | 0.9, 0.75 | 0, 0.35 |
-| `grip` | 1.3 | 1 | 1 | 1 |
+| `grip` | 1.4 | 1.15 | 1.15 | 1.15 |
 | `tyreC` (lower keeps more grip past the peak) | 1.15 | 1.35 | 1.35 | 1.35 |
-| `transfer` (weight transfer felt) | 0.6 | 1 | 1 | 1 |
+| `transfer` (weight transfer felt) | 0.7 | 1 | 1 | 1 |
 | `keyRate` (keyboard steering speed) | 1.9 | 1 | 1 | 1 |
-| `turn` (yaw pull towards the steering) | 7 | 0 | 0 | 0 |
-| `carry` (cornering scrub given back as speed) | 0.75 | 0 | 0 | 0 |
+| `turn` (yaw pull towards the steering) | 8 | 3 | 3 | 0 |
+| `push` (turn help held to what the fronts carry) | 0.4 | 0.4 | 0.4 | 0 |
+| `carry` (cornering scrub given back as speed) | 0.9 | 0.5 | 0.5 | 0.3 |
+| `brakeCarry` (share of `carry` left on the brake) | 0 | 0 | 0 | 0 |
+| `brakeKick` (a brake tap kicks the tail out, below) | 1 | 0 | 0.6 | 0 |
+| `catchRate` (how fast a countersteered hold lets go) | 0.7 | 1 | 1 | 1 |
 | `drift` (handbrake starts a held drift) | 1 | 0 | 0 | 0 |
 | `hold` (the gas holds a let-go handbrake slide) | 1 | 0 | 0.75 | 0 |
 | `offroad` (loose-surface penalty forgiven) | 0.6 | 0 | 0.14 | 0 |
 | `brake`, `shift` multipliers | 1.25, 0.5 | 1, 1 | 1, 1 | 1, 1 |
 | `tow` (slipstream pull, m/s²) | 0.9 | 0 | 0 | 0 |
 | `slideDrop` (grip a broken-away rear tyre loses) | 0.03 | 0.04 | 0.05 | 0.06 |
-| `push` (turn help held to what the fronts carry) | 1 | 0 | 0 | 0 |
 | `downshift` (a manual downshift's bite, below) | 0 | 0 | 1 | 1 |
+
+SPORT and SIM get a share of ARCADE's grip and corner help, so every tier corners and
+drifts more easily than real tyres would let it. SIM takes only the grip and some carry:
+the turn help and the brake tap are driver aids. FULL shares their grip, as the AI
+drives it against them; its `esc` past 1 keeps the AI's rear-engined cars on that grip
+through quick changes of direction.
+
+`carry` gives back the power the side forces take out of the car sliding each tyre
+across the road, measured at the tyre. Measured at the middle of the car, a side force
+that only turns it counted too, and in slow, tight turns that made speed out of nothing.
+No carry while braking (`brakeCarry` 0), or the AI and players would arrive at corners
+faster than their brakes planned for.
 
 ARCADE's `tc` is 0.9 rather than 1, so a strong rear-drive car can steer a little on
 the throttle.
 
-EASY is ARCADE with `grip` times `dynamics.EASY_GRIP` (1.5, so 1.95) and nothing else
+EASY is ARCADE with `grip` times `dynamics.EASY_GRIP` (1.5, so 2.1) and nothing else
 changed. It's a hand against the computer: AI cars drive ARCADE beside it, and online it
 isn't offered and a saved EASY drives ARCADE (`rm.start`, and the hello packet says
 `arcade`).
@@ -512,8 +527,9 @@ Longitudinal demand then goes through these stages in order:
 3. ABS: limits the brake force so spare friction remains for steering. A wheel locked
    by the handbrake is exempt.
 4. Traction control: limits drive to the spare friction.
-5. A locked diff drives the inside wheel along and holds the outside one back, by
-   `3 × load × (vx - wheel's own speed) / vx`, up to 60% of its grip.
+5. A locked diff drives the slower wheel along and holds the faster one back, equally
+   hard: a couple of `3 × mean load × (half the speed difference) / vx`, up to 60% of
+   the lighter wheel's grip. It fights the turn but can't push the car along.
 6. **Friction circle:** if `sqrt(Fx² + Fy²) > maxForce`, both axes scale down, so a
    spinning or locked tyre loses side grip too.
 
@@ -609,7 +625,7 @@ in stages:
 
 1. **Reference yaw:** `vx × tan(steer) / wheelbase`, capped at
    `1.15 × grip × g / speed`.
-2. **Turn help** (ARCADE only): adds yaw to rotate on to the line sooner.
+2. **Turn help** (not SIM): adds yaw to rotate on to the line sooner.
 3. **Over-limit correction:** when slip exceeds about 6° (0.11 rad), or yaw error
    exceeds 0.18 rad/s, it pushes back and cuts throttle. During a drift the slip limit
    moves out to 40° (0.7 rad).
@@ -664,6 +680,10 @@ A drift can also start from the driver's hands, as on a mountain road
 - **Clutch kick** (1 on RWD, the rear's share on AWD, none on FWD): `shiftDown` with the
   throttle at 0.8 or more and the steering past 0.3. It also spins the rear tyres up for
   the smoke and the sound.
+- **Brake tap** (1.4 × the tier's `brakeKick`: ARCADE and EASY 1, SPORT 0.6): the brake
+  past 0.3 for under 0.4 s and back under 0.1, steering past 0.5. Checked before the AI
+  and AUTO GAS return early, so it works with AUTO GAS; input marked `ai` still never
+  taps.
 
 All need 14 m/s, no handbrake, under 0.3 brake, and no slide or drift already going.
 A kick over 0.3 acts as a held handbrake for `c.drift` and the drift springs, without

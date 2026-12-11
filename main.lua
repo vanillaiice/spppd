@@ -86,8 +86,6 @@ for i, a in ipairs(arg or {}) do
       for i, v in ipairs(args) do
         if v == "--test" then filter = args[i + 1] end
       end
-      -- A handling take to run the suite on, while one is on trial.
-      if os.getenv("SPPPD_TAKE") then require("src.sim.dynamics").setTake(os.getenv("SPPPD_TAKE")) end
       local ok = require("tests.run")(filter)
       love.event.quit(ok and 0 or 1)
     end
@@ -144,7 +142,6 @@ function love.load(args)
   -- up the on-screen keyboard.
   if not love.keyboard.hasScreenKeyboard() then love.keyboard.setTextInput(true) end
   settings.load()
-  require("src.sim.dynamics").setTake(os.getenv("SPPPD_TAKE") or settings.handlingTake)
   require("src.account").load()
   if not input.setBindings(settings.keys, settings.padButtons) then
     settings.keys, settings.padButtons = input.keyChanges(), input.buttonChanges()

@@ -15,7 +15,7 @@ local SNAP_DISTANCE = 300
 local FOLLOW_RATE = 12
 -- Touching us, it closes more gently: their game had them beside us, ours has
 -- them a packet late, and chasing that hard drives them into our door.
-local TOUCH_RATE = 3
+local TOUCH_RATE = 2.5
 local TOUCH_HOLD = 0.15  -- seconds a touch counts for, as contact flickers
 local GHOST_HOLD = 0.2  -- seconds, so it outlasts the gap between packets
 -- Silent this long, the driver has lost their connection, and their car would

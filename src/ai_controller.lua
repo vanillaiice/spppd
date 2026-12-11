@@ -167,6 +167,11 @@ function AI:update(car, race, dt)
   local onLoose = model.wheels[1].surface == "grass" or model.wheels[1].surface == "gravel"
   if onLoose then throttle = min(throttle, 0.6) end
   if model.slip > 0.5 then throttle = throttle * 0.6 end
+  -- With the tail stepping out, more gas only swings it further.
+  if model.slideAngle > 0.14 then throttle = min(throttle, 0.2) end
+  -- With the wheel wound on, hard braking takes the grip the corner needs and
+  -- swings the tail out: brake gently there, as a driver trail-braking would.
+  if abs(steer) > 0.9 then brake = min(brake, 0.35) end
 
   -- Being pointed the wrong way needs more than the racing line can offer. Off
   -- the brake, or gas and brake together would hold it in a burnout.
