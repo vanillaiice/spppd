@@ -152,11 +152,13 @@ function vfx.backfire(x, y, angle, count)
   vfx.pop:emit(count or 4)
 end
 
--- vx, vy is how the fire leaves: the car's own velocity plus the jet.
-function vfx.flame(x, y, vx, vy, count)
+-- vx, vy is how the fire leaves: the car's own velocity plus the jet. Cooled is
+-- fire far from the pipe, with no blue heart left in it.
+function vfx.flame(x, y, vx, vy, count, cooled)
   aim(vfx.fire, x, y, vx, vy, 0.3)
   vfx.fire:setSpread(0.25)
   vfx.fire:emit(count)
+  if cooled then return end
   aim(vfx.fireCore, x, y, vx, vy, 0.2)
   vfx.fireCore:setSpread(0.15)
   vfx.fireCore:emit(math.ceil(count / 2))

@@ -481,6 +481,20 @@ local SCENES = {
       car.input.boost = rc.time > 7 and car.model.boostState ~= "active"
     end }
   end,
+  -- The top-gear fire held at one age, flat out on a straight: SPPPD_CAR, and
+  -- SPPPD_AGE in seconds from the bang (0.05 bang, 0.3 short flame, 1 long one).
+  blaze = function()
+    local id = os.getenv("SPPPD_CAR") or "wedge"
+    race({ track = "highlands", time = os.getenv("SPPPD_TIME") or "day", opponents = 0, spec = garage.byId(id) })
+    autopilot()
+    local r = rm.race()
+    local ai = r.player.driver
+    local age = tonumber(os.getenv("SPPPD_AGE")) or 1
+    r.player.driver = { update = function(self, car, rc, dt)
+      ai:update(car, rc, dt)
+      if rc.time > 3 and car.fx and car.fx.tips then car.fx.blaze = age end
+    end }
+  end,
   slipstream = function()
     race({ time = "day", mode = "freestyle", opponents = 0 })
     local r = rm.race()

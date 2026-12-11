@@ -890,6 +890,11 @@ local function updateFeel(view, i, dt)
       rumble.shift(i)
     end
   end
+  -- The bang that lights the top-gear fire: the shift's crack, deeper and louder.
+  if car.fx and car.fx.bang then
+    car.fx.bang = false
+    audio.play("shift", math.min(1, audio.SHIFT_LEVEL * 1.6), 0.62)
+  end
 end
 
 function rm.update(dt)
@@ -942,7 +947,7 @@ function rm.update(dt)
     speedLines.update(view.streaks, view.car, dt, view.car.model.boostState == "active")
     updateWhoosh(view)
   end
-  for _, car in ipairs(race.cars) do car_view.updateFx(car, dt) end
+  for _, car in ipairs(race.cars) do car_view.updateFx(car, dt, session.alpha) end
   vfx.update(dt)
 
   local song = radio.update()

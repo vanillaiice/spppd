@@ -271,7 +271,7 @@ h.describe("top gear flames", function()
       m.gear, m.rpm = #car.spec.gears, car.spec.redline * 0.9
       car_view.updateFx(car, 1 / 60)
       h.assertTrue(pops() >= 4, "a pop from each of the four pipes")
-      h.assertTrue(car.fx.burst > 0, "and the fire follows")
+      h.assertTrue(car.fx.blaze ~= nil, "and the fire follows")
     end)
   end)
 
@@ -283,10 +283,20 @@ h.describe("top gear flames", function()
       car.input.throttle, m.ax = 1, 0
       car.body:setLinearVelocity(60 * config.METER, 0)
       for _ = 1, 40 do car_view.updateFx(car, 1 / 60) end
-      h.assertTrue(car.fx.burst > 0, "lit at top speed")
-      for _ = 1, 60 do car_view.updateFx(car, 1 / 60) end
-      h.assertTrue(car.fx.burst == 0, "and only once while it stays there")
+      h.assertTrue(car.fx.blaze ~= nil, "lit at top speed")
+      for _ = 1, 4 * 60 do car_view.updateFx(car, 1 / 60) end
+      h.assertTrue(car.fx.blaze == nil, "and only once while it stays there")
     end)
+  end)
+
+  h.it("goes bang, a short flame, then a long one that dies away", function()
+    local function shape(age) return select(2, car_view.blazeShape(age)) end
+    local _, _, _, ball = car_view.blazeShape(0.05)
+    h.assertTrue(ball > 0, "a fireball on the bang")
+    h.assertTrue(shape(0.3) < shape(1.2) / 2, "short flame: " .. shape(0.3))
+    h.assertTrue(shape(1.2) > 3.5, "then a long one: " .. shape(1.2))
+    h.assertTrue(shape(car_view.BLAZE_OUT - 0.05) < shape(1.2), "dying away")
+    h.assertEq(car_view.blazeShape(car_view.BLAZE_OUT), 0)
   end)
 
   h.it("the electric car has no pipes to light", function()
@@ -296,7 +306,7 @@ h.describe("top gear flames", function()
       car_view.updateFx(car, 1 / 60)
       m.gear, m.rpm = #car.spec.gears, car.spec.redline * 0.9
       car_view.updateFx(car, 1 / 60)
-      h.assertTrue(pops() == 0 and not (car.fx.burst and car.fx.burst > 0), "no pop, no fire")
+      h.assertTrue(pops() == 0 and car.fx.blaze == nil, "no pop, no fire")
     end)
   end)
 end)

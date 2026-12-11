@@ -1840,7 +1840,7 @@ function audio.update(dt, car, rival, rivalDistance, who)
   if hornOn == nil then hornOn = car.horn end
   fadeCh(ch, ch.horn, hornOn and HORN_LEVEL or 0, dt, HORN_FADE)
   -- The flame cheat, or the burst into top gear (src/render/car_view.lua).
-  local fire = car.fx and math.max(car.fx.flameTime or 0, (car.fx.burst or 0) * 0.6) or 0
+  local fire = car.fx and math.max(car.fx.flameTime or 0, (car.fx.roar or 0) * FLAME_FADE) or 0
   local flame = FLAME_LEVEL * math.min(1, fire / FLAME_FADE)
   ch.flame:setPitch(0.9 + 0.2 * math.min(1, fire / FLAME_FADE))
   fadeCh(ch, ch.flame, flame, dt, flame * ch.gain > ch.flame:getVolume() and FLAME_IN or FLAME_OUT)
