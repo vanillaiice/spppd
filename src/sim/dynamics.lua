@@ -5,13 +5,14 @@
 -- Body frame: +x forward, +y to the driver's right, +yaw clockwise on screen.
 -- Wheels: 1 front-left, 2 front-right, 3 rear-left, 4 rear-right.
 local config = require("src.config")
+local engine = require("src.sim.engine")
 
 local dynamics = {}
 
 local G = config.GRAVITY
 local abs, sqrt, atan, atan2, sin, cos, tan, min, max =
   math.abs, math.sqrt, math.atan, math.atan2, math.sin, math.cos, math.tan, math.min, math.max
-local RPM_PER_RADS = 60 / (2 * math.pi)
+local RPM_PER_RADS = engine.RPM_PER_RADS
 
 -- Slip-angle curve shape (Pacejka). C sets how much grip survives past the
 -- peak: sin(C * pi/2) = 0.86 here, so a slide is recoverable but not free.
@@ -57,11 +58,6 @@ local HOLD_END = 1.5               -- how fast a hold lets go once it's ended (p
 local HOLD_CATCH, HOLD_CATCH_DAMP = 0.7, 1.6
 local HOLD_STEER = 0.15            -- steering past this counts as into or out of the slide
 local HOLD_FADE = 2.5              -- a hold is at full strength until it's down to 1/2.5
-local REV_RISE, REV_FALL = 3, 1.5  -- how quickly a free engine gains and sheds rpm (per s)
--- Share of redline where the limiter cuts in and lets go, and the share above
--- which it's in charge. Far above the launch window, so that stays easy to hold.
-local LIMITER_TOP, LIMITER_LOW, LIMITER_ZONE = 0.97, 0.92, 0.9
-local LIMITER_RISE = 25           -- the revs snap back up off a cut (per s)
 local LAUNCH_FADE = 0.15        -- share of redline over which a launch goes from full to none
 local LAUNCH_PUSH = 7.5           -- extra pull from a perfect launch (m/s^2), fading away
 local LAUNCH_TIME = 1.2
@@ -98,7 +94,6 @@ local CREEP_SPEED, CREEP_PUSH = 1.5, 1.5  -- AWD's crawl (m/s) and how hard it g
 local BURNOUT_ARM = 0.3          -- seconds of burnout before letting go launches
 local BURNOUT_LAUNCH = 0.8       -- launch quality it gives: good, not perfect
 local BURNOUT_LAUNCH_TIME = 0.8  -- seconds the tyres smoke on and the box stays down
-local BURNOUT_DUMP_RPM = 0.75    -- share of redline the clutch slips at as it goes
 
 -- A rear tyre pushed past its limit breaks away: it slides on less grip than it
 -- held at the peak until its slip comes back under the peak. The tier's `slideDrop`
@@ -120,8 +115,7 @@ K.PUSH_SLACK = 1.1                         -- the front limit, with this much to
 -- turning while both bite, and shoves the outside wheel round once the inside lifts.
 K.OPEN_SPIN = 0.85                         -- share of its grip a spinning wheel pushes with
 K.LOCKED_STIFF = 15                        -- longitudinal stiffness per unit slip, in multiples of the load
--- A turbo engine's boost builds over its `spool` seconds; off boost it makes this share.
-local SPOOL_LOW = 0.65
+K.engineBraking = engine.braking                     -- here: `step` is at the upvalue limit
 -- A held drift runs wider on a car with more power for its weight.
 local DRIFT_POWER_REF = 200                -- W/kg at which the angle is the car's own
 local DRIFT_POWER_SPREAD = 0.12            -- +/- share of the angle power can add
@@ -267,38 +261,6 @@ dynamics.ASSISTS = {
 }
 
 
--- Engine torque shape over rpm / redline.
-local TORQUE_CURVE = {
-  { 0.00, 0.55 }, { 0.20, 0.72 }, { 0.40, 0.92 }, { 0.60, 1.00 },
-  { 0.80, 0.97 }, { 0.95, 0.86 }, { 1.05, 0.62 },
-}
-
--- A turbo engine: the same top end, so the same peak power, with a fatter
--- middle once it's on boost.
-local TURBO_CURVE = {
-  { 0.00, 0.5 }, { 0.20, 0.66 }, { 0.30, 0.86 }, { 0.40, 0.98 }, { 0.60, 1.00 },
-  { 0.80, 0.97 }, { 0.95, 0.86 }, { 1.05, 0.62 },
-}
-
--- A motor pulls flat out from a standstill, then holds constant power.
-local MOTOR_CURVE = {
-  { 0.00, 1.00 }, { 0.30, 1.00 }, { 0.40, 0.75 }, { 0.50, 0.60 }, { 0.60, 0.50 },
-  { 0.70, 0.43 }, { 0.80, 0.375 }, { 0.90, 0.333 }, { 1.05, 0.286 },
-}
-
-local function torqueShape(ratio, spec)
-  local curve = spec.motor and MOTOR_CURVE or TORQUE_CURVE
-  if spec.curve == "turbo" then curve = TURBO_CURVE end
-  if ratio <= curve[1][1] then return curve[1][2] end
-  for i = 1, #curve - 1 do
-    local a, b = curve[i], curve[i + 1]
-    if ratio <= b[1] then
-      return a[2] + (b[2] - a[2]) * (ratio - a[1]) / (b[1] - a[1])
-    end
-  end
-  return curve[#curve][2]
-end
-
 function dynamics.new(spec, assist)
   local a = spec.wheelbase * (1 - spec.weightFront)
   local b = spec.wheelbase * spec.weightFront
@@ -396,14 +358,7 @@ function dynamics.new(spec, assist)
   return c
 end
 
-function dynamics.peakPower(spec)
-  local best = 0
-  for ratio = 0.3, 1.0, 0.02 do
-    local rpm = ratio * spec.redline
-    best = max(best, spec.peakTorque * torqueShape(ratio, spec) * rpm / RPM_PER_RADS)
-  end
-  return best
-end
+dynamics.peakPower = engine.peakPower
 
 -- Top speed in m/s if a gear pulls hard enough; used by the AI and the menus.
 function dynamics.gearingTopSpeed(spec)
@@ -810,46 +765,8 @@ local function driveForce(c, pedal, wheelSpeed, dt, rev)
 
   local wheelOmega = abs(wheelSpeed) / spec.wheelRadius
   local coupled = wheelOmega * ratio * RPM_PER_RADS
-
-  -- Clutch slips off the line so the engine stays in its power band.
-  -- A motor has no clutch and needs no revs: it is geared straight to the wheels.
-  local launch = spec.idleRpm + (spec.motor and 0 or pedal * (spec.redline * 0.48 - spec.idleRpm))
-  -- Out of a burnout the clutch drops on revs, and they only come down as it bites.
-  if c.burnLaunch > 0 and not spec.motor then launch = max(launch, spec.redline * BURNOUT_DUMP_RPM * pedal) end
-  local target = max(coupled, launch)
-  local rate = 14
-  if rev then
-    -- A motor has no sparks to cut: it just holds its top speed.
-    if c.rpm > spec.redline * LIMITER_TOP and not spec.motor then c.revCut = true
-    elseif c.rpm < spec.redline * LIMITER_LOW then c.revCut = false end
-    target = spec.idleRpm
-    if not c.revCut then target = target + rev * (spec.redline - spec.idleRpm) end
-    -- Slow enough that the revs can be held in the launch window by ear.
-    rate = target > c.rpm and REV_RISE or REV_FALL
-    if target > c.rpm and c.rpm > spec.redline * LIMITER_ZONE and not spec.motor then rate = LIMITER_RISE end
-  end
-  local follow = 1 - math.exp(-dt * rate)
-  c.rpm = c.rpm + (target - c.rpm) * follow
-  c.clutch = coupled < launch and 1 - coupled / launch or 0
-  -- For the sound. In gear there's no cut to bounce off: the revs just stop climbing.
-  local held = max(pedal, rev or 0) > 0.5
-  c.limiting = held and not spec.motor and c.rpm > spec.redline * (rev and LIMITER_ZONE or 0.98)
-
-  -- A turbo comes on boost over its spool time on the gas, and drops off it
-  -- quickly on a lift.
-  local spool = 1
-  if (spec.spool or 0) > 0 then
-    local want = max(pedal, rev or 0)
-    local rate = want > c.spool and 1 / spec.spool or 4
-    c.spool = c.spool + max(-rate * dt, min(rate * dt, want - c.spool))
-    spool = SPOOL_LOW + (1 - SPOOL_LOW) * c.spool
-  end
-
+  local torque = engine.run(c, pedal, coupled, dt, rev)
   if c.shiftTimer > 0 then return 0 end
-
-  local rpm = max(spec.motor and coupled or c.rpm, spec.idleRpm)
-  local torque = spec.peakTorque * torqueShape(rpm / spec.redline, spec) * pedal * spool
-  if rpm > spec.redline * 1.02 then torque = 0 end
   if c.reverse and abs(wheelSpeed) > REVERSE_TOP_SPEED then torque = 0 end
 
   local force = torque * ratio * spec.drivelineEfficiency / spec.wheelRadius
@@ -1101,7 +1018,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
 
   -- Without a throttle the engine holds the car back a little.
   if abs(pedal) < 0.02 and c.shiftTimer == 0 and not c.reverse then
-    totalDrive = -spec.engineBrake * min(1, abs(vx) / 8) * (c.rpm / spec.redline)
+    totalDrive = -K.engineBraking(c, vx)
     if vx < 0 then totalDrive = -totalDrive end
   end
 
