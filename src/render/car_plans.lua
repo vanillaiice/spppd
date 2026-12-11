@@ -556,10 +556,12 @@ plans.tofu_runner = {
   parts = {
     -- The black lower half, seen as a band down each side.
     { BLACK, pair = { 0.9, 0.95, 0.9, 1, -0.9, 1, -0.9, 0.95 } },
-    -- Bonnet lines, and the pop-up lids lying shut.
+    -- A black carbon bonnet over the two-tone paint, its lines, and the pop-up
+    -- lids lying shut in it.
+    { BLACK, across = { 0.36, 0.78, 0.97, 0.66 } },
     { SEAM, trace = { 0.97, 0.66, 0.36, 0.78 } },
     { LIGHT, solo = { 0.9, -0.06, 0.9, -0.42, 0.4, -0.5, 0.4, -0.1 } },
-    { SHADE, pair = { 0.86, 0.42, 0.86, 0.72, 0.7, 0.74, 0.7, 0.42 } },
+    { TRIM, pair = { 0.86, 0.42, 0.86, 0.72, 0.7, 0.74, 0.7, 0.42 } },
     { SEAM, trace = { 0.86, 0.42, 0.86, 0.72, 0.7, 0.74, 0.7, 0.42, 0.86, 0.42 }, width = 0.7 },
     -- Thin black bumpers, with the indicators at the nose corners.
     { TRIM, across = { 1.0, 0.72, 0.985, 0.76 } },
