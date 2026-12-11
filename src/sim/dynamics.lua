@@ -38,9 +38,9 @@ local DRIFT_SETTLE = 3         -- how firmly a released drift gives up its rotat
 -- swinging out, snapping straight and swinging out again.
 local DRIFT_HOLD_BETA = 0.7
 local DRIFT_LET_GO = 2.5         -- damps the tail on its way back after a long hold (per s)
-local DRIFT_HOLD_PULL, DRIFT_HOLD_DAMP = 18, 8.5
+local DRIFT_HOLD_PULL, DRIFT_HOLD_DAMP = 24, 8.5
 local DRIFT_ENTRY = 15           -- how fast the handbrake takes the car into a drift (per s)
-local DRIFT_REAR_CUT = 0.55      -- share of rear grip a full drift takes away
+local DRIFT_REAR_CUT = 0.6      -- share of rear grip a full drift takes away
 local DRIFT_LOCK = 0.55          -- share of the extra steering lock a drift opens up
 local DRIFT_KEYS = 1.5           -- key and arrow steering winds on this much faster in a drift
 -- Let go of the handbrake mid-slide and the gas keeps the drift going, as on a
@@ -117,9 +117,9 @@ K.PUSH_SLACK = 1.1                         -- the front limit, with this much to
 -- (`lsdLock` of it), which turns the car in on the power. An open one can only
 -- give each wheel what the lighter one takes, unless traction control brakes
 -- the spinning wheel. A locked one turns both wheels together, which resists
--- turning off the power and shoves the outside wheel on it.
+-- turning while both bite, and shoves the outside wheel round once the inside lifts.
 K.OPEN_SPIN = 0.85                         -- share of its grip a spinning wheel pushes with
-K.LOCKED_STIFF = 3                         -- longitudinal stiffness per unit slip, in multiples of the load
+K.LOCKED_STIFF = 15                        -- longitudinal stiffness per unit slip, in multiples of the load
 -- A turbo engine's boost builds over its `spool` seconds; off boost it makes this share.
 local SPOOL_LOW = 0.65
 -- A held drift runs wider on a car with more power for its weight.
@@ -160,13 +160,14 @@ K.KICK_TAP = 1.4
 -- Downshift bite (SPORT and SIM, manual box): a downshift off the gas spins the
 -- engine up through the driven wheels. A big jump in revs drags them past their
 -- grip for a moment, and on rear drive the tail steps out.
-K.BITE_JUMP = 0.25                         -- share of redline the revs jump for a full bite
-K.BITE_G = 1.0                             -- drag of a full bite, in g over the driven wheels
+K.BITE_JUMP = 0.15                         -- share of redline the revs jump for a full bite
+K.BITE_G = 1                               -- how fully a full bite takes the driven tyres over
+K.BITE_SLIP = 0.25                         -- how much slower than the road a full bite turns them
 K.BITE_TIME = 0.35                         -- s the clutch takes to let it go
 -- Gutters: a concrete channel on the inside of a tight corner. The road-side
 -- wall holds a wheel dropped into it from sliding back out, whatever weight is
 -- on it, so a car hooked in can carry more speed round than its tyres alone.
-K.GUTTER_HOLD = 1.5                        -- g one wheel's wall can take, of a quarter of the car
+K.GUTTER_HOLD = 3                          -- g one wheel's wall can take, of a quarter of the car
 
 local ASPHALT_ROLL = 0.014
 
@@ -202,12 +203,15 @@ dynamics.SURFACES = {
 --             real, but the other tiers blip the throttle for the driver
 --   brakeKick a quick tap of the brake while steering hard kicks the car into a drift
 --   brakeCarry share of `carry` left on the brake: braking for a corner isn't cut short
+--   vector    share of an axle's braking moved to the inside wheel in a corner,
+--             so braking turns the nose in (off for the AI's FULL: it brakes in
+--             corners and would swing about)
 --   catchRate how fast a countersteered hold lets go, against the rest: stickier
 --             tyres catch harder, so need a gentler hand
 local NEUTRAL = {
   grip = 1, tyreC = TYRE_C, transfer = 1, keyRate = 1, turn = 0, carry = 0,
   drift = 0, hold = 0, offroad = 0, brake = 1, shift = 1, tow = 0,
-  slideDrop = 0, push = 0, downshift = 0, brakeKick = 0,
+  slideDrop = 0, push = 0, downshift = 0, brakeKick = 0, vector = 0,
 }
 
 local function tier(values)
@@ -225,7 +229,7 @@ local ARCADE = {
   tc = 0.9, abs = 1.0, esc = 0.7, steer = 1.0, caster = 0.85,
   grip = 1.4, tyreC = 1.15, transfer = 0.7, keyRate = 1.9, turn = 8, carry = 0.9,
   drift = 1, hold = 1, offroad = 0.6, brake = 1.25, shift = 0.5, tow = 0.9,
-  slideDrop = 0.03, push = 0.4, brakeCarry = 0, brakeKick = 1, catchRate = 0.7,
+  slideDrop = 0.03, push = 0.4, brakeCarry = 0, brakeKick = 1, catchRate = 0.7, vector = 0.3,
 }
 
 -- EASY is ARCADE with half as much grip again, on every car. The AI drives ARCADE
@@ -248,9 +252,9 @@ dynamics.ASSISTS = {
   -- that grip. SIM keeps only the grip and a little carry: no driver aids.
   full  = tier({ tc = 1.0, abs = 1.0, esc = 1.6, steer = 1.0, caster = 0.85, slideDrop = 0.04,
     grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0 }),
-  sport = tier({ tc = 0.8, abs = 1.0, esc = 0.5, steer = 0.9, caster = 0.75, offroad = 0.14, hold = 0.75,
+  sport = tier({ tc = 0.8, abs = 1.0, esc = 0.55, steer = 0.9, caster = 0.75, offroad = 0.14, hold = 0.75,
     slideDrop = 0.05, downshift = 1,
-    grip = REAL_GRIP, turn = 0, push = 0.4, carry = 0.5, brakeCarry = 0, brakeKick = 0.6 }),
+    grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0, brakeKick = 0.6, vector = 0.3 }),
   sim   = tier({ tc = 0.0, abs = 0.0, esc = 0.0, steer = 0.0, caster = 0.35, slideDrop = 0.06, downshift = 1,
     grip = REAL_GRIP, carry = 0.3, brakeCarry = 0 }),
 }
@@ -1042,11 +1046,22 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local latTotal = spec.mass * c.ay * spec.cgHeight / spec.track * assist.transfer
   local latF = latTotal * spec.rollBalance
   local latR = latTotal * (1 - spec.rollBalance)
+  -- An axle can't shift more than it carries: past that its inside wheel is in
+  -- the air, and a floor under it would add weight the car doesn't have. What
+  -- one axle can't take, the other does, as far as it can.
+  local roomF = max(0, staticF - longShift - 120)
+  local roomR = max(0, staticR + longShift - 120)
+  local spillF = max(0, abs(latF) - roomF) * (latF < 0 and -1 or 1)
+  local spillR = max(0, abs(latR) - roomR) * (latR < 0 and -1 or 1)
+  latF = max(-roomF, min(roomF, latF - spillF + spillR))
+  latR = max(-roomR, min(roomR, latR - spillR + spillF))
 
-  wheels[1].fz = max(120, staticF - longShift - latF)
-  wheels[2].fz = max(120, staticF - longShift + latF)
-  wheels[3].fz = max(120, staticR + longShift - latR)
-  wheels[4].fz = max(120, staticR + longShift + latR)
+  -- Cornering loads the outside wheels. Wheels 1 and 3 sit on the -y side,
+  -- the outside of a turn towards +y (ay > 0).
+  wheels[1].fz = max(120, staticF - longShift + latF)
+  wheels[2].fz = max(120, staticF - longShift - latF)
+  wheels[3].fz = max(120, staticR + longShift + latR)
+  wheels[4].fz = max(120, staticR + longShift - latR)
 
   -- Drive and brake demands ---------------------------------------------
   local drivenSpeed, drivenN = 0, 0
@@ -1086,7 +1101,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local bite = 0
   if c.engineBite > 0 and c.shiftTimer == 0 then
     c.engineBite = max(0, c.engineBite - dt / K.BITE_TIME)
-    if abs(pedal) < 0.02 and vx > 3 then bite = spec.mass * G * K.BITE_G * c.engineBite end
+    if abs(pedal) < 0.02 and vx > 3 then bite = K.BITE_G * c.engineBite end
   end
   local nominalLoad = spec.mass * G / 4
 
@@ -1157,6 +1172,12 @@ function dynamics.step(c, input, vx, vy, r, dt)
       end
     end
     local braking = brakeForce * (w.front and spec.brakeBias or (1 - spec.brakeBias)) / 2
+    -- Brake vectoring: the inside wheels brake harder in a corner, so braking
+    -- turns the nose in rather than out, as the outside wheels' load would.
+    if assist.vector > 0 and braking > 0 then
+      local inside = w.y * c.ay > 0 and 1 or -1
+      braking = braking * (1 + inside * assist.vector * min(1, abs(c.ay) / G))
+    end
     if spinning then
       -- Its push and the held tyres' brakes cancel out. AWD has no tyre left to
       -- hold, so it crawls along at a pace its brakes can manage.
@@ -1197,7 +1218,6 @@ function dynamics.step(c, input, vx, vy, r, dt)
       end
     end
     -- Traction control doesn't hold the engine back, so it can't save a bite.
-    if bite > 0 and w.driven then fx = fx - bite * (w.front and frontShare or rearShare) end
     fx = fx + brakeF
     -- A locked axle turns both its wheels at one speed, so in a turn the inside
     -- one is driven along and the outside one held back. Nothing turns the axle
@@ -1209,7 +1229,32 @@ function dynamics.step(c, input, vx, vy, r, dt)
       local apart = (r * other.y - r * w.y) / 2  -- how much faster this wheel runs
       local load = (w.fz + other.fz) / 2
       local most = maxForce * 0.6 * min(1, other.fz / w.fz)  -- the lighter wheel sets it
-      fx = fx + max(-most, min(most, -K.LOCKED_STIFF * load * apart / max(vx, 5)))
+      -- Sliding, both wheels slip far more than their paths differ by.
+      local gripping = 1 - max(drift, held, min(1, c.kick))
+      fx = fx + max(-most, min(most, -K.LOCKED_STIFF * load * apart / max(vx, 5))) * gripping
+    end
+
+    -- A downshift's bite turns the driven wheels slower than the road for a
+    -- moment, so they slide: all their grip goes against the way they slide,
+    -- mostly backwards, and little is left to hold the car sideways.
+    if bite > 0 and w.driven and abs(tvx) > 1 then
+      local slipX = K.BITE_SLIP * c.engineBite * abs(tvx)
+      local slideSpeed = sqrt(slipX * slipX + tvy * tvy)
+      local lx = tvx > 0 and -maxForce * slipX / slideSpeed or maxForce * slipX / slideSpeed
+      local ly = -maxForce * tvy / slideSpeed
+      local share = min(1, bite) * 2 * (w.front and frontShare or rearShare)
+      fx, fy = fx + (lx - fx) * share, fy + (ly - fy) * share
+    end
+
+    -- A wheel the handbrake has locked slides: all its grip goes against the
+    -- way it's sliding, so little is left to hold the tail sideways.
+    if lockedRear then
+      local slideSpeed = sqrt(tvx * tvx + tvy * tvy)
+      if slideSpeed > 0.5 then
+        local share = min(1, c.handbrakeHold)
+        local lx, ly = -maxForce * tvx / slideSpeed, -maxForce * tvy / slideSpeed
+        fx, fy = fx + (lx - fx) * share, fy + (ly - fy) * share
+      end
     end
 
     -- Friction circle: anything past the limit scales both axes down, so a

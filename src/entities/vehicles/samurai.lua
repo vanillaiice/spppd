@@ -4,7 +4,7 @@ return {
   class = "suv",
   blurb = "A rugged off-roader. Barely notices grass and gravel.",
   chassis = {
-    mass = 1950, weightFront = 0.54, cgHeight = 0.7, wheelbase = 2.85, track = 1.68,
+    mass = 1950, weightFront = 0.54, cgHeight = 0.62, wheelbase = 2.85, track = 1.68,
     length = 4.9, width = 1.98,
   },
   tyres = { grip = 1.18, looseGrip = 1.6, looseDrag = 0.6 },

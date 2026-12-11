@@ -401,7 +401,7 @@ Set in `dynamics.ASSISTS`. `steer` and `caster` are real effects. Everything fro
 | | ARCADE | FULL | SPORT | SIM |
 | --- | --- | --- | --- | --- |
 | Selectable | Yes, default (EASY is this with 1.5× `grip`) | No | Yes | Yes |
-| `tc`, `abs`, `esc` | 0.9, 1, 0.7 | 1, 1, 1.6 | 0.8, 1, 0.5 | 0, 0, 0 |
+| `tc`, `abs`, `esc` | 0.9, 1, 0.7 | 1, 1, 1.6 | 0.8, 1, 0.55 | 0, 0, 0 |
 | `steer`, `caster` | 1, 0.85 | 1, 0.85 | 0.9, 0.75 | 0, 0.35 |
 | `grip` | 1.4 | 1.15 | 1.15 | 1.15 |
 | `tyreC` (lower keeps more grip past the peak) | 1.15 | 1.35 | 1.35 | 1.35 |
@@ -420,6 +420,7 @@ Set in `dynamics.ASSISTS`. `steer` and `caster` are real effects. Everything fro
 | `tow` (slipstream pull, m/s²) | 0.9 | 0 | 0 | 0 |
 | `slideDrop` (grip a broken-away rear tyre loses) | 0.03 | 0.04 | 0.05 | 0.06 |
 | `downshift` (a manual downshift's bite, below) | 0 | 0 | 1 | 1 |
+| `vector` (brakes shared to the inside wheels) | 0.3 | 0 | 0.3 | 0 |
 
 SPORT and SIM get a share of ARCADE's grip and corner help, so every tier corners and
 drifts more easily than real tyres would let it. SIM takes only the grip and some carry:
@@ -467,7 +468,7 @@ A wheel in a gutter also has a wall. `Track:surfaceAt` returns which way it push
 (away from the road, as long as the wall is firm, 0 to 1, easing over a gutter's four
 end samples) and `Car:updateSurfaces` turns that into the car's frame as `hookX,
 hookY`. When the contact patch moves back towards the road, the wall stops it within a
-step, up to 1.5 g of a quarter of the car per wheel, whatever load it carries. The
+step, up to 3 g of a quarter of the car per wheel, whatever load it carries. The
 steering limit, stability control's yaw limit and the turn help's front limit all count
 that extra grip, so a hooked car is let turn tighter: about 7% more speed round a 30 m
 corner.
@@ -523,14 +524,24 @@ Longitudinal demand then goes through these stages in order:
 
 1. Drive share by layout. AWD splits by `awdFront`. Then the diff shares each
    driven axle's drive between its wheels (see Powertrain).
-2. Braking by `brakeBias`, plus handbrake force on the rears.
+2. Braking by `brakeBias`, plus handbrake force on the rears. On a tier with `vector`
+   each wheel's brake is shared towards the inside of the corner, by up to `vector` at
+   1 g, so braking into a turn tightens the line as a real car's brake vectoring does.
 3. ABS: limits the brake force so spare friction remains for steering. A wheel locked
    by the handbrake is exempt.
 4. Traction control: limits drive to the spare friction.
 5. A locked diff drives the slower wheel along and holds the faster one back, equally
-   hard: a couple of `3 × mean load × (half the speed difference) / vx`, up to 60% of
-   the lighter wheel's grip. It fights the turn but can't push the car along.
-6. **Friction circle:** if `sqrt(Fx² + Fy²) > maxForce`, both axes scale down, so a
+   hard: a couple of `15 × mean load × (half the speed difference) / vx`, up to 60% of
+   the lighter wheel's grip. It fights the turn while both wheels bite and shoves the
+   outside wheel round once the inside one lifts, but can't push the car along. It
+   fades out in a drift or a kick, where the tyres are sliding anyway.
+6. **Downshift bite** (below) makes each driven wheel slide back against the road: its
+   force is blended towards `maxForce` against a slip of `0.25 × engineBite × vx`
+   along and the tyre's own slip across, by the bite's share.
+7. **Handbrake lock:** on a tier without `drift`, a rear wheel under the handbrake
+   slides, its whole `maxForce` against its own sliding direction, so a locked rear
+   loses its side grip and swings the tail out.
+8. **Friction circle:** if `sqrt(Fx² + Fy²) > maxForce`, both axes scale down, so a
    spinning or locked tyre loses side grip too.
 
 `w.slide` (0 to 1) and `w.spin` report how far past the limit a tyre is. They're used
@@ -544,6 +555,12 @@ static    = weight split by weightFront, downforce by aero front (weightFront un
 longShift = mass × ax × cgHeight / wheelbase / 2 × transfer
 latTotal  = mass × ay × cgHeight / track × transfer, split by rollBalance
 ```
+
+Cornering loads the outside wheels: with `ay` towards +y, wheels 1 and 3 (the -y side)
+gain `latF`, `latR` and wheels 2 and 4 lose it. (Until 2026-12-11 this was the wrong way
+round, and the inside wheels gained it.) An axle can only shift what its lighter wheel
+carries; past that the inside wheel is in the air, and the rest spills to the other axle,
+so a tall car tips its load across rather than cornering on two wheels.
 
 `ax` and `ay` are the previous step's accelerations, low-pass filtered at 70 ms, which
 stands in for suspension. Each wheel keeps at least 120 N.
@@ -569,10 +586,10 @@ stands in for suspension. Each wheel keeps at least 120 N.
 - **Manual gearbox:** `shiftUp` and `shiftDown` only. It needs the MANUAL setting, and
   touch always forces the automatic.
 - **Downshift bite:** on a tier with `downshift`, a manual downshift with the throttle
-  under 0.1 above 8 m/s sets `c.engineBite` to the jump in revs over 25% of redline
-  (at most 1). Once the shift is done it drags the driven wheels with up to 1 g, fading
-  over 0.35 s and stopping on the gas. Traction control doesn't trim it, so past the
-  friction circle the driven tyres lose their side grip and a rear-drive tail steps out.
+  under 0.1 above 8 m/s sets `c.engineBite` to the jump in revs
+  over 15% of redline (at most 1). Once the shift is done the driven wheels slide (see
+  Tyres, stage 6), fading over 0.35 s and stopping on the gas. Traction control doesn't
+  trim it, so the driven tyres lose their side grip and a rear-drive tail steps out.
 - **Engine braking:** a small negative drive force with the throttle closed.
 - **Reverse:** hold the brake for 0.25 s below 0.8 m/s. The brake pedal then acts as a
   60% throttle, up to 11 m/s, and pressing the throttle cancels it.
@@ -644,7 +661,7 @@ held, when it applies instantly or a fast drift would spin first.
 
 `c.drift` (0 to 1) rises at 15/s while the handbrake is held above 9 m/s on a tier with
 `drift`. It then fades at 1/s, or 2.5/s once the slide ends or the throttle lifts. It widens the steering
-range, weakens the caster, cuts rear grip by up to 55% and cuts handbrake force by up
+range, weakens the caster, cuts rear grip by up to 60% and cuts handbrake force by up
 to 85%, so the tail slides rather than locks. Key and arrow steering winds on up to 1.5
 times faster in a drift.
 
@@ -660,7 +677,7 @@ other side. The spring aims for `angle × (0.5 + 0.5 × throttle)` rad, trimmed 
 half with countersteer, so the gas sets the angle. It is at full strength until `c.hold`
 is down to 0.4, then fades, and aims for straight once the drift is no longer held. While it's up, the slip limit
 stays at 40°, the turn help and caster stand back, and a SPORT car's rear tyres lose up
-to 41% of their grip (ARCADE's `c.drift` waits for the hold, so it keeps its full cut).
+to 45% of their grip (ARCADE's `c.drift` waits for the hold, so it keeps its full cut).
 
 `angle` is 0.7 rad × the car's `driftAngle` × up to 12%
 more or less for its power against its weight (200 W/kg is the car's own angle, twice
@@ -2080,7 +2097,9 @@ rival's time arrives. The results panel, 3 s later, is right.
    sending, so treat their speed as zero.
 2. Extrapolate: `target = position + velocity × age`.
 3. Move the body a fraction of the way there, `1 - exp(-dt × 12)`, or all of the way
-   if it's over 25 m out.
+   if it's over 25 m out. Touching another car, or with the target within half a metre
+   of one side by side, it closes at 2 a second instead, so a packet that puts them in
+   our door eases them there rather than hammering us.
 4. Copy steering, rpm, pedals, gear, reverse, boost, tyre slide, horn and headlights
    into the car, then progress and finish.
 

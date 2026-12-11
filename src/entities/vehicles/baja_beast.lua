@@ -4,7 +4,7 @@ return {
   class = "offroad",
   blurb = "A supercharged desert truck. Three tonnes, flat out on the dirt.",
   chassis = {
-    mass = 2900, weightFront = 0.56, cgHeight = 0.8, wheelbase = 3.7, track = 1.8, length = 5.9,
+    mass = 2900, weightFront = 0.56, cgHeight = 0.7, wheelbase = 3.7, track = 1.8, length = 5.9,
     width = 2.2, inertia = 8600,
   },
   suspension = { rollBalance = 0.58 },

@@ -15,8 +15,9 @@ local SNAP_DISTANCE = 300
 local FOLLOW_RATE = 12
 -- Touching us, it closes more gently: their game had them beside us, ours has
 -- them a packet late, and chasing that hard drives them into our door.
-local TOUCH_RATE = 2.5
+local TOUCH_RATE = 2
 local TOUCH_HOLD = 0.15  -- seconds a touch counts for, as contact flickers
+local NEAR_GAP = 0.5 * config.METER  -- this close side by side counts as touching
 local GHOST_HOLD = 0.2  -- seconds, so it outlasts the gap between packets
 -- Silent this long, the driver has lost their connection, and their car would
 -- sit on the road as a wall. It's a ghost until they're back or gone.
@@ -44,6 +45,17 @@ function RemoteDriver:update(car, race, dt)
   local da = (state.a - a + math.pi) % (math.pi * 2) - math.pi
   self.touching = car.touchedCar and TOUCH_HOLD or math.max(0, (self.touching or 0) - dt)
   car.touchedCar = false
+  -- About to touch counts too: their packets can put them in our door before
+  -- Box2D has had a touch to report, and chasing that hard is the first hammer.
+  if self.touching == 0 and race and race.cars then
+    for _, other in ipairs(race.cars) do
+      if other ~= car and other.body then
+        local ox, oy = other.body:getPosition()
+        local near = (car.width + other.width) / 2 + NEAR_GAP
+        if (tx - ox) ^ 2 + (ty - oy) ^ 2 < near * near then self.touching = dt break end
+      end
+    end
+  end
   if dx * dx + dy * dy > SNAP_DISTANCE * SNAP_DISTANCE then
     -- Back on the road after a reset, or a long way out: no point driving there.
     body:setPosition(tx, ty)

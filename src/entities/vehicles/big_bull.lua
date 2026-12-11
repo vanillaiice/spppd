@@ -4,7 +4,7 @@ return {
   class = "suv",
   blurb = "A super SUV. Massive power, massive weight, late on the brakes.",
   chassis = {
-    mass = 2250, weightFront = 0.53, cgHeight = 0.66, wheelbase = 3, track = 1.72, length = 5.1,
+    mass = 2250, weightFront = 0.53, cgHeight = 0.6, wheelbase = 3, track = 1.72, length = 5.1,
     width = 2.02,
   },
   suspension = { rollBalance = 0.58 },
