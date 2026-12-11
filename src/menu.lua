@@ -651,10 +651,14 @@ function menu.settingsTabs()
   local hudRows = {
     stepper("UNITS", function() return settings.units end, function(v) settings.units = v end,
       { "kmh", "mph" }, { kmh = "KM/H", mph = "MPH" }),
+    hinted(stepper("DASH", function() return settings.dashStyle end, function(v) settings.dashStyle = v end,
+      { "bar", "round" }, { bar = "BAR", round = "ROUND" }), "BAR is a strip of rev lights. ROUND is a rev dial."),
     toggle("MINIMAP", "minimap"),
     hinted(toggle("PACE NOTES", "paceNotes"), "Calls the next corner before you reach it."),
     toggle("SHOW FPS", "showFps"),
   }
+  -- With touch controls up the car sits low in the middle.
+  if ui.mobile then table.insert(hudRows, 3, menu.dashPlaceRow()) end
   local controls = {
     hinted(stepper("TOUCH CONTROLS", function() return settings.touch end,
       function(v) settings.touch = v end, { "auto", "on", "off" }, { auto = "AUTO", on = "ON", off = "OFF" }),
@@ -694,9 +698,16 @@ end
 menu.settingsTab = 1
 menu.CONTROLS_TAB = 4
 
--- TOUCH LAYOUT's SIZE and OPACITY, for every control at once.
+function menu.dashPlaceRow()
+  return hinted(stepper("DASH PLACE", function() return settings.dashPlace end,
+    function(v) settings.dashPlace = v end, { "top", "bottom" }, { top = "TOP", bottom = "BOTTOM" }),
+    "Where the dash goes with touch controls up. At the BOTTOM it can hide the car.")
+end
+
+-- TOUCH LAYOUT's SIZE and OPACITY, for every control at once, and where the dash goes.
 function menu.touchLookRows()
   return {
+    menu.dashPlaceRow(),
     stepper("SIZE", function() return settings.touchSize end,
       function(v) settings.touchSize = v end, TOUCH_SIZES, TOUCH_SIZE_NAMES),
     stepper("OPACITY", function() return settings.touchOpacity end,

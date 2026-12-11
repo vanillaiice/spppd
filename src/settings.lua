@@ -14,11 +14,13 @@ local settings = {
   musicTake = "a",   -- which of its songs
   quality = "high",
   minimap = true,
+  dashStyle = "bar",   -- or "round", a rev dial
+  dashPlace = "top",   -- where the dash goes with touch controls up: "top" or "bottom"
   paceNotes = true,
   showFps = false,
   fullscreen = false,
   touch = "auto",
-  touchSteer = "stick",  -- or "buttons"
+  touchSteer = "buttons",  -- or "stick"
   touchSize = "medium",  -- "small", "medium" or "large"
   touchOpacity = 1,
   -- Controls moved, resized or hidden in TOUCH LAYOUT, by name (see touch.layout).

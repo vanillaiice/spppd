@@ -338,15 +338,16 @@ h.describe("touch", function()
 
   h.it("as they come, the controls clash with nothing TOUCH LAYOUT checks", function()
     local editor = require("src.menus.touch_layout")
-    local minimap = settings.minimap
-    settings.minimap = true
+    local minimap, shown = settings.minimap, settings.touch
+    -- Up, so the HUD makes room for them as it would in a race.
+    settings.minimap, settings.touch = true, "on"
     eachLayout(function(layout, sw, sh, name)
       local clashes = {}
       for n in pairs(editor.clashes(layout, sw, sh)) do clashes[#clashes + 1] = n end
       table.sort(clashes)
       h.assertEq(table.concat(clashes, ","), "", name)
     end)
-    settings.minimap = minimap
+    settings.minimap, settings.touch = minimap, shown
   end)
 
   h.it("buttons stay off the dash and on the screen", function()
@@ -651,5 +652,58 @@ h.describe("touch", function()
     -- The visual tests read this file too, so it goes back to the defaults.
     settings.touch, settings.touchSize, settings.touchOpacity, settings.touchFeel = "auto", "medium", 1, "medium"
     settings.save()
+  end)
+end)
+
+-- With touch controls up the car sits low in the middle, so the dash goes to the
+-- top unless asked for the bottom, and what lives in the top middle moves under it.
+h.describe("the dash with touch controls", function()
+  local hud = require("src.hud")
+  local function with(t, fn)
+    local saved = {}
+    for k, v in pairs(t) do saved[k], settings[k] = settings[k], v end
+    local ok, err = pcall(fn)
+    for k, v in pairs(saved) do settings[k] = v end
+    if not ok then error(err, 0) end
+  end
+
+  h.it("phones steer with BUTTONS unless told otherwise", function()
+    package.loaded["src.settings"] = nil
+    local fresh = require("src.settings")
+    package.loaded["src.settings"] = settings
+    h.assertEq(fresh.touchSteer, "buttons")
+  end)
+
+  h.it("goes to the top middle, and the top middle moves down under it", function()
+    with({ touch = "on", dashPlace = "top", dashStyle = "bar" }, function()
+      local s = ui.scale(SW, SH)
+      local x, y, w, dh = hud.dashBox(SW, SH, s)
+      h.assertNear(x + w / 2, SW / 2, 1, "in the middle")
+      h.assertTrue(y < SH * 0.2, "at the top")
+      h.assertTrue(hud.topClear(SW, SH, s) >= y + dh, "pace notes start under it")
+      local zone
+      for _, z in ipairs(hud.keepOut(SW, SH)) do if z.name == "dash" then zone = z end end
+      h.assertEq(zone.y, y, "the touch layout keeps clear of it there")
+    end)
+  end)
+
+  h.it("BOTTOM puts it back, and without touch it's bottom right", function()
+    local s = ui.scale(SW, SH)
+    with({ touch = "on", dashPlace = "bottom" }, function()
+      local _, y, _, dh = hud.dashBox(SW, SH, s)
+      h.assertTrue(y + dh > SH * 0.8, "at the bottom")
+      h.assertEq(hud.topClear(SW, SH, s), 8 * s)
+    end)
+    with({ touch = "off" }, function()
+      local x, y = hud.dashBox(SW, SH, s)
+      h.assertTrue(x > SW / 2 and y > SH / 2, "bottom right")
+    end)
+  end)
+
+  h.it("ROUND is a dial as wide as it's tall", function()
+    with({ touch = "on", dashStyle = "round" }, function()
+      local _, _, w, dh = hud.dashBox(SW, SH, ui.scale(SW, SH))
+      h.assertEq(w, dh)
+    end)
   end)
 end)

@@ -527,8 +527,10 @@ h.describe("menu screens", function()
     fake.around(function()
       withStubs(function()
         fresh(true)
-        local saved = { layout = settings.touchLayout, touch = settings.touch, size = settings.touchSize }
-        settings.touchLayout, settings.touch, settings.touchSize = {}, "on", "medium"
+        local saved = { layout = settings.touchLayout, touch = settings.touch, size = settings.touchSize,
+          steer = settings.touchSteer }
+        -- The stick: on BUTTONS the drags below would land on BRAKE.
+        settings.touchLayout, settings.touch, settings.touchSize, settings.touchSteer = {}, "on", "medium", "stick"
         local save = settings.save
         settings.save = function() end
         local ok, err = pcall(function()
@@ -539,6 +541,7 @@ h.describe("menu screens", function()
         end)
         settings.save = save
         settings.touchLayout, settings.touch, settings.touchSize = saved.layout, saved.touch, saved.size
+        settings.touchSteer = saved.steer
         if not ok then error(err, 0) end
       end)
     end, W, H)

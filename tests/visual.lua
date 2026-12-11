@@ -520,6 +520,9 @@ local SCENES = {
     phone()
     settings.touchSteer = "buttons"
     settings.autoGas = os.getenv("SPPPD_AUTOGAS") ~= "off"
+    -- SPPPD_DASH=round for the dial, SPPPD_DASHPLACE=bottom for the old place.
+    settings.dashStyle = os.getenv("SPPPD_DASH") or "bar"
+    settings.dashPlace = os.getenv("SPPPD_DASHPLACE") or "top"
     race({ track = "mirage", time = "day" })
     autopilot()
     local touch = require("src.touch")

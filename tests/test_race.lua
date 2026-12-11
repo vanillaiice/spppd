@@ -165,7 +165,7 @@ h.describe("race", function()
     h.it("a thumb on the stick can lap " .. entry.name .. " on auto gas", function()
       input.clear()
       touch.reset()
-      settings.touch, settings.autoGas = "on", true
+      settings.touch, settings.autoGas, settings.touchSteer = "on", true, "stick"
       local rest = touch.layout(1280, 720).rest
       touch.pressed(1, rest.x, rest.y, 1280, 720)
       for _, spec in ipairs(garage) do
@@ -178,7 +178,7 @@ h.describe("race", function()
           string.format("%s off the road for %.0f of %.0f s", spec.name, r.offSeconds, r.time))
       end
       touch.reset()
-      settings.touch = "auto"
+      settings.touch, settings.touchSteer = "auto", "buttons"
     end)
 
     h.it("a thumb on the buttons can lap " .. entry.name .. " on auto gas", function()
@@ -196,7 +196,7 @@ h.describe("race", function()
           string.format("%s off the road for %.0f of %.0f s", spec.name, r.offSeconds, r.time))
       end
       touch.reset()
-      settings.touch, settings.touchSteer = "auto", "stick"
+      settings.touch, settings.touchSteer = "auto", "buttons"
     end)
 
     h.it("a manual car shifts for itself after the flag on " .. entry.name, function()

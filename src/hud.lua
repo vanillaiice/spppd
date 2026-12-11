@@ -10,18 +10,44 @@ local dynamics = require("src.sim.dynamics")
 local hud = {}
 
 local DASH_W, DASH_H = 112, 44
+local ROUND_D = 66  -- the ROUND dash, across
+-- With touch controls up the car sits low in the middle, where a dash would hide
+-- it, so the dash is see-through there and goes to the top unless asked not to.
+local DASH_ALPHA, TOUCH_DASH_ALPHA = 0.8, 0.5
 
 -- How long the finish banner holds the screen before the results open.
 hud.FINISH_HOLD = 3
 local BANNER_IN, BANNER_OUT = 0.35, 0.25
 
--- The dash moves out from under the right thumb when touch controls are up.
--- With two at a screen, each dash sits at the outside edge of its own half, away
--- from the map on the seam.
-local function dashX(sw, s, left)
-  if left then return 8 * s end
-  if touch.shown() then return (sw - DASH_W * s) / 2 end
-  return sw - DASH_W * s - 8 * s
+local function dashSize(s)
+  if settings.dashStyle == "round" then return ROUND_D * s, ROUND_D * s end
+  return DASH_W * s, DASH_H * s
+end
+
+-- The dash moves out from under the right thumb when touch controls are up, to
+-- the top middle, or the bottom middle with DASH PLACE on BOTTOM. With two at a
+-- screen, each dash sits at the outside edge of its own half, away from the map
+-- on the seam. Returns x, y, w, h.
+function hud.dashBox(sw, sh, s, left)
+  local w, h = dashSize(s)
+  if left then return 8 * s, sh - h - 8 * s, w, h end
+  if touch.shown() then
+    if settings.dashPlace == "bottom" then return (sw - w) / 2, sh - h - 8 * s, w, h end
+    return (sw - w) / 2, 8 * s, w, h
+  end
+  return sw - w - 8 * s, sh - h - 8 * s, w, h
+end
+
+local function dashOnTop()
+  return touch.shown() and settings.dashPlace ~= "bottom"
+end
+
+-- Where the things in the top middle (pace notes, the drift score) start: under
+-- the dash when it's up there.
+function hud.topClear(sw, sh, s)
+  if not dashOnTop() then return 8 * s end
+  local _, y, _, h = hud.dashBox(sw, sh, s)
+  return y + h + 6 * s
 end
 
 function hud.formatTime(t)
@@ -131,10 +157,10 @@ local function drawTrialPanel(race, ctx, s)
   end
 end
 
-local function drawDrift(view, sw, s)
+local function drawDrift(view, sw, sh, s)
   local drift = view.drift
   if not drift then return end
-  local y = 8 * s
+  local y = hud.topClear(sw, sh, s)
   ui.text(string.format("%d", math.floor(drift.total)), 0, y, 14 * s, colors.paint, "center", sw)
   ui.text("DRIFT SCORE", 0, y + 17 * s, 6 * s, colors.muted, "center", sw)
   if drift.combo > 1 then
@@ -142,12 +168,79 @@ local function drawDrift(view, sw, s)
   end
 end
 
+-- The ROUND dash: a rev dial with the speed in the middle, the gear under it and
+-- the boost tank round the rim.
+local DIAL_FROM, DIAL_SWEEP = math.pi * 0.75, math.pi * 1.5
+local function drawRound(car, x, y, d, s, alpha)
+  local model, spec = car.model, car.spec
+  local cx, cy, r = x + d / 2, y + d / 2, d / 2
+  local panel = colors.asphaltDeep
+  love.graphics.setColor(panel[1], panel[2], panel[3], alpha)
+  love.graphics.circle("fill", cx, cy, r)
+  love.graphics.setLineStyle("smooth")
+
+  -- The revs as lit ticks round the dial.
+  local ticks = 20
+  local ratio = model.rpm / spec.redline
+  local step = DIAL_SWEEP / ticks
+  love.graphics.setLineWidth(4 * s)
+  for i = 1, ticks do
+    local t = i / ticks
+    local c = t < 0.62 and colors.sectorGreen or (t < 0.86 and colors.marshal or colors.kerb)
+    love.graphics.setColor(c[1], c[2], c[3], ratio >= t - 0.02 and 1 or 0.16)
+    local a = DIAL_FROM + (i - 1) * step
+    love.graphics.arc("line", "open", cx, cy, r - 7 * s, a + step * 0.12, a + step * 0.88, 3)
+  end
+  -- At the lights, where the revs should be for the launch.
+  if model.rev then
+    love.graphics.setColor(colors.paint)
+    love.graphics.setLineWidth(1.5 * s)
+    love.graphics.arc("line", "open", cx, cy, r - 11 * s, DIAL_FROM + DIAL_SWEEP * dynamics.LAUNCH_LOW,
+      DIAL_FROM + DIAL_SWEEP * dynamics.LAUNCH_HIGH, 8)
+  end
+  -- The boost tank round the rim.
+  local fill, c = model.boostTank / spec.boostTime, colors.sectorGreen
+  if model.boostState == "active" then
+    c = colors.sectorPurple
+  elseif model.boostFilling then
+    c = colors.marshal
+  elseif model.boostState == "cooldown" then
+    c = colors.muted
+  end
+  love.graphics.setLineWidth(2 * s)
+  love.graphics.setColor(1, 1, 1, 0.12)
+  love.graphics.arc("line", "open", cx, cy, r - 1.5 * s, DIAL_FROM, DIAL_FROM + DIAL_SWEEP, 32)
+  if fill > 0.005 then
+    love.graphics.setColor(c)
+    love.graphics.arc("line", "open", cx, cy, r - 1.5 * s, DIAL_FROM, DIAL_FROM + DIAL_SWEEP * fill, 32)
+  end
+  -- The needle.
+  local a = DIAL_FROM + DIAL_SWEEP * math.min(1.04, ratio)
+  love.graphics.setColor(colors.kerb)
+  love.graphics.setLineWidth(1.5 * s)
+  love.graphics.line(cx + math.cos(a) * r * 0.5, cy + math.sin(a) * r * 0.5,
+    cx + math.cos(a) * (r - 9 * s), cy + math.sin(a) * (r - 9 * s))
+
+  local speed, unit = speedText(car)
+  ui.text(tostring(speed), x, cy - 10 * s, 12 * s, colors.paint, "center", d)
+  ui.text(unit, x, cy + 4 * s, 4 * s, colors.muted, "center", d)
+  local gear = model.reverse and "R" or tostring(model.gear)
+  local box = 11 * s
+  love.graphics.setColor(colors.paint)
+  love.graphics.rectangle("fill", cx - box / 2, y + d - box - 3 * s, box, box)
+  ui.text(gear, cx - box / 2, y + d - box - 2 * s, 9 * s, colors.asphaltDeep, "center", box + 1)
+end
+
 local function drawDash(car, sw, sh, s, left)
   local model = car.model
   local spec = car.spec
-  local w, h = DASH_W * s, DASH_H * s
-  local x, y = dashX(sw, s, left), sh - h - 8 * s
-  ui.panel(x, y, w, h, 0.8)
+  local x, y, w, h = hud.dashBox(sw, sh, s, left)
+  local alpha = touch.shown() and not left and TOUCH_DASH_ALPHA or DASH_ALPHA
+  if settings.dashStyle == "round" then
+    drawRound(car, x, y, w, s, alpha)
+    return
+  end
+  ui.panel(x, y, w, h, alpha)
 
   -- Rev lights, the way a real wheel shows them
   local blocks = 16
@@ -204,8 +297,11 @@ end
 local function drawSlipstream(car, sw, sh, s, left)
   local amount = car.model.slipstream
   if amount < 0.03 then return end
-  local w, h = DASH_W * s, 12 * s
-  local x, y = dashX(sw, s, left), sh - DASH_H * s - 8 * s - h - 2 * s
+  local x, dy, w, dh = hud.dashBox(sw, sh, s, left)
+  local h = 12 * s
+  -- Over the dash, or under it when the dash is at the top.
+  local y = dy - h - 2 * s
+  if not left and dashOnTop() then y = dy + dh + 2 * s end
   local alpha = math.min(1, amount * 4)
   local panel = colors.asphaltDeep
   love.graphics.setColor(panel[1], panel[2], panel[3], 0.8 * alpha)
@@ -223,7 +319,7 @@ local function drawStartLights(race, sw, sh, s)
   local r, gap = 7 * s, 18 * s
   local total = gap * 5
   local x = (sw - total) / 2
-  local y = sh * 0.2
+  local y = math.max(sh * 0.2, hud.topClear(sw, sh, s) + 12 * s)
   ui.panel(x, y - 12 * s, total, 24 * s, 0.9)
   for i = 1, 5 do
     local cx = x + gap * (i - 0.5)
@@ -259,7 +355,7 @@ local function drawDegrees(degrees, x, y, size, color)
 end
 
 -- The corner coming: an arrow, its grade and BRAKE or LIFT, then how far it turns.
-local function drawPaceNote(view, sw, s)
+local function drawPaceNote(view, sw, sh, s)
   local pace = view.pace
   if not pace then return end
   local w, h = 58 * s, 26 * s
@@ -269,7 +365,7 @@ local function drawPaceNote(view, sw, s)
     local degreesW = big:getWidth(tostring(pace.degrees)) + 8 * s * 0.55
     w = 61 * s + math.max(degreesW, small:getWidth(label)) + 6 * s
   end
-  local x, y = (sw - w) / 2, 8 * s
+  local x, y = (sw - w) / 2, hud.topClear(sw, sh, s)
   ui.panel(x, y, w, h, 0.8)
 
   -- An arrow bending the way the corner goes, tighter for a slower corner.
@@ -306,7 +402,7 @@ local function drawToast(view, sw, sh, s)
   if not t or t.time <= 0 then return end
   local alpha = math.min(1, t.time * 3)
   local c = t.color or colors.paint
-  local y = sh * 0.26
+  local y = math.max(sh * 0.26, hud.topClear(sw, sh, s) + 34 * s)
   local size = t.size or 8 * s
   local width = ui.font(size):getWidth(t.text) + 16 * s
   local panel = colors.asphaltDeep
@@ -394,7 +490,7 @@ local function drawDriving(sw, sh, race, ctx, view, s)
   elseif race.mode == "trial" then
     drawTrialPanel(race, ctx, s)
   else
-    drawDrift(view, sw, s)
+    drawDrift(view, sw, sh, s)
   end
 
   if settings.minimap and (race.track or race.map) then
@@ -405,7 +501,7 @@ local function drawDriving(sw, sh, race, ctx, view, s)
 
   drawDash(car, sw, sh, s)
   drawSlipstream(car, sw, sh, s)
-  drawPaceNote(view, sw, s)
+  drawPaceNote(view, sw, sh, s)
   drawStartLights(race, sw, sh, s)
   drawToast(view, sw, sh, s)
   drawWrongWay(car, sw, sh, s)
@@ -427,11 +523,18 @@ end
 
 -- What the touch controls must keep clear of: the dash, the race tower (as many
 -- cars as there can be) and the minimap. Each is { name, x, y, w, h }.
+-- The dash as it sits with touch controls up.
+local function dashZone(sw, sh, s)
+  local w, h = dashSize(s)
+  local y = settings.dashPlace == "bottom" and sh - h - 8 * s or 8 * s
+  return { name = "dash", x = (sw - w) / 2, y = y, w = w, h = h }
+end
+
 function hud.keepOut(sw, sh)
   local s = ui.scale(sw, sh)
   local config = require("src.config")
   local zones = {
-    { name = "dash", x = (sw - DASH_W * s) / 2, y = sh - DASH_H * s - 8 * s, w = DASH_W * s, h = DASH_H * s },
+    dashZone(sw, sh, s),
     { name = "tower", x = 8 * s, y = 8 * s, w = hud.TOWER_W * s,
       h = hud.towerHeight(s, config.OPPONENTS_MAX + 1, compactTower()) },
   }
@@ -454,9 +557,9 @@ function hud.draw(sw, sh, race, ctx, view)
 
   if settings.showFps then
     if touch.shown() then
-      -- Beside the dash, out of the way of the buttons up top.
-      ui.text(love.timer.getFPS() .. " FPS", (sw - DASH_W * s) / 2 - 68 * s, sh - 14 * s, 6 * s, colors.muted,
-        "right", 64 * s)
+      -- Beside the dash, out of the way of the buttons.
+      local x, y, _, h = hud.dashBox(sw, sh, s)
+      ui.text(love.timer.getFPS() .. " FPS", x - 68 * s, y + h - 6 * s, 6 * s, colors.muted, "right", 64 * s)
     else
       ui.text(love.timer.getFPS() .. " FPS", sw - 72 * s, 8 * s, 6 * s, colors.muted, "right", 64 * s)
     end
@@ -538,11 +641,11 @@ function hud.drawView(sw, sh, race, ctx, view, fullW, fullH)
   local left = view.index == 1
   drawMarks(view, s)
   drawPlayerTag(race, view, sw, s)
-  if race.mode == "freestyle" then drawDrift(view, sw, s) end
+  if race.mode == "freestyle" then drawDrift(view, sw, sh, s) end
   drawDash(car, sw, sh, s, left)
   drawSlipstream(car, sw, sh, s, left)
   -- The drift score has the top middle in freestyle.
-  if race.mode ~= "freestyle" then drawPaceNote(view, sw, s) end
+  if race.mode ~= "freestyle" then drawPaceNote(view, sw, sh, s) end
   drawStartLights(race, sw, sh, s)
   drawToast(view, sw, sh, s)
   drawWrongWay(car, sw, sh, s)
