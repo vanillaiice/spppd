@@ -63,8 +63,9 @@ a pad button can be set for those too.
 
 At the start lights, hold the revs on the white bar for a good launch.
 
-**Touch** controls appear on phones and tablets: a stick under your left thumb, DRIFT
-and BOOST on the right, and reset and pause at the top right. The car accelerates
+**Touch** controls appear on phones and tablets: left and right buttons under your left
+thumb (or a stick, in SETTINGS > CONTROLS), DRIFT and BOOST on the right, and reset and
+pause at the top right. The car accelerates
 by itself unless you turn Auto Gas off. With buttons steering and Auto Gas off, GAS and
 BRAKE sit side by side and one thumb slides between them. The manual gearbox puts DOWN
 on the left and UP on the right, like paddles. Steering Feel makes touch steering
@@ -74,7 +75,9 @@ gentler or sharper.
 make it bigger or smaller, show the horn or hide reset, and set the size and opacity of
 them all. A control that overlaps another, the speedometer, the race order or the map
 turns red, and can't be saved there. Open it from SETTINGS > CONTROLS, or from pause
-mid-race.
+mid-race. With touch controls up the speedometer sits at the top, out of the car's way;
+DASH PLACE puts it back at the bottom, and SETTINGS > HUD > DASH swaps the strip of rev
+lights for a ROUND dial.
 
 **A pad works on a phone too.** Press anything on it, even just the stick, and the touch
 controls get out of the way. Touch the screen to bring them back. If the pad drops out
@@ -149,32 +152,34 @@ Raw numbers aren't the whole story: corners decide most laps, and TOFU RUNNER an
 MONSTER corner harder than MUSCLE MONSTER or BIG BULL. SMILEY gives TOFU RUNNER the
 straights and takes them back in the corners.
 
-## Desktop and phone
+## Desktop, phone and browser
 
-The game is the same on both, with the same cars, tracks and physics, and phones race
+The game is the same everywhere, with the same cars, tracks and physics, and phones race
 desktops online. What differs:
 
-| | Desktop (Windows, Linux) | Phone (Android) |
-| --- | --- | --- |
-| Race, time trial, freestyle | Yes | Yes |
-| Online, two to four players | Yes | Yes |
-| Two players at one screen | Yes, with a pad for the second | No |
-| Track editor | Yes | No |
-| Your own tracks | Make and race them | Race them online, from the host |
-| Freestyle radio, your own music | Yes | No |
-| Controls | Keyboard, pad, or touch on a touchscreen | Touch stick or buttons, or a pad |
-| Auto gas | With touch controls | On by default, can be turned off |
-| Manual gearbox | Yes | Yes, with UP and DOWN buttons |
-| Headlights | Low or high beam | High beam only |
-| Camera | Switch while driving | In SETTINGS, or Share on a pad |
-| Vibration | Pad rumble, road and hits | Phone buzz on hits |
-| Fullscreen | Optional | Always |
+| | Desktop (Windows, macOS, Linux) | Phone (Android) | Browser ([spppd.xyz/play](https://spppd.xyz/play/)) |
+| --- | --- | --- | --- |
+| Install | Download | APK download | Nothing to install |
+| Race, time trial, freestyle | Yes | Yes | Yes |
+| Online, two to four players | Yes | Yes | No |
+| Ranked races | Yes | Yes | No |
+| Lap boards, rankings, TRACKS ONLINE | In the game | In the game | Open on the website |
+| Two players at one screen | Yes, with a pad for the second | No | On a computer, with a pad the browser sees |
+| Track editor | Yes | No | Yes on a computer, without sharing |
+| Your own tracks | Make, share and race them | Race them online, from the host | Make and race them in that browser |
+| Freestyle radio, your own music | Yes | No | No |
+| Controls | Keyboard, pad, or touch on a touchscreen | Touch BUTTONS or stick, or a pad | Keyboard or pad on a computer, touch on a phone |
+| Auto gas | With touch controls | On by default, can be turned off | As on the device it runs on |
+| Manual gearbox | Yes | Yes, with UP and DOWN buttons | Yes |
+| Dash | BAR or ROUND, bottom right | BAR or ROUND, top or bottom | As on the device it runs on |
+| Headlights | Low or high beam | High beam only | As on the device it runs on |
+| Camera | Switch while driving | In SETTINGS, or Share on a pad | As on the device it runs on |
+| Vibration | Pad rumble, road and hits | Phone buzz on hits | No |
+| Fullscreen | Optional | Always | The browser's own (F11) |
+| Saves | On the computer | On the phone | In that browser |
+| Update notice | Yes | Yes (not in F-Droid builds) | Always the latest |
 
-There's also a browser version at [spppd.xyz/play](https://spppd.xyz/play/), with
-nothing to install. It's the same game, laid out like the desktop or the phone to suit
-the device, without online races, sharing tracks, the freestyle radio or fullscreen (the
-browser's own works). It keeps your settings and tracks in that browser. `make web` builds it into
-`site/public/play/`.
+`make web` builds the browser version into `site/public/play/`.
 
 ## Track editor
 
