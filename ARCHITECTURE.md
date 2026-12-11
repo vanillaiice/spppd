@@ -421,6 +421,7 @@ Set in `dynamics.ASSISTS`. `steer` and `caster` are real effects. Everything fro
 | `slideDrop` (grip a broken-away rear tyre loses) | 0.03 | 0.04 | 0.05 | 0.06 |
 | `downshift` (a manual downshift's bite, below) | 0 | 0 | 1 | 1 |
 | `vector` (brakes shared to the inside wheels) | 0.3 | 0 | 0.3 | 0 |
+| `rollRear` (sideways weight transfer moved rearwards off the gas) | 0.2 | 0 | 0.15 | 0 |
 
 SPORT and SIM get a share of ARCADE's grip and corner help, so every tier corners and
 drifts more easily than real tyres would let it. SIM takes only the grip and some carry:
@@ -561,6 +562,16 @@ gain `latF`, `latR` and wheels 2 and 4 lose it. (Until 2026-12-11 this was the w
 round, and the inside wheels gained it.) An axle can only shift what its lighter wheel
 carries; past that the inside wheel is in the air, and the rest spills to the other axle,
 so a tall car tips its load across rather than cornering on two wheels.
+
+The correct transfer calms a car on a lift or a brake, which the wrong one had
+loosened, and drifts came to need the handbrake. A tier's `rollRear` puts that back
+on purpose: with the throttle under 0.2 it moves that share of the sideways transfer
+from `rollBalance` to the rear, so a lift or a brake tap swings the tail as a
+tail-happy setup would. It comes in at 15/s and goes back out at 1/s once the gas is
+down, so a tapped-in slide stays loose long enough to catch on the throttle. It fades
+out by `HOLD_ARM_BETA` of slip, is off in a drift and for 1 s after one (its own spring
+holds that), and is never applied for the AI, nor in `cornerGrip`, which the AI plans
+its corners from.
 
 `ax` and `ay` are the previous step's accelerations, low-pass filtered at 70 ms, which
 stands in for suspension. Each wheel keeps at least 120 N.

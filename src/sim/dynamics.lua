@@ -167,6 +167,10 @@ K.BITE_TIME = 0.35                         -- s the clutch takes to let it go
 -- Gutters: a concrete channel on the inside of a tight corner. The road-side
 -- wall holds a wheel dropped into it from sliding back out, whatever weight is
 -- on it, so a car hooked in can carry more speed round than its tyres alone.
+K.ROLL_GAS = 0.2                           -- throttle above which rollRear is gone
+K.ROLL_EASE = 15                           -- /s rollRear comes in off the pedal
+K.ROLL_WAIT = 1                            -- s after a drift before it comes back
+K.ROLL_BACK = 1                            -- /s, and slower back out on it, so the tail swung stays loose to catch
 K.GUTTER_HOLD = 3                          -- g one wheel's wall can take, of a quarter of the car
 
 local ASPHALT_ROLL = 0.014
@@ -206,12 +210,15 @@ dynamics.SURFACES = {
 --   vector    share of an axle's braking moved to the inside wheel in a corner,
 --             so braking turns the nose in (off for the AI's FULL: it brakes in
 --             corners and would swing about)
+--   rollRear  share of the sideways weight transfer moved from the front axle to the
+--             rear off the gas, so a lift or a brake swings the tail as a tail-happy
+--             setup's would (off for SIM and the AI's FULL)
 --   catchRate how fast a countersteered hold lets go, against the rest: stickier
 --             tyres catch harder, so need a gentler hand
 local NEUTRAL = {
   grip = 1, tyreC = TYRE_C, transfer = 1, keyRate = 1, turn = 0, carry = 0,
   drift = 0, hold = 0, offroad = 0, brake = 1, shift = 1, tow = 0,
-  slideDrop = 0, push = 0, downshift = 0, brakeKick = 0, vector = 0,
+  slideDrop = 0, push = 0, downshift = 0, brakeKick = 0, vector = 0, rollRear = 0,
 }
 
 local function tier(values)
@@ -229,7 +236,7 @@ local ARCADE = {
   tc = 0.9, abs = 1.0, esc = 0.7, steer = 1.0, caster = 0.85,
   grip = 1.4, tyreC = 1.15, transfer = 0.7, keyRate = 1.9, turn = 8, carry = 0.9,
   drift = 1, hold = 1, offroad = 0.6, brake = 1.25, shift = 0.5, tow = 0.9,
-  slideDrop = 0.03, push = 0.4, brakeCarry = 0, brakeKick = 1, catchRate = 0.7, vector = 0.3,
+  slideDrop = 0.03, push = 0.4, brakeCarry = 0, brakeKick = 1, catchRate = 0.7, vector = 0.3, rollRear = 0.2,
 }
 
 -- EASY is ARCADE with half as much grip again, on every car. The AI drives ARCADE
@@ -254,7 +261,7 @@ dynamics.ASSISTS = {
     grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0 }),
   sport = tier({ tc = 0.8, abs = 1.0, esc = 0.55, steer = 0.9, caster = 0.75, offroad = 0.14, hold = 0.75,
     slideDrop = 0.05, downshift = 1,
-    grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0, brakeKick = 0.6, vector = 0.3 }),
+    grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0, brakeKick = 0.6, vector = 0.3, rollRear = 0.15 }),
   sim   = tier({ tc = 0.0, abs = 0.0, esc = 0.0, steer = 0.0, caster = 0.35, slideDrop = 0.06, downshift = 1,
     grip = REAL_GRIP, carry = 0.3, brakeCarry = 0 }),
 }
@@ -416,7 +423,7 @@ function dynamics.cornerGrip(spec, assist)
   if byTier[key] then return byTier[key] end
   local c = dynamics.new(spec, assist)
   local vx, vy, r, dt = 30, 0, 0, 1 / 60
-  local input = { throttle = 0, brake = 0, steer = 1 }
+  local input = { throttle = 0, brake = 0, steer = 1, ai = true }
   local peak = 0
   for i = 1, 4 / dt do
     input.throttle = sqrt(vx * vx + vy * vy) < 30 and 0.5 or 0
@@ -1044,8 +1051,19 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local staticR = totalWeight * (1 - spec.weightFront) / 2 - aeroShift
   local longShift = spec.mass * c.ax * spec.cgHeight / spec.wheelbase / 2 * assist.transfer
   local latTotal = spec.mass * c.ay * spec.cgHeight / spec.track * assist.transfer
-  local latF = latTotal * spec.rollBalance
-  local latR = latTotal * (1 - spec.rollBalance)
+  -- Off the gas, eased in, so a lift or a brake swings the tail but a car
+  -- driven round on the throttle keeps its balance. It starts a slide rather
+  -- than swinging one further, so it's gone by HOLD_ARM_BETA, in a drift (which
+  -- has its own spring) and for a moment after one; and the AI never means to
+  -- swing it.
+  c.rollWait = max(drift, held) > 0 and K.ROLL_WAIT or max(0, (c.rollWait or 0) - dt)
+  local off = (input.ai or c.rollWait > 0) and 0 or max(0, 1 - c.throttle / K.ROLL_GAS)
+    * max(0, 1 - (c.slideAngle or 0) / HOLD_ARM_BETA)
+  local was = c.rollOff or 0
+  c.rollOff = was + (off - was) * min(1, dt * (off > was and K.ROLL_EASE or K.ROLL_BACK))
+  local rollBalance = max(0.1, spec.rollBalance - assist.rollRear * c.rollOff)
+  local latF = latTotal * rollBalance
+  local latR = latTotal * (1 - rollBalance)
   -- An axle can't shift more than it carries: past that its inside wheel is in
   -- the air, and a floor under it would add weight the car doesn't have. What
   -- one axle can't take, the other does, as far as it can.
