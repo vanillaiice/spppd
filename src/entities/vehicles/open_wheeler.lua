@@ -9,7 +9,10 @@ return {
   },
   suspension = { rollBalance = 0.5 },
   tyres = { peakSlip = 0.13, frontGrip = 1.175, rearGrip = 1.2, looseGrip = 1, looseDrag = 1 },
-  engine = { curve = "turbo", peakTorque = 470, redline = 12500, engineBrake = 500, spool = 0.1 },
+  engine = {
+    type = "v", cylinders = 6, displacement = 1.6, aspiration = "turbo", turboSize = 0, race = true,
+    peakTorque = 470, redline = 12500,
+  },
   drivetrain = {
     gears = { 3.2, 2.5, 2.05, 1.72, 1.48, 1.3, 1.16, 1.05 }, finalDrive = 4.4, diff = "lsd",
     lsdLock = 0.5,
@@ -19,6 +22,5 @@ return {
   steering = { speed = 480 },
   boost = { power = 120000 },
   handling = { driftHold = 1.9, driftAngle = 0.9 },
-  sound = { cylinders = 6, turbos = 1, raceExhaust = true },
   looks = { body = "open_wheeler", color = { 0.8, 0.05, 0.08 }, exhaust = "center" },
 }

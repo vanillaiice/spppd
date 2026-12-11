@@ -11,7 +11,10 @@ return {
   },
   suspension = { rollBalance = 0.52 },
   tyres = { frontGrip = 1.23, rearGrip = 1.25, looseDrag = 0.9 },
-  engine = { curve = "turbo", peakTorque = 400, redline = 8500, spool = 0.3 },
+  engine = {
+    type = "rotary", cylinders = 2, displacement = 1.3, aspiration = "turbo", turbos = 2,
+    sequential = true, turboSize = 0.8, peakTorque = 400, redline = 8500,
+  },
   drivetrain = {
     gears = { 3.48, 2.02, 1.39, 1, 0.75 }, finalDrive = 4.1, diff = "lsd", lsdLock = 0.3,
   },
@@ -20,6 +23,5 @@ return {
   steering = { speed = 450 },
   boost = { power = 140000 },
   handling = { driftHold = 3.1 },
-  sound = { cylinders = 2, turbos = 2, rotary = true, sequential = true },
   looks = { body = "apex", color = { 0.94, 0.94, 0.92 }, exhaust = "split" },
 }

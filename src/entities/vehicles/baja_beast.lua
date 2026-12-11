@@ -9,7 +9,10 @@ return {
   },
   suspension = { rollBalance = 0.58 },
   tyres = { grip = 1.18, looseGrip = 1.6, looseDrag = 0.6 },
-  engine = { peakTorque = 880, redline = 6200 },
+  engine = {
+    type = "v", cylinders = 8, displacement = 6.2, aspiration = "supercharged",
+    peakTorque = 880, redline = 6200,
+  },
   drivetrain = {
     drive = "AWD", awdFront = 0.48, gears = { 4.7, 3.1, 2.1, 1.7, 1.3, 1, 0.84, 0.67 },
     finalDrive = 3.7, diff = "locked", wheelRadius = 0.44,
@@ -19,6 +22,5 @@ return {
   steering = { lock = 36 },
   boost = { power = 210000 },
   handling = { driftHold = 1.6, driftAngle = 0.95 },
-  sound = { cylinders = 8, supercharged = true },
   looks = { body = "baja_beast", color = { 0.85, 0.36, 0.07 }, exhaust = "split" },
 }

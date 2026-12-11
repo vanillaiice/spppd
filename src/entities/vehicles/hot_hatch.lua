@@ -9,7 +9,10 @@ return {
   },
   suspension = { rollBalance = 0.62 },
   tyres = { frontGrip = 1.25, rearGrip = 1.22, looseDrag = 0.95 },
-  engine = { curve = "turbo", peakTorque = 400, redline = 7000, spool = 0.2 },
+  engine = {
+    type = "inline", cylinders = 4, displacement = 2, aspiration = "turbo", turboSize = 0.4,
+    peakTorque = 400, redline = 7000,
+  },
   drivetrain = {
     drive = "FWD", gears = { 3.5, 2.2, 1.65, 1.28, 1.02, 0.84 }, finalDrive = 3.9, diff = "lsd",
     lsdLock = 0.25,
@@ -17,6 +20,5 @@ return {
   aero = { dragArea = 0.66 },
   boost = { power = 110000 },
   handling = { driftHold = 1, driftAngle = 0.85 },
-  sound = { cylinders = 4, turbos = 1 },
   looks = { body = "hot_hatch", color = { 0.93, 0.93, 0.95 }, exhaust = "corner" },
 }

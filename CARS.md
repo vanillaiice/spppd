@@ -81,15 +81,30 @@ schema computes it from other fields.
 
 ### `engine`
 
+The engine as it's built. Everything else about it is worked out from these by
+`src/sim/engine.lua`, and the physics and the sound both read the result, so what's
+heard is what pulls.
+
 | Field | Default | Range | What it does |
 | --- | --- | --- | --- |
-| `curve` | `piston` | piston, turbo, motor | Torque shape. `turbo` has the same top end and peak power as `piston` with a fatter middle. `motor` is an electric motor: full torque from a standstill, then constant power. It needs `sound.cylinders = 0`. |
-| `peakTorque` | 400 | 30-4000 | Nm at the peak of the curve. Peak power comes from this and `redline`. |
+| `type` | `v` | inline, v, flat, rotary, electric | How the cylinders sit. `flat` is a boxer. `electric` is a motor: full torque from a standstill, then constant power, no gears to hear and no pipes; it takes none of the other fields but `peakTorque` and `redline`. |
+| `cylinders` | 8 | 3-16, rotors 1-4 | An inline has at most 6; a V or a boxer an even number. A rotary's are its rotors. |
+| `crank` | `cross` | cross, flat | V8s only. A cross-plane crank fires each bank unevenly, the burble; a flat-plane one evenly, the scream. |
+| `displacement` | 5 | 0.5-10 | Litres. A bigger engine holds the car back harder off the throttle. |
+| `aspiration` | `na` | na, turbo, supercharged, twincharged | `turbo` has a fatter middle once it's on boost, after a lag. `supercharged` fills the low end at once. `twincharged` has both: flat nearly all the way. |
+| `turbos` | 1 | 1, 2, 4 | Turbo only. How many, for the sound. |
+| `turboSize` | 0.5 | 0-1 | Turbo only. 0 is small and quick: boost low in the revs and 0.1 s of lag. 1 is big: boost later and 0.35 s of lag. |
+| `sequential` | false | | Turbo only, with two: the small one alone low down, then both. |
+| `race` | false | | A race engine: it idles high, wails rather than rumbles, and its light internals spin freely, so it holds the car back half as much. |
+| `peakTorque` | 400 | 30-4000 | Nm at the peak of the curve, on full boost. Peak power comes from this and `redline`. |
 | `redline` | 7000 | 1500-25000 | rpm. |
-| `idleRpm` | 900 | 0-4000 | rpm. |
-| `engineBrake` | 900 | 0-6000 | N holding the car back off the throttle. |
-| `spool` | 0 | 0-1.5 | s for a turbo to come on boost after the throttle goes down. Off boost it makes 65% of its torque. |
 
+Worked out from them:
+
+- **Torque curve:** one shape per aspiration, all with the same top end, so the same peak power for the same `peakTorque` and `redline`. A turbo's low end moves up the revs with its size.
+- **Turbo lag:** 0.1 s plus 0.25 s times `turboSize`. Off boost a turbo engine makes 65% of its torque. The pressure builds with the throttle and the revs, drops on a lift and while a gear goes in, and is what the whistle and the blow-off follow.
+- **Tick-over:** 13% of the redline, from 700 to 1100 rpm; 20% for a race engine; none for a motor.
+- **Engine braking:** 900 N from a 2-litre engine, growing with the litres to the power 0.3 (a rotary's count double, a race engine's half as much). A motor's regeneration matches a 2-litre engine.
 ### `drivetrain`
 
 | Field | Default | Range | What it does |
@@ -149,19 +164,6 @@ Diffs:
 | --- | --- | --- | --- |
 | `driftHold` | 2 | 0.2-8 | Seconds the gas holds a drift once the handbrake is let go, on ARCADE. |
 | `driftAngle` | 1 | 0.5-1.5 | How wide a held drift runs, on top of a little extra for more power for the weight. |
-
-### `sound`
-
-These change the sound only.
-
-| Field | Default | Range | What it does |
-| --- | --- | --- | --- |
-| `cylinders` | 8 | 0-16 | 0 is electric. A rotary's rotors. |
-| `turbos` | 0 | 0, 1, 2, 4 | |
-| `supercharged` | false | | Blower whine. |
-| `raceExhaust` | false | | A race engine's smooth wail, whatever the cylinders. |
-| `rotary` | false | | Rotary pulses and brap. |
-| `sequential` | false | | Two turbos: the small one alone low down, then both. |
 
 ### `looks`
 

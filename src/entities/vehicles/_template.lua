@@ -31,13 +31,18 @@ return {
     looseGrip = 1,          -- grip multiplier on grass and gravel
     looseDrag = 1,          -- share of the off-road speed penalty it pays
   },
-  engine = {
-    curve = "piston",       -- piston, turbo or motor (a motor needs sound.cylinders = 0)
+  engine = {                -- the engine as it's built; the rest is worked out from it
+    type = "v",             -- inline, v, flat (a boxer), rotary or electric
+    cylinders = 8,          -- rotors on a rotary; left out for electric
+    crank = "cross",        -- V8s only: cross (the burble) or flat (the scream)
+    displacement = 5,       -- litres
+    aspiration = "na",      -- na, turbo, supercharged or twincharged (both)
+    -- turbos = 1,          -- turbo only: 1, 2 or 4
+    -- turboSize = 0.5,     -- turbo only: 0 small and quick, 1 big and laggy
+    -- sequential = false,  -- turbo only: two turbos, the small one alone low down
+    race = false,           -- a race engine: idles high, wails, spins freely
     peakTorque = 400,       -- Nm
     redline = 7000,         -- rpm
-    idleRpm = 900,          -- rpm
-    engineBrake = 900,      -- N off the throttle
-    spool = 0,              -- s for a turbo to come on boost
   },
   drivetrain = {
     drive = "RWD",          -- RWD, FWD or AWD
@@ -73,14 +78,6 @@ return {
   handling = {
     driftHold = 2,          -- s the gas holds a drift after the handbrake (ARCADE)
     driftAngle = 1,         -- how wide a held drift runs
-  },
-  sound = {                 -- the sound only
-    cylinders = 8,          -- 0 is electric; rotors on a rotary
-    turbos = 0,             -- 0, 1, 2 or 4
-    supercharged = false,
-    raceExhaust = false,
-    rotary = false,
-    sequential = false,
   },
   looks = {
     body = "4wd_monster",   -- which car's drawing it wears; see CARS.md

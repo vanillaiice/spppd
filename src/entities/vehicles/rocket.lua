@@ -9,7 +9,10 @@ return {
   },
   suspension = { rollBalance = 0.47 },
   tyres = { peakSlip = 0.135, frontGrip = 1.21, rearGrip = 1.245, looseDrag = 1 },
-  engine = { curve = "turbo", peakTorque = 540, redline = 7800, spool = 0.2 },
+  engine = {
+    type = "flat", cylinders = 6, displacement = 3.8, aspiration = "turbo", turbos = 2,
+    turboSize = 0.4, peakTorque = 540, redline = 7800,
+  },
   drivetrain = {
     gears = { 3.5, 2.3, 1.72, 1.33, 1.07, 0.88 }, finalDrive = 3.45, diff = "lsd",
     lsdLock = 0.3,
@@ -18,6 +21,5 @@ return {
   brakes = { brakeG = 1.45 },
   steering = { speed = 470 },
   handling = { driftHold = 3.1 },
-  sound = { cylinders = 6, turbos = 2 },
   looks = { body = "rocket", color = { 0.95, 0.72, 0.1 }, exhaust = "split" },
 }

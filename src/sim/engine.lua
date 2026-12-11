@@ -47,11 +47,80 @@ local MOTOR = {
   { 0.70, 0.43 }, { 0.80, 0.375 }, { 0.90, 0.333 }, { 1.05, 0.286 },
 }
 
-engine.CURVES = { piston = PISTON, turbo = TURBO, motor = MOTOR }
+-- A supercharger is driven by the crank, so its boost is there from the bottom:
+-- a flat, fat low end, with the same top end as the engine without it.
+local SUPERCHARGED = {
+  { 0.00, 0.62 }, { 0.20, 0.82 }, { 0.40, 0.96 }, { 0.60, 1.00 },
+  { 0.80, 0.97 }, { 0.95, 0.86 }, { 1.05, 0.62 },
+}
+
+-- A supercharger low down and a turbo once it's spinning: flat nearly all the way.
+local TWINCHARGED = {
+  { 0.00, 0.62 }, { 0.20, 0.84 }, { 0.30, 0.94 }, { 0.40, 0.99 }, { 0.60, 1.00 },
+  { 0.80, 0.97 }, { 0.95, 0.86 }, { 1.05, 0.62 },
+}
+
+engine.CURVES = { piston = PISTON, turbo = TURBO, motor = MOTOR, supercharged = SUPERCHARGED, twincharged = TWINCHARGED }
+
+engine.TYPES = { "inline", "v", "flat", "rotary", "electric" }
+engine.ASPIRATIONS = { "na", "turbo", "supercharged", "twincharged" }
+engine.CRANKS = { "cross", "flat" }
+
+-- What a turbo's size does: a bigger one makes its boost later in the revs and
+-- takes longer to spool. At this size the curve is TURBO as written.
+local TURBO_LAG_MIN, TURBO_LAG_SPAN = 0.1, 0.25  -- s, smallest turbo and what the biggest adds
+local KNEE_MIN, KNEE_SPAN = 0.8, 0.4             -- the low end's rpm, scaled, smallest to biggest
+local KNEE_TO = 0.4                              -- the turbo curve's points up to here move with it
+-- Engine braking: friction and pumping, so it grows with the engine's size: this
+-- many N from a 2-litre engine. A rotary's litres count double, as its rotors
+-- fire every turn, and a race engine's light internals spin far more freely. An
+-- electric motor's regeneration holds the car back like a 2-litre engine.
+local ENGINE_BRAKE, BRAKE_LITRES, BRAKE_POWER, RACE_BRAKE = 900, 2, 0.3, 0.5
+-- Tick-over, as a share of the redline, within these; a race engine idles high.
+local IDLE_SHARE, IDLE_LOW, IDLE_HIGH, RACE_IDLE = 0.13, 700, 1100, 0.2
+
+-- The torque curve of an engine with this aspiration and turbo size.
+function engine.curveFor(aspiration, turboSize)
+  if aspiration ~= "turbo" then return engine.CURVES[aspiration] end
+  local knee = KNEE_MIN + KNEE_SPAN * turboSize
+  local out = {}
+  for i, p in ipairs(TURBO) do
+    out[i] = { p[1] <= KNEE_TO and p[1] * knee or p[1], p[2] }
+  end
+  return out
+end
+
+-- Works out everything the engine table leaves to the engine itself: the torque
+-- curve, the turbo's lag, tick-over, engine braking, and what the sound reads.
+function engine.build(spec)
+  local motor = spec.engineType == "electric"
+  local turbo = spec.aspiration == "turbo" or spec.aspiration == "twincharged"
+  spec.motor = motor
+  spec.curve = motor and "motor" or spec.aspiration == "na" and "piston" or spec.aspiration
+  spec.torqueCurve = motor and MOTOR or engine.curveFor(spec.curve == "piston" and "piston" or spec.aspiration,
+    spec.turboSize)
+  spec.spool = turbo and TURBO_LAG_MIN + TURBO_LAG_SPAN * spec.turboSize or 0
+  spec.turboKnee = turbo and KNEE_MIN + KNEE_SPAN * spec.turboSize or nil
+  if not turbo then spec.turbos, spec.sequential = 0, false end
+  if motor then spec.cylinders = 0 end
+  spec.rotary = spec.engineType == "rotary"
+  spec.supercharged = spec.aspiration == "supercharged" or spec.aspiration == "twincharged"
+  spec.raceExhaust = spec.race
+  if motor then
+    spec.idleRpm = 0
+  elseif spec.race then
+    spec.idleRpm = spec.redline * RACE_IDLE
+  else
+    spec.idleRpm = max(IDLE_LOW, min(IDLE_HIGH, spec.redline * IDLE_SHARE))
+  end
+  local litres = motor and BRAKE_LITRES or spec.displacement * (spec.rotary and 2 or 1)
+  spec.engineBrake = ENGINE_BRAKE * (litres / BRAKE_LITRES) ^ BRAKE_POWER * (spec.race and RACE_BRAKE or 1)
+  return spec
+end
 
 -- Share of peak torque at this share of redline.
 function engine.shape(spec, ratio)
-  local curve = spec.torqueCurve or engine.CURVES[spec.curve] or PISTON
+  local curve = spec.torqueCurve or PISTON
   if ratio <= curve[1][1] then return curve[1][2] end
   for i = 1, #curve - 1 do
     local a, b = curve[i], curve[i + 1]
@@ -102,10 +171,10 @@ function engine.run(c, pedal, coupled, dt, rev)
   c.limiting = held and not spec.motor and c.rpm > spec.redline * (rev and LIMITER_ZONE or 0.98)
 
   -- A turbo comes on boost over its spool time on the gas, and drops off it
-  -- quickly on a lift.
+  -- quickly on a lift, or while a gear goes in with the throttle shut.
   local spool = 1
   if (spec.spool or 0) > 0 then
-    local want = max(pedal, rev or 0)
+    local want = c.shiftTimer > 0 and 0 or max(pedal, rev or 0)
     local step = want > c.spool and 1 / spec.spool or SPOOL_DROP
     c.spool = c.spool + max(-step * dt, min(step * dt, want - c.spool))
     spool = SPOOL_LOW + (1 - SPOOL_LOW) * c.spool
@@ -115,6 +184,16 @@ function engine.run(c, pedal, coupled, dt, rev)
   local torque = spec.peakTorque * engine.shape(spec, rpm / spec.redline) * pedal * spool
   if rpm > spec.redline * CUT_RPM then torque = 0 end
   return torque
+end
+
+-- 0..1 the boost pressure a turbo is making: what it pulls with, and what's
+-- heard whistling. It builds with the throttle over the turbo's lag, and with
+-- the revs up to where the torque curve has its boost; 0 with no turbo.
+local PRESSURE_REVS = 1.4  -- full pressure from 1/1.4 of redline, for a mid-size turbo
+function engine.pressure(c)
+  local spec = c.spec
+  if not spec.turboKnee then return 0 end
+  return c.spool * min(1, c.rpm / spec.redline * PRESSURE_REVS / spec.turboKnee)
 end
 
 -- The force (N, against the way the car goes) the engine holds it back with

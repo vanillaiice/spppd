@@ -6,6 +6,7 @@
 -- `spec.steerLock` in radians, `spec.bodyStyle`...). CARS.md describes every
 -- field and what it does to the feel; `_template.lua` lists them all.
 local config = require("src.config")
+local engine = require("src.sim.engine")
 
 local schema = {}
 
@@ -29,7 +30,6 @@ schema.CLASS_NAMES = {
   suv = "FAST SUV", electric = "ELECTRIC", supercar = "SUPERCAR", offroad = "OFF ROAD",
   formula = "FORMULA", lightweight = "CORNER DEMON", exotic = "EXOTIC",
 }
-schema.CURVES = { "piston", "turbo", "motor" }
 schema.LAYOUTS = { "front", "mid", "rear" }
 schema.DIFFS = { "even", "open", "lsd", "locked" }
 
@@ -38,7 +38,6 @@ schema.DIFFS = { "even", "open", "lsd", "locked" }
 -- A rear engine hangs out past the axle, so it doesn't: what it does is put the
 -- weight on the back, which `weightFront` says.
 schema.LAYOUT_INERTIA = { front = 1, mid = 0.93, rear = 1 }
-schema.TURBOS = { 0, 1, 2, 4 }
 -- Where the tailpipes come out, which is where boost blows its air: one in the
 -- middle, one at a corner, one each side, or two each side.
 schema.EXHAUSTS = { "none", "center", "corner", "split", "quad" }
@@ -73,13 +72,21 @@ local SECTIONS = {
     { "looseGrip", default = 1.0, min = 0.2, max = 2.5 },          -- grip multiplier on grass and gravel
     { "looseDrag", default = 1.0, min = 0, max = 1 },              -- share of the off-road speed penalty this car pays
   } },
+  -- The engine as it's built. Everything else about it (the torque curve, a
+  -- turbo's lag, tick-over, engine braking, the sound) is worked out from these
+  -- by src/sim/engine.lua.
   { name = "engine", fields = {
-    { "curve", default = "piston", oneOf = schema.CURVES },        -- torque shape: piston, turbo or electric motor
+    { "type", spec = "engineType", default = "v", oneOf = engine.TYPES },  -- how the cylinders sit, or electric
+    { "cylinders", default = 8, min = 1, max = 16, integer = true },       -- rotors on a rotary
+    { "crank", default = "cross", oneOf = engine.CRANKS },          -- a V8's: cross-plane burble or flat-plane scream
+    { "displacement", default = 5, min = 0.5, max = 10 },          -- litres
+    { "aspiration", default = "na", oneOf = engine.ASPIRATIONS },  -- na, turbo, supercharged, or both
+    { "turbos", default = 1, oneOf = { 1, 2, 4 } },
+    { "turboSize", default = 0.5, min = 0, max = 1 },              -- 0 small and quick, 1 big and laggy
+    { "sequential", default = false, bool = true },                -- two turbos, the small one alone low down
+    { "race", default = false, bool = true },                      -- a race engine: idles high, wails
     { "peakTorque", default = 400, min = 30, max = 4000 },         -- Nm
     { "redline", default = 7000, min = 1500, max = 25000 },        -- rpm
-    { "idleRpm", default = 900, min = 0, max = 4000 },
-    { "engineBrake", default = 900, min = 0, max = 6000 },         -- N held back off the throttle
-    { "spool", default = 0, min = 0, max = 1.5 },                  -- s for a turbo to come on boost
   } },
   { name = "drivetrain", fields = {
     { "drive", default = "RWD", oneOf = schema.DRIVES },
@@ -115,15 +122,6 @@ local SECTIONS = {
   { name = "handling", fields = {
     { "driftHold", default = 2, min = 0.2, max = 8 },              -- s the gas holds a drift after the handbrake (ARCADE)
     { "driftAngle", default = 1, min = 0.5, max = 1.5 },           -- how wide a held drift runs
-  } },
-  -- These set the sound only.
-  { name = "sound", fields = {
-    { "cylinders", default = 8, min = 0, max = 16, integer = true },  -- 0 is electric; rotors for a rotary
-    { "turbos", default = 0, oneOf = schema.TURBOS },
-    { "supercharged", default = false, bool = true },
-    { "raceExhaust", default = false, bool = true },   -- a race engine's smooth wail
-    { "rotary", default = false, bool = true },
-    { "sequential", default = false, bool = true },    -- two turbos, the small one alone low down
   } },
   { name = "looks", fields = {
     { "body", spec = "bodyStyle", default = "4wd_monster", oneOf = schema.BODIES },
@@ -228,13 +226,28 @@ function schema.check(data)
   end
 
   -- Fields that only make sense together.
-  if #errors == 0 then
-    local engine, sound = data.engine or {}, data.sound or {}
-    local motor = engine.curve == "motor"
-    local cylinders = sound.cylinders
-    if cylinders == nil then cylinders = 8 end
-    if motor ~= (cylinders == 0) then
-      bad("engine.curve", "must be \"motor\" exactly when sound.cylinders is 0")
+  if #errors == 0 and data.engine then
+    local e = data.engine
+    local kind, aspiration = e.type or "v", e.aspiration or "na"
+    local turbo = aspiration == "turbo" or aspiration == "twincharged"
+    if kind == "electric" then
+      for _, k in ipairs({ "cylinders", "crank", "displacement", "aspiration", "turbos", "turboSize", "sequential", "race" }) do
+        if e[k] ~= nil then bad("engine." .. k, "isn't for an electric motor") end
+      end
+    else
+      local n = e.cylinders or 8
+      local most = { inline = 6, v = 16, flat = 12, rotary = 4 }
+      if kind ~= "rotary" and n < 3 then bad("engine.cylinders", "a piston engine has at least 3, got " .. n) end
+      if n > most[kind] then bad("engine.cylinders", "a " .. kind .. " engine has at most " .. most[kind] .. ", got " .. n) end
+      if (kind == "v" or kind == "flat") and n % 2 == 1 then bad("engine.cylinders", "a " .. kind .. " engine has an even number") end
+      if e.crank ~= nil and not (kind == "v" and n == 8) then bad("engine.crank", "is for a V8 only") end
+    end
+    if not turbo then
+      for _, k in ipairs({ "turbos", "turboSize", "sequential" }) do
+        if e[k] ~= nil then bad("engine." .. k, "needs a turbo: aspiration \"turbo\" or \"twincharged\"") end
+      end
+    elseif e.sequential and (e.turbos or 1) ~= 2 then
+      bad("engine.sequential", "needs turbos = 2")
     end
   end
   return errors
@@ -242,7 +255,7 @@ end
 
 -- Numbers the spec works out from the rest.
 local function derive(spec)
-  spec.motor = spec.curve == "motor"
+  engine.build(spec)
   spec.brakeForce = spec.mass * config.GRAVITY * spec.brakeG
   local scale = spec.inertiaScale or schema.LAYOUT_INERTIA[spec.layout]
   spec.inertia = spec.inertia or spec.mass * (spec.length ^ 2 + spec.width ^ 2) / 12 * 1.05 * scale

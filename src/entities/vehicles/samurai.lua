@@ -8,7 +8,9 @@ return {
     length = 4.9, width = 1.98,
   },
   tyres = { grip = 1.18, looseGrip = 1.6, looseDrag = 0.6 },
-  engine = { peakTorque = 660, redline = 6200 },
+  engine = {
+    type = "v", cylinders = 8, displacement = 5.7, peakTorque = 660, redline = 6200,
+  },
   drivetrain = {
     drive = "AWD", awdFront = 0.5, gears = { 3.5, 2.25, 1.65, 1.27, 1, 0.8 }, finalDrive = 3.5,
     diff = "open",
@@ -17,6 +19,5 @@ return {
   brakes = { brakeG = 1.25 },
   boost = { power = 130000 },
   handling = { driftHold = 2.1 },
-  sound = { cylinders = 8 },
   looks = { body = "samurai", color = { 0.32, 0.36, 0.26 }, exhaust = "corner" },
 }

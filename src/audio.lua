@@ -13,6 +13,7 @@ local sfxr = require("src.lib.sfxr")
 local speedCues = require("src.speed_cues")
 local cache = require("src.sound_cache")
 local garage = require("src.entities.garage")
+local engine = require("src.sim.engine")
 local unpack = unpack or table.unpack
 
 local audio = { ready = false, spool = 0, duck = 0 }
@@ -190,7 +191,6 @@ local TURBOS = {
   [2] = { size = 1, level = 1, spoolUp = 1.8, ventLevel = 1, ventPitch = 1, boost = 0.61, hiss = 0.34 },
   [4] = { size = 0.8, level = 1.3, spoolUp = 1.2, ventLevel = 1.25, ventPitch = 0.78, boost = 0.75, hiss = 0.42 },
 }
-local RACE_SPOOL = 5  -- a race engine's turbo is kept spinning for it
 -- Sequential turbos: the small one alone low down, then the pair past SEQUENTIAL_FROM
 -- of the redline. As the second opens the first's pressure dips for a moment, and its
 -- note with it, by HANDOVER_DIP, coming back at HANDOVER_FADE a second.
@@ -1714,9 +1714,12 @@ local function updateTurbo(ch, dt, model, spec, revs)
     return
   end
   local onPower = model.throttle > 0.4 and model.shiftTimer == 0
-  local spoolUp = spec.raceExhaust and RACE_SPOOL or spec.sequential and TURBOS[1].spoolUp or turbo.spoolUp
-  local vented
-  ch.spool, vented = audio.spoolStep(ch.spool, onPower, revs, dt, spoolUp)
+  -- The pressure the engine pulls with. A lift or a shift dumps what's built,
+  -- heard once, and the whistle stays down until the gas is back.
+  local built = ch.spool
+  local vented = not onPower and not ch.dumped and built >= BLOWOFF_SPOOL
+  if onPower then ch.dumped = false elseif vented then ch.dumped = true end
+  ch.spool = ch.dumped and 0 or engine.pressure(model)
   ch.handover = math.max(0, (ch.handover or 0) - HANDOVER_FADE * dt)
   if spec.sequential then
     local before = ch.spool2 or 0
@@ -1725,9 +1728,9 @@ local function updateTurbo(ch, dt, model, spec, revs)
   end
   if vented then
     if not spec.raceExhaust then
-      audio.play(audio.blowoffName(spec), audio.blowoffVolume(ch.spool) * turbo.ventLevel, audio.variedPitch() * turbo.ventPitch)
+      audio.play(audio.blowoffName(spec), audio.blowoffVolume(built) * turbo.ventLevel, audio.variedPitch() * turbo.ventPitch)
     end
-    ch.spool, ch.spool2 = 0, 0
+    ch.spool2 = 0
   end
 end
 

@@ -11,7 +11,9 @@ return {
   },
   suspension = { rollBalance = 0.56 },
   tyres = { grip = 1.32, peakSlip = 0.14, looseDrag = 0.85 },
-  engine = { peakTorque = 234, redline = 7500 },
+  engine = {
+    type = "inline", cylinders = 4, displacement = 1.8, peakTorque = 234, redline = 7500,
+  },
   drivetrain = {
     gears = { 3.6, 2.2, 1.6, 1.25, 1, 0.82 }, finalDrive = 4.1, diff = "lsd", lsdLock = 0.3,
   },
@@ -19,6 +21,5 @@ return {
   brakes = { brakeG = 1.32, handbrakeForce = 6800 },
   boost = { power = 90000 },
   handling = { driftHold = 3.4, driftAngle = 1.05 },
-  sound = { cylinders = 4 },
   looks = { body = "smiley", color = { 0.78, 0.07, 0.1 }, exhaust = "corner" },
 }

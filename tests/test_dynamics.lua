@@ -2,6 +2,7 @@ local h = require("tests.harness")
 local dynamics = require("src.sim.dynamics")
 local garage = require("src.entities.garage")
 local config = require("src.config")
+local engine = require("src.sim.engine")
 
 local DT = config.PHYSICS_DT
 local G = config.GRAVITY
@@ -31,7 +32,7 @@ local function input(t)
     throttle = t.throttle or 0, brake = t.brake or 0, steer = t.steer or 0,
     handbrake = t.handbrake or false, boost = t.boost or false,
     keyboard = t.keyboard or false, rev = t.rev,
-    ai = t.ai, autoGas = t.autoGas, manual = t.manual, shiftDown = t.shiftDown,
+    ai = t.ai, autoGas = t.autoGas, manual = t.manual, shiftUp = t.shiftUp, shiftDown = t.shiftDown,
   }
 end
 
@@ -1159,7 +1160,7 @@ h.describe("car character", function()
   h.it("a turbo engine has the same peak power and more pull in the middle", function()
     local spec = garage.byId("rocket")
     h.assertEq(spec.curve, "turbo")
-    local piston = variant(spec, { curve = "piston", spool = 0 })
+    local piston = variant(spec, { torqueCurve = engine.CURVES.piston, spool = 0 })
     local flat = variant(spec, { spool = 0 })
     h.assertNear(dynamics.peakPower(flat), dynamics.peakPower(piston), dynamics.peakPower(piston) * 0.01, "peak power")
     local function to100(car)
@@ -1176,12 +1177,16 @@ h.describe("car character", function()
     h.assertTrue(spec.spool > 0.2, "QUAD TURBO has lag")
     local s = sim(spec, "arcade")
     s.vx = 20
-    for _ = 1, 1 / DT do s:step(input({})) end
+    -- Held in one gear: a shift lets the pressure go.
+    for _ = 1, 1 / DT do s:step(input({ manual = true })) end
     h.assertTrue(s.c.spool < 0.1, "off boost after a lift: " .. s.c.spool)
-    for _ = 1, 0.1 / DT do s:step(input({ throttle = 1 })) end
+    for _ = 1, 0.1 / DT do s:step(input({ throttle = 1, manual = true })) end
     h.assertBetween(s.c.spool, 0.15, 0.5, "building")
-    for _ = 1, spec.spool / DT do s:step(input({ throttle = 1 })) end
+    for _ = 1, spec.spool / DT do s:step(input({ throttle = 1, manual = true })) end
     h.assertTrue(s.c.spool > 0.99, "on boost")
+    s:step(input({ throttle = 1, manual = true, shiftUp = true }))
+    for _ = 1, 0.08 / DT do s:step(input({ throttle = 1, manual = true })) end
+    h.assertTrue(s.c.spool < 0.9, "a shift lets some go: " .. s.c.spool)
   end)
 
   h.it("the AI plans its corners from the grip each car really holds", function()

@@ -9,7 +9,9 @@ return {
   },
   suspension = { rollBalance = 0.5 },
   tyres = { peakSlip = 0.135, frontGrip = 1.16, rearGrip = 1.195, looseDrag = 0.85 },
-  engine = { peakTorque = 600, redline = 8500 },
+  engine = {
+    type = "v", cylinders = 12, displacement = 6.5, peakTorque = 600, redline = 8500,
+  },
   drivetrain = {
     gears = { 3.5, 2.3, 1.72, 1.33, 1.07, 0.88 }, finalDrive = 3.5, diff = "lsd", lsdLock = 0.3,
   },
@@ -18,6 +20,5 @@ return {
   steering = { speed = 460 },
   boost = { power = 170000 },
   handling = { driftHold = 3.1 },
-  sound = { cylinders = 12 },
   looks = { body = "wedge", color = { 0.86, 0.12, 0.1 }, exhaust = "quad" },
 }

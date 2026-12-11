@@ -9,7 +9,10 @@ return {
   },
   suspension = { rollBalance = 0.5 },
   tyres = { frontGrip = 1.16, rearGrip = 1.195, looseDrag = 0.75 },
-  engine = { curve = "turbo", peakTorque = 1250, redline = 6400, spool = 0.35 },
+  engine = {
+    type = "v", cylinders = 16, displacement = 8, aspiration = "turbo", turbos = 4, turboSize = 1,
+    peakTorque = 1250, redline = 6400,
+  },
   drivetrain = {
     drive = "AWD", awdFront = 0.42, gears = { 2.7, 2, 1.55, 1.25, 1.02, 0.8, 0.605 },
     finalDrive = 3.52, diff = "lsd", lsdLock = 0.35,
@@ -18,6 +21,5 @@ return {
   brakes = { brakeG = 1.45, handbrakeForce = 12000 },
   boost = { power = 190000 },
   handling = { driftHold = 2.1 },
-  sound = { cylinders = 16, turbos = 4 },
   looks = { body = "quad_turbo", color = { 0.09, 0.13, 0.42 }, exhaust = "quad" },
 }

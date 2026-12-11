@@ -578,11 +578,22 @@ stands in for suspension. Each wheel keeps at least 120 N.
 
 ### Powertrain
 
-- **Torque curve:** a piston engine peaks at 60% of redline. A `turbo` curve has the
-  same top end, so the same peak power, and much more from 30 to 60%. A motor
-  (`curve = "motor"`, `spec.motor`) is flat to 30% and then constant power.
-- **Spool:** a turbo with `spool` comes on boost over that many seconds of throttle and
-  drops off it at 4/s on a lift. Off boost it makes 65% of its torque.
+The engine is `src/sim/engine.lua`. `engine.build` works out what the car file's
+`engine` table leaves to it (see CARS.md), and `engine.run` steps it, keeping its state
+on the car model: `rpm`, `spool`, `clutch`, `revCut`, `limiting`. The sound reads the
+same state, so the whistle follows the pressure that pulls.
+
+- **Torque curve:** `spec.torqueCurve`, share of `peakTorque` over share of redline.
+  A piston engine peaks at 60% of redline. Turbo, supercharged and twincharged curves
+  have the same top end, so the same peak power: a turbo's adds from 30 to 60%, with
+  its low end moved up the revs by `turboSize` (×0.8 to ×1.2); a supercharger's adds
+  from the bottom. A motor (`spec.motor`) is flat to 30% and then constant power.
+- **Spool:** a turbo comes on boost over `spec.spool` seconds (0.1 + 0.25 ×
+  `turboSize`) of throttle and drops off it at 4/s on a lift and while a gear goes in.
+  Off boost it makes 65% of its torque. `engine.pressure` is that spool times how far
+  up the revs the boost has come, for the sound.
+- **Engine braking:** `spec.engineBrake` N × rpm/redline, faded in by 8 m/s. 900 N
+  for 2 litres, × (litres / 2)^0.3, a rotary's litres doubled, a race engine's halved.
 - **Diffs:** `even` gives each wheel half, as before there were diffs. `open` gives
   both wheels what the lighter one can take (85% of its grip), and traction control
   gives the rest back. `lsd` shares `0.5 × (1 - lsdLock) + lsdLock × wheel load / axle
@@ -724,15 +735,16 @@ or `hold` (SIM, FULL) never kick, nor does input marked `ai` (the AI controller)
 
 Each car is a plain-data file: one table in sections (`chassis`, `suspension`,
 `tyres`, `engine`, `drivetrain`, `aero`, `brakes`, `steering`, `boost`, `handling`,
-`sound`, `looks`), with angles in degrees and no code. `schema.define` checks it, with
+`looks`), with angles in degrees and no code. `schema.define` checks it, with
 one error naming the car and every bad field (unknown keys, types, ranges, choices,
-gears that don't get taller, a motor with cylinders). It fills in defaults and
+gears that don't get taller, a motor with cylinders, a turbo's settings without one). It fills in defaults and
 flattens the sections into the spec everything else reads, under the names it has
 always had (`spec.mass`, `spec.steerLock` in radians, `spec.bodyStyle`...). It also
 works out `brakeForce`, `inertia` (from the size, times 0.93 for a `mid` layout, unless
 a file sets its own), `aeroFront`, each axle's grip, and `grip` as their average
 weighed by `weightFront`. CARS.md describes every field; `_template.lua` lists them
-all.
+all. `engine.build` works out the engine's curve, lag, tick-over, engine braking and
+the sound's fields (`cylinders`, `turbos`, `supercharged`, `rotary`, `raceExhaust`).
 `garage` sorts the cars by their `class`, in `schema.CLASSES` order, and keeps the order
 of `FILES` within a class. Settings save a car's id, so the order can change freely;
 saves from before 4.7 held a position, which `settings.load` maps through the old order.
@@ -742,13 +754,13 @@ saves from before 4.7 held a position, which `settings.load` maps through the ol
 | 1 | HOT HATCH | hot_hatch | FWD | lsd | 1380 | 239 | 400 | turbo | 6 | 266 | 4, 1 turbo | 110 |
 | 2 | 4WD MONSTER | 4wd_monster | AWD | lsd | 1540 | 311 | 520 | turbo | 6 | 253 | 4, 1 turbo | 130 |
 | 3 | ROCKET | rocket | RWD | lsd | 1500 | 360 | 540 | turbo | 6 | 320 | 6, 2 turbos | 150 |
-| 4 | MUSCLE MONSTER | muscle_monster | RWD | lsd | 1980 | 601 | 1100 | piston | 6 | 338 | 8, supercharged | 190 |
+| 4 | MUSCLE MONSTER | muscle_monster | RWD | lsd | 1980 | 601 | 1100 | supercharged | 6 | 338 | 8, supercharged | 190 |
 | 5 | SAMURAI | samurai | AWD | open | 1950 | 349 | 660 | piston | 6 | 275 | 8 | 130 |
 | 6 | BIG BULL | big_bull | AWD | lsd | 2250 | 453 | 780 | turbo | 6 | 303 | 8, 2 turbos | 150 |
 | 7 | CYBER | cyber | AWD | open | 2160 | 774 | 1510 | motor | 1 | 321 | Electric | 150 |
 | 8 | WEDGE | wedge | RWD | lsd | 1520 | 435 | 600 | piston | 6 | 343 | 12 | 170 |
 | 9 | QUAD TURBO | quad_turbo | AWD | lsd | 1950 | 683 | 1250 | turbo | 7 | 374 | 16, 4 turbos | 190 |
-| 10 | BAJA BEAST | baja_beast | AWD | locked | 2900 | 466 | 880 | piston | 8 | 415 | 8, supercharged | 210 |
+| 10 | BAJA BEAST | baja_beast | AWD | locked | 2900 | 466 | 880 | supercharged | 8 | 415 | 8, supercharged | 210 |
 | 11 | OPEN WHEELER | open_wheeler | RWD | lsd | 920 | 502 | 470 | turbo | 8 | 337 | 6 race, 1 turbo | 120 |
 | 12 | FORMULA KID | formula_kid | RWD | lsd | 640 | 154 | 250 | turbo | 6 | 223 | 4 race, 1 turbo | 90 |
 | 13 | SMILEY | smiley | RWD | lsd | 960 | 150 | 234 | piston | 6 | 278 | 4 | 90 |
@@ -762,10 +774,8 @@ WEDGE, QUAD TURBO and OPEN WHEELER are `mid`; ROCKET is `rear`. Turbo cars spool
 0.1 s (OPEN WHEELER) to 0.35 s (QUAD TURBO).
 
 "Gearing limit" is redline in top gear. Drag stops most cars before that, and BAJA
-BEAST well before it. The `sound` section (`cylinders`, `turbos`, `supercharged`,
-`raceExhaust`, `rotary`, `sequential`) changes the sound and nothing else. A `rotary`
-car's `cylinders` are its rotors, and `sequential` turbos are heard one alone, then
-both. `engine.curve` does change the physics.
+BEAST well before it. A `rotary` car's `cylinders` are its rotors, and `sequential`
+turbos are heard one alone, then both.
 
 ### Car stats
 
@@ -1490,7 +1500,7 @@ the join, so a fade by power would swell. The motor is half and half.
 | Idle | Takes over from the speeds with the throttle shut, near idle |
 | Overrun | Opens as the throttle closes |
 | Limiter | Only when `model.limiting` is set |
-| Turbo | Pressure lags the throttle (`spoolStep`). Whistle pitch follows pressure |
+| Turbo | The engine's own boost pressure (`engine.pressure`). Whistle pitch follows it. A sequential pair's second turbo has its own `spoolStep` past `SEQUENTIAL_FROM` |
 | Blow-off | One shot when power comes off with pressure over 0.55, which includes every upshift. Race engines skip it |
 | Supercharger | Follows revs at once |
 | Motor | CYBER only, a rough whine with a narrowed pitch sweep |
