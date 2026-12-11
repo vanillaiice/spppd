@@ -253,7 +253,7 @@ h.describe("top gear flames", function()
     local car = race.player
     local saved, pops, density = {}, 0, vfx.density
     vfx.density = 1
-    for _, k in ipairs({ "backfire", "flame", "exhaustAir", "tyreSmoke", "dust", "scrape", "smokeBurst", "shatter" }) do
+    for _, k in ipairs({ "backfire", "flame", "embers", "exhaustAir", "tyreSmoke", "dust", "scrape", "smokeBurst", "shatter" }) do
       saved[k] = vfx[k]
       vfx[k] = function() if k == "backfire" then pops = pops + 1 end end
     end
@@ -290,12 +290,12 @@ h.describe("top gear flames", function()
   end)
 
   h.it("goes bang, a short flame, then a long one that dies away", function()
-    local function shape(age) return select(2, car_view.blazeShape(age)) end
-    local _, _, _, ball = car_view.blazeShape(0.05)
+    local function reach(age) return select(2, car_view.blazeShape(age)) end
+    local _, _, ball = car_view.blazeShape(0.05)
     h.assertTrue(ball > 0, "a fireball on the bang")
-    h.assertTrue(shape(0.3) < shape(1.2) / 2, "short flame: " .. shape(0.3))
-    h.assertTrue(shape(1.2) > 3.5, "then a long one: " .. shape(1.2))
-    h.assertTrue(shape(car_view.BLAZE.out - 0.05) < shape(1.2), "dying away")
+    h.assertTrue(reach(0.3) < reach(1.2) / 2, "short flame: " .. reach(0.3))
+    h.assertTrue(reach(1.2) > 2.5, "then a long one: " .. reach(1.2))
+    h.assertTrue(car_view.blazeShape(car_view.BLAZE.out - 0.05) < car_view.blazeShape(1.2), "dying away")
     h.assertEq(car_view.blazeShape(car_view.BLAZE.out), 0)
   end)
 

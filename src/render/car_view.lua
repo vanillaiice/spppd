@@ -15,29 +15,22 @@ local FLAME_JET = 260      -- px/s the fire leaves the exhaust, on top of the ca
 local FLAME_TAPER = 0.4    -- seconds it takes to die away at the end
 local FLAME_CRACKLE = 6    -- pops a second, on average
 -- Into top gear, or flat out with nowhere left to go, the car's own tailpipes
--- light in three goes: a bang, a short flame licking out, then a long roaring
--- jet that dies away. One table, so the effects bench (`make fx`) can tune it live.
+-- light in three goes: a rough bang, a short spluttering flame, then the full
+-- jet of fire, the same one as the flame code's, that dies away. One table, so
+-- the effects bench (`make fx`) can tune it live.
 local BLAZE = {
   -- Ends of each stage, in seconds from the bang.
-  bang = 0.18, small = 0.5, full = 1.8, out = 2.2,
-  grow = 0.15,                      -- seconds the long jet takes to reach its length
-  -- Lengths and widths of the flame, in metres: the short one, then the long one.
-  smallLen = 1.3, smallWidth = 0.7,
-  longLen = 5, longWidth = 1.05,
-  fireball = 2.6,                   -- metres across the bang's fireball at its biggest
-  -- The flame in layers, laid over each other in added light: a red-orange
-  -- outside, a yellow body, a blue heart at the pipe. Shares of the width and
-  -- length, and from: how far back (a share of the length) a layer starts, so the
-  -- blue at the pipe isn't washed white by the colours over it.
-  layers = {
-    { w = 1, l = 1, from = 0.14, r = 1, g = 0.3, b = 0.06, a = 0.6 },
-    { w = 0.6, l = 0.72, from = 0.1, r = 1, g = 0.7, b = 0.22, a = 0.75 },
-    { w = 0.45, l = 0.25, from = 0, r = 0.25, g = 0.45, b = 1, a = 1 },
-  },
+  bang = 0.16, small = 0.6, out = 3,
+  -- The bang: a ball this many metres across, in ragged lumps, and sparks.
+  fireball = 3, lumps = 7, sparks = 12,
+  -- The short flame: its jet and rate as shares of the full one's, the share of
+  -- the time it chokes, and pops a second.
+  midJet = 0.4, midRate = 0.9, choke = 0.45, midCrackle = 12,
+  -- The full flame, as shares of the flame code's jet and rate, and its pops a second.
+  longJet = 1, longRate = 1, longCrackle = 6,
 }
 view.BLAZE = BLAZE
 local BLAZE_REARM = 5      -- seconds before top speed can light it again
-local FLAME_SEGMENTS = 10
 local TOP_HOLD = 0.5       -- seconds of flat-out, not gaining, that is top speed
 -- The two pipes the flame cheat puts out the back: how far past the bumper they
 -- reach, where they start under it, how far apart and how wide, in metres.
@@ -313,10 +306,15 @@ function view.updateFx(car, dt, alpha)
   local vx, vy = car.body:getLinearVelocity()
   -- A jet of fire out of each of points (in the car's frame), strongest at first
   -- and dying off at the end, crackling as it goes.
-  local function fire(left, points)
+  -- jetK and rateK scale the jet and how much of it there is, crackle is pops a
+  -- second; the flame code's own fire leaves them out.
+  local function fire(left, points, jetK, rateK, crackle)
     local strength = math.min(1, left / FLAME_TAPER) * (0.75 + 0.25 * love.math.random())
-    local jet = FLAME_JET * (0.6 + 0.4 * strength)
-    fx.flameCarry = (fx.flameCarry or 0) + FLAME_RATE * strength * vfx.density * dt
+    local jet = FLAME_JET * (jetK or 1) * (0.6 + 0.4 * strength)
+    -- The code's two pipes each get the full rate; a car's own share it, so a quad
+    -- isn't four times the fire.
+    local share = rateK and math.sqrt(2 / #points) or 1
+    fx.flameCarry = (fx.flameCarry or 0) + FLAME_RATE * (rateK or 1) * share * strength * vfx.density * dt
     local count = math.floor(fx.flameCarry)
     fx.flameCarry = fx.flameCarry - count
     for _, p in ipairs(points) do
@@ -325,7 +323,7 @@ function view.updateFx(car, dt, alpha)
         local jx, jy = vx + math.cos(back) * jet, vy + math.sin(back) * jet
         vfx.flame(tx - jx * dt, ty - jy * dt, jx, jy, count)
       end
-      if love.math.random() < dt * FLAME_CRACKLE / #points then vfx.backfire(tx, ty, back) end
+      if love.math.random() < dt * (crackle or FLAME_CRACKLE) / #points then vfx.backfire(tx, ty, back) end
     end
   end
 
@@ -338,34 +336,30 @@ function view.updateFx(car, dt, alpha)
   end
   fx.roar = 0
   if fx.blaze then
+    local B = BLAZE
     local age = fx.blaze
     fx.blaze = age + dt
-    if fx.blaze >= BLAZE.out then fx.blaze = nil end
+    if fx.blaze >= B.out then fx.blaze = nil end
     if age == 0 then
-      -- The bang: a ball of fire thrown out of every pipe at once.
+      -- The bang: fire and sparks thrown out of every pipe at once.
       for _, p in ipairs(tips) do
         local tx, ty = x + p[1] * ca - p[2] * sa, y + p[1] * sa + p[2] * ca
         local jx, jy = vx + math.cos(back) * FLAME_JET * 1.4, vy + math.sin(back) * FLAME_JET * 1.4
         vfx.flame(tx - jx * dt, ty - jy * dt, jx, jy, math.max(2, math.floor(10 * vfx.density / math.sqrt(#tips))))
         vfx.backfire(tx, ty, back, 6)
+        vfx.embers(tx, ty, back, math.floor(B.sparks / math.sqrt(#tips) + 0.5))
       end
     end
-    if age >= BLAZE.small and fx.blaze then
-      -- Sparks of it torn off the long jet; the jet itself is drawn on the car.
-      local left = BLAZE.out - age
-      fx.flameCarry = (fx.flameCarry or 0) + FLAME_RATE * 0.25 * math.min(1, left / FLAME_TAPER) * vfx.density * dt
-      local count = math.floor(fx.flameCarry)
-      fx.flameCarry = fx.flameCarry - count
-      local _, len = view.blazeShape(age)
-      for _, p in ipairs(tips) do
-        local reach = p[1] - len * M * 0.85
-        local tx, ty = x + reach * ca - p[2] * sa, y + reach * sa + p[2] * ca
-        if count > 0 then
-          local jx, jy = vx + math.cos(back) * FLAME_JET, vy + math.sin(back) * FLAME_JET
-          vfx.flame(tx - jx * dt, ty - jy * dt, jx, jy, count, true)
-        end
-        if love.math.random() < dt * FLAME_CRACKLE / #tips then vfx.backfire(tx, ty, back) end
+    if age >= B.bang and age < B.small then
+      -- The short flame splutters: it chokes off and catches again in jerks.
+      fx.chokeTimer = (fx.chokeTimer or 0) - dt
+      if fx.chokeTimer <= 0 then
+        fx.chokeTimer = 0.03 + 0.05 * love.math.random()
+        fx.choked = love.math.random() < B.choke
       end
+      if not fx.choked then fire(1, tips, B.midJet, B.midRate, B.midCrackle) end
+    elseif age >= B.small and fx.blaze then
+      fire(B.out - age, tips, B.longJet, B.longRate, B.longCrackle)
     end
     fx.roar = view.blazeShape(age)
   end
@@ -533,89 +527,66 @@ local function lamp(x, y, angle, ox, oy, r, g, b, a, size)
   love.graphics.draw(blob, x + ox * ca - oy * sa, y + ox * sa + oy * ca, 0, s, s, 32, 32)
 end
 
--- The top-gear fire at age seconds from the bang: how strong it is (0..1), the
--- flame's length and width in metres, and the fireball's size in metres.
+-- The top-gear fire at age seconds from the bang: how strong it is (0..1), about
+-- how far back it reaches in metres, and the fireball's size in metres.
 function view.blazeShape(age)
   local B = BLAZE
-  if not age or age >= B.out then return 0, 0, 0, 0 end
+  if not age or age >= B.out then return 0, 0, 0 end
   if age < B.bang then
     local k = age / B.bang
-    return 1, B.smallLen * k, B.smallWidth, B.fireball * (0.4 + 0.6 * k)
-  elseif age < B.small then
-    return 0.85, B.smallLen, B.smallWidth, 0
-  elseif age < B.full then
-    local grow = math.min(1, (age - B.small) / B.grow)
-    grow = 1 - (1 - grow) ^ 2
-    return 0.85 + 0.15 * grow, B.smallLen + (B.longLen - B.smallLen) * grow,
-      B.smallWidth + (B.longWidth - B.smallWidth) * grow, 0
+    return 1, 0.6, B.fireball * (0.45 + 0.55 * k)
   end
-  local k = (B.out - age) / (B.out - B.full)
-  return k, B.longLen * math.sqrt(k), B.longWidth * (0.5 + 0.5 * k), 0
+  -- How far a jet reaches: its speed over the car's for the particles' life.
+  local reach = FLAME_JET * 0.15 / M
+  if age < B.small then return 0.8, reach * B.midJet, 0 end
+  local strength = math.min(1, (B.out - age) / FLAME_TAPER)
+  return strength, reach * B.longJet, 0
 end
 
-local flameMesh
-local flameVerts = {}
-
--- One layer of a tongue of fire from tx, ty in the car's frame, pointing back,
--- len px long and width px across at its widest. Soft across, fading along.
-local function drawTongue(tx, ty, len, width, layer, strength, clock, seed)
-  local n = FLAME_SEGMENTS
-  if not flameMesh then
-    flameMesh = love.graphics.newMesh((n + 1) * 2, "strip", "stream")
-    flameMesh:setTexture(textures.blob)
+-- The bang's fireball, in ragged lumps that jump about a few times a frame's
+-- worth, so it reads as a blast and not a soft glow.
+local function drawFireball(car, tips, ball, age, clock)
+  local B = BLAZE
+  local blob = textures.blob
+  local bw = blob:getWidth()
+  local fade = math.sqrt(math.max(0, 1 - age / B.bang))
+  local step = math.floor(clock * 30)
+  for i, tip in ipairs(tips) do
+    local rng = love.math.newRandomGenerator(step * 7 + i)
+    local r = ball * M * 0.5 / math.sqrt(#tips)
+    for _ = 1, math.max(1, math.floor(B.lumps + 0.5)) do
+      local d = r * rng:random() * 0.9
+      local a = math.pi + (rng:random() - 0.5) * 2.4
+      local size = r * (0.45 + 0.6 * rng:random()) * 2 / bw
+      local hot = rng:random()
+      love.graphics.setColor(1, 0.45 + 0.45 * hot, 0.1 + 0.4 * hot * hot, fade * (0.55 + 0.45 * rng:random()))
+      love.graphics.draw(blob, tip[1] + math.cos(a) * d - r * 0.3, tip[2] + math.sin(a) * d, rng:random() * 6.28,
+        size * (0.7 + 0.5 * rng:random()), size, bw / 2, bw / 2)
+    end
   end
-  for i = 0, n do
-    local u = i / n
-    local swell = 0.5 + 0.5 * math.sin(math.min(1, u / 0.22) * math.pi / 2)
-    local half = width * 0.5 * swell * (1 - u) ^ 0.6
-    local wobble = width * 0.35 * u * math.sin(clock * 41 + u * 7 + seed)
-    local px, py = tx - u * len, ty + wobble
-    local fade = layer.a * strength * (1 - u) ^ 1.2
-    local v1, v2 = flameVerts[i * 2 + 1] or {}, flameVerts[i * 2 + 2] or {}
-    v1[1], v1[2], v1[3], v1[4], v1[5], v1[6], v1[7], v1[8] = px, py - half, 0.5, 0, layer.r, layer.g, layer.b, fade
-    v2[1], v2[2], v2[3], v2[4], v2[5], v2[6], v2[7], v2[8] = px, py + half, 0.5, 1, layer.r, layer.g, layer.b, fade
-    flameVerts[i * 2 + 1], flameVerts[i * 2 + 2] = v1, v2
-  end
-  flameMesh:setVertices(flameVerts)
-  love.graphics.draw(flameMesh)
 end
 
--- The top-gear fire, fixed to the car's own tailpipes so it can't lag behind
--- or start inside the body. In added light, with the lamps.
+-- The top-gear fire's own drawing, on the car's tailpipes: the bang's fireball and
+-- the light the fire throws on the road. The flames are particles, as the code's are.
 local function drawBlaze(car, x, y, angle)
   local fx = car.fx
   if not (fx and fx.blaze and fx.tips and fx.tips[1]) then return end
-  local strength, len, width, ball = view.blazeShape(fx.blaze)
+  local strength, len, ball = view.blazeShape(fx.blaze)
   if strength <= 0 then return end
-  love.graphics.push()
-  love.graphics.translate(x, y)
-  love.graphics.rotate(angle)
   local share = 1 / math.sqrt(#fx.tips)
-  local clock = fx.clock
-  love.graphics.setColor(1, 1, 1, 1)
-  for i, tip in ipairs(fx.tips) do
-    local seed = i * 1.7
-    local flicker = 0.85 + 0.15 * math.sin(clock * 53 + seed) * math.sin(clock * 31 + seed * 2)
-    for _, layer in ipairs(BLAZE.layers) do
-      local reach = len * M * flicker
-      drawTongue(tip[1] - reach * (layer.from or 0), tip[2], reach * layer.l, width * M * layer.w, layer, strength,
-        clock, seed)
-    end
-    love.graphics.setColor(1, 1, 1, 1)
-    if ball > 0 then
-      local blob = textures.blob
-      local size = ball * M / blob:getWidth() * 2
-      love.graphics.setColor(1, 0.8, 0.45, math.sqrt(math.max(0, 1 - fx.blaze / BLAZE.bang)))
-      love.graphics.draw(blob, tip[1] - ball * M * 0.3, tip[2], 0, size, size, blob:getWidth() / 2, blob:getHeight() / 2)
-    end
+  if ball > 0 then
+    love.graphics.push()
+    love.graphics.translate(x, y)
+    love.graphics.rotate(angle)
+    drawFireball(car, fx.tips, ball, fx.blaze, fx.clock)
+    love.graphics.pop()
   end
-  love.graphics.pop()
-  -- Light thrown on the road round the pipes.
   for _, tip in ipairs(fx.tips) do
     local flicker = 0.6 + 0.4 * love.math.random()
     lamp(x, y, angle, tip[1] - len * M * 0.3, tip[2], 1, 0.45, 0.1, flicker * 0.6 * strength * share,
       (2.2 + len * 0.6) * M)
   end
+  love.graphics.setColor(1, 1, 1, 1)
 end
 
 -- Lamps as emissive light, for the scene and the glow pass.

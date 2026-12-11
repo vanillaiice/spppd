@@ -32,12 +32,8 @@ local saved = ""
 local rows = {}  -- the rows on screen this frame, for the mouse: { x, y, w, h, row }
 
 -- The numbers as they started, for F5.
-local function copy(t)
-  local out = {}
-  for k, v in pairs(t) do out[k] = type(v) == "table" and copy(v) or v end
-  return out
-end
-local original = copy(B)
+local original = {}
+for k, v in pairs(B) do original[k] = v end
 
 local function player()
   local race = rm.race()
@@ -56,8 +52,7 @@ end
 -- Keeps the stages in order, or the fire's shape has gaps.
 local function order()
   B.small = math.max(B.small, B.bang + 0.01)
-  B.full = math.max(B.full, B.small + 0.01)
-  B.out = math.max(B.out, B.full + 0.05)
+  B.out = math.max(B.out, B.small + 0.05)
   holdAge = math.min(holdAge, B.out - 0.01)
 end
 
@@ -75,32 +70,29 @@ local SHAPE = {
     get = function() return holdAge end,
     set = function(v) holdAge, hold = math.min(v, B.out - 0.01), true end,
   },
+  { heading = "Stages" },
   number(B, "bang", "Bang ends", 0.02, 1),
-  number(B, "small", "Short flame ends", 0.1, 2),
-  number(B, "full", "Long flame ends", 0.5, 5),
-  number(B, "out", "All out", 0.6, 6),
-  number(B, "grow", "Long flame grows", 0.02, 1),
-  number(B, "smallLen", "Short length m", 0.2, 4),
-  number(B, "smallWidth", "Short width m", 0.1, 2),
-  number(B, "longLen", "Long length m", 1, 12),
-  number(B, "longWidth", "Long width m", 0.2, 3),
+  number(B, "small", "Short flame ends", 0.1, 3),
+  number(B, "out", "All out", 0.6, 8),
+  { heading = "Bang" },
   number(B, "fireball", "Fireball m", 0, 6),
+  number(B, "lumps", "Lumps", 1, 16),
+  number(B, "sparks", "Sparks", 0, 40),
 }
 
-local COLOUR = {}
-for i, name in ipairs({ "Outer", "Body", "Core" }) do
-  local layer = B.layers[i]
-  COLOUR[#COLOUR + 1] = { heading = name }
-  COLOUR[#COLOUR + 1] = number(layer, "from", "Starts back", 0, 0.5)
-  COLOUR[#COLOUR + 1] = number(layer, "l", "Length share", 0.05, 1.5)
-  COLOUR[#COLOUR + 1] = number(layer, "w", "Width share", 0.05, 2)
-  COLOUR[#COLOUR + 1] = number(layer, "r", "Red", 0, 1)
-  COLOUR[#COLOUR + 1] = number(layer, "g", "Green", 0, 1)
-  COLOUR[#COLOUR + 1] = number(layer, "b", "Blue", 0, 1)
-  COLOUR[#COLOUR + 1] = number(layer, "a", "Strength", 0, 1)
-end
+local FLAMES = {
+  { heading = "Short flame" },
+  number(B, "midJet", "Jet (reach)", 0.05, 2),
+  number(B, "midRate", "Amount", 0.05, 3),
+  number(B, "choke", "Chokes", 0, 0.95),
+  number(B, "midCrackle", "Pops a second", 0, 40),
+  { heading = "Full flame" },
+  number(B, "longJet", "Jet (reach)", 0.2, 3),
+  number(B, "longRate", "Amount", 0.1, 3),
+  number(B, "longCrackle", "Pops a second", 0, 40),
+}
 
-local PAGES = { { name = "FIRE SHAPE", rows = SHAPE }, { name = "FIRE COLOURS", rows = COLOUR } }
+local PAGES = { { name = "BANG AND STAGES", rows = SHAPE }, { name = "FLAMES", rows = FLAMES } }
 
 local function fire()
   local car = player()
@@ -161,14 +153,9 @@ local KEYS = {
   { key = "f6", label = "Save the numbers", run = function() bench.save() end },
 }
 
--- Back to the numbers it started with, into the same tables, which the rows hold.
+-- Back to the numbers it started with.
 function bench.reset()
-  for k, v in pairs(original) do
-    if k ~= "layers" then B[k] = v end
-  end
-  for i, layer in ipairs(original.layers) do
-    for k, v in pairs(layer) do B.layers[i][k] = v end
-  end
+  for k, v in pairs(original) do B[k] = v end
   hold = false
 end
 
@@ -178,20 +165,14 @@ end
 
 -- The numbers as Lua, ready for car_view's BLAZE table.
 function bench.text()
-  local lines = {
-    string.format("  bang = %s, small = %s, full = %s, out = %s,", g(B.bang), g(B.small), g(B.full), g(B.out)),
-    string.format("  grow = %s,", g(B.grow)),
-    string.format("  smallLen = %s, smallWidth = %s,", g(B.smallLen), g(B.smallWidth)),
-    string.format("  longLen = %s, longWidth = %s,", g(B.longLen), g(B.longWidth)),
-    string.format("  fireball = %s,", g(B.fireball)),
-    "  layers = {",
-  }
-  for _, l in ipairs(B.layers) do
-    lines[#lines + 1] = string.format("    { w = %s, l = %s, from = %s, r = %s, g = %s, b = %s, a = %s },",
-      g(l.w), g(l.l), g(l.from or 0), g(l.r), g(l.g), g(l.b), g(l.a))
-  end
-  lines[#lines + 1] = "  },"
-  return table.concat(lines, "\n") .. "\n"
+  return table.concat({
+    string.format("  bang = %s, small = %s, out = %s,", g(B.bang), g(B.small), g(B.out)),
+    string.format("  fireball = %s, lumps = %s, sparks = %s,", g(B.fireball), g(B.lumps), g(B.sparks)),
+    string.format("  midJet = %s, midRate = %s, choke = %s, midCrackle = %s,", g(B.midJet), g(B.midRate),
+      g(B.choke), g(B.midCrackle)),
+    string.format("  longJet = %s, longRate = %s, longCrackle = %s,", g(B.longJet), g(B.longRate),
+      g(B.longCrackle)),
+  }, "\n") .. "\n"
 end
 
 function bench.save()
@@ -216,8 +197,7 @@ local function stage(age)
   if not age then return "not burning" end
   if age < B.bang then return "bang" end
   if age < B.small then return "short flame" end
-  if age < B.full then return "long flame" end
-  return "dying away"
+  return "full flame"
 end
 
 local function drawPanel()
