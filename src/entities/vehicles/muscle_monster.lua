@@ -18,5 +18,5 @@ return {
   boost = { power = 190000 },
   handling = { driftHold = 3.1, driftAngle = 1.05 },
   sound = { cylinders = 8, supercharged = true },
-  looks = { body = "muscle", color = { 0.55, 0.05, 0.08 }, exhaust = "split" },
+  looks = { body = "muscle_monster", color = { 0.55, 0.05, 0.08 }, exhaust = "split" },
 }

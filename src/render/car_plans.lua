@@ -1,4 +1,5 @@
--- Top views of the cars drawn by hand: one table per body style.
+-- Top views of the cars, drawn by hand: one table per car, under the car's id.
+-- A car file names its drawing in `looks.body`, so a new car can wear another's.
 --
 -- x runs -1..1 from tail to nose and y 0..1 from the centre line to the widest
 -- point, in fractions of the car's own size, so a plan fits whatever length and
@@ -26,6 +27,9 @@ local DIP = { 0, 0, 0, 0.06 }
 local LIGHT = { 1, 1, 1, 0.13 }
 local SEAT_TUB = { 0.2, 0.19, 0.18, 1 }
 local SEAT = { 0.07, 0.07, 0.08, 1 }
+local STRIPE = { 0.96, 0.96, 0.95, 0.92 }
+local CHROME = { 0.72, 0.73, 0.76, 1 }
+local HELMET = { 0.96, 0.84, 0.16, 1 }
 
 local plans = {}
 
@@ -74,7 +78,7 @@ plans.wedge = {
 
 -- A rear-engined coupe: a teardrop cabin between round front wings and wide
 -- hips, with its lamps on the tips of the wings and a tail that overhangs.
-plans.coupe = {
+plans.rocket = {
   corner = 0.5, axleShift = -0.22,
   headlamp = { 0.84, 0.68 }, taillamp = { 0.97, 0.66 },
   outline = {
@@ -115,7 +119,7 @@ plans.coupe = {
 
 -- A rally saloon: three boxes, flared square arches, a bonnet full of vents and
 -- a tall wing on the boot.
-plans.sedan = {
+plans["4wd_monster"] = {
   corner = 0.1, axleShift = 0.13,
   headlamp = { 0.88, 0.72 }, taillamp = { 1, 0.68 },
   outline = {
@@ -159,7 +163,7 @@ plans.sedan = {
 
 -- A short three-door hatch: stubby rounded nose, slanted lamps, long doors and
 -- nearly all cabin, chopped off square at the back with a spoiler on the hatch.
-plans.hatch = {
+plans.hot_hatch = {
   corner = 0.3, axleShift = 0.12,
   headlamp = { 0.88, 0.6 }, taillamp = { 0.97, 0.76 },
   outline = {
@@ -195,7 +199,7 @@ plans.hatch = {
 
 -- A big square off-roader: flat bonnet between its wings, upright glass, a roof
 -- as long as the car with a rack on it, and steel at both ends.
-plans.offroad = {
+plans.samurai = {
   corner = 0.09, axleShift = 0.18,
   headlamp = { 0.96, 0.62 }, taillamp = { 1, 0.76 },
   outline = {
@@ -245,7 +249,7 @@ plans.offroad = {
 
 -- A super SUV built like its low-slung cousins: all facets and hexagons, a nose
 -- that narrows hard, and a coupe's falling roof over very wide hips.
-plans.suv = {
+plans.big_bull = {
   corner = 0.06, axleShift = 0.19,
   headlamp = { 0.86, 0.74 }, taillamp = { 0.96, 0.72 },
   outline = {
@@ -286,7 +290,7 @@ plans.suv = {
 -- A tiny open two-seater: an egg of a nose with the pop-ups shut flat in it, a
 -- small upright screen, two seats in the open, and a round tail with its lamps
 -- wrapped round the corners.
-plans.roadster = {
+plans.smiley = {
   corner = 0.3, axleShift = 0,
   headlamp = { 0.82, 0.58 }, taillamp = { 0.97, 0.66 },
   outline = {
@@ -331,7 +335,7 @@ plans.roadster = {
 -- A long, low coupe all in curves: wings standing proud of a low bonnet with
 -- the pop-ups in their tips, a teardrop of a canopy with a double-bubble roof,
 -- a hoop of a wing, and lamps across a round tail.
-plans.rotary = {
+plans.apex = {
   corner = 0.25, axleShift = 0,
   headlamp = { 0.8, 0.62 }, taillamp = { 0.95, 0.6 },
   outline = {
@@ -374,6 +378,262 @@ plans.rotary = {
     { BLACK, across = { -0.978, 0.06, -0.97, 0.3, -0.99, 0.3, -1.0, 0.06 } },
     { TAIL, pair = { -0.99, 0.26, -0.975, 0.5, -0.94, 0.68, -0.88, 0.8, -0.86, 0.74, -0.91, 0.64, -0.94, 0.48, -0.955, 0.26 }, soft = 1 },
     { BLACK, pair = { 0.18, 0.9, 0.18, 1.04, 0.12, 1.04, 0.12, 0.9 }, soft = 1 },
+  },
+}
+
+-- A big two-door muscle coupe: a long flat bonnet with a scoop and vents, the
+-- cabin set well back, a short deck, twin stripes nose to tail, and one red
+-- ring of lamp across the tail.
+plans.muscle_monster = {
+  corner = 0.12, axleShift = 0,
+  headlamp = { 0.95, 0.72 }, taillamp = { 1, 0.7 },
+  outline = {
+    { -1, 0.8 }, { -0.98, 0.93 }, { -0.9, 0.99 }, { -0.62, 1 }, { -0.3, 0.97 }, { 0.3, 0.97 },
+    { 0.62, 1 }, { 0.88, 0.99 }, { 0.97, 0.94 }, { 1, 0.84 }, { 1, 0 },
+  },
+  parts = {
+    -- Hips and front wings over the wheels, the waist between.
+    { SHADE, pair = { 0.36, 0.9, -0.32, 0.9, -0.36, 0.97, 0.3, 0.97 } },
+    { LIGHT, pair = { -0.36, 0.86, -0.86, 0.88, -0.9, 0.97, -0.62, 0.99 }, soft = 1 },
+    { LIGHT, pair = { 0.9, 0.86, 0.4, 0.86, 0.62, 0.99, 0.88, 0.98 }, soft = 1 },
+    -- Stripes, under everything else.
+    { STRIPE, pair = { 1, 0.08, 1, 0.22, -1, 0.22, -1, 0.08 } },
+    -- The bonnet: shut lines, a scoop at the front and vents near the screen.
+    { SEAM, trace = { 0.98, 0.66, 0.3, 0.78 } },
+    { BLACK, across = { 0.9, 0.1, 0.89, 0.16, 0.8, 0.18, 0.8, 0.1 }, soft = 1 },
+    { BLACK, pair = { 0.56, 0.32, 0.54, 0.5, 0.44, 0.5, 0.46, 0.32 } },
+    { SHADE, across = { 0.74, 0.3, 0.3, 0.34 } },
+    -- A thin grille right across the nose, round lamps at its ends.
+    { BLACK, across = { 1.0, 0.8, 0.975, 0.84 } },
+    { LAMP, pair = { 0.995, 0.6, 0.995, 0.78, 0.975, 0.78, 0.975, 0.6 }, soft = 2 },
+    -- Upright glass, one long side window, a flat roof and a short rear screen.
+    { GLASS, across = { 0.31, 0.1, 0.29, 0.72, 0.06, 0.66, 0.08, 0.1 } },
+    { SHEEN, solo = { 0.25, 0.5, 0.26, 0.24, 0.1, 0.16, 0.1, 0.42 } },
+    { GLASS, pair = { 0.26, 0.78, 0.06, 0.71, -0.36, 0.7, -0.42, 0.79 } },
+    { SEAM, trace = { 0.3, 0.82, 0.3, 0.96 } },
+    { LIGHT, solo = { 0.04, -0.24, 0.04, -0.6, -0.38, -0.58, -0.38, -0.24 } },
+    { GLASS, across = { -0.42, 0.1, -0.42, 0.64, -0.6, 0.58, -0.62, 0.1 } },
+    -- Deck lid, a lip of spoiler and the ring of lamp across the tail.
+    { SEAM, trace = { -0.66, 0, -0.66, 0.7, -0.95, 0.72 } },
+    { BLACK, across = { -0.94, 0.72, -0.96, 0.72 } },
+    { TAIL, across = { -0.982, 0.84, -1.0, 0.8 } },
+    { BLACK, pair = { 0.3, 0.96, 0.3, 1.08, 0.24, 1.08, 0.24, 0.96 } },
+  },
+}
+
+-- An electric fastback: no grille, a smooth nose with slim lamps, and one sheet
+-- of glass from the screen over the roof to the tail.
+plans.cyber = {
+  corner = 0.3, axleShift = 0,
+  headlamp = { 0.9, 0.74 }, taillamp = { 0.98, 0.62 },
+  outline = {
+    { -1, 0.56 }, { -0.97, 0.78 }, { -0.88, 0.92 }, { -0.64, 1 }, { -0.3, 0.98 }, { 0.2, 0.96 },
+    { 0.56, 0.98 }, { 0.78, 0.94 }, { 0.92, 0.82 }, { 0.98, 0.62 }, { 1, 0.3 }, { 1, 0 },
+  },
+  parts = {
+    { SHADE, pair = { 0.34, 0.9, -0.3, 0.9, -0.36, 0.98, 0.2, 0.96 } },
+    { LIGHT, pair = { -0.34, 0.86, -0.84, 0.86, -0.86, 0.92, -0.64, 0.99 }, soft = 2 },
+    { LIGHT, pair = { 0.84, 0.84, 0.4, 0.86, 0.56, 0.97, 0.78, 0.93 }, soft = 2 },
+    -- A plain bonnet, its lid lines curving in to the screen.
+    { SEAM, trace = { 0.95, 0.5, 0.7, 0.62, 0.42, 0.72 } },
+    { LIGHT, solo = { 0.86, -0.06, 0.86, -0.4, 0.46, -0.5, 0.44, -0.1 }, soft = 2 },
+    -- Slim lamps on the corners, and only a slot of intake under the nose.
+    { LAMP, pair = { 0.965, 0.6, 0.93, 0.76, 0.84, 0.86, 0.86, 0.78, 0.92, 0.66 }, soft = 1 },
+    { BLACK, across = { 0.998, 0.24, 0.99, 0.28, 0.98, 0.06 }, soft = 1 },
+    -- One glass canopy, with the side glass round it and the B pillar.
+    { GLASS, across = { 0.44, 0.1, 0.41, 0.62, 0.26, 0.72, -0.3, 0.7, -0.6, 0.58, -0.76, 0.36, -0.78, 0.1 }, soft = 1 },
+    { SHEEN, solo = { 0.36, 0.46, 0.37, 0.18, 0.2, 0.12, 0.18, 0.36 } },
+    { SHEEN, solo = { 0.08, -0.16, 0.08, -0.5, -0.42, -0.44, -0.44, -0.16 } },
+    { GLASS, pair = { 0.36, 0.78, 0.24, 0.76, -0.3, 0.74, -0.56, 0.66, -0.5, 0.76, -0.2, 0.84, 0.28, 0.84 }, soft = 1 },
+    { SEAM, trace = { -0.04, 0.74, -0.04, 0.86 } },
+    -- A ducktail lip, then lamps wrapped round the tail.
+    { SEAM, trace = { -0.82, 0, -0.82, 0.5, -0.9, 0.72 } },
+    { LIGHT, across = { -0.83, 0.06, -0.83, 0.5, -0.88, 0.5, -0.88, 0.06 } },
+    { TAIL, pair = { -0.985, 0.42, -0.955, 0.7, -0.9, 0.84, -0.88, 0.78, -0.935, 0.64, -0.96, 0.42 }, soft = 1 },
+    { TAIL, across = { -0.988, 0.42, -0.994, 0.42 } },
+    { BLACK, pair = { 0.36, 0.94, 0.36, 1.06, 0.3, 1.06, 0.3, 0.94 }, soft = 1 },
+  },
+}
+
+-- A mid-engined hypercar: a nose that narrows to a horseshoe, a small canopy,
+-- a dark C sweeping round each side behind the doors, a spine running back over
+-- the engine, and one bar of lamp across the tail under a wide wing.
+plans.quad_turbo = {
+  corner = 0.28, axleShift = -0.2,
+  headlamp = { 0.88, 0.62 }, taillamp = { 0.98, 0.7 },
+  outline = {
+    { -1, 0.66 }, { -0.97, 0.86 }, { -0.86, 0.97 }, { -0.62, 1 }, { -0.32, 0.98 }, { -0.04, 0.9 },
+    { 0.3, 0.9 }, { 0.58, 0.94 }, { 0.8, 0.88 }, { 0.94, 0.7 }, { 1, 0.4 }, { 1, 0 },
+  },
+  parts = {
+    { LIGHT, pair = { -0.3, 0.84, -0.62, 0.9, -0.86, 0.86, -0.84, 0.96, -0.62, 0.99, -0.32, 0.97 }, soft = 2 },
+    { LIGHT, pair = { 0.32, 0.84, 0.58, 0.86, 0.82, 0.76, 0.78, 0.88, 0.58, 0.93, 0.32, 0.9 }, soft = 2 },
+    -- The C: a dark hoop from the door round the side intake to the hip.
+    { BLACK, pair = { 0.08, 0.9, -0.08, 0.74, -0.34, 0.74, -0.48, 0.97, -0.38, 0.98, -0.27, 0.82, -0.1, 0.82, 0.0, 0.9 }, soft = 1 },
+    -- Bonnet creases from the lamps, and the horseshoe at the nose.
+    { SEAM, trace = { 0.92, 0.46, 0.62, 0.58, 0.38, 0.6 } },
+    { SHADE, across = { 0.96, 0.14, 0.94, 0.3, 0.6, 0.24, 0.6, 0.06 }, soft = 1 },
+    { CHROME, across = { 1.0, 0.1, 0.995, 0.17, 0.975, 0.17, 0.97, 0.08 }, soft = 1 },
+    -- Four lamps a side, two by two.
+    { LAMP, pair = { 0.955, 0.46, 0.94, 0.58, 0.9, 0.58, 0.915, 0.46 }, soft = 1 },
+    { LAMP, pair = { 0.93, 0.62, 0.9, 0.74, 0.86, 0.72, 0.89, 0.6 }, soft = 1 },
+    -- A small canopy: screen, side glass, a slot of rear window.
+    { GLASS, across = { 0.4, 0.08, 0.38, 0.46, 0.28, 0.64, 0.08, 0.6, 0.1, 0.08 }, soft = 1 },
+    { SHEEN, solo = { 0.34, 0.42, 0.35, 0.18, 0.16, 0.12, 0.15, 0.34 } },
+    { GLASS, pair = { 0.24, 0.7, 0.06, 0.64, -0.18, 0.58, -0.16, 0.68 }, soft = 1 },
+    { LIGHT, solo = { 0.06, -0.1, 0.06, -0.5, -0.18, -0.46, -0.18, -0.1 } },
+    { GLASS, across = { -0.22, 0.08, -0.22, 0.4, -0.3, 0.36, -0.3, 0.08 } },
+    -- Engine cover vents either side of the spine.
+    { BLACK, pair = { -0.36, 0.14, -0.36, 0.46, -0.4, 0.46, -0.4, 0.14 } },
+    { BLACK, pair = { -0.46, 0.14, -0.46, 0.5, -0.5, 0.5, -0.5, 0.14 } },
+    { BLACK, pair = { -0.56, 0.14, -0.56, 0.52, -0.6, 0.52, -0.6, 0.14 } },
+    { TRIM, across = { 0.9, 0.025, 0.42, 0.025 } },
+    { TRIM, across = { 0.06, 0.03, -0.76, 0.03 } },
+    -- The wing on its shadow, then the bar of lamp right across the tail.
+    { SHADE, across = { -0.72, 0.06, -0.72, 0.84, -0.8, 0.84, -0.8, 0.06 } },
+    { TRIM, across = { -0.8, 0.86, -0.9, 0.86 } },
+    { SEAM, across = { -0.84, 0.86, -0.85, 0.86 } },
+    { TAIL, across = { -0.975, 0.8, -0.99, 0.78 } },
+    { BLACK, pair = { 0.22, 0.9, 0.22, 1.04, 0.16, 1.04, 0.16, 0.9 }, soft = 1 },
+  },
+}
+
+-- A crew-cab desert truck: a long square bonnet, black flares over the wheels,
+-- amber lamps along the roof, and an open bed ribbed along its floor.
+plans.baja_beast = {
+  corner = 0.08, axleShift = 0,
+  headlamp = { 0.97, 0.78 }, taillamp = { 1, 0.8 },
+  outline = {
+    { -1, 0.9 }, { -0.98, 0.95 }, { -0.88, 0.95 }, { -0.86, 1 }, { -0.48, 1 }, { -0.46, 0.94 }, { 0.36, 0.94 },
+    { 0.38, 1 }, { 0.8, 1 }, { 0.82, 0.95 }, { 0.97, 0.92 }, { 1, 0.8 }, { 1, 0 },
+  },
+  parts = {
+    -- Black flares and the steps between them.
+    { BLACK, pair = { 0.82, 0.94, 0.38, 0.94, 0.38, 1, 0.8, 1 } },
+    { BLACK, pair = { -0.46, 0.93, -0.88, 0.93, -0.86, 1, -0.48, 1 } },
+    { TRIM, pair = { 0.34, 0.95, 0.34, 0.99, -0.44, 0.99, -0.44, 0.95 } },
+    -- A bonnet with a raised middle and a vent each side of it.
+    { SEAM, trace = { 0.98, 0.76, 0.48, 0.8 } },
+    { SHADE, pair = { 0.98, 0.3, 0.98, 0.42, 0.5, 0.42, 0.5, 0.3 } },
+    { LIGHT, across = { 0.96, 0.28, 0.5, 0.26 } },
+    { BLACK, pair = { 0.62, 0.48, 0.6, 0.62, 0.52, 0.62, 0.54, 0.48 } },
+    -- A thin grille across the nose with three amber lamps in it.
+    { BLACK, across = { 1.0, 0.76, 0.975, 0.76 } },
+    { AMBER, across = { 0.995, 0.04, 0.98, 0.04 } },
+    { AMBER, pair = { 0.995, 0.18, 0.995, 0.26, 0.98, 0.26, 0.98, 0.18 } },
+    { LAMP, pair = { 0.998, 0.6, 0.995, 0.8, 0.975, 0.84, 0.975, 0.6 } },
+    -- An upright screen, two doors of side glass and a flat roof.
+    { GLASS, across = { 0.47, 0.12, 0.46, 0.8, 0.36, 0.76, 0.37, 0.12 } },
+    { SHEEN, solo = { 0.45, 0.62, 0.45, 0.2, 0.38, 0.16, 0.38, 0.52 } },
+    { GLASS, pair = { 0.42, 0.88, 0.35, 0.79, 0.04, 0.79, 0.04, 0.88 } },
+    { GLASS, pair = { 0.0, 0.88, 0.0, 0.79, -0.22, 0.79, -0.24, 0.88 } },
+    { SEAM, trace = { 0.35, 0.78, -0.24, 0.78, -0.24, 0 } },
+    { LIGHT, solo = { 0.32, -0.12, 0.32, -0.6, -0.18, -0.58, -0.18, -0.12 } },
+    { AMBER, across = { 0.335, 0.03, 0.32, 0.03 } },
+    { AMBER, pair = { 0.335, 0.16, 0.335, 0.22, 0.32, 0.22, 0.32, 0.16 } },
+    { AMBER, pair = { 0.335, 0.34, 0.335, 0.4, 0.32, 0.4, 0.32, 0.34 } },
+    -- The bed: a dark floor with ribs, its rails in the paint, and the tailgate.
+    { BLACK, across = { -0.29, 0.82, -0.95, 0.82 } },
+    { TRIM, across = { -0.31, 0.05, -0.93, 0.05 } },
+    { TRIM, pair = { -0.31, 0.24, -0.31, 0.32, -0.93, 0.32, -0.93, 0.24 } },
+    { TRIM, pair = { -0.31, 0.5, -0.31, 0.58, -0.93, 0.58, -0.93, 0.5 } },
+    { SEAM, across = { -0.965, 0.9, -0.975, 0.9 } },
+    { TAIL, pair = { -0.985, 0.72, -0.985, 0.92, -1, 0.92, -1, 0.72 } },
+    { BLACK, pair = { 0.36, 0.94, 0.36, 1.1, 0.29, 1.1, 0.29, 0.94 } },
+  },
+}
+
+-- A light old three-door coupe: square and slim, pop-ups lying flat in the
+-- bonnet, thin black bumpers, a black lower half that shows down each flank,
+-- and a long hatch glass.
+plans.tofu_runner = {
+  corner = 0.14, axleShift = 0,
+  headlamp = { 0.78, 0.58 }, taillamp = { 1, 0.66 },
+  outline = {
+    { -1, 0.8 }, { -0.98, 0.93 }, { -0.9, 0.98 }, { -0.5, 1 }, { 0.5, 1 },
+    { 0.86, 0.98 }, { 0.97, 0.9 }, { 1, 0.72 }, { 1, 0 },
+  },
+  parts = {
+    -- The black lower half, seen as a band down each side.
+    { BLACK, pair = { 0.9, 0.95, 0.9, 1, -0.9, 1, -0.9, 0.95 } },
+    -- Bonnet lines, and the pop-up lids lying shut.
+    { SEAM, trace = { 0.97, 0.66, 0.36, 0.78 } },
+    { LIGHT, solo = { 0.9, -0.06, 0.9, -0.42, 0.4, -0.5, 0.4, -0.1 } },
+    { SHADE, pair = { 0.86, 0.42, 0.86, 0.72, 0.7, 0.74, 0.7, 0.42 } },
+    { SEAM, trace = { 0.86, 0.42, 0.86, 0.72, 0.7, 0.74, 0.7, 0.42, 0.86, 0.42 }, width = 0.7 },
+    -- Thin black bumpers, with the indicators at the nose corners.
+    { TRIM, across = { 1.0, 0.72, 0.985, 0.76 } },
+    { AMBER, pair = { 0.985, 0.74, 0.965, 0.88, 0.945, 0.86, 0.965, 0.72 } },
+    -- Screen, door glass and a little quarter window.
+    { GLASS, across = { 0.36, 0.12, 0.34, 0.72, 0.12, 0.64, 0.14, 0.12 } },
+    { SHEEN, solo = { 0.3, 0.5, 0.31, 0.18, 0.16, 0.12, 0.16, 0.42 } },
+    { GLASS, pair = { 0.32, 0.79, 0.12, 0.7, -0.22, 0.7, -0.22, 0.8 } },
+    { GLASS, pair = { -0.26, 0.8, -0.26, 0.7, -0.54, 0.66, -0.62, 0.76 } },
+    { SEAM, trace = { -0.24, 0.82, -0.24, 0.94 } },
+    { LIGHT, solo = { 0.1, -0.12, 0.1, -0.56, -0.44, -0.52, -0.44, -0.12 } },
+    -- The long hatch glass, a lip of spoiler, and the black tail panel.
+    { GLASS, across = { -0.46, 0.1, -0.46, 0.6, -0.84, 0.54, -0.86, 0.1 } },
+    { BLACK, across = { -0.88, 0.58, -0.9, 0.58 } },
+    { TRIM, across = { -0.985, 0.8, -1.0, 0.78 } },
+    { TAIL, pair = { -0.985, 0.42, -0.985, 0.78, -1.0, 0.76, -1.0, 0.42 } },
+    { BLACK, pair = { 0.3, 0.98, 0.3, 1.1, 0.24, 1.1, 0.24, 0.98 } },
+  },
+}
+
+-- A grand prix car: no bodywork over the wheels, so the real ones show either
+-- side of a narrow tub with sidepods, a long nose and a wing at each end.
+plans.open_wheeler = {
+  corner = 0.04,
+  outline = {
+    { -1, 0.5 }, { -0.86, 0.5 }, { -0.84, 0.16, 0.02 }, { -0.7, 0.16 }, { -0.5, 0.32, 0.3 }, { -0.28, 0.44, 0.3 },
+    { 0.0, 0.44, 0.2 }, { 0.06, 0.28 }, { 0.14, 0.2 }, { 0.4, 0.16 }, { 0.62, 0.1 }, { 0.82, 0.07 },
+    { 0.84, 0.96, 0.02 }, { 0.92, 0.98, 0.06 }, { 0.98, 0.9, 0.06 }, { 1, 0.1, 0.1 }, { 1, 0 },
+  },
+  parts = {
+    -- Suspension arms out to the wheels.
+    { BLACK, trace = { 0.5, 0.14, 0.64, 0.84, 0.76, 0.1 }, width = 1.2 },
+    { BLACK, trace = { -0.4, 0.36, -0.52, 0.84, -0.66, 0.17 }, width = 1.2 },
+    -- Sidepod mouths and the shine along their tops.
+    { BLACK, pair = { 0.05, 0.3, 0.02, 0.43, -0.02, 0.43, 0.0, 0.3 } },
+    { LIGHT, pair = { -0.04, 0.38, -0.04, 0.28, -0.4, 0.24, -0.4, 0.32 }, soft = 1 },
+    -- The cockpit, the driver's helmet, the halo over it and the airbox behind.
+    { BLACK, across = { 0.32, 0.06, 0.3, 0.14, 0.06, 0.15, 0.0, 0.08 }, soft = 1 },
+    { HELMET, across = { 0.11, 0.0, 0.11, 0.08, 0.05, 0.1, 0.02, 0.06, 0.02, 0.0 }, soft = 2 },
+    { BLACK, trace = { 0.32, 0.0, 0.28, 0.12, 0.08, 0.14, 0.0, 0.1 }, width = 1 },
+    { BLACK, across = { -0.06, 0.06, -0.14, 0.06 }, soft = 1 },
+    { SEAM, trace = { -0.16, 0, -0.82, 0 } },
+    -- Wing flaps and end plates.
+    { SEAM, trace = { 0.9, 0.08, 0.88, 0.94 } },
+    { BLACK, pair = { 0.84, 0.94, 0.84, 0.98, 0.98, 0.98, 0.98, 0.94 } },
+    { SEAM, across = { -0.92, 0.48, -0.93, 0.48 } },
+    { BLACK, pair = { -0.86, 0.46, -0.86, 0.5, -1, 0.5, -1, 0.46 } },
+    { TAIL, across = { -0.83, 0.05, -0.845, 0.05 } },
+  },
+}
+
+-- A junior single-seater: older and plainer than its big brother, with a
+-- raised round nose, short sidepods, a one-piece front wing and a small rear one.
+plans.formula_kid = {
+  corner = 0.05,
+  outline = {
+    { -1, 0.4 }, { -0.88, 0.4 }, { -0.86, 0.14, 0.02 }, { -0.66, 0.16 }, { -0.46, 0.3, 0.3 }, { -0.2, 0.38, 0.3 },
+    { 0.02, 0.36, 0.2 }, { 0.08, 0.22 }, { 0.4, 0.17 }, { 0.7, 0.13 }, { 0.84, 0.12, 0.05 },
+    { 0.86, 0.86, 0.02 }, { 0.96, 0.86, 0.05 }, { 1, 0.14, 0.1 }, { 1, 0 },
+  },
+  parts = {
+    { BLACK, trace = { 0.48, 0.16, 0.62, 0.84, 0.74, 0.14 }, width = 1.2 },
+    { BLACK, trace = { -0.36, 0.3, -0.5, 0.84, -0.64, 0.16 }, width = 1.2 },
+    { BLACK, pair = { 0.06, 0.24, 0.03, 0.35, 0.0, 0.35, 0.02, 0.24 } },
+    { LIGHT, pair = { 0.0, 0.3, 0.0, 0.24, -0.34, 0.22, -0.34, 0.28 }, soft = 1 },
+    -- The nose stands up off the wing, so it catches the light.
+    { LIGHT, across = { 0.96, 0.04, 0.96, 0.1, 0.5, 0.12, 0.5, 0.04 }, soft = 1 },
+    { BLACK, across = { 0.32, 0.06, 0.3, 0.15, 0.06, 0.16, 0.0, 0.08 }, soft = 1 },
+    { HELMET, across = { 0.11, 0.0, 0.11, 0.08, 0.05, 0.1, 0.02, 0.06, 0.02, 0.0 }, soft = 2 },
+    { BLACK, across = { -0.04, 0.08, -0.16, 0.08 }, soft = 2 },
+    { SEAM, trace = { 0.92, 0.12, 0.92, 0.84 } },
+    { BLACK, pair = { 0.86, 0.82, 0.86, 0.86, 0.96, 0.86, 0.96, 0.82 } },
+    { BLACK, pair = { -0.88, 0.36, -0.88, 0.4, -1, 0.4, -1, 0.36 } },
+    { TAIL, across = { -0.85, 0.05, -0.865, 0.05 } },
   },
 }
 

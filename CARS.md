@@ -167,12 +167,14 @@ These change the sound only.
 
 | Field | Default | Range | What it does |
 | --- | --- | --- | --- |
-| `body` | `sedan` | see below | Which drawing the car uses. |
+| `body` | `4wd_monster` | see below | Which car's drawing it wears. |
 | `color` | { 0.8, 0.1, 0.1 } | 0-1 each | Default paint, as red, green, blue. |
 | `exhaust` | `split`, `none` if electric | see below | The tailpipes, where boost blows its air out. |
 
-Bodies: sedan, coupe, hatch, wedge, offroad, suv, roadster, rotary, muscle, fastback,
-notch, hyper, formula, truck.
+Bodies: every car is drawn by hand from above, and its drawing goes by the car's id:
+hot_hatch, 4wd_monster, rocket, muscle_monster, samurai, big_bull, cyber, wedge,
+quad_turbo, baja_beast, open_wheeler, formula_kid, smiley, tofu_runner, apex. The
+drawings are in `src/render/car_plans.lua`; a new car can wear any of them.
 
 Exhausts: `none`, `center` (one in the middle), `corner` (one at a rear corner),
 `split` (one each side), `quad` (two each side).

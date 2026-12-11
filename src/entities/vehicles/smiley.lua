@@ -20,5 +20,5 @@ return {
   boost = { power = 90000 },
   handling = { driftHold = 3.4, driftAngle = 1.05 },
   sound = { cylinders = 4 },
-  looks = { body = "roadster", color = { 0.78, 0.07, 0.1 }, exhaust = "corner" },
+  looks = { body = "smiley", color = { 0.78, 0.07, 0.1 }, exhaust = "corner" },
 }

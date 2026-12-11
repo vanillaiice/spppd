@@ -20,5 +20,5 @@ return {
   boost = { power = 120000 },
   handling = { driftHold = 1.9, driftAngle = 0.9 },
   sound = { cylinders = 6, turbos = 1, raceExhaust = true },
-  looks = { body = "formula", color = { 0.8, 0.05, 0.08 }, exhaust = "center" },
+  looks = { body = "open_wheeler", color = { 0.8, 0.05, 0.08 }, exhaust = "center" },
 }

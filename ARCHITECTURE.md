@@ -144,7 +144,7 @@ src/
   editor_map.lua          The editor's MAP mode: brushes and the painted grid
   render/car_view.lua     Draws cars, spawns tyre smoke, marks, pops and exhaust fire
   render/speed_lines.lua  Streaks of air past the car at speed
-  render/car_sprites.lua  Generates car sprites
+  render/car_sprites.lua  Draws car sprites from their plans
   render/car_plans.lua    Hand-drawn top views of the cars
   render/environment.lua  Time of day and track themes
   render/textures.lua     Generated textures
@@ -691,21 +691,21 @@ saves from before 4.7 held a position, which `settings.load` maps through the ol
 
 | # | Car | Body | Drive | Diff | kg | kW | N·m | Curve | Gears | Gearing limit km/h | Engine sound | Boost kW |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | HOT HATCH | hatch | FWD | lsd | 1380 | 239 | 400 | turbo | 6 | 266 | 4, 1 turbo | 110 |
-| 2 | 4WD MONSTER | sedan | AWD | lsd | 1540 | 311 | 520 | turbo | 6 | 253 | 4, 1 turbo | 130 |
-| 3 | ROCKET | coupe | RWD | lsd | 1500 | 360 | 540 | turbo | 6 | 320 | 6, 2 turbos | 150 |
-| 4 | MUSCLE MONSTER | muscle | RWD | lsd | 1980 | 601 | 1100 | piston | 6 | 338 | 8, supercharged | 190 |
-| 5 | SAMURAI | offroad | AWD | open | 1950 | 349 | 660 | piston | 6 | 275 | 8 | 130 |
-| 6 | BIG BULL | suv | AWD | lsd | 2250 | 453 | 780 | turbo | 6 | 303 | 8, 2 turbos | 150 |
-| 7 | CYBER | fastback | AWD | open | 2160 | 774 | 1510 | motor | 1 | 321 | Electric | 150 |
+| 1 | HOT HATCH | hot_hatch | FWD | lsd | 1380 | 239 | 400 | turbo | 6 | 266 | 4, 1 turbo | 110 |
+| 2 | 4WD MONSTER | 4wd_monster | AWD | lsd | 1540 | 311 | 520 | turbo | 6 | 253 | 4, 1 turbo | 130 |
+| 3 | ROCKET | rocket | RWD | lsd | 1500 | 360 | 540 | turbo | 6 | 320 | 6, 2 turbos | 150 |
+| 4 | MUSCLE MONSTER | muscle_monster | RWD | lsd | 1980 | 601 | 1100 | piston | 6 | 338 | 8, supercharged | 190 |
+| 5 | SAMURAI | samurai | AWD | open | 1950 | 349 | 660 | piston | 6 | 275 | 8 | 130 |
+| 6 | BIG BULL | big_bull | AWD | lsd | 2250 | 453 | 780 | turbo | 6 | 303 | 8, 2 turbos | 150 |
+| 7 | CYBER | cyber | AWD | open | 2160 | 774 | 1510 | motor | 1 | 321 | Electric | 150 |
 | 8 | WEDGE | wedge | RWD | lsd | 1520 | 435 | 600 | piston | 6 | 343 | 12 | 170 |
-| 9 | QUAD TURBO | hyper | AWD | lsd | 1950 | 683 | 1250 | turbo | 7 | 374 | 16, 4 turbos | 190 |
-| 10 | BAJA BEAST | truck | AWD | locked | 2900 | 466 | 880 | piston | 8 | 415 | 8, supercharged | 210 |
-| 11 | OPEN WHEELER | formula | RWD | lsd | 920 | 502 | 470 | turbo | 8 | 337 | 6 race, 1 turbo | 120 |
-| 12 | FORMULA KID | formula | RWD | lsd | 640 | 154 | 250 | turbo | 6 | 223 | 4 race, 1 turbo | 90 |
-| 13 | SMILEY | roadster | RWD | lsd | 960 | 150 | 234 | piston | 6 | 278 | 4 | 90 |
-| 14 | TOFU RUNNER | notch | RWD | lsd | 1040 | 175 | 250 | piston | 6 | 311 | 4 | 90 |
-| 15 | APEX | rotary | RWD | lsd | 1280 | 290 | 400 | turbo | 5 | 344 | 2 rotors, 2 sequential turbos | 140 |
+| 9 | QUAD TURBO | quad_turbo | AWD | lsd | 1950 | 683 | 1250 | turbo | 7 | 374 | 16, 4 turbos | 190 |
+| 10 | BAJA BEAST | baja_beast | AWD | locked | 2900 | 466 | 880 | piston | 8 | 415 | 8, supercharged | 210 |
+| 11 | OPEN WHEELER | open_wheeler | RWD | lsd | 920 | 502 | 470 | turbo | 8 | 337 | 6 race, 1 turbo | 120 |
+| 12 | FORMULA KID | formula_kid | RWD | lsd | 640 | 154 | 250 | turbo | 6 | 223 | 4 race, 1 turbo | 90 |
+| 13 | SMILEY | smiley | RWD | lsd | 960 | 150 | 234 | piston | 6 | 278 | 4 | 90 |
+| 14 | TOFU RUNNER | tofu_runner | RWD | lsd | 1040 | 175 | 250 | piston | 6 | 311 | 4 | 90 |
+| 15 | APEX | apex | RWD | lsd | 1280 | 290 | 400 | turbo | 5 | 344 | 2 rotors, 2 sequential turbos | 140 |
 
 Balance by car: ROCKET, WEDGE, QUAD TURBO, OPEN WHEELER and MUSCLE MONSTER have wider
 rear tyres than front (2-6% more grip); OPEN WHEELER (0.4) and QUAD TURBO (0.4) put
@@ -1337,12 +1337,14 @@ scenery type and barrier colours.
 `car_sprites.get(spec)` draws a car once into three canvases at 22 px per metre:
 
 - **`paint`** is white, so one sprite can be tinted any colour.
-- **`detail`** has glass, lamps, panel lines and body-style extras.
+- **`detail`** has glass, lamps, panel lines and the rest of the plan's parts.
 - **`shadow`** is a soft blob.
 
-There are 12 body styles, each a half-outline that's mirrored and smoothed with
-Chaikin corner cutting. OPEN WHEELER's `formula` style has its own drawing code,
-because its wheels show.
+Every car is drawn from its own plan in `car_plans.lua`, kept under the car's id: a
+half outline, mirrored, with each corner rounded by its own radius in metres, then
+parts painted on top (`across`, `pair`, `solo`, `trace`). A car file names a plan in
+`looks.body`, so a car can wear another's. The open-wheelers' outlines are a thin tub
+with a wing at each end, so the real wheels show either side.
 
 `car_view.draw` adds wheels that turn with the steering, a pixel or two of body roll
 and pitch, slipstream wisps and the boost warp. `car_view.updateFx` emits tyre smoke,

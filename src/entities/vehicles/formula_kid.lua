@@ -21,5 +21,5 @@ return {
   boost = { power = 90000 },
   handling = { driftHold = 1.9 },
   sound = { cylinders = 4, turbos = 1, raceExhaust = true },
-  looks = { body = "formula", color = { 0.08, 0.32, 0.78 }, exhaust = "center" },
+  looks = { body = "formula_kid", color = { 0.08, 0.32, 0.78 }, exhaust = "center" },
 }

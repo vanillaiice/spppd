@@ -83,7 +83,7 @@ return {
     sequential = false,
   },
   looks = {
-    body = "sedan",         -- see CARS.md for the bodies
+    body = "4wd_monster",   -- which car's drawing it wears; see CARS.md
     color = { 0.8, 0.1, 0.1 },
     exhaust = "split",      -- none, center, corner, split or quad; none if left out on an electric car
   },

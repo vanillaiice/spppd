@@ -23,7 +23,7 @@ What the game draws now, and where:
 
 | What | Where it's drawn now |
 | --- | --- |
-| Cars: 12 body styles, seen from above | `src/render/car_plans.lua`, `src/render/car_sprites.lua` |
+| Cars: a drawing for each, seen from above | `src/render/car_plans.lua`, `src/render/car_sprites.lua` |
 | Ground: asphalt, kerbs, grass, sand, dirt | `src/render/textures.lua`, `src/render/track_renderer.lua` |
 | Trees, shrubs, palms, buildings | `src/render/textures.lua`, `src/render/environment.lua`, `src/render/map_renderer.lua` |
 | Sponsor boards on the fences | `src/render/boards.lua` |

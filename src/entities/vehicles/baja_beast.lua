@@ -20,5 +20,5 @@ return {
   boost = { power = 210000 },
   handling = { driftHold = 1.6, driftAngle = 0.95 },
   sound = { cylinders = 8, supercharged = true },
-  looks = { body = "truck", color = { 0.85, 0.36, 0.07 }, exhaust = "split" },
+  looks = { body = "baja_beast", color = { 0.85, 0.36, 0.07 }, exhaust = "split" },
 }

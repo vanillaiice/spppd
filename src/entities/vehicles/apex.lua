@@ -21,5 +21,5 @@ return {
   boost = { power = 140000 },
   handling = { driftHold = 3.1 },
   sound = { cylinders = 2, turbos = 2, rotary = true, sequential = true },
-  looks = { body = "rotary", color = { 0.94, 0.94, 0.92 }, exhaust = "split" },
+  looks = { body = "apex", color = { 0.94, 0.94, 0.92 }, exhaust = "split" },
 }
