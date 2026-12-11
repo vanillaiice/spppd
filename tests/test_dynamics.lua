@@ -851,6 +851,40 @@ h.describe("burnouts", function()
     h.assertTrue(s.c.burnout == 0 and s.vx > 4, "drives off")
   end)
 
+  -- Off the brake, the smoke is no speed to shift up on: the car goes in first,
+  -- on a launch's shove, and beats a plain start to 100 km/h.
+  local function to100(s)
+    for i = 1, 20 / DT do
+      s:step(input({ throttle = 1 }))
+      if i * DT < 0.8 then h.assertEq(s.c.gear, 1, "stays in first off the line") end
+      if s.vx >= 100 / 3.6 then return i * DT end
+    end
+    return math.huge
+  end
+  for _, drive in ipairs({ "RWD", "FWD", "AWD" }) do
+    h.it(drive .. " launches out of a burnout quicker than from standing", function()
+      local spec = firstWith(drive)
+      local standing = to100(sim(spec, "arcade"))
+      local s = burn(spec, { throttle = 1, brake = 1 }, 1)
+      local burnt = to100(s)
+      h.assertTrue(burnt < standing - 0.2, string.format("%.2f s vs %.2f s", burnt, standing))
+    end)
+  end
+
+  h.it("a dab of the brake is no burnout launch", function()
+    local s = burn(firstWith("RWD"), { throttle = 1, brake = 1 }, 0.1)
+    s:step(input({ throttle = 1 }))
+    h.assertEq(s.c.launchTimer, 0)
+  end)
+
+  h.it("a burnout at the lights let go after the green is a good launch", function()
+    local s = burn(firstWith("RWD"), { rev = 1, brake = 1 }, 1.5)
+    dynamics.launch(s.c)
+    s:step(input({ throttle = 1, brake = 1 }))
+    s:step(input({ throttle = 1 }))
+    h.assertTrue(s.c.launch >= 0.8 and s.c.launchTimer > 0, "launch " .. s.c.launch)
+  end)
+
   h.it("is plain braking at speed", function()
     local s = sim(firstWith("RWD"), "arcade")
     s.vx = 20

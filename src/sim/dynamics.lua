@@ -92,6 +92,13 @@ local BURNOUT_YAW = 1.4         -- rad/s at full lock: RWD swings its tail round
 local BURNOUT_TURN = { RWD = 1, FWD = 0.25, AWD = 0.6 }  -- of that, by drive
 local BURNOUT_PIVOT = 10        -- how firmly the turn is pushed towards that (per s)
 local CREEP_SPEED, CREEP_PUSH = 1.5, 1.5  -- AWD's crawl (m/s) and how hard it gets there (m/s^2)
+-- Let off the brake with the gas still down and a burnout becomes a launch: the
+-- clutch drops on revs, the car goes in first with its tyres still smoking, and
+-- gets a launch's shove. Only after a real burnout, not a dab of the brake.
+local BURNOUT_ARM = 0.3          -- seconds of burnout before letting go launches
+local BURNOUT_LAUNCH = 0.8       -- launch quality it gives: good, not perfect
+local BURNOUT_LAUNCH_TIME = 0.8  -- seconds the tyres smoke on and the box stays down
+local BURNOUT_DUMP_RPM = 0.75    -- share of redline the clutch slips at as it goes
 
 -- A rear tyre pushed past its limit breaks away: it slides on less grip than it
 -- held at the peak until its slip comes back under the peak. The tier's `slideDrop`
@@ -301,6 +308,8 @@ function dynamics.new(spec, assist)
     hold = 0,       -- 0..1 how much of a let-go drift the gas is still holding
     holdArmed = false,  -- the handbrake has made a slide worth holding
     burnout = 0,    -- 0..1 throttle spinning the tyres with the brake held
+    burnTime = 0,   -- s the burnout has gone on
+    burnLaunch = 0, -- s left of the launch out of a burnout
     kick = 0,       -- 0..1 a feint, lift or clutch kick loosening the tail
     clock = 0,      -- s, for timing the hands behind a kick
     side = 0,       -- which way the steering is past FEINT_IN, or 0
@@ -402,7 +411,8 @@ end
 
 -- Called as the lights go out.
 function dynamics.launch(c)
-  c.launch = dynamics.launchQuality(c)
+  -- A burnout let go of on the lights is a launch already.
+  c.launch = max(dynamics.launchQuality(c), c.burnLaunch > 0 and BURNOUT_LAUNCH or 0)
   c.launchTimer = LAUNCH_TIME
 end
 
@@ -757,6 +767,8 @@ local function driveForce(c, pedal, wheelSpeed, dt, rev)
   -- Clutch slips off the line so the engine stays in its power band.
   -- A motor has no clutch and needs no revs: it is geared straight to the wheels.
   local launch = spec.idleRpm + (spec.motor and 0 or pedal * (spec.redline * 0.48 - spec.idleRpm))
+  -- Out of a burnout the clutch drops on revs, and they only come down as it bites.
+  if c.burnLaunch > 0 and not spec.motor then launch = max(launch, spec.redline * BURNOUT_DUMP_RPM * pedal) end
   local target = max(coupled, launch)
   local rate = 14
   if rev then
@@ -857,6 +869,20 @@ function dynamics.step(c, input, vx, vy, r, dt)
   c.throttle, c.brake, c.handbrake = max(pedal, c.rev or 0), brakeInput, input.handbrake and true or false
   local burnout = input.wrecked and 0 or dynamics.burnoutAmount(c.throttle, brakeInput, speed, c.reverse)
   c.burnout = burnout
+  if burnout > 0 then
+    c.burnTime, c.burnLaunch = c.burnTime + dt, 0
+  else
+    if c.burnTime >= BURNOUT_ARM and pedal >= BURNOUT_PEDAL and not c.rev and not c.reverse
+        and not input.wrecked then
+      c.burnLaunch = BURNOUT_LAUNCH_TIME
+      c.launch = max(c.launchTimer > 0 and c.launch or 0, BURNOUT_LAUNCH)
+      c.launchTimer = LAUNCH_TIME
+    elseif pedal < BURNOUT_PEDAL * 0.5 then
+      c.burnLaunch = 0
+    end
+    c.burnTime = 0
+    c.burnLaunch = max(0, c.burnLaunch - dt)
+  end
   if input.handbrake then
     c.handbrakeHold = 1
   else
@@ -988,7 +1014,8 @@ function dynamics.step(c, input, vx, vy, r, dt)
   drivenSpeed = drivenSpeed / drivenN
   -- In a burnout the engine is let loose on tyres that are just spinning, so
   -- the gearbox goes by the car's speed instead, and stays down in first.
-  if burnout > 0 then drivenSpeed = vx end
+  -- Going off the line out of one, too: the smoke isn't speed to shift up on.
+  if burnout > 0 or c.burnLaunch > 0 then drivenSpeed = vx end
 
   updateGearbox(c, input, drivenSpeed, dt)
   local totalDrive = driveForce(c, pedal, drivenSpeed, dt, c.rev or (burnout > 0 and burnout or nil))
@@ -1169,7 +1196,12 @@ function dynamics.step(c, input, vx, vy, r, dt)
         slipTarget = -abs(tvx)
       end
     end
-    if spinning then slipTarget = BURNOUT_SPIN * burnout end
+    if spinning then
+      slipTarget = BURNOUT_SPIN * burnout
+    elseif w.driven and c.burnLaunch > 0 then
+      -- Launched out of a burnout, the tyres smoke on and hook up.
+      slipTarget = max(slipTarget, BURNOUT_SPIN * 0.7 * c.burnLaunch / BURNOUT_LAUNCH_TIME)
+    end
     w.spin = w.spin + (slipTarget - w.spin) * (1 - math.exp(-dt * 16))
 
     -- Rolling resistance and loose-surface drag
