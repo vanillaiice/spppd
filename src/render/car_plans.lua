@@ -689,4 +689,51 @@ plans.six_shooter = {
   },
 }
 
+-- A rally saloon on wide flared arches: swept lamps, one big scoop in the
+-- middle of the bonnet, and a tall wing on posts over the boot.
+plans.boxer = {
+  corner = 0.2, axleShift = 0.2,
+  headlamp = { 0.9, 0.7 }, taillamp = { 0.99, 0.74 },
+  outline = {
+    { -1, 0.6 }, { -0.985, 0.8 }, { -0.94, 0.92 }, { -0.84, 0.96 }, { -0.78, 1 }, { -0.4, 1 },
+    { -0.32, 0.94 }, { 0.34, 0.94 }, { 0.42, 1 }, { 0.74, 1 }, { 0.82, 0.96 }, { 0.92, 0.88 },
+    { 0.98, 0.72 }, { 1, 0.46 }, { 1, 0 },
+  },
+  parts = {
+    -- Arches flared out past the doors.
+    { LIGHT, pair = { 0.74, 0.9, 0.44, 0.9, 0.42, 0.99, 0.74, 0.99 }, soft = 2 },
+    { LIGHT, pair = { -0.42, 0.9, -0.78, 0.9, -0.78, 0.99, -0.42, 0.99 }, soft = 2 },
+    { SHADE, pair = { 0.36, 0.88, -0.34, 0.88, -0.32, 0.94, 0.34, 0.94 } },
+    -- Bonnet lines, and the big scoop standing up in the middle.
+    { SEAM, trace = { 0.95, 0.58, 0.42, 0.72 } },
+    { SEAM, across = { 0.83, 0.28, 0.8, 0.34, 0.54, 0.38, 0.5, 0.3 }, soft = 2 },
+    { LIGHT, across = { 0.81, 0.26, 0.78, 0.31, 0.57, 0.34, 0.54, 0.26 }, soft = 2 },
+    { BLACK, across = { 0.835, 0.27, 0.81, 0.27 }, soft = 1 },
+    -- Lamps swept back like hawk's eyes, the mouth a sliver under the nose.
+    { TRIM, pair = { 0.985, 0.46, 0.96, 0.74, 0.86, 0.9, 0.8, 0.84, 0.9, 0.62 }, soft = 1 },
+    { LAMP, pair = { 0.975, 0.48, 0.95, 0.72, 0.86, 0.86, 0.83, 0.82, 0.91, 0.64 }, soft = 1 },
+    { BLACK, across = { 0.998, 0.36, 0.982, 0.34 }, soft = 1 },
+    -- Saloon glass: screen, two windows a side, rear screen.
+    { GLASS, across = { 0.38, 0.12, 0.35, 0.68, 0.1, 0.6, 0.13, 0.12 }, soft = 1 },
+    { SHEEN, solo = { 0.31, 0.48, 0.33, 0.16, 0.16, 0.1, 0.14, 0.38 } },
+    { GLASS, pair = { 0.31, 0.76, 0.1, 0.65, -0.14, 0.64, -0.14, 0.78 }, soft = 1 },
+    { GLASS, pair = { -0.18, 0.78, -0.18, 0.64, -0.38, 0.6, -0.44, 0.72 }, soft = 1 },
+    { SEAM, trace = { -0.16, 0.8, -0.16, 0.94 } },
+    { SEAM, trace = { 0.3, 0.8, 0.3, 0.94 } },
+    { LIGHT, solo = { 0.08, -0.1, 0.08, -0.44, -0.36, -0.42, -0.36, -0.1 } },
+    { GLASS, across = { -0.4, 0.12, -0.4, 0.58, -0.58, 0.54, -0.61, 0.12 }, soft = 1 },
+    { SHEEN, solo = { -0.43, 0.44, -0.43, 0.14, -0.56, 0.14, -0.57, 0.36 } },
+    -- The boot lid, then the wing on its posts, end plates and its shadow.
+    { SEAM, trace = { -0.64, 0.66, -0.96, 0.72 } },
+    { SEAM, across = { -0.68, 0.14, -0.68, 0.86, -0.78, 0.86, -0.78, 0.14 }, soft = 1 },
+    { SEAM, across = { -0.77, 0.06, -0.77, 0.9, -0.91, 0.9, -0.91, 0.06 } },
+    { LIGHT, across = { -0.78, 0.06, -0.78, 0.88, -0.89, 0.88, -0.89, 0.06 } },
+    { SEAM, trace = { -0.78, 0, -0.78, 0.88 }, width = 0.8 },
+    { TRIM, pair = { -0.76, 0.88, -0.76, 0.95, -0.92, 0.95, -0.92, 0.88 } },
+    -- Lamps wrapping the tail corners.
+    { TAIL, pair = { -0.985, 0.5, -0.97, 0.76, -0.93, 0.9, -0.9, 0.86, -0.945, 0.74, -0.96, 0.5 }, soft = 1 },
+    { BLACK, pair = { 0.3, 0.93, 0.3, 1.05, 0.24, 1.05, 0.24, 0.93 }, soft = 1 },
+  },
+}
+
 return plans

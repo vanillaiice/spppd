@@ -7,6 +7,7 @@ local schema = require("src.entities.vehicles.schema")
 local FILES = {
   "hot_hatch",
   "4wd_monster",
+  "boxer",
   "rocket",
   "six_shooter",
   "muscle_monster",

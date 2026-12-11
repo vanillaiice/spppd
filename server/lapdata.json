@@ -14,6 +14,7 @@
   "cars": [
     {"id": "hot_hatch", "name": "HOT HATCH"},
     {"id": "4wd_monster", "name": "4WD MONSTER"},
+    {"id": "boxer", "name": "BOXER"},
     {"id": "rocket", "name": "ROCKET"},
     {"id": "six_shooter", "name": "SIX SHOOTER"},
     {"id": "muscle_monster", "name": "MUSCLE MONSTER"},

@@ -129,6 +129,7 @@ there's no QUIT there.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | HOT HATCH | Turbo 4-cyl | FWD | 239 kW (321 hp) | 1180 kg | 3.7 s | 12.4 s | 271 km/h |
 | 4WD MONSTER | Turbo 4-cyl | AWD | 311 kW (417 hp) | 1450 kg | 2.9 s | 10.8 s | 258 km/h |
+| BOXER | Turbo 4-cyl | AWD | 290 kW (389 hp) | 1500 kg | 3.2 s | 12.1 s | 270 km/h |
 | ROCKET | Twin-turbo 6-cyl | RWD | 360 kW (482 hp) | 1350 kg | 2.6 s | 8.6 s | 323 km/h |
 | SIX SHOOTER | Turbo 6-cyl | RWD | 393 kW (528 hp) | 1510 kg | 3.1 s | 9.2 s | 338 km/h |
 | MUSCLE MONSTER | Supercharged 8-cyl | RWD | 601 kW (806 hp) | 1980 kg | 3.0 s | 8.2 s | 340 km/h |

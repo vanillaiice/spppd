@@ -191,8 +191,8 @@ Diffs:
 Bodies: every car is drawn by hand from above, and its drawing goes by the car's id:
 hot_hatch, 4wd_monster, rocket, muscle_monster, samurai, big_bull, cyber, wedge,
 quad_turbo, baja_beast, open_wheeler, formula_kid, smiley, tofu_runner, apex,
-six_shooter. The drawings are in `src/render/car_plans.lua`; a new car can wear any
-of them.
+six_shooter, boxer. The drawings are in `src/render/car_plans.lua`; a new car can wear
+any of them.
 
 Exhausts: `none`, `center` (one in the middle), `corner` (one at a rear corner),
 `split` (one each side), `quad` (two each side).
