@@ -1767,7 +1767,12 @@ screen's `default`; after a finger or a mouse the first key only shows where it 
 Focus is by id: `ui.setFocus("main/RACE")`, and a menu row's id is `<list>/<label>` (or
 its `id`). The focus is drawn for keys and pads only. A mouse hovering moves it, and a
 tap sets it, so the help bar shows the hint of whatever was last touched. The shoulder
-buttons, Q/E and Page Up/Down change tabs from anywhere. `ui.newScreen` drops the old
+buttons, Q/E and Page Up/Down change tabs from anywhere. On the race picker
+(`setup.lua`: setup, HOST A ROOM, CHANGE CAR/TRACK), which has no tabs, they jump the
+focus between its parts in reading order (the rows, the car card, the track card,
+START), coming back to the last row used: the cards and the rows keep left and right
+for their choices, so the arrows alone can't cross from one column to the other. The
+help bar says so while a pad drives. `ui.newScreen` drops the old
 screen's rectangles.
 
 **Sheets.** Whatever is drawn between `ui.block()` and `ui.unblock()` takes no presses

@@ -12,6 +12,7 @@ local garage = require("src.entities.garage")
 local minimap = require("src.minimap")
 local hud = require("src.hud")
 local config = require("src.config")
+local ui = require("src.ui")
 
 local M = {}
 
@@ -84,13 +85,55 @@ local function carousel(id, row, x, y, w, h, s, draw)
   if got then row.pick(got) end
 end
 
+-- The last row a list had the focus on, so jumping back to the rows lands there.
+local lastRow = {}
+
+-- L1 and R1 (Q and E, page up and down) jump the focus from one part of the
+-- picker to the next, in the order they read: on a pad the cards and the rows
+-- keep left and right for their choices, so the arrows alone can't cross over.
+-- islands: focus ids in reading order, rows being { rows = ids }.
+local function jumpIslands(id, islands)
+  local current
+  for i, island in ipairs(islands) do
+    if island.rows then
+      for _, rowId in ipairs(island.rows) do
+        if ui.focusId == rowId then current = i lastRow[id] = rowId end
+      end
+    elseif ui.focusId == island then
+      current = i
+    end
+  end
+  local step = ui.nav.nextTab and 1 or ui.nav.prevTab and -1
+  if not step or #islands == 0 then return end
+  ui.nav.nextTab, ui.nav.prevTab = nil, nil
+  local i = current and ((current - 1 + step) % #islands) + 1 or (step > 0 and 1 or #islands)
+  local target = islands[i]
+  if target.rows then
+    local keep
+    for _, rowId in ipairs(target.rows) do if rowId == lastRow[id] then keep = rowId end end
+    target = keep or target.rows[1]
+  end
+  ui.setFocus(target)
+  ui.played = "click"
+end
+
+-- What the help bar says, with a pad's L1 and R1 added while it's driving.
+local function helpText(menu, given)
+  if given ~= nil and given ~= true then return given end
+  local family = menu.padFamily and menu.padFamily()
+  if not family or ui.usingMouse then return given end
+  local switch = menu.buttonName("leftshoulder", family) .. " " .. menu.buttonName("rightshoulder", family)
+    .. ": NEXT PANEL"
+  return ui.hint and ui.hint ~= "" and (ui.hint .. "   " .. switch) or switch
+end
+
 -- The picker. opts: id, title, rows (as the menu builds them), track (the TRACK
 -- row's label, or false), car (the CAR row's label, or false), go (the label of
 -- the row that starts: START, START ROOM, DONE), driver (whose car), help.
 function M.drawPicker(menu, w, h, s, opts)
   local rows = opts.rows
-  local bx, by, bw, bh = common.frame(opts.id, w, h, s, { title = opts.title, help = opts.help or true,
-    back = opts.back })
+  local bx, by, bw, bh = common.frame(opts.id, w, h, s, { title = opts.title,
+    help = helpText(menu, opts.help or true), back = opts.back })
   local trackRow = opts.track ~= false and find(rows, opts.track or "TRACK")
   local carRow = opts.car ~= false and find(rows, opts.car or "CAR")
   local goRow = find(rows, opts.go or "START")
@@ -131,12 +174,26 @@ function M.drawPicker(menu, w, h, s, opts)
   -- two cards on the left and scrolls the rows on the right instead.
   local restH = #rest * theme.rowH(s)
   local minCar = math.max(130 * s, bh * 0.4)
+  local rowIds = {}
+  for _, row in ipairs(rest) do
+    if not row.disabled then rowIds[#rowIds + 1] = common.rowId(opts.id, row) end
+  end
+  local rowsIsland = #rowIds > 0 and { rows = rowIds } or nil
+  local trackId = trackRow and opts.id .. "/track"
+  local carId = carRow and opts.id .. "/car"
+  local goId = goRow and not goRow.disabled and opts.id .. "/go"
+  local function islands(...)
+    local out = {}
+    for _, island in ipairs({ ... }) do if island then out[#out + 1] = island end end
+    return out
+  end
   if trackRow and carRow and restH + gap + minCar <= bh then
     if #rest > 0 then common.rows(opts.id, rest, bx, by, leftW, restH, s) end
     local carY = by + (#rest > 0 and restH + gap or 0)
     carCard(bx, carY, leftW, by + bh - carY)
     trackCard(rx, by, rw, bh - goH - gap)
     go(rx, by + bh - goH, rw)
+    jumpIslands(opts.id, islands(rowsIsland or false, carId or false, trackId or false, goId or false))
     return
   end
 
@@ -154,6 +211,7 @@ function M.drawPicker(menu, w, h, s, opts)
   -- The rows, and START under them where a thumb finds it.
   common.rows(opts.id, rest, rx, by, rw, bh - goH - gap, s)
   go(rx, by + bh - goH, rw)
+  jumpIslands(opts.id, islands(trackId or false, carId or false, rowsIsland or false, goId or false))
 end
 
 function M.draw(menu, w, h, s)

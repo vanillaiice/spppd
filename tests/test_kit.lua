@@ -467,6 +467,50 @@ h.describe("menu screens", function()
     end, 853, 384)
   end)
 
+  h.it("race setup: L1 and R1 jump between the rows, the car, the track and START", function()
+    for _, size in ipairs({ { 853, 384 }, { 1280, 800 } }) do
+      local sw, sh = size[1], size[2]
+      fake.around(function()
+        withStubs(function()
+          fresh(true)
+          settings.mode = "race"
+          menu.screen = "setup"
+          ui.newScreen()
+          menu.draw(sw, sh)
+          ui.endFrame()
+          local function where(id)
+            if id == "setup/car" or id == "setup/track" or id == "setup/go" then return id end
+            return id and id:find("^setup/") and "rows" or tostring(id)
+          end
+          local seen, order = {}, {}
+          for _ = 1, 4 do
+            ui.nav.nextTab = true
+            menu.draw(sw, sh)
+            ui.endFrame()
+            menu.draw(sw, sh)
+            ui.endFrame()
+            local at = where(ui.focusId)
+            seen[at] = true
+            order[#order + 1] = at
+          end
+          local tag = sw .. "x" .. sh .. " " .. table.concat(order, ", ")
+          for _, part in ipairs({ "rows", "setup/car", "setup/track", "setup/go" }) do
+            h.assertTrue(seen[part], tag .. ": never reached " .. part)
+          end
+          -- Round again to the first, and back with L1.
+          ui.nav.nextTab = true
+          menu.draw(sw, sh)
+          ui.endFrame()
+          h.assertEq(where(ui.focusId), order[1], tag .. ": wraps round")
+          ui.nav.prevTab = true
+          menu.draw(sw, sh)
+          ui.endFrame()
+          h.assertEq(where(ui.focusId), order[4], tag .. ": L1 goes back")
+        end)
+      end, sw, sh)
+    end
+  end)
+
   h.it("BACK on a screen goes where it went before", function()
     fake.around(function()
       withStubs(function()
