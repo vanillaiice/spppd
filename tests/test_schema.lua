@@ -145,6 +145,46 @@ h.describe("car files", function()
     h.assertNear(heavy.boostForce / light.boostForce, 4, 1e-9, "boost")
   end)
 
+  h.it("take a player's tune the way the file would take it", function()
+    local stock = garage.byId("apex")
+    local tuned = garage.tuned("apex", { drivetrain = { finalDrive = 3.7 }, suspension = { rollBalance = 0.6 },
+      engine = { turboSize = 0.2 } })
+    h.assertEq(tuned.id, "apex")
+    h.assertEq(tuned.finalDrive, 3.7)
+    h.assertTrue(dynamics.gearingTopSpeed(tuned) > dynamics.gearingTopSpeed(stock), "taller gearing")
+    h.assertTrue(tuned.spool < stock.spool, "a smaller turbo lags less, worked out again")
+    h.assertEq(tuned.mass, stock.mass, "the rest stays")
+    h.assertTrue(garage.tuned("apex") == stock, "no tune, the stock car")
+    -- Tyres: the car's own stagger moves with the compound.
+    local slicks = garage.tuned("apex", { tyres = { compound = "slick" } })
+    h.assertNear(slicks.rearGrip / slicks.frontGrip, stock.rearGrip / stock.frontGrip, 1e-9, "same stagger")
+    h.assertTrue(slicks.frontGrip > stock.frontGrip, "more grip")
+    local dirt = garage.tuned("hot_hatch", { tyres = { compound = "offroad" } })
+    h.assertEq(dirt.looseGrip, schema.TYRES.offroad.looseGrip, "off-road tyres off the road")
+    -- And a tuned car drives.
+    local c, vx = dynamics.new(tuned, "arcade"), 0
+    for _ = 1, 240 do
+      local fx = dynamics.step(c, { throttle = 1, brake = 0, steer = 0 }, vx, 0, 0, 1 / 120)
+      vx = vx + fx / tuned.mass / 120
+    end
+    h.assertTrue(vx > 5, "pulls away: " .. vx)
+  end)
+
+  h.it("only tune what can be tuned, within the file's ranges", function()
+    local data = require("src.entities.vehicles.apex")
+    local function bad(tune, needle)
+      local ok, err = pcall(schema.define, data, tune)
+      h.assertTrue(not ok and tostring(err):find(needle, 1, true) ~= nil, needle .. ": " .. tostring(err))
+    end
+    bad({ chassis = { mass = 500 } }, "tune.chassis")
+    bad({ engine = { peakTorque = 900 } }, "tune.engine.peakTorque")
+    bad({ drivetrain = { finalDrive = 40 } }, "drivetrain.finalDrive")
+    bad({ engine = { turboSize = 2 } }, "engine.turboSize")
+    bad({ drivetrain = { gears = { 3, 3.2 } } }, "gear 2")
+    local ok = pcall(schema.define, require("src.entities.vehicles.wedge"), { engine = { turboSize = 0.5 } })
+    h.assertTrue(not ok, "no turbo to tune on an engine without one")
+  end)
+
   h.it("list every problem at once", function()
     local errors = schema.check(minimal({ chassis = { mass = -1 }, tyres = { grip = 9 } }))
     h.assertEq(#errors, 2)

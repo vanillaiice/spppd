@@ -25,9 +25,11 @@ local FILES = {
 local rank = {}
 for i, class in ipairs(schema.CLASSES) do rank[class] = i end
 
-local specs = {}
+local specs, files = {}, {}
 for i, name in ipairs(FILES) do
-  specs[i] = schema.define(require("src.entities.vehicles." .. name))
+  local data = require("src.entities.vehicles." .. name)
+  files[data.id] = data
+  specs[i] = schema.define(data)
   specs[i].fileOrder = i
 end
 table.sort(specs, function(a, b)
@@ -46,6 +48,15 @@ end
 -- The car with this id; the first car if there's none.
 function garage.byId(id)
   return garage[index[id] or 1]
+end
+
+-- The car with this id as a player has tuned it (see schema.TUNABLE). The same
+-- car file, built again with the tune on top, so everything worked out from it
+-- follows.
+function garage.tuned(id, tune)
+  local spec = garage.byId(id)
+  if not tune then return spec end
+  return schema.define(files[spec.id], tune)
 end
 
 -- Where the car with this id sits in the list, or nil.

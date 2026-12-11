@@ -127,7 +127,7 @@ there's no QUIT there.
 
 | Car | Engine | Drive | Power | Weight | 0-100 km/h | 0-200 km/h | Top speed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HOT HATCH | Turbo 4-cyl | FWD | 239 kW (321 hp) | 1380 kg | 4.0 s | 14.2 s | 271 km/h |
+| HOT HATCH | Turbo 4-cyl | FWD | 239 kW (321 hp) | 1380 kg | 4.0 s | 14.3 s | 271 km/h |
 | 4WD MONSTER | Turbo 4-cyl | AWD | 311 kW (417 hp) | 1540 kg | 3.1 s | 11.5 s | 258 km/h |
 | ROCKET | Twin-turbo 6-cyl | RWD | 360 kW (482 hp) | 1500 kg | 2.9 s | 9.6 s | 323 km/h |
 | MUSCLE MONSTER | Supercharged 8-cyl | RWD | 601 kW (806 hp) | 1980 kg | 3.0 s | 8.2 s | 340 km/h |
@@ -136,7 +136,7 @@ there's no QUIT there.
 | CYBER | Tri-motor electric | AWD | 774 kW (1038 hp) | 2160 kg | 2.4 s | 6.4 s | 328 km/h |
 | WEDGE | 12-cyl, mid-engined | RWD | 435 kW (584 hp) | 1520 kg | 2.7 s | 8.4 s | 331 km/h |
 | QUAD TURBO | Quad-turbo 16-cyl | AWD | 683 kW (916 hp) | 1950 kg | 2.2 s | 6.5 s | 381 km/h |
-| BAJA BEAST | Supercharged 8-cyl | AWD | 466 kW (625 hp) | 2900 kg | 3.9 s | 15.1 s | 276 km/h |
+| BAJA BEAST | Supercharged 8-cyl | AWD | 466 kW (625 hp) | 2900 kg | 3.9 s | 15.0 s | 276 km/h |
 | OPEN WHEELER | Turbo 6-cyl | RWD | 502 kW (673 hp) | 920 kg | 2.8 s | 6.0 s | 338 km/h |
 | FORMULA KID | Turbo 4-cyl | RWD | 154 kW (206 hp) | 640 kg | 3.0 s | 11.4 s | 228 km/h |
 | SMILEY | 4-cyl | RWD | 150 kW (201 hp) | 960 kg | 4.1 s | 16.9 s | 252 km/h |

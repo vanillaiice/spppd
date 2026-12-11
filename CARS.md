@@ -196,6 +196,28 @@ drawings are in `src/render/car_plans.lua`; a new car can wear any of them.
 Exhausts: `none`, `center` (one in the middle), `corner` (one at a rear corner),
 `split` (one each side), `quad` (two each side).
 
+## Tuning
+
+A player's tune is a table of the same sections and fields as a car file, limited to
+`schema.TUNABLE`:
+
+| Section | Fields |
+| --- | --- |
+| `drivetrain` | `gears`, `finalDrive`, `lsdLock` |
+| `suspension` | `rollBalance` |
+| `brakes` | `bias` |
+| `aero` | `liftArea`, `front` |
+| `tyres` | `compound` |
+| `engine` | `turboSize` (turbo engines only) |
+
+`garage.tuned(id, tune)` builds the car file again with the tune on top
+(`schema.define(data, tune)`), so whatever is worked out from a tuned field follows:
+a smaller turbo also lags less and makes its boost sooner. The same checks and ranges
+apply as to a file. Another compound keeps the car's own trim: each grip the file
+sets moves by the ratio of the two compounds' grips, and the new tyres' off-road
+manners replace the old. No screen offers tuning yet, and a tuned car's stat bars
+are still the stock car's.
+
 ## Shaping a car's handling
 
 - **Understeer (pushes wide):** more `weightFront`, a higher `rollBalance`, less

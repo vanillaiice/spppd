@@ -298,9 +298,76 @@ local function derive(spec)
   return spec
 end
 
--- The spec for a car file. Fails, naming the car and every bad field, if the
--- file has mistakes.
-function schema.define(data)
+-- What a player may tune on a car, by section: the same fields and ranges as the
+-- car file. A tune changes the car the way the file would; everything worked out
+-- from those fields follows, the engine's curve and lag included. Swapping
+-- the tyre compound keeps the car's own trim: its grips scale with the compounds'.
+schema.TUNABLE = {
+  drivetrain = { "gears", "finalDrive", "lsdLock" },
+  suspension = { "rollBalance" },
+  brakes = { "bias" },
+  aero = { "liftArea", "front" },
+  tyres = { "compound" },
+  engine = { "turboSize" },
+}
+
+local function shallow(t)
+  local out = {}
+  for k, v in pairs(t or {}) do out[k] = v end
+  return out
+end
+
+-- The car file with a tune applied, or the problems with the tune.
+local function applyTune(data, tune)
+  local errors = {}
+  if type(tune) ~= "table" then return nil, { "a tune must be a table" } end
+  local out = shallow(data)
+  for section, fields in pairs(tune) do
+    local allowed = schema.TUNABLE[section]
+    if not allowed or type(fields) ~= "table" then
+      errors[#errors + 1] = "tune." .. tostring(section) .. " can't be tuned"
+    else
+      local can = {}
+      for _, k in ipairs(allowed) do can[k] = true end
+      local merged = shallow(data[section])
+      for k, v in pairs(fields) do
+        if can[k] then merged[k] = v else errors[#errors + 1] = "tune." .. section .. "." .. tostring(k) .. " can't be tuned" end
+      end
+      out[section] = merged
+    end
+  end
+  -- Another compound: the car's own trims move with it.
+  local stockTyres = data.tyres or {}
+  local from = stockTyres.compound or "street"
+  local to = out.tyres and out.tyres.compound or from
+  if to ~= from and schema.TYRES[to] then
+    local a, b = schema.TYRES[from], schema.TYRES[to]
+    local tyres = out.tyres
+    for _, k in ipairs({ "grip", "frontGrip", "rearGrip" }) do
+      if stockTyres[k] then tyres[k] = math.max(0.5, math.min(2, stockTyres[k] * b.grip / a.grip)) end
+    end
+    for _, k in ipairs({ "peakSlip", "frontPeakSlip", "rearPeakSlip" }) do
+      if stockTyres[k] then tyres[k] = math.max(0.05, math.min(0.35, stockTyres[k] * b.peakSlip / a.peakSlip)) end
+    end
+    -- Off the road it's the new tyres that count.
+    tyres.looseGrip, tyres.looseDrag = nil, nil
+  end
+  return out, errors
+end
+
+-- The spec for a car file, with a player's tune on top if one is given. Fails,
+-- naming the car and every bad field, if the file or the tune has mistakes.
+function schema.define(data, tune)
+  if tune then
+    local tuned, problems = applyTune(data, tune)
+    if #problems > 0 then
+      local who = type(data) == "table" and type(data.id) == "string" and data.id or "?"
+      error("car " .. show(who) .. ": " .. table.concat(problems, "; "), 2)
+    end
+    local spec = schema.define(tuned)
+    spec.tune = tune
+    return spec
+  end
   local errors = schema.check(data)
   if #errors > 0 then
     local who = type(data) == "table" and type(data.id) == "string" and data.id or "?"
