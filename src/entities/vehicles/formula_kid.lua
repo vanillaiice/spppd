@@ -6,11 +6,11 @@ return {
   class = "formula",
   blurb = "A junior single-seater. Sticky slicks, short gears, not much top end.",
   chassis = {
-    mass = 640, weightFront = 0.42, cgHeight = 0.28, wheelbase = 2.9, track = 1.65,
-    length = 4.9, width = 1.75,
+    mass = 640, weightFront = 0.42, cgHeight = 0.28, wheelbase = 2.7, track = 1.6,
+    length = 4.4, width = 1.7, inertiaScale = 1.1,
   },
   suspension = { rollBalance = 0.5 },
-  tyres = { peakSlip = 0.12, frontGrip = 1.285, rearGrip = 1.31, looseDrag = 1 },
+  tyres = { peakSlip = 0.12, frontGrip = 1.275, rearGrip = 1.315, looseDrag = 1 },
   engine = { curve = "turbo", peakTorque = 250, redline = 7200, engineBrake = 400, spool = 0.2 },
   drivetrain = {
     gears = { 3, 2.3, 1.85, 1.55, 1.34, 1.18 }, finalDrive = 3.4, diff = "lsd", lsdLock = 0.45,
