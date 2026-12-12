@@ -110,5 +110,8 @@ clip boost boost 380 540
 clip midnight midnight 300 600
 clip pack night 200 600
 clip touge touge 300 600
+# ELIMINATION's first knockout on MIRAGE: side by side with TANAKA, through on the
+# line, and TANAKA is out. The seed and the autopilot's skill make it that close.
+clip elimination elimrun 4800 480 SPPPD_SEED=11 SPPPD_SKILL=0.9
 still editor editor 1280x720
 still touch touch 853x384

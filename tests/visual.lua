@@ -21,8 +21,8 @@ local visual = {}
 local function race(opts)
   rm.start({
     mode = opts.mode or "race", entry = opts.track and catalog.find(opts.track), spec = opts.spec or garage[3],
-    laps = 3, opponents = opts.opponents or 5, difficulty = "pro", time = opts.time or "day",
-    startDelay = 0.2, seed = 3, assist = opts.assist or "sport", clock = opts.clock,
+    laps = 3, opponents = opts.opponents or 5, difficulty = opts.difficulty or "pro", time = opts.time or "day",
+    startDelay = 0.2, seed = opts.seed or 3, assist = opts.assist or "sport", clock = opts.clock,
   })
   state.screen = "race"
 end
@@ -36,6 +36,36 @@ end
 -- Round and round on the lot, which has no line for the AI to follow.
 local function circle()
   rm.race().player.driver = { update = function(_, c) c.input.throttle, c.input.steer = 0.6, 0.5 end }
+end
+
+-- The autopilot, tapping the handbrake for 0.3 s (hold) into every corner tighter than
+-- 30 m (radius): it throws the car sideways, as a drifter would. With gas, it stays
+-- flat out for that many seconds after, to hold the slide.
+local function handbrakeTaps(radius, hold, gas)
+  local r = rm.race()
+  local ai, t = r.player.driver, r.track
+  local M = require("src.config").METER
+  local tapped, tap, flat = nil, 0, 0
+  r.player.driver = { update = function(self, car, rc, dt)
+    ai:update(car, rc, dt)
+    local i = car.trackIndex or 1
+    local corner
+    for k = 4, 14 do
+      local s = t.samples[(i + k - 1) % t.count + 1]
+      if math.abs(s.k) > 1 / ((radius or 30) * M) then corner = (i + k - 1) % t.count + 1 break end
+    end
+    local speed = car:getSpeed()
+    if corner and tapped ~= corner and math.abs(corner - (tapped or -99)) > 20 and speed > 16 then
+      tapped, tap, flat = corner, hold or 0.3, gas or 0
+    end
+    if tap > 0 then
+      tap = tap - dt
+      car.input.handbrake, car.input.brake = true, 0
+    elseif flat > 0 then
+      flat = flat - dt
+      car.input.throttle, car.input.brake = 1, 0
+    end
+  end }
 end
 
 -- Lay the game out as a phone would. Pair with SPPPD_SIZE=800x360.
@@ -368,27 +398,7 @@ local SCENES = {
     race({ track = "touge", time = os.getenv("SPPPD_TIME") or "dusk", opponents = 2, assist = "arcade",
       spec = garage.byId(os.getenv("SPPPD_CAR") or "tofu_runner") })
     autopilot()
-    local r = rm.race()
-    local ai, t = r.player.driver, r.track
-    local M = require("src.config").METER
-    local tapped, tap = nil, 0
-    r.player.driver = { update = function(self, car, rc, dt)
-      ai:update(car, rc, dt)
-      local i = car.trackIndex or 1
-      local corner
-      for k = 4, 14 do
-        local s = t.samples[(i + k - 1) % t.count + 1]
-        if math.abs(s.k) > 1 / (30 * M) then corner = (i + k - 1) % t.count + 1 break end
-      end
-      local speed = car:getSpeed()
-      if corner and tapped ~= corner and math.abs(corner - (tapped or -99)) > 20 and speed > 16 then
-        tapped, tap = corner, 0.3
-      end
-      if tap > 0 then
-        tap = tap - dt
-        car.input.handbrake, car.input.brake = true, 0
-      end
-    end }
+    handbrakeTaps()
   end,
   -- Parked at TOUGE's tightest corner, hard by the gutter on its inside.
   gutter = function()
@@ -610,6 +620,38 @@ local SCENES = {
       r.outLaps = 1
       r:knockOut(r:lastRunning(r.player))
     end
+  end,
+  -- For the site's clips, played for real rather than posed. ELIMINATION from the
+  -- start, four cars on SPPPD_TRACK (MIRAGE), SPPPD_PROBE=1 printing when each is out.
+  elimrun = function()
+    race({ track = os.getenv("SPPPD_TRACK") or "mirage", time = "day", mode = "elimination",
+      opponents = tonumber(os.getenv("SPPPD_OPPONENTS") or "") or 3, seed = tonumber(os.getenv("SPPPD_SEED") or ""),
+      spec = garage.byId(os.getenv("SPPPD_CAR") or "wedge") })
+    local r = rm.race()
+    -- A slower autopilot (SPPPD_SKILL) keeps the player in the fight at the back.
+    r.player.driver = require("src.ai_controller").new(r.track, r.player,
+      { skill = tonumber(os.getenv("SPPPD_SKILL") or "") or 0.92 })
+    if os.getenv("SPPPD_PROBE") then
+      local knockOut = r.knockOut
+      r.knockOut = function(self, car)
+        local near = math.huge
+        for _, c in ipairs(self.cars) do
+          if c ~= self.player then near = math.min(near, math.abs((c.distance or 0) - (self.player.distance or 0))) end
+        end
+        print(string.format("out %s at %.2f s, player %s, nearest car %.0f units from the player", car.name or "?",
+          self.time or -1, car.isPlayer and "yes" or "no", near))
+        return knockOut(self, car)
+      end
+    end
+  end,
+  -- DRIFT ATTACK for real on SPPPD_TRACK (TOUGE) on ARCADE, the handbrake tapped into
+  -- the corners.
+  driftrun = function()
+    race({ track = os.getenv("SPPPD_TRACK") or "touge", time = "dusk", mode = "drift", opponents = 0,
+      clock = 90, assist = "arcade", spec = garage.byId(os.getenv("SPPPD_CAR") or "tofu_runner") })
+    autopilot()
+    handbrakeTaps(tonumber(os.getenv("SPPPD_RADIUS") or ""), tonumber(os.getenv("SPPPD_HOLD") or ""),
+      tonumber(os.getenv("SPPPD_GAS") or ""))
   end,
   phoneplay = function() phone() menu.enter() menu.go("play") end,
   phonemain = function() phone() menu.enter() end,
