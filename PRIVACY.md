@@ -28,7 +28,7 @@ Questions, or a request to see or delete what's held about you:
 - With a driver name, your best clean time-trial laps go on the public lap boards,
   with your name, car, setup and ghost. SEND MY LAPS on PROFILE turns it off.
 - Race ranked and your rating and ranked results are public, under your driver name.
-- The website counts visits and downloads with Umami, on the operator's own server.
+- The website counts visits, downloads and browser plays with Umami, on the operator's own server.
   It sets no cookies and can't follow you to other sites.
 
 ## What the server handles
@@ -176,13 +176,13 @@ Anyone running their own server has statistics off unless they turn them on with
 The website sets no cookies, and loads nothing from anyone else's servers.
 
 Visits are counted with [Umami](https://umami.is), running on the operator's own
-server at `stats.hblabs.xyz`. For each page you open and each download you start, it
-records the page, the site that sent you, your browser, operating system, device type,
-screen size, language and country. It works out the country from your IP address and
+server at `stats.hblabs.xyz`. For each page you open, each download you start and each
+time the browser version finishes loading, it records the page, the site that sent you,
+your browser, operating system, device type, screen size, language and country. It works out the country from your IP address and
 doesn't store the address. It groups one visit's pages under an ID made from a hash of
 your IP address and browser that changes every month, so it can't follow you from one
 month to the next, or to other sites. The counts are kept with no time limit, and used
-only to see how much the game is looked at and downloaded.
+only to see how much the game is looked at, played and downloaded.
 
 The proxy in front of the website, which also serves the operator's other sites, logs
 each request with your IP address, the page and your browser, to run the server and

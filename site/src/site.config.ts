@@ -1,7 +1,7 @@
 export default {
   title: 'SPPPD',
   description:
-    'A free top-down racing game for Windows, Android and Linux. Race the AI, slide for boost, build your own tracks, or race up to three friends online.',
+    'A free top-down racing game for Windows, macOS, Linux, Android and your browser. Slide for boost, race the AI or up to three friends online, and build your own tracks. Open source.',
   contact: 'vanillaiice1@proton.me',
   // The game's default online server, as the status page names it. The page asks
   // /api/status, which Caddy passes to the relay.

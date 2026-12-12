@@ -20,9 +20,9 @@ const posts = (await publishedPosts()).slice(0, 3);
 
 // The standings board in the game's corner, holding the game's numbers instead.
 const board = [
-  { label: 'Cars', value: '15' },
-  { label: 'Tracks', value: '10' },
-  { label: 'Times of day', value: '4' },
+  { label: 'Cars', value: '22' },
+  { label: 'Tracks', value: '11' },
+  { label: 'Modes', value: '5' },
   { label: 'Online', value: '2–4' },
 ];
 
@@ -66,6 +66,10 @@ const features = [
 
 const notes = [
   {
+    term: 'Five ways to play',
+    text: 'RACE the AI, ELIMINATION knocks the last car across the line out every lap, TIME TRIAL chases the online lap boards, DRIFT ATTACK scores your slides against the clock, and FREESTYLE has no rules at all.',
+  },
+  {
     term: 'Fences bite',
     text: 'A hard hit wrecks the car, which costs you over a second and all your speed. Glancing off one is fine.',
   },
@@ -102,26 +106,27 @@ const notes = [
       <Clip name="race" label="A red WEDGE chasing the pack through the bends of the Oasis desert circuit" eager class="hero-clip" />
       <div class="hero-panel panel">
         <h1 id="hero-title">SPPPD</h1>
+        <p class="tagline">Race. Drift. Build.</p>
         <p class="pitch">
-          A top-down racing game. Race the AI, set time trials, slide around in freestyle, build your own tracks, race a
-          friend at the same screen, or up to three online. Free.
+          A top-down racing game. Slide for boost, knock rivals out a lap at a time, score drifts against the clock, draw
+          your own tracks, and race friends at one screen or online.
         </p>
         <div class="actions">
+          <a class="button play" href="/play/" data-umami-event="play">Play now, free <small>no install</small></a>
           <a
-            class="button drive"
+            class="button secondary drive"
             href={win64.href}
             data-umami-event="download"
             data-umami-event-file="win64"
           >
             Windows <small>{megabytes(win64.bytes)}</small>
           </a>
-          <a class="button drive" href={apk.href} data-umami-event="download" data-umami-event-file="apk">
+          <a class="button secondary drive" href={apk.href} data-umami-event="download" data-umami-event-file="apk">
             Android <small>{megabytes(apk.bytes)}</small>
           </a>
-          <a class="button" href="/play/" data-umami-event="play">Play in your browser</a>
         </div>
         <p class="version muted">
-          Version {versionName(version)}. <a href="#download">Other downloads</a> · <a href={site.github}>GitHub</a> · <a href={site.discord} data-umami-event="discord">Discord</a> · <a href="/support/">Support</a>
+          Version {versionName(version)}. Free and open source (GPLv3). <a href="#download">Mac, Linux and more</a> · <a href={site.github}>GitHub</a> · <a href={site.discord} data-umami-event="discord">Discord</a> · <a href="/support/">Support</a>
         </p>
       </div>
     </div>
@@ -257,6 +262,13 @@ const notes = [
   .hero-panel {
     max-width: 34rem;
     background: var(--panel-solid);
+  }
+
+  .tagline {
+    font-family: var(--pixel);
+    font-size: 0.875rem;
+    color: var(--marshal);
+    margin: -0.5rem 0 1rem;
   }
 
   h1 {

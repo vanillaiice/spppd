@@ -37,6 +37,12 @@
     } else if (M.remainingDependencies === 0) {
       cover.hidden = true;
       canvas.style.visibility = "visible";
+      // Counts a real start, not just a click on PLAY: the site's cookieless Umami, if
+      // it loaded (it isn't on itch).
+      if (!M.counted && window.umami) {
+        M.counted = true;
+        window.umami.track("play-start");
+      }
     }
   };
   M.monitorRunDependencies = function (left) {
