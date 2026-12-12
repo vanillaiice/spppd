@@ -44,11 +44,11 @@ type builtinTrack struct {
 	ID   string
 	Laps int
 	// Metres is the length for the ranked referee where lapdata.json's is another
-	// road's: on the old tracks that 4.7 redrew. 0 takes lapdata.json's.
+	// road's: on the old tracks that 5.0 redrew. 0 takes lapdata.json's.
 	Metres float64
 }
 
-// newTracks is FEATURES 3, the game from 4.7 on, which redrew HIGHLANDS, HARBOUR,
+// newTracks is FEATURES 3, the game from 5.0 on, which redrew HIGHLANDS, HARBOUR,
 // BOAT, RIVIERA and TOUGE under the same names and added MARATHON.
 const newTracks = 3
 
@@ -60,7 +60,7 @@ var matchTracks = []builtinTrack{
 	{"marathon", 1, 0},
 }
 
-// oldTracks are the built-ins as a game from before 4.7 has them. Five are another
+// oldTracks are the built-ins as a game from before 5.0 has them. Five are another
 // road under the same name, so old and new games never share a relay-made room.
 var oldTracks = []builtinTrack{
 	{"mirage", 3, 0}, {"highlands", 3, 2072.7}, {"harbour", 4, 1203.7}, {"boat", 5, 786.8}, {"speedway", 5, 0},

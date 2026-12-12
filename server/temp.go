@@ -207,7 +207,7 @@ func (r *Relay) RestoreRooms(rooms []savedRoom) (restored, drivers int) {
 		room := &Room{Code: saved.Code, Proto: saved.Proto, Since: saved.Since,
 			Locked: saved.Locked, Raced: saved.Raced, Racers: saved.Racers,
 			Kind: saved.Kind, Race: saved.Race, FillBy: saved.FillBy, Old: saved.Old}
-		// A relay from before 4.7 saved no Old: its rooms' games are old if any seat is.
+		// A relay from before 5.0 saved no Old: its rooms' games are old if any seat is.
 		for _, seat := range saved.Seats {
 			room.Old = room.Old || saved.Kind != "" && seat.Features < newTracks
 		}

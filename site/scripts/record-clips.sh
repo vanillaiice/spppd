@@ -115,3 +115,5 @@ clip touge touge 300 600
 clip elimination elimrun 4800 480 SPPPD_SEED=11 SPPPD_SKILL=0.9
 still editor editor 1280x720
 still touch touch 853x384
+# The support page: a supporter's board beside TOUGE's start straight.
+still support boards 1280x720 SPPPD_TRACK=touge SPPPD_BOARD=1 "SPPPD_SPONSOR=YOUR NAME HERE"

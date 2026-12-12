@@ -753,7 +753,7 @@ tune. Caches keyed by spec (`cornerGrip`, voices) treat a tuned car as its own; 
 stats still go by id. CARS.md has the rules.
 `garage` sorts the cars by their `class`, in `schema.CLASSES` order, and keeps the order
 of `FILES` within a class. Settings save a car's id, so the order can change freely;
-saves from before 4.7 held a position, which `settings.load` maps through the old order.
+saves from before 5.0 held a position, which `settings.load` maps through the old order.
 
 | # | Car | Body | Drive | Diff | kg | kW | N·m | Curve | Gears | Gearing limit km/h | Engine sound | Boost g |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -929,7 +929,7 @@ out-in-out shape comes from this and isn't drawn by hand.
 | OASIS | desert | 269 nodes | 2.42 km | 967 | 22.7 m | 12 m |
 | MARATHON | meadow | 809 nodes | 7.28 km | 2914 | 21.8 m | 12 m |
 
-4.7 redrew HIGHLANDS, HARBOUR, BOAT, RIVIERA and TOUGE, made at first for testing,
+5.0 redrew HIGHLANDS, HARBOUR, BOAT, RIVIERA and TOUGE, made at first for testing,
 and added MARATHON, the endurance track. Like MIRAGE they are straights and circular
 arcs resampled every 9 m: corners no tighter than 23 m at the centre line, roads 16
 to 22 m wide. Scenery is scattered by the square kilometre, so MARATHON isn't bare.
@@ -2078,7 +2078,7 @@ So a 3.0 game's `host` reads as `features` 0.
 | 0 | 3.0 |
 | 1 | Quick match, and each driver's own handling and gearbox online |
 | 2 | `sync` ends with `clock`, the shared race clock when it was sent, which ranked needs |
-| 3 | 4.7's built-in tracks: HIGHLANDS, HARBOUR, BOAT, RIVIERA and TOUGE redrawn under the same names, and MARATHON. The relay seats 3 and up apart from older games in the rooms it makes, each with its own track list, laps and ranked lengths (`matchTracks`, `oldTracks`) |
+| 3 | 5.0's built-in tracks: HIGHLANDS, HARBOUR, BOAT, RIVIERA and TOUGE redrawn under the same names, and MARATHON. The relay seats 3 and up apart from older games in the rooms it makes, each with its own track list, laps and ranked lengths (`matchTracks`, `oldTracks`) |
 | 4 | ELIMINATION in a hosted room (5.0): `setup` ends with `mode`, and `sync` with `lap`, `lapAt` and `seen`. An ELIMINATION setup needs 4. The relay needs no change: it never reads either |
 
 **Change `PROTOCOL` only for a break those rules can't cover**, which is a new major

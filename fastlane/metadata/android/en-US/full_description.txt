@@ -1,14 +1,14 @@
-SPPPD is a top-down racing game. Race the AI, set time trials, drift around in freestyle, or race up to three friends online. Phones race desktops.
+SPPPD is a top-down racing game. Race the AI, knock them out one a lap in elimination, set time trials, score drifts against the clock, drift around in freestyle, or race up to three friends online. Phones race desktops.
 
-<b>13 cars, 10 tracks, four times of day.</b> From a 235 hp four-cylinder to a quad-turbo 16 at 381 km/h, each sounding like the engine it has. Race at day, dusk, night or midnight, under floodlights and your own headlights.
+<b>22 cars, 11 tracks, four times of day.</b> From a little roadster to a quad-turbo 16 at 381 km/h, by way of rally cars, an electric hot hatch and a mid-engined V8, each sounding like the engine it has. Race at day, dusk, night or midnight, under floodlights and your own headlights.
 
 <b>Slide for boost.</b> The boost bar fills on its own, and three times faster while you're sideways. Sit in someone's slipstream, then pull out and slingshot past.
 
 <b>Handling your way.</b> Arcade is the default: big grip and a held drift on the handbrake. Sport adds realistic grip with driver aids, and Sim takes the aids away.
 
-<b>Made for phones too.</b> A stick or buttons to steer, with gas that comes on by itself unless you turn it off, and controls you can resize and fade. Plug in a pad and the touch controls get out of the way.
+<b>Made for phones too.</b> Buttons, a stick or tilt to steer, with gas that comes on by itself unless you turn it off, and controls you can resize and fade. Plug in a pad and the touch controls get out of the way.
 
-<b>Freestyle.</b> A lot full of cones and containers to play in, or any circuit with no clock.
+<b>Five modes.</b> Race, elimination (the last car across the line each lap is out), time trial, drift attack (score drifts against a 1 to 2 minute clock) and freestyle: a lot full of cones and containers, or any circuit with no clock.
 
 <b>Online, two to four players.</b> Quick match finds you a race, or one player hosts and reads out a room code. Pick a driver name if you like; a recovery code moves it to your other devices. Racing offline sends nothing anywhere.
 

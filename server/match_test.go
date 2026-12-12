@@ -484,7 +484,7 @@ func TestAVersionTwoDatabaseGainsQuickMatch(t *testing.T) {
 	}
 }
 
-// 4.7 redrew five tracks under their old names, so a game from before it would
+// 5.0 redrew five tracks under their old names, so a game from before it would
 // build another road from the relay's pick: old and new games race apart, each
 // on the tracks it has.
 func TestOldAndNewGamesRaceApart(t *testing.T) {

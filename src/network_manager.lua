@@ -43,7 +43,7 @@ network.PROTOCOL = 5
 -- What this game can do on top of protocol 5. A 3.x release that adds something
 -- older 3.x games can't follow raises it, and a race that needs it says so in
 -- the setup's `needs`, so the host only starts it when everyone can. 2 adds the
--- race clock to sync, which ranked races need. 3 is the built-in tracks 4.7
+-- race clock to sync, which ranked races need. 3 is the built-in tracks 5.0
 -- redrew and added: the relay makes rooms for 3 apart from older games, which
 -- would build another road from the same track name. 4 is ELIMINATION in a
 -- hosted room: the mode in the setup, and each car's lap line crossings in sync.
