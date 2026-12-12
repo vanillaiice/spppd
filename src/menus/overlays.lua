@@ -108,7 +108,7 @@ function M.results(menu, fullW, fullH)
     kit.panel(x, y, sw, sh, s, theme.alpha.bar, theme.CUT * 2 * s)
     kit.kerb(x, y, sw, 3 * s, s)
 
-    local heading, headingColor = hud.finishHeading(race.player.place, race.player.timedOut)
+    local heading, headingColor = hud.finishHeading(race.player.place, race.player.timedOut, race.player.outAt)
     if #race.players > 1 then heading, headingColor = hud.splitHeading(race.players) end
     kit.text("number", s, heading, x, y + 3 * s + pad, headingColor, "center", sw)
 
@@ -124,6 +124,7 @@ function M.results(menu, fullW, fullH)
       kit.label(role, s, i .. "   " .. name, x + pad, ry, sw - 2 * pad, rowH, car.isPlayer and "accent" or "text")
       -- The panel opens with the others still out there: they fill in as they finish.
       local t = car.finished and hud.formatTime(car.finishTime)
+        or (car.outAt and hud.outText(car))
         or (car.retired and "LEFT THE RACE")
         or (race.phase == "finished" and "DID NOT FINISH" or "RACING")
       local seat = ranked and network.rated and network.rated.seats[car == race.player and network.slot or car.slot]

@@ -107,6 +107,31 @@ function art.race(x, y, w, h, s)
   end
 end
 
+-- ELIMINATION: four cars in a line, and the last one fading off the road, red.
+function art.elimination(x, y, w, h, s)
+  local t = now()
+  local size = math.min(h * 0.4, w * 0.24, 56 * s)
+  local fade = (t % 3) / 3
+  for i = 1, 4 do
+    local spec = garage[(i * 2 - 1) % #garage + 1]
+    local cx = x + w - size * 0.7 - (i - 1) * size * 1.05 + math.sin(t * 2 + i) * 2 * s
+    local cy = y + h * 0.58
+    if cx - size / 2 > x then
+      if i == 4 then
+        local c = spec.color
+        common.car(spec, { c[1], c[2], c[3], 1 - fade }, cx, cy + fade * size * 0.6, size, fade * 0.6)
+        theme.set("danger", 0.9 * (1 - fade))
+        love.graphics.setLineWidth(math.max(2, 3 * s))
+        local r = size * 0.28
+        love.graphics.line(cx - r, cy - size * 0.55 - r, cx + r, cy - size * 0.55 + r)
+        love.graphics.line(cx - r, cy - size * 0.55 + r, cx + r, cy - size * 0.55 - r)
+      else
+        common.car(spec, spec.color, cx, cy, size, 0)
+      end
+    end
+  end
+end
+
 -- TIME TRIAL: a stopwatch, its hand going round.
 function art.trial(x, y, w, h, s)
   local r = math.min(w, h) * 0.38

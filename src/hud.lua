@@ -132,6 +132,8 @@ local function drawTower(race, s, x, y, focus, compact)
   y = y + rowH
 
   local leader = order[1]
+  -- Where last place goes out each lap, whoever's last still running is in danger.
+  local danger = race.kind.knockout and race:lastRunning() or nil
   for row, i in ipairs(shown) do
     local car = order[i]
     local ry = y + (row - 1) * rowH
@@ -147,7 +149,7 @@ local function drawTower(race, s, x, y, focus, compact)
     local gap
     if car == leader then
       gap = "LEAD"
-    elseif car.retired then
+    elseif car.retired or car.outAt then
       gap = "OUT"
     elseif car.finished and car.finishTime and leader.finishTime then
       gap = string.format("+%.1f", car.finishTime - leader.finishTime)
@@ -157,7 +159,8 @@ local function drawTower(race, s, x, y, focus, compact)
       local pace = math.max(12, car:getSpeed() * 12)
       gap = string.format("+%.1f", behind / pace)
     end
-    ui.text(i .. " " .. car.name, x + 7 * s, ry + 3 * s, size, car.isPlayer and colors.marshal or colors.paint)
+    local ink = car == danger and colors.kerb or (car.isPlayer and colors.marshal or colors.paint)
+    ui.text(i .. " " .. car.name, x + 7 * s, ry + 3 * s, size, ink)
     ui.text(gap, x, ry + 3 * s, size, colors.muted, "right", w - 4 * s)
   end
 end
@@ -455,10 +458,16 @@ end
 local ORDINALS = { "1ST", "2ND", "3RD", "4TH", "5TH", "6TH" }
 
 -- "P2" is a seat online, so a place reads as a place.
-function hud.finishHeading(place, timedOut)
+function hud.finishHeading(place, timedOut, out)
+  if out then return "OUT IN " .. (ORDINALS[place] or place), colors.kerb end
   if timedOut then return "DID NOT FINISH", colors.kerb end
   if place == 1 then return "YOU WIN", colors.marshal end
   return "FINISHED " .. (ORDINALS[place] or place), colors.paint
+end
+
+-- When a knocked-out car went: "OUT AFTER LAP 2".
+function hud.outText(car)
+  return "OUT AFTER LAP " .. (car.outLap or 0)
 end
 
 -- The results' heading with two at a screen: whichever of them came home ahead.
@@ -511,10 +520,11 @@ local function drawFinishBanner(car, clock, sw, sh, s)
   love.graphics.setScissor(kx, ky, kw, kh)
 
   local alpha = math.max(0, math.min(1, (clock - BANNER_IN * 0.5) / BANNER_IN)) * open
-  local heading, c = hud.finishHeading(car.place, car.timedOut)
+  local heading, c = hud.finishHeading(car.place, car.timedOut, car.outAt)
   ui.text(heading, 0, y + 6 * s, 20 * s, { c[1], c[2], c[3], alpha }, "center", sw)
   local m = colors.muted
-  ui.text(hud.formatTime(car.finishTime), 0, y + 30 * s, 8 * s, { m[1], m[2], m[3], alpha }, "center", sw)
+  local under = car.outAt and hud.outText(car) or hud.formatTime(car.finishTime)
+  ui.text(under, 0, y + 30 * s, 8 * s, { m[1], m[2], m[3], alpha }, "center", sw)
 end
 
 local function drawWrongWay(car, sw, sh, s)
@@ -637,7 +647,7 @@ end
 -- After the banner a driver home first waits on the other, with their result up.
 local function drawWaiting(race, view, sw, sh, s)
   local car = view.car
-  local heading, c = hud.finishHeading(car.place, car.timedOut)
+  local heading, c = hud.finishHeading(car.place, car.timedOut, car.outAt)
   if not race.kind.standings then heading, c = "FINISHED", colors.paint end
   local y = sh * 0.3
   ui.panel(0, y - 8 * s, sw, 40 * s, 0.75)

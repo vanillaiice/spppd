@@ -18,6 +18,7 @@
 --   carSwap           CAR and PAINT from the pause menu
 --   split             two at one screen
 --   results           ends on the results screen, as a race does
+--   knockout          cars are knocked out (Race:knockOut): last place in danger
 --
 -- Hooks, all optional, for what fields can't say:
 --   setup(race, opts) once the cars are on the grid
@@ -25,7 +26,7 @@
 --   onLap(race, car)  after a car's lap is counted
 local modes = {}
 
-modes.ORDER = { "race", "trial", "freestyle" }
+modes.ORDER = { "race", "elimination", "trial", "freestyle" }
 
 local list = {}
 for _, id in ipairs(modes.ORDER) do

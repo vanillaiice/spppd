@@ -200,6 +200,7 @@ function rm.start(opts)
     onCrash = function(car, hit) rm.onCrash(car, hit) end,
     onRecover = function(car) rm.onRecover(car) end,
     onSpoil = function(car, reason) rm.onSpoil(car, reason) end,
+    onKnockOut = function(car) rm.onKnockOut(car) end,
   })
 
   local timeName = opts.time or "day"
@@ -514,6 +515,14 @@ function rm.onSpoil(car, reason)
   rm.setToast(SPOILED[reason] .. " - LAP VOID", colors.kerb, reason == "wreck" and Race.WRECK_TIME + 0.3 or 2)
 end
 
+-- Someone's out. A driver here gets the banner; everyone else is told who.
+function rm.onKnockOut(car)
+  if not session or session.demo then return end
+  for _, view in ipairs(session.views) do
+    if view.car ~= car then rm.setToast(car.name .. " IS OUT", colors.kerb, 2.5, nil, view) end
+  end
+end
+
 function rm.onRecover(car)
   if not viewOf(car) or session.demo then return end
   audio.play("select", 0.5)
@@ -724,7 +733,7 @@ local function updateFinish(dt)
     local car = view.car
     if view.finishClock then
       view.finishClock = view.finishClock + dt
-    elseif car.finished or car.timedOut then
+    elseif car.finished or car.timedOut or car.outAt then
       view.finishClock = 0
       view.toast = nil
       rumble.stop(i)

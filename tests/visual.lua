@@ -565,6 +565,21 @@ local SCENES = {
     if os.getenv("SPPPD_WAIT") then menu.startWheel("brake") end
   end,
   play = function() menu.enter() menu.go("play") end,
+  -- ELIMINATION a lap in: last place gone, the next in danger. SPPPD_OUT=1 knocks
+  -- you out instead, for the banner and the results.
+  elimination = function()
+    race({ track = "mirage", time = "day", mode = "elimination", opponents = 4 })
+    autopilot()
+    local r = rm.race()
+    r.phase = "racing"
+    if os.getenv("SPPPD_OUT") then
+      r.outLaps = 1
+      r:knockOut(r.player)
+    else
+      r.outLaps = 1
+      r:knockOut(r:lastRunning(r.player))
+    end
+  end,
   phoneplay = function() phone() menu.enter() menu.go("play") end,
   phonemain = function() phone() menu.enter() end,
   phonesetup = function() phone() menu.enter() settings.mode = "race" menu.go("setup") end,

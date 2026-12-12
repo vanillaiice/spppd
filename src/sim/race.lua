@@ -74,6 +74,7 @@ function Race.new(opts)
   self.onCrash = opts.onCrash
   self.onRecover = opts.onRecover
   self.onSpoil = opts.onSpoil
+  self.onKnockOut = opts.onKnockOut
 
   world.load(self.track)
   -- A city map (src/maps/map.lua): free roam, with no laps to count.
@@ -236,6 +237,9 @@ local function rank(a, b)
     return (a.slot or 0) < (b.slot or 0)
   end
   if a.finished ~= b.finished then return a.finished end
+  -- Knocked out ranks under everyone still running, the last out highest.
+  if (a.outAt ~= nil) ~= (b.outAt ~= nil) then return b.outAt ~= nil end
+  if a.outAt then return a.outAt > b.outAt end
   if (a.retired or false) ~= (b.retired or false) then return b.retired or false end
   return a.distance > b.distance
 end
@@ -415,7 +419,7 @@ function Race:updateProgress(car, dt)
 
   -- Laps
   local completed = floor(car.distance / length)
-  if completed > car.lapsDone and self.phase == "racing" and not car.finished then
+  if completed > car.lapsDone and self.phase == "racing" and not car.finished and not car.outAt then
     local lapTime = self.time - car.lapStart
     car.lapsDone = completed
     car.lapStart = self.time
@@ -483,9 +487,40 @@ end
 
 local function allFinished(self)
   for _, car in ipairs(self.cars) do
-    if not car.finished and not car.retired then return false end
+    if not car.finished and not car.retired and not car.outAt then return false end
   end
   return true
+end
+
+-- The car furthest back that's still in it, leaving out `but`, or nil.
+function Race:lastRunning(but)
+  for i = #self.order, 1, -1 do
+    local car = self.order[i]
+    if car ~= but and not car.outAt and not car.retired and not car.finished then return car end
+  end
+  return nil
+end
+
+-- Out of the race where it stands. A rival leaves the road at once; a driver
+-- here drives on as a ghost behind their result, and the AI takes the wheel.
+function Race:knockOut(car)
+  self.outCount = (self.outCount or 0) + 1
+  car.outAt = self.outCount
+  car.outLap = self.outLaps or car.lapsDone
+  if car.isPlayer then
+    car:ghost(1e6)
+    coolDown(self, car)
+  else
+    car.body:setActive(false)
+    for i, other in ipairs(self.cars) do
+      if other == car then
+        table.remove(self.cars, i)
+        break
+      end
+    end
+    self.gone[#self.gone + 1] = car
+  end
+  if self.onKnockOut then self.onKnockOut(car) end
 end
 
 Race.FINISH_GRACE = FINISH_GRACE

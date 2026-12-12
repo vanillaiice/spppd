@@ -303,7 +303,7 @@ function menu.startRace(extra)
     spec = spec,
     color = extra.spec and spec.color or currentColor(spec),
     laps = extra.laps or (kind.laps == "choose" and settings.laps or 9999),
-    opponents = kind.opponents and settings.opponents or 0,
+    opponents = kind.opponents and (kind.laps == "field" and math.max(1, settings.opponents) or settings.opponents) or 0,
     difficulty = settings.difficulty,
     time = extra.time or settings.time,
     fromEditor = extra.fromEditor,
@@ -542,8 +542,18 @@ local function setupRows()
   end
 
   if kind.laps == "choose" then rows[#rows + 1] = lapsRow() end
+  -- One out a lap needs someone to knock out, and sets the laps itself.
+  local field = kind.laps == "field"
+  if field and settings.opponents < 1 then settings.opponents = 1 end
   if kind.opponents then
-    rows[#rows + 1] = numberStepper("OPPONENTS", "opponents", 0, config.OPPONENTS_MAX)
+    rows[#rows + 1] = numberStepper("OPPONENTS", "opponents", field and 1 or 0, config.OPPONENTS_MAX)
+  end
+  if field then
+    rows[#rows + 1] = { label = "LAPS", disabled = true, value = function()
+        return tostring(settings.opponents + (two and 1 or 0))
+      end, hint = "One a car to knock out: the last one running wins." }
+  end
+  if kind.opponents then
     rows[#rows + 1] = stepper("DIFFICULTY", function() return settings.difficulty end,
       function(v) settings.difficulty = v end, DIFFICULTIES, DIFFICULTY_NAMES)
   end
