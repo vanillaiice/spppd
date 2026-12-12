@@ -9,15 +9,9 @@ Last updated 2026-12-12.
 
 ## 5 COYOTE
 
-### Coming in 5.0
-
-- **Elimination races:** the last car across the line each lap drops out, until one
-  car is left. Offline, in split screen, and online in a hosted room.
-- **Drift attack:** score drifts on any circuit against the clock. Chained slides
-  raise a multiplier, and a wall or all four wheels off loses the combo. The best
-  score is kept for each car and track.
-
 ### Planned for later 5.x releases
+
+5.0 brought ELIMINATION and DRIFT ATTACK: see the [changelog](CHANGELOG.md).
 
 - **Tuning:** gears, final drive, differential, brake bias, downforce and tyres, set
   for each car. A setup, not upgrades: every car still has its own engine.

@@ -1,0 +1,1 @@
+5.0 COYOTE. New modes: ELIMINATION (the last car across the line each lap is out, online too) and DRIFT ATTACK (score drifts against the clock). Seven new cars, 22 in all, every engine sounding as it's built. Five tracks redrawn and MARATHON, 7.3 km. Tilt steering, wheel and pedals. AI that races around other cars. Weight transfer fixed and handling retuned.

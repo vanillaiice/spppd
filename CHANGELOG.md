@@ -1,9 +1,12 @@
 # Changelog
 
-## Unreleased
+## 5.0.0 COYOTE (2026-12-12)
 
-Draft for 5.0.0 COYOTE: each major version has a codename from now on, shown beside
-the version on the main menu. 5 is COYOTE, after the 5.0 litre V8.
+Each major version has a codename from now on, shown beside the version on the main
+menu. 5 is COYOTE, after the 5.0 litre V8.
+
+Online, a room you host races 4.1 and later, but ELIMINATION needs 5.0 all round.
+Quick match and ranked put 5.0 with 5.0, since five tracks have changed.
 
 ### Modes
 

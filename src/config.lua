@@ -1,10 +1,10 @@
 -- Global tuning constants. Everything here is shared by the simulation,
 -- the renderer and the tests, so it must stay free of LÖVE calls.
 local config = {
-  VERSION = "4.6.0",
+  VERSION = "5.0.0",
   -- The Android version code: major * 10000 + minor * 100 + patch. Stores like
   -- F-Droid only offer an update when it goes up, so bump it with VERSION.
-  VERSION_CODE = 40600,
+  VERSION_CODE = 50000,
   -- Each major version's codename, shown beside the version: 5 is COYOTE, after
   -- the Mustang's 5.0 litre V8. A major without one shows the number alone.
   CODENAMES = { [5] = "COYOTE" },
