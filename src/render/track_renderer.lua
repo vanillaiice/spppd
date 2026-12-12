@@ -313,6 +313,10 @@ local function scatter(track, theme, rng, boardList)
   local margin = 80 * M
   local items = {}
   local attempts = theme.scenery == "containers" and 320 or 3000
+  -- As many tries a square kilometre on a bigger track, so a long one isn't bare.
+  -- Every track up to a square kilometre keeps the scenery it always had.
+  local area = (b.maxX - b.minX + 2 * margin) * (b.maxY - b.minY + 2 * margin) / (1000 * M) ^ 2
+  attempts = math.floor(attempts * math.min(math.max(area, 1), 6))
   for _ = 1, attempts do
     local x = rng:random(b.minX - margin, b.maxX + margin)
     local y = rng:random(b.minY - margin, b.maxY + margin)

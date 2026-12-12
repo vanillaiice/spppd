@@ -291,7 +291,7 @@ the handlers check `istouch`.
 | Forces sent to Box2D | kg·px/s² | Newtons × 12 |
 | Torque sent to Box2D | kg·px²/s² | N·m × 144 |
 | Inertia in Box2D | kg·px² | kg·m² × 144 |
-| Track file units | 1/3 px by default | `TRACK_SCALE = 3`, so 4 units = 1 m. BOAT uses 3.8 |
+| Track file units | 1/3 px by default | `TRACK_SCALE = 3`, so 4 units = 1 m. A file's `scale` changes it |
 | Layout | `ui.scale` units | 1 at 640×360, in half steps, 1.5× larger on a phone |
 
 Directions:
@@ -825,7 +825,7 @@ AI, rendering and race rules all share. It has no LÖVE dependency.
   nodes = { {x, y, wl, wr}, ... },
   startPoint = {x, y, angle} }
 
--- Boundary: two hand-drawn edges (BOAT)
+-- Boundary: two hand-drawn edges (no built-in track since BOAT was redrawn)
 { left = segments, right = segments, startPoint = ... }
 ```
 
@@ -916,15 +916,21 @@ out-in-out shape comes from this and isn't drawn by hand.
 | Track | Theme | Definition | Length | Samples | Narrowest | Runoff |
 | --- | --- | --- | --- | --- | --- | --- |
 | MIRAGE | desert | 266 nodes | 2.40 km | 959 | 22.8 m | 12 m |
-| HIGHLANDS | meadow | 30 nodes | 2.07 km | 830 | 16.7 m | 12 m |
-| HARBOUR | marina | 29 nodes | 1.20 km | 483 | 14.3 m | 7 m |
-| BOAT | meadow | Boundary | 0.79 km | 317 | 9.8 m | 12 m |
+| HIGHLANDS | meadow | 458 nodes | 4.12 km | 1649 | 20.8 m | 12 m |
+| HARBOUR | marina | 340 nodes | 3.05 km | 1223 | 17.8 m | 7 m |
+| BOAT | meadow | 349 nodes | 3.14 km | 1257 | 20.8 m | 12 m |
 | SPEEDWAY | desert | 153 nodes | 1.37 km | 550 | 28.0 m | 12 m |
 | TEMPLE | meadow | 249 nodes | 2.24 km | 896 | 19.8 m | 12 m |
-| RIVIERA | marina | 122 nodes | 1.09 km | 438 | 12.1 m | 6 m |
+| RIVIERA | marina | 410 nodes | 3.68 km | 1474 | 16.8 m | 6 m |
 | ARDENNES | meadow | 290 nodes | 2.61 km | 1043 | 20.8 m | 12 m |
-| TOUGE | meadow | 253 nodes | 2.27 km | 910 | 12.5 m | 9 m |
+| TOUGE | meadow | 322 nodes | 2.89 km | 1157 | 15.9 m | 9 m |
 | OASIS | desert | 269 nodes | 2.42 km | 967 | 22.7 m | 12 m |
+| MARATHON | meadow | 809 nodes | 7.28 km | 2914 | 21.8 m | 12 m |
+
+4.7 redrew HIGHLANDS, HARBOUR, BOAT, RIVIERA and TOUGE, made at first for testing,
+and added MARATHON, the endurance track. Like MIRAGE they are straights and circular
+arcs resampled every 9 m: corners no tighter than 23 m at the centre line, roads 16
+to 22 m wide. Scenery is scattered by the square kilometre, so MARATHON isn't bare.
 
 `Track.new` takes 6 to 31 ms with the JIT on and 37 to 218 ms with it off, on this
 desktop. The Galaxy A04 runs with the JIT off.
@@ -2057,6 +2063,7 @@ So a 3.0 game's `host` reads as `features` 0.
 | 0 | 3.0 |
 | 1 | Quick match, and each driver's own handling and gearbox online |
 | 2 | `sync` ends with `clock`, the shared race clock when it was sent, which ranked needs |
+| 3 | 4.7's built-in tracks: HIGHLANDS, HARBOUR, BOAT, RIVIERA and TOUGE redrawn under the same names, and MARATHON. The relay seats 3 and up apart from older games in the rooms it makes, each with its own track list, laps and ranked lengths (`matchTracks`, `oldTracks`) |
 
 **Change `PROTOCOL` only for a break those rules can't cover**, which is a new major
 version.

@@ -1,15 +1,16 @@
 {
   "tracks": [
     {"id": "mirage", "title": "MIRAGE", "hash": "daefb8b0870c2498", "metres": 2395.7, "boards": 48},
-    {"id": "highlands", "title": "HIGHLANDS", "hash": "c98821591947aa9f", "metres": 2072.7, "boards": 35},
-    {"id": "harbour", "title": "HARBOUR", "hash": "e4c65df0eab32a75", "metres": 1203.7, "boards": 24},
-    {"id": "boat", "title": "BOAT", "hash": "956696ae4b39c40d", "metres": 786.8, "boards": 19},
+    {"id": "highlands", "title": "HIGHLANDS", "hash": "c46c39c8f13de115", "metres": 4120.8, "boards": 103},
+    {"id": "harbour", "title": "HARBOUR", "hash": "3d34a0b163eef277", "metres": 3054.7, "boards": 74},
+    {"id": "boat", "title": "BOAT", "hash": "004492f9652b5e24", "metres": 3140.3, "boards": 76},
     {"id": "speedway", "title": "SPEEDWAY", "hash": "fa33d093f9331da7", "metres": 1374.6, "boards": 24},
     {"id": "temple", "title": "TEMPLE", "hash": "665a1841168fcefb", "metres": 2236.5, "boards": 50},
-    {"id": "riviera", "title": "RIVIERA", "hash": "b102c4726df444fa", "metres": 1089.3, "boards": 26},
+    {"id": "riviera", "title": "RIVIERA", "hash": "7d4f13766a483edf", "metres": 3682.1, "boards": 92},
     {"id": "ardennes", "title": "ARDENNES", "hash": "27ccd4511fecff27", "metres": 2605.5, "boards": 50},
-    {"id": "touge", "title": "TOUGE", "hash": "6634a309b1a07017", "metres": 2267.7, "boards": 51},
-    {"id": "oasis", "title": "OASIS", "hash": "336195558cac82be", "metres": 2415.2, "boards": 56}
+    {"id": "touge", "title": "TOUGE", "hash": "b103c4414b9734ba", "metres": 2889.8, "boards": 68},
+    {"id": "oasis", "title": "OASIS", "hash": "336195558cac82be", "metres": 2415.2, "boards": 56},
+    {"id": "marathon", "title": "MARATHON", "hash": "0bffce0c8e30e3c3", "metres": 7282.8, "boards": 186}
   ],
   "cars": [
     {"id": "hot_hatch", "name": "HOT HATCH"},

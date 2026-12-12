@@ -236,7 +236,7 @@ func (r *Relay) filled(room *Room) {
 // startRanked begins refereeing a ranked room when it locks. Callers hold the lock.
 func (r *Relay) startRanked(room *Room) {
 	race := &rankedRace{Track: room.Race.Track, Laps: room.Race.Laps, Time: room.Race.Time,
-		Metres: trackMetres[room.Race.Track], Started: r.now()}
+		Metres: room.metres(), Started: r.now()}
 	for _, member := range room.members() {
 		seat := &refSeat{Slot: member.Slot, Car: member.Car, Handling: member.Handling, Gearbox: member.Gearbox}
 		if member.Account != nil {

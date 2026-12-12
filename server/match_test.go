@@ -24,12 +24,18 @@ func queueAsk(relay *Relay, mode string, features int, cookie string, from *net.
 // It returns the last thing the relay said to it.
 func queueIn(t *testing.T, relay *Relay, sent *[]packet, from *net.UDPAddr) string {
 	t.Helper()
-	queueAsk(relay, "quick", 1, "", from)
+	return queueAt(t, relay, sent, from, newTracks)
+}
+
+// queueAt is queueIn from a game at that FEATURES level.
+func queueAt(t *testing.T, relay *Relay, sent *[]packet, from *net.UDPAddr, features int) string {
+	t.Helper()
+	queueAsk(relay, "quick", features, "", from)
 	cookie, found := strings.CutPrefix(lastTo(sent, from), "event|cookie|")
 	if !found {
 		t.Fatalf("expected a cookie, got %q", lastTo(sent, from))
 	}
-	queueAsk(relay, "quick", 1, cookie, from)
+	queueAsk(relay, "quick", features, cookie, from)
 	return lastTo(sent, from)
 }
 
@@ -266,7 +272,7 @@ func TestAQuickMatchSurvivesARestart(t *testing.T) {
 	}
 	back := again.rooms[room.Code]
 	if back == nil || back.Kind != quickKind || back.Race != room.Race || !back.FillBy.Equal(room.FillBy) ||
-		!filling(again, back) || back.Seats[0].Features != 1 {
+		!filling(again, back) || back.Seats[0].Features != newTracks || back.Old {
 		t.Fatalf("room %+v", back)
 	}
 }
@@ -478,6 +484,54 @@ func TestAVersionTwoDatabaseGainsQuickMatch(t *testing.T) {
 	}
 }
 
+// 4.7 redrew five tracks under their old names, so a game from before it would
+// build another road from the relay's pick: old and new games race apart, each
+// on the tracks it has.
+func TestOldAndNewGamesRaceApart(t *testing.T) {
+	relay, sent, _ := setup()
+	old, current, older := driverAt(1), driverAt(2), driverAt(3)
+	queueAt(t, relay, sent, old, 2)
+	queueAt(t, relay, sent, current, newTracks)
+	queueAt(t, relay, sent, older, 1)
+	if roomOf(relay, old) == roomOf(relay, current) || roomOf(relay, old) != roomOf(relay, older) {
+		t.Fatal("old games share a room, and never with a new one")
+	}
+	room := roomOf(relay, old)
+	if !room.Old || roomOf(relay, current).Old {
+		t.Fatal("the room says which tracks its games have")
+	}
+	known := false
+	for _, track := range oldTracks {
+		known = known || track.ID == room.Race.Track && track.Laps == room.Race.Laps
+	}
+	if !known {
+		t.Fatalf("an old room races an old track: %+v", room.Race)
+	}
+	relay.Handle([]byte("event|pick|marathon|"), old)
+	if lastMatch(sent, old)[3] == "marathon" {
+		t.Fatal("an old game can't pick a track it hasn't got")
+	}
+	relay.Handle([]byte("event|pick|marathon|"), current)
+	if got := lastMatch(sent, current); got[3] != "marathon" || got[4] != "1" {
+		t.Fatalf("a new one can: %v", got)
+	}
+	room.Race = MatchRace{Track: "highlands", Laps: 3}
+	if room.metres() != 2072.7 {
+		t.Fatalf("the referee measures the old HIGHLANDS: %v", room.metres())
+	}
+	fresh := roomOf(relay, current)
+	fresh.Race = MatchRace{Track: "highlands", Laps: 2}
+	if fresh.metres() != trackMetres["highlands"] {
+		t.Fatalf("and the new one from lapdata.json: %v", fresh.metres())
+	}
+
+	again, _, _ := setup()
+	again.RestoreRooms(relay.saveRooms())
+	if !again.rooms[room.Code].Old || again.rooms[roomOf(relay, current).Code].Old {
+		t.Fatal("a restart keeps them apart")
+	}
+}
+
 func TestDriversPickTheQuickMatchTrack(t *testing.T) {
 	relay, sent, now := setup()
 	one, two, three := driverAt(1), driverAt(2), driverAt(3)
@@ -504,7 +558,7 @@ func TestDriversPickTheQuickMatchTrack(t *testing.T) {
 		t.Fatalf("a tie keeps the track: %v", got)
 	}
 	pick(three, "boat")
-	if got := lastMatch(sent, one); got[3] != "boat" || got[4] != "5" || got[9] != "1:"+other+",2:boat,3:boat" {
+	if got := lastMatch(sent, one); got[3] != "boat" || got[4] != "2" || got[9] != "1:"+other+",2:boat,3:boat" {
 		t.Fatalf("the most picks win: %v", got)
 	}
 	pick(three, "any")

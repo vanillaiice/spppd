@@ -39,14 +39,50 @@ type MatchRace struct {
 	Time  string
 }
 
-// The built-in tracks, in the game's order, with laps for about three minutes
-// of racing. Measured from the AI's lap times on ARCADE.
-var matchTracks = []struct {
+// builtinTrack is a built-in track a relay-made room can race on.
+type builtinTrack struct {
 	ID   string
 	Laps int
-}{
-	{"mirage", 3}, {"highlands", 3}, {"harbour", 4}, {"boat", 5}, {"speedway", 5},
-	{"temple", 3}, {"riviera", 4}, {"ardennes", 2}, {"touge", 2}, {"oasis", 2},
+	// Metres is the length for the ranked referee where lapdata.json's is another
+	// road's: on the old tracks that 4.7 redrew. 0 takes lapdata.json's.
+	Metres float64
+}
+
+// newTracks is FEATURES 3, the game from 4.7 on, which redrew HIGHLANDS, HARBOUR,
+// BOAT, RIVIERA and TOUGE under the same names and added MARATHON.
+const newTracks = 3
+
+// The built-in tracks, in the game's order, with laps for about three minutes
+// of racing. Measured from the AI's lap times on ARCADE.
+var matchTracks = []builtinTrack{
+	{"mirage", 3, 0}, {"highlands", 2, 0}, {"harbour", 2, 0}, {"boat", 2, 0}, {"speedway", 5, 0},
+	{"temple", 3, 0}, {"riviera", 2, 0}, {"ardennes", 2, 0}, {"touge", 2, 0}, {"oasis", 2, 0},
+	{"marathon", 1, 0},
+}
+
+// oldTracks are the built-ins as a game from before 4.7 has them. Five are another
+// road under the same name, so old and new games never share a relay-made room.
+var oldTracks = []builtinTrack{
+	{"mirage", 3, 0}, {"highlands", 3, 2072.7}, {"harbour", 4, 1203.7}, {"boat", 5, 786.8}, {"speedway", 5, 0},
+	{"temple", 3, 0}, {"riviera", 4, 1089.3}, {"ardennes", 2, 0}, {"touge", 2, 2267.7}, {"oasis", 2, 0},
+}
+
+// tracksFor is the list of tracks a game at that FEATURES level has.
+func tracksFor(old bool) []builtinTrack {
+	if old {
+		return oldTracks
+	}
+	return matchTracks
+}
+
+// metres is a room's track length for the ranked referee.
+func (room *Room) metres() float64 {
+	for _, track := range tracksFor(room.Old) {
+		if track.ID == room.Race.Track && track.Metres > 0 {
+			return track.Metres
+		}
+	}
+	return trackMetres[room.Race.Track]
 }
 
 var matchTimes = []string{"day", "dusk", "night", "midnight"}
@@ -99,9 +135,10 @@ func (room *Room) features() int {
 	return max(level, 0)
 }
 
-func (r *Relay) pickRace() MatchRace {
+func (r *Relay) pickRace(old bool) MatchRace {
+	tracks := tracksFor(old)
 	var choices []int
-	for i, track := range matchTracks {
+	for i, track := range tracks {
 		recent := false
 		for _, id := range r.recent {
 			recent = recent || id == track.ID
@@ -110,7 +147,7 @@ func (r *Relay) pickRace() MatchRace {
 			choices = append(choices, i)
 		}
 	}
-	track := matchTracks[choices[mrand.IntN(len(choices))]]
+	track := tracks[choices[mrand.IntN(len(choices))]]
 	r.recent = append(r.recent, track.ID)
 	if len(r.recent) > 2 {
 		r.recent = r.recent[1:]
@@ -118,9 +155,9 @@ func (r *Relay) pickRace() MatchRace {
 	return MatchRace{Track: track.ID, Laps: track.Laps, Time: matchTimes[mrand.IntN(len(matchTimes))]}
 }
 
-// matchTrack is the built-in with that ID, or false.
-func matchTrack(id string) (MatchRace, bool) {
-	for _, track := range matchTracks {
+// matchTrack is the built-in with that ID, or false, from the list a room's games have.
+func matchTrack(id string, old bool) (MatchRace, bool) {
+	for _, track := range tracksFor(old) {
 		if track.ID == id {
 			return MatchRace{Track: track.ID, Laps: track.Laps}, true
 		}
@@ -142,7 +179,7 @@ func (r *Relay) pick(client *Client, parts []string) {
 	id := parts[2]
 	if id == "any" {
 		id = ""
-	} else if _, found := matchTrack(id); !found {
+	} else if _, found := matchTrack(id, room.Old); !found {
 		return
 	}
 	if room.Picks[client.Slot] == id {
@@ -228,12 +265,12 @@ func (r *Relay) settleTrack(room *Room) {
 		return
 	}
 	var tied []string
-	for _, track := range matchTracks {
+	for _, track := range tracksFor(room.Old) {
 		if counts[track.ID] == best {
 			tied = append(tied, track.ID)
 		}
 	}
-	race, _ := matchTrack(tied[mrand.IntN(len(tied))])
+	race, _ := matchTrack(tied[mrand.IntN(len(tied))], room.Old)
 	race.Time = room.Race.Time
 	room.Race = race
 }
@@ -292,10 +329,10 @@ func (r *Relay) avoids(a, b string) bool {
 // findRoom is the oldest room of a kind that has a seat for ip. A room with
 // someone gone quiet is passed over: a game looking for a race talks four times
 // a second, so they've most likely gone.
-func (r *Relay) findRoom(kind, proto, ip string, rating float64) *Room {
+func (r *Relay) findRoom(kind, proto, ip string, rating float64, old bool) *Room {
 	now := r.now()
 	for _, room := range r.filling[kind] {
-		if room.Locked || room.Proto != proto || (!room.FillBy.IsZero() && !now.Before(room.FillBy)) {
+		if room.Locked || room.Proto != proto || room.Old != old || (!room.FillBy.IsZero() && !now.Before(room.FillBy)) {
 			continue
 		}
 		members := room.members()
@@ -350,7 +387,8 @@ func (r *Relay) queue(mode string, features int, proto string, addr *net.UDPAddr
 	if account != nil {
 		rating = account.Rating
 	}
-	room := r.findRoom(mode, proto, ip, rating)
+	old := features < newTracks
+	room := r.findRoom(mode, proto, ip, rating, old)
 	if room == nil {
 		if r.maxRooms > 0 && len(r.rooms) >= r.maxRooms {
 			r.refuse("The server has no free rooms. Try again soon", addr)
@@ -360,7 +398,7 @@ func (r *Relay) queue(mode string, features int, proto string, addr *net.UDPAddr
 		for r.rooms[code] != nil {
 			code = newMatchCode()
 		}
-		room = &Room{Code: code, Proto: proto, Since: r.now(), Kind: mode, Race: r.pickRace()}
+		room = &Room{Code: code, Proto: proto, Since: r.now(), Kind: mode, Race: r.pickRace(old), Old: old}
 		r.rooms[code] = room
 		r.fill(room)
 		if r.tally != nil {

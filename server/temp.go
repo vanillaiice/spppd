@@ -143,6 +143,7 @@ type savedRoom struct {
 	Kind   string    `json:",omitempty"`
 	Race   MatchRace `json:",omitzero"`
 	FillBy time.Time `json:",omitzero"`
+	Old    bool      `json:",omitempty"`
 }
 
 type savedSeat struct {
@@ -170,7 +171,7 @@ func (r *Relay) saveRooms() []savedRoom {
 		}
 		saved := savedRoom{Code: room.Code, Proto: room.Proto, Since: room.Since,
 			Locked: room.Locked, Raced: room.Raced, Racers: room.Racers,
-			Kind: room.Kind, Race: room.Race, FillBy: room.FillBy}
+			Kind: room.Kind, Race: room.Race, FillBy: room.FillBy, Old: room.Old}
 		for _, member := range room.members() {
 			if member.Token != "" {
 				seat := savedSeat{Slot: member.Slot, Addr: member.Addr.String(), Token: member.Token, Features: member.Features}
@@ -205,7 +206,11 @@ func (r *Relay) RestoreRooms(rooms []savedRoom) (restored, drivers int) {
 		}
 		room := &Room{Code: saved.Code, Proto: saved.Proto, Since: saved.Since,
 			Locked: saved.Locked, Raced: saved.Raced, Racers: saved.Racers,
-			Kind: saved.Kind, Race: saved.Race, FillBy: saved.FillBy}
+			Kind: saved.Kind, Race: saved.Race, FillBy: saved.FillBy, Old: saved.Old}
+		// A relay from before 4.7 saved no Old: its rooms' games are old if any seat is.
+		for _, seat := range saved.Seats {
+			room.Old = room.Old || saved.Kind != "" && seat.Features < newTracks
+		}
 		for _, seat := range saved.Seats {
 			addr, err := net.ResolveUDPAddr("udp", seat.Addr)
 			if err != nil || seat.Slot < 1 || seat.Slot > maxRoomPlayers || room.Seats[seat.Slot-1] != nil ||

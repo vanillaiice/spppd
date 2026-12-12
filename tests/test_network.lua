@@ -540,7 +540,7 @@ h.describe("network", function()
     h.assertEq(c.status, "connecting")
     h.assertTrue(c.statusText():find("Looking for a race"), c.statusText())
     local asked = quiet:receive()
-    h.assertTrue(asked and asked:find("^event|queue|5||||2|||quick||") and #asked >= 64, tostring(asked))
+    h.assertTrue(asked and asked:find("^event|queue|5||||" .. network.FEATURES .. "|||quick||") and #asked >= 64, tostring(asked))
     c.lastHeard = love.timer.getTime() - 7
     c.update(0.02)
     h.assertEq(c.status, "error")

@@ -57,10 +57,10 @@ h.describe("sponsors", function()
   -- so if one moves, a supporter's board is somewhere else: change nothing in
   -- src/render/boards.lua's walk or sizes, or the fences, that moves these.
   local FROZEN = {
-    mirage = { 48, 106902113 }, highlands = { 35, 333419167 }, harbour = { 24, 895565762 },
-    boat = { 19, 625951541 }, speedway = { 24, 620873419 }, temple = { 50, 694285913 },
-    riviera = { 26, 310018212 }, ardennes = { 50, 205752587 }, touge = { 51, 201570832 },
-    oasis = { 56, 4860962 },
+    mirage = { 48, 106902113 }, highlands = { 103, 373374854 }, harbour = { 74, 597041257 },
+    boat = { 76, 35576108 }, speedway = { 24, 620873419 }, temple = { 50, 694285913 },
+    riviera = { 92, 73038613 }, ardennes = { 50, 205752587 }, touge = { 68, 835773349 },
+    oasis = { 56, 4860962 }, marathon = { 186, 80569788 },
   }
 
   -- Each board's place to the metre, and its number, summed up.

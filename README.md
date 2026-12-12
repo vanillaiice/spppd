@@ -38,7 +38,7 @@ whatever is left goes to my Toyota Supra fund.
 Race the AI, set time trials and chase the best laps on the online lap boards, race
 ranked online, play
 in freestyle's lot of cones and containers or cruise any circuit with no clock, build
-your own tracks, or race up to three friends online. There are 22 cars, 10 tracks and
+your own tracks, or race up to three friends online. There are 22 cars, 11 tracks and
 four times of day.
 
 ## Controls

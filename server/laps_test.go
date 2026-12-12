@@ -350,11 +350,11 @@ func TestLapsAreLimitedAnHour(t *testing.T) {
 			t.Fatalf("lap %d: %d %s", i, out.Code, out.Body)
 		}
 	}
-	if out := postLap(rig.page, "203.0.113.9", rig.lap(t, id, key, "rocket", 20)); out.Code != http.StatusTooManyRequests {
+	if out := postLap(rig.page, "203.0.113.9", rig.lap(t, id, key, "rocket", 25)); out.Code != http.StatusTooManyRequests {
 		t.Fatalf("one too many: %d", out.Code)
 	}
 	*rig.clock = rig.clock.Add(time.Hour)
-	if out := postLap(rig.page, "203.0.113.9", rig.lap(t, id, key, "rocket", 20)); out.Code != http.StatusOK {
+	if out := postLap(rig.page, "203.0.113.9", rig.lap(t, id, key, "rocket", 25)); out.Code != http.StatusOK {
 		t.Fatalf("an hour on: %d %s", out.Code, out.Body)
 	}
 }

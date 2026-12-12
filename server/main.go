@@ -96,6 +96,7 @@ type Room struct {
 	Picks  map[int]string       // seat -> the track that driver wants, in a relay-made room
 	Ready  map[int]bool         // seats that want to start now, in a relay-made room
 	Ranked *rankedRace          // a ranked room's race, from its lock
+	Old    bool                 // a relay-made room for games from before 4.7, with the old tracks
 }
 
 func (room *Room) members() []*Client {
