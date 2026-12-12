@@ -679,7 +679,7 @@ function menu.settingsTabs()
   controls[#controls + 1] = { label = "PAD", value = "CHANGE BUTTONS", activate = function() menu.go("pad") end }
   if not ui.mobile then
     controls[#controls + 1] = hinted({ label = "WHEEL", value = "SET UP", activate = function() menu.go("wheel") end },
-      "A racing wheel and pedals. Not tested with a real wheel yet.")
+      "A racing wheel and pedals. New and untested: tell us how it goes on Discord.")
   end
   if ui.mobile then controls[#controls + 1] = { label = "BUTTON LIST", activate = function() menu.go("buttons") end } end
   local more = {
@@ -710,7 +710,7 @@ function menu.touchSteerRow()
       return settings.touchSteer
     end, function(v) settings.touchSteer = v end, choices,
     { stick = "STICK", buttons = "BUTTONS", tilt = "TILT" }),
-    tilts and "A stick under the left thumb, left and right buttons, or turn the phone like a wheel (TILT, not tested yet)."
+    tilts and "TILT turns the phone like a wheel. It's new and untested: tell us how it goes on Discord."
       or "A stick under the left thumb, or left and right buttons.")
 end
 

@@ -93,6 +93,16 @@ STEER RANGE sets how much of the wheel's turn is full lock. The wheel steers str
 from your hands, with no curve. There's no force feedback. (Not tested with a real wheel
 yet.)
 
+**Help test tilt and the wheel.** Neither has been tried on real hardware yet, so any
+report helps. Tell us on [Discord](https://discord.gg/gPCvjny3qW) or in a
+[GitHub issue](https://github.com/vanillaiice/spppd/issues):
+
+- **Tilt:** your phone's model; whether turning the phone right steers right; whether
+  level drives straight; and how LOW, MEDIUM and HIGH Steering Feel feel.
+- **Wheel:** your wheel and pedals' model, and your operating system; whether WHEEL
+  finds the steering, gas and brake; whether each pedal reads 0% at rest and 100% pressed
+  all the way down; which STEER RANGE feels right; and whether the buttons work.
+
 **Two players at one screen** on a desktop: plug in a pad and set PLAYERS to 2 in race
 or freestyle setup. The screen splits down the middle. With one pad, P1 drives on the
 keyboard and P2 on the pad; with two, P1 can use the keyboard or the first pad. Each
