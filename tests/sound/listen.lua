@@ -73,22 +73,6 @@ local function setCar(index)
   current().silence()
 end
 
--- The kinds of take (audio.TAKES) this car plays, in the order Y and U step them.
-local function takeKinds()
-  local kinds = {}
-  if spec.headers == "unequal" then kinds[#kinds + 1] = "rumble" end
-  if spec.note == "howl" or spec.cam == "switch" then kinds[#kinds + 1] = "howl" end
-  if (spec.whistle or 0.5) > 0.5 and (spec.turbos or 0) > 0 then kinds[#kinds + 1] = "turbo" end
-  return kinds
-end
-
-local function stepTake(which)
-  local kind = takeKinds()[which]
-  if not kind or not audio.TAKES then return end
-  audio.setTake(kind, audio.take[kind] % #audio.TAKES[kind] + 1)
-  current().silence()
-end
-
 -- The car's crackle off a lift, as car_view lights it: P one pop, O a lift's worth.
 local crackling
 local function popOnce()
@@ -276,13 +260,7 @@ function listen.draw()
   label(spec.name, 32, 88, nil, HEADING)
   label(string.format("%d %s, %d turbo%s%s, %d kg", spec.cylinders, spec.rotary and "rotors" or "cyl", spec.turbos,
     spec.supercharged and ", blown" or "", spec.raceExhaust and ", race" or "", spec.mass), 32, 116, DIM)
-  local takes = {}
-  for i, kind in ipairs(takeKinds()) do
-    local n = audio.take[kind]
-    takes[#takes + 1] = string.format("%s %s %s: %s", i == 1 and "Y" or "U", kind, string.char(64 + n), audio.TAKES[kind][n].name)
-  end
-  label("[ and ] change car" .. (#takes > 0 and "   " .. table.concat(takes, "   ") or "")
-    .. "   P pop, O crackle", 32, 138, side == "new" and #takes > 0 and colour or DIM)
+  label("[ and ] change car   P pop, O crackle", 32, 138, DIM)
   label("Arrow keys or the mouse move the sliders", 32, 160, DIM)
   label(string.format("%d rpm", car.model.rpm), 32, 194, colour, HEADING)
   drawSliders(colour)
@@ -319,8 +297,6 @@ function listen.keypressed(key)
   elseif key == "]" then setCar(carIndex + 1)
   elseif key == "up" then focus = (focus - 2) % #sliders + 1
   elseif key == "down" then focus = focus % #sliders + 1
-  elseif key == "y" then stepTake(1)
-  elseif key == "u" then stepTake(2)
   elseif key == "p" then popOnce()
   elseif key == "o" then crackling = 0
   elseif key == "w" then held.throttle = true
@@ -384,12 +360,9 @@ end
 function listen.start()
   love.window.setVSync(1)
   love.keyboard.setKeyRepeat(false)
-  -- Every take of every car, so Y and U swap them live.
-  audio.allTakes, audio.ready = true, false
-  audio.load()
   sides.new, sides.old = audio, loadOriginal()
   assert(audio.ready and sides.old.ready, "the sounds didn't load")
-  -- BOXER, while the takes are being picked.
+  -- BOXER: its rumble is the first thing to hear.
   local first = #garage
   for i, s in ipairs(garage) do
     if s.id == "boxer" then first = i end

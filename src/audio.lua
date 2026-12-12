@@ -67,9 +67,8 @@ local V8_FIRING = { 0.02, 0.13, 0.27, 0.36, 0.52, 0.61, 0.77, 0.86 }
 local V8_LEVEL = { 1, 0.72, 0.9, 0.62, 0.95, 0.7, 0.84, 0.66 }
 local LUMP = 0.85                         -- how far a rough engine's firing dips
 -- A big cam's lope: the chance, per pulse at full lope, that a cylinder barely
--- lights (to LOPE_MISS), and how hard the next one hits for it.
-local LOPE_CHANCE, LOPE_MISS, LOPE_HIT = 0.3, 0.3, 1.15
-local HOWL_RING = 0.993                   -- how long a howl's harmonics ring
+-- lights (to miss), and how hard the next one hits for it.
+local LOPE = { chance = 0.3, miss = 0.3, hit = 1.15 }
 local ENGINE_RPMS = { 1300, 3000, 5400 }  -- the speeds a voice's loops are rendered at
 local RACE_RPMS = { 4000, 8000, 12000 }   -- a race engine lives far higher up
 local ENGINE_LOOP, ENGINE_FADE = 0.7, 0.1  -- seconds, before rounding to whole engine cycles
@@ -87,39 +86,22 @@ local BLEND_WIDTH = 1.12   -- either side of the middle of two speeds, as a rati
 local LOOP_LEVEL = { speed = 0.52, overrun = 0.14, idle = 0.3, limiter = 0.46 }
 local LOOP_PEAK = 0.9      -- whatever that asks for, nothing goes past this
 
--- Bench only: takes to pick between by ear on `make listen`, where T steps
--- through the ones the car on the bench uses. Each goes once one is picked.
---   rumble: unequal headers (BOXER). lag is how late the late pulses leave, as a
---     share of a four's cycle, and level how strong. pairs pulls every other
---     pulse early instead of one bank late: a gallop once a turn.
---   howl: note = "howl", and a cam's top end. upper scales the two short pipes,
---     rasp the noise edge, fresh the fresh noise, rings { Hz, level } the
---     harmonics that ring, pipeScale how short the pipes are.
---   turbo: whistle over 0.5. A louder turbo; with blowoff, its own lift-off; with
---     whistle, a spool sample with more of the whistle in the air.
-audio.TAKES = {
-  rumble = {
-    { name = "late bank", lag = 0.08, level = 0.72 },
-    { name = "hard late bank", lag = 0.13, level = 0.55 },
-    { name = "gallop", lag = 0.09, level = 0.7, pairs = true },
-  },
-  howl = {
-    { name = "metal", upper = { 2.6, 3.6 }, rasp = 0.6, fresh = 0.5 },
-    { name = "ring", upper = { 2.6, 3.6 }, rasp = 0.6, fresh = 0.5, rings = { { 1300, 2.5 }, { 2100, 1.8 } } },
-    { name = "scream", upper = { 3, 4.2 }, rasp = 0.5, fresh = 0.4, rings = { { 1500, 4 }, { 2400, 3 } },
-      pipeScale = 1.2 },
-  },
-  turbo = {
-    { name = "louder" },
-    { name = "louder, flutter", blowoff = "flutter" },
-    { name = "louder, whistling", whistle = 0.55 },
-  },
+-- What an engine's character (src/sim/engine.lua) does to its sound, each picked by
+-- ear out of three on the bench.
+--   unequal: unequal headers. Every other pulse leaves lag early, as a share of a
+--     four's cycle, and at level, so they come in pairs, a gallop once a turn. Over
+--     one bank arriving late, mildly or hard.
+--   howl: the short pipes scaled by pipes, the rasp and fresh noise cut, and the
+--     firing's harmonics ringing near each of rings' pitches, { Hz, level }, through
+--     pipes shorter by shorter. Over a plain metal edge and a milder ring.
+--   loudWhistle: a loud turbo (engine.whistle over 0.5) has its own spool sample
+--     with this share of whistle in the air, not just the stock one turned up. Over
+--     louder alone and louder with a flutter.
+local CHARACTER = {
+  unequal = { lag = 0.09, level = 0.7 },
+  howl = { pipes = { 3, 4.2 }, rasp = 0.5, fresh = 0.4, rings = { { 1500, 4 }, { 2400, 3 } }, shorter = 1.2 },
+  loudWhistle = 0.55,
 }
-audio.take = { rumble = 1, howl = 1, turbo = 1 }
-audio.allTakes = false  -- the bench renders every take
-
--- Which take of a kind plays.
-local function takeOf(kind) return audio.TAKES[kind][audio.take[kind]] end
 
 -- The cut pulses of a gear change, as { seconds, level }: uneven, or it's a buzz.
 local SHIFT_PULSES = {
@@ -976,9 +958,9 @@ function audio.engineData(voice, rpm, mode)
     if limiter then return (shot - 1) % (pulses * 2) < pulses and level or 0 end
     if stumble > 0 then
       if stumbled then
-        stumbled, level = false, level * LOPE_HIT
-      elseif rng:random() < stumble * LOPE_CHANCE then
-        stumbled, level = true, level * LOPE_MISS
+        stumbled, level = false, level * LOPE.hit
+      elseif rng:random() < stumble * LOPE.chance then
+        stumbled, level = true, level * LOPE.miss
       end
     end
     if weak < 1 then
@@ -1001,12 +983,12 @@ function audio.engineData(voice, rpm, mode)
   local grainRng, grains = love.math.newRandomGenerator(rpm + 7), {}
   local grainCount = math.floor(cycle * RATE)
   for i = 1, grainCount do grains[i] = grainRng:random() * 2 - 1 end
-  -- A howl: the firing's own harmonics ringing near each of voice.rings' pitches,
+  -- A howl: the firing's own harmonics ringing on near each of voice.rings' pitches,
   -- after the saturation, so it's a note with an edge and not more fuzz.
   local rings = {}
   for i, ring in ipairs(voice.rings or {}) do
     local f0 = rpm / 120 * pulses
-    rings[i] = { resonator(math.max(1, math.floor(ring[1] / f0 + 0.5)) * f0, HOWL_RING), ring[2] }
+    rings[i] = { resonator(math.max(1, math.floor(ring[1] / f0 + 0.5)) * f0, 0.993), ring[2] }
   end
   local block = dcBlock()
   local bass, top, peak = 0, 0, 0
@@ -1152,12 +1134,8 @@ function MODELLED.bang() return backfireData(BANG_SECONDS, 97, { { 0.002, 1.8 },
 -- The shots every game loads.
 local SHOT_NAMES = { "beep", "go", "click", "select", "shift", "lap", "blowoff", "vent", "finish", "whoosh", "pop", "bang" }
 
--- What a car's turbo does on a lift: valve, flutter or none, from engine.blowoff,
--- or the bench's take for a loud turbo.
+-- What a car's turbo does on a lift: valve, flutter or none, from engine.blowoff.
 local function blowoffOf(spec)
-  if (spec.whistle or 0.5) > 0.5 and takeOf("turbo").blowoff and spec.blowoff ~= "none" then
-    return takeOf("turbo").blowoff
-  end
   return spec.blowoff or (spec.raceExhaust and "none") or (spec.sequential and "flutter" or "valve")
 end
 
@@ -1266,18 +1244,7 @@ function audio.jobs()
     local loud = audio.loudTurbo(spec)
     if loud and not turbos[loud] then
       turbos[loud] = true
-      add(loud, audio.turboData, spec.turbos, takeOf("turbo").whistle)
-    end
-  end
-  if audio.allTakes then
-    for _, take in ipairs(audio.TAKES.turbo) do
-      for _, spec in ipairs(garage) do
-        local name = take.whistle and (spec.whistle or 0.5) > 0.5 and "turbo" .. spec.turbos .. "loud"
-        if name and not turbos[name] then
-          turbos[name] = true
-          add(name, audio.turboData, spec.turbos, take.whistle)
-        end
-      end
+      add(loud, audio.turboData, spec.turbos, CHARACTER.loudWhistle)
     end
   end
   add("scrub", audio.scrubData)
@@ -1662,13 +1629,11 @@ function audio.firingOf(kind, cylinders, crank, headers)
   if headers == "unequal" then
     -- The pipes from one side are longer, so its pulses reach the merge late and
     -- spent. The rhythm that leaves is the rumble.
-    local take = takeOf("rumble")
-    local lag = take.lag * 4 / cylinders
+    local lag = CHARACTER.unequal.lag * 4 / cylinders
     for i = 1, cylinders do
-      local late
-      if take.pairs then late = i % 2 == 0 else late = i > cylinders / 2 end
-      firing[i] = (i - 0.9) / cylinders + (late and (take.pairs and -lag or lag) or 0)
-      levels[i] = late and take.level or 1
+      local early = i % 2 == 0
+      firing[i] = (i - 0.9) / cylinders - (early and lag or 0)
+      levels[i] = early and CHARACTER.unequal.level or 1
     end
     return firing, levels
   elseif headers == "equal" then
@@ -1707,10 +1672,10 @@ local function applyNote(voice, note)
     voice.pipes = { p[1], p[2], p[3] * 0.55, p[4] * 0.35 }
     voice.rasp, voice.presence, voice.level, voice.fresh = voice.rasp * 0.5, voice.presence * 0.6, voice.level * 0.82, 0.8
   elseif note == "howl" then
-    local take = takeOf("howl")
-    voice.pipes = { p[1], p[2], p[3] * take.upper[1], p[4] * take.upper[2] }
-    voice.rasp, voice.fresh, voice.rings = voice.rasp * take.rasp, take.fresh, take.rings
-    voice.pipeScale = voice.pipeScale * (take.pipeScale or 1)
+    local howl = CHARACTER.howl
+    voice.pipes = { p[1], p[2], p[3] * howl.pipes[1], p[4] * howl.pipes[2] }
+    voice.rasp, voice.fresh, voice.rings = voice.rasp * howl.rasp, howl.fresh, howl.rings
+    voice.pipeScale = voice.pipeScale * howl.shorter
   end
 end
 
@@ -1749,10 +1714,10 @@ function audio.engineVoice(build)
   end
   -- Paired pulses are a rhythm, and a ragged tick-over would hide it.
   if build.headers == "unequal" then voice.steady = true end
-  if build.headers then key = key .. "_" .. build.headers .. (build.headers == "unequal" and audio.take.rumble or "") end
-  if note ~= "plain" then key = key .. "_" .. note .. (note == "howl" and audio.take.howl or "") end
+  if build.headers then key = key .. "_" .. build.headers end
+  if note ~= "plain" then key = key .. "_" .. note end
   if lope > 0 then key = key .. string.format("_lope%d", nearest(lope * 100, 1)) end
-  if cam then key = key .. "_cam" .. audio.take.howl end
+  if cam then key = key .. "_cam" end
   voice.key = key
   return voice
 end
@@ -1781,8 +1746,7 @@ end
 
 local voiceBySpec = setmetatable({}, { __mode = "k" })
 
--- Every voice the game plays, once each: every car's, and on the bench every
--- take of each too.
+-- Every voice the game plays, once each.
 function audio.eachVoice(fn)
   local seen = {}
   local function each(voice)
@@ -1792,29 +1756,13 @@ function audio.eachVoice(fn)
     end
   end
   for _, spec in ipairs(garage) do
-    if audio.allTakes and not (spec.cylinders == 0 and not spec.speaker) then
-      for kind, list in pairs(audio.TAKES) do
-        local was = audio.take[kind]
-        for i = 1, #list do
-          audio.take[kind] = i
-          each(audio.engineVoice(audio.buildOf(spec)))
-        end
-        audio.take[kind] = was
-      end
-    end
     each(audio.voiceOf(spec))
   end
 end
 
--- Picks a take on the bench: kind is a key of audio.TAKES.
-function audio.setTake(kind, i)
-  audio.take[kind] = i
-  for spec in pairs(voiceBySpec) do voiceBySpec[spec] = nil end
-end
-
--- The name of a loud turbo's own spool sample, when the take gives it one.
+-- The name of a loud turbo's own spool sample, or nil for a stock one.
 function audio.loudTurbo(spec)
-  if TURBOS[spec.turbos] and (spec.whistle or 0.5) > 0.5 and takeOf("turbo").whistle then
+  if TURBOS[spec.turbos] and (spec.whistle or 0.5) > 0.5 then
     return "turbo" .. spec.turbos .. "loud"
   end
 end

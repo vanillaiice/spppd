@@ -102,6 +102,14 @@ These came from the user playing the game. Measurements don't overrule them.
   everywhere but the top. Its blow-off is the compressor chopping the air with no valve, stu-tu-tu,
   over the last of a hiss, picked over a bright valve psssh and over both together.
   Both still want judging in a race.
+- Engines didn't sound like the cars they're drawn from: the user named a boxer's
+  uneven rumble, a flat six's strident roar and a big single turbo. Each is now an
+  engine field (CARS.md), and each was picked by ear out of three, all C: unequal
+  headers gallop, every other pulse early and weaker, over one bank arriving late,
+  mildly or hard; a howl screams, its harmonics ringing hard around 1.5 and 2.4 kHz
+  through shorter pipes, over a plain metal edge and a milder ring; a loud turbo has
+  more whistle in its own spool sample, over louder alone and louder with a flutter.
+  `CHARACTER` in `src/audio.lua` holds them.
 
 ### Who owns which band
 
@@ -428,12 +436,11 @@ the same car at the same rpm. `[` and `]` change car.
    The exhaust now comes up under boost instead of stepping back. Does the engine feel
    like it's pushing, and does the turbo's rush or the whine still come through over
    it? `ENGINE_BOOST_LIFT` in `src/audio.lua` sets it.
-13. **Engine character (2026-12-12, not yet judged by ear):** BOXER's unequal-header
-   rumble, ROCKET's howl and SIX SHOOTER's loud turbo each have three bench takes on
-   `make listen`. `Y` and `U` step a car's takes, `P` plays one pop and `O` a lift's
-   worth of crackle. The other cars' character values (crackle, lope, muffled,
-   flywheel, whistle, blow-off) wait for a race. HOT HATCH is now a 1.8 L high-revver
-   with a cam switch, its note harder and howling past the switch.
+13. **Engine character (2026-12-12):** the rumble, the howl and the loud turbo were
+   picked on the bench (see the rulings) but not yet in a race. The other cars'
+   character values (crackle, lope, muffled, flywheel, whistle, blow-off) wait for one.
+   On `make listen`, `P` plays one pop and `O` a lift's worth of crackle. HOT HATCH is
+   now a 1.8 L high-revver with a cam switch, its note harder and howling past it.
 
 ## Measuring again
 

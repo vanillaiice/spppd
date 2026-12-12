@@ -620,7 +620,13 @@ h.describe("audio", function()
         local name = voice.key .. " at " .. rpm
         local data = audio.engineData(voice, rpm)
         local n = data:getSampleCount()
-        h.assertTrue(math.abs(data:getSample(0) - data:getSample(n - 1)) < 0.1, name .. " loop point")
+        -- A click is a step bigger than the wave makes: a howl's bright one steps far
+        -- more sample to sample than a plain engine, so the bar is the loop's own.
+        local steps = {}
+        for i = 1, n - 1 do steps[i] = math.abs(data:getSample(i) - data:getSample(i - 1)) end
+        table.sort(steps)
+        local bar = math.max(0.1, steps[math.floor(#steps * 0.99)])
+        h.assertTrue(math.abs(data:getSample(0) - data:getSample(n - 1)) < bar, name .. " loop point")
         local peak, sum, mean = peakOf(data), 0, 0
         for i = 0, n - 1 do
           local v = data:getSample(i)
