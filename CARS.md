@@ -112,6 +112,15 @@ heard is what pulls.
 | `sequential` | false | | Turbo only, with two: the small one alone low down, then both. |
 | `race` | false | | A race engine: it idles high, wails rather than rumbles, and its light internals spin freely, so it holds the car back half as much. |
 | `speaker` | false | | Electric only: it plays a made-up two-litre four through speakers, over a little of the motor's whine, and drives as that engine would: its torque curve, tick-over, clutch and limiter, through whatever gears it's given, torque cut and all. |
+| `headers` | the engine's own | equal, unequal | Piston engines only. `unequal`: one bank's pulses reach the pipe late and weaker, a rumble under the firing. Left out, the engine's own: a boxer four keeps a slight lag. A boxer six fires evenly with the other bank's pulses a bit weaker; an inline six is dead even. |
+| `note` | `plain` | muffled, plain, howl | Piston engines only. `muffled` turns the short pipes and the rasp down before the saturation, and is quieter. `howl` rings the short pipes harder and the firing's harmonics near 1.3-2.4 kHz after the saturation: strident and metallic. |
+| `lope` | 0 | 0-1 | Piston engines only. A big cam's lumpy idle: now and then a cylinder barely lights and the next hits hard. Full at tick-over, half as much low down on the gas. |
+| `crackle` | 0 | 0-1 | Pops and bangs out of the tailpipes, seen and heard, after a lift from above 55% of the redline, for 1.3 s, up to 11 a second at 1. A hard upshift bangs too. Electric only with `speaker`. |
+| `cam` | `fixed` | fixed, switch | Piston engines only, not a rotary, and not with a turbo or supercharger. `switch`: a mild cam that's soft up top, then past 69% of the redline a wild one, with a step in the pull and its own harder, howling note. Peak power still comes from `peakTorque` and `redline`. |
+| `flywheel` | `stock` | light, stock, heavy | How quickly the engine revs free, at the lights or in a burnout: x1.5, x1 and x0.65. No effect in gear, so none on lap times. Electric only with `speaker`. |
+| `whistle` | 0.5 | 0-1 | Turbo only. How loud the turbo is: each 0.5 either way is 6 dB, its blow-off half as much. Capped at full volume. |
+| `blowoff` | by build | valve, flutter, none | Turbo only. Left out: `none` for a race engine, `flutter` for a sequential pair, otherwise `valve`. |
+| `antilag` | false | | Turbo only. The turbo holds 85% of its spool off the throttle, so the pull comes back sooner. It never blows off; it bangs while the foot's off, which pairs well with `crackle`. |
 | `peakTorque` | 400 | 30-4000 | Nm at the peak of the curve, on full boost. Peak power comes from this and `redline`. |
 | `redline` | 7000 | 1500-25000 | rpm. |
 

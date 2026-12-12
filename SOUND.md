@@ -222,6 +222,8 @@ moment. `--sounds new` prints its times separately.
 | `scrape` | sfxr | A graze, strength under 0.15 | One-shot, 2 voices, ±6% pitch |
 | `shift` | model | Upshift | One-shot at 0.55, ±7% pitch |
 | `blowoff` | model | Pressure dumped | One-shot, volume from pressure, pitch from turbos, ±7% |
+| `pop` | model | Crackle, after a lift | One-shot: a crack of gas through the pipes over a dull knock |
+| `bang` | model | Anti-lag, and a hard upshift | One-shot: two pulses through bigger pipes |
 | `beep`, `go` | sfxr | Start lights | One-shot at 0.6 and 0.7 |
 | `lap` | sfxr | A lap, except the last | One-shot at 0.5 |
 | `finish` | model | Crossing the line | One-shot at 0.6, lower if not first |
@@ -426,6 +428,12 @@ the same car at the same rpm. `[` and `]` change car.
    The exhaust now comes up under boost instead of stepping back. Does the engine feel
    like it's pushing, and does the turbo's rush or the whine still come through over
    it? `ENGINE_BOOST_LIFT` in `src/audio.lua` sets it.
+13. **Engine character (2026-12-12, not yet judged by ear):** BOXER's unequal-header
+   rumble, ROCKET's howl and SIX SHOOTER's loud turbo each have three bench takes on
+   `make listen`. `Y` and `U` step a car's takes, `P` plays one pop and `O` a lift's
+   worth of crackle. The other cars' character values (crackle, lope, muffled,
+   flywheel, whistle, blow-off) wait for a race. HOT HATCH is now a 1.8 L high-revver
+   with a cam switch, its note harder and howling past the switch.
 
 ## Measuring again
 

@@ -12,6 +12,7 @@ return {
   engine = {
     type = "v", cylinders = 8, displacement = 6.2, aspiration = "supercharged",
     peakTorque = 1100, redline = 6400,
+    lope = 0.5, crackle = 0.3,
   },
   drivetrain = {
     gears = { 3.2, 2.1, 1.55, 1.2, 0.95, 0.76 }, finalDrive = 3.1, diff = "lsd", lsdLock = 0.4,

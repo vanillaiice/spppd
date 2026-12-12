@@ -14,6 +14,7 @@ return {
   engine = {
     type = "v", cylinders = 8, crank = "flat", displacement = 5.5, peakTorque = 623,
     redline = 8600,
+    note = "howl", flywheel = "light", crackle = 0.25,
   },
   drivetrain = {
     gears = { 2.91, 1.76, 1.22, 0.97, 0.81, 0.68, 0.57, 0.48 }, finalDrive = 5.56, diff = "lsd",

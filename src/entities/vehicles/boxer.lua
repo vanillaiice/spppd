@@ -14,6 +14,7 @@ return {
   engine = {
     type = "flat", cylinders = 4, displacement = 2.5, aspiration = "turbo", turboSize = 0.6,
     peakTorque = 500, redline = 6800,
+    headers = "unequal", whistle = 0.6, crackle = 0.2,
   },
   drivetrain = {
     drive = "AWD", awdFront = 0.41, gears = { 3.64, 2.24, 1.6, 1.24, 1, 0.82 }, finalDrive = 3.9,

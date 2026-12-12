@@ -12,6 +12,7 @@ return {
   engine = {
     type = "v", cylinders = 16, displacement = 8, aspiration = "turbo", turbos = 4, turboSize = 1,
     peakTorque = 1250, redline = 6400,
+    whistle = 0.8, flywheel = "heavy",
   },
   drivetrain = {
     drive = "AWD", awdFront = 0.42, gears = { 2.7, 2, 1.55, 1.25, 1.02, 0.8, 0.605 },

@@ -13,6 +13,7 @@ return {
   tyres = { compound = "sport", grip = 1.32, peakSlip = 0.14 },
   engine = {
     type = "inline", cylinders = 4, displacement = 1.8, peakTorque = 234, redline = 7500,
+    flywheel = "light",
   },
   drivetrain = {
     gears = { 3.6, 2.2, 1.6, 1.25, 1, 0.82 }, finalDrive = 4.1, diff = "lsd", lsdLock = 0.3,

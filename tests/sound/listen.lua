@@ -69,7 +69,31 @@ local function setCar(index)
   carIndex = (index - 1) % #garage + 1
   spec = garage[carIndex]
   car = scenes.car(spec)
+  car.fx = { pops = 0 }  -- what src/render/car_view.lua would light
   current().silence()
+end
+
+-- The kinds of take (audio.TAKES) this car plays, in the order Y and U step them.
+local function takeKinds()
+  local kinds = {}
+  if spec.headers == "unequal" then kinds[#kinds + 1] = "rumble" end
+  if spec.note == "howl" or spec.cam == "switch" then kinds[#kinds + 1] = "howl" end
+  if (spec.whistle or 0.5) > 0.5 and (spec.turbos or 0) > 0 then kinds[#kinds + 1] = "turbo" end
+  return kinds
+end
+
+local function stepTake(which)
+  local kind = takeKinds()[which]
+  if not kind or not audio.TAKES then return end
+  audio.setTake(kind, audio.take[kind] % #audio.TAKES[kind] + 1)
+  current().silence()
+end
+
+-- The car's crackle off a lift, as car_view lights it: P one pop, O a lift's worth.
+local crackling
+local function popOnce()
+  car.fx.pops = car.fx.pops + 1
+  car.fx.bigPop = spec.antilag or love.math.random() < (spec.crackle or 0) * 0.25
 end
 
 local function setSituation(values)
@@ -121,6 +145,12 @@ local SITUATIONS = {
 
 local function drive(dt)
   local model = car.model
+  if crackling then
+    crackling = crackling + dt
+    local left = spec.antilag and 1 or math.max(0, 1 - crackling / 1.3)
+    if love.math.random() < dt * 11 * math.max(0.3, spec.crackle or 0) * left then popOnce() end
+    if crackling > 1.3 then crackling = nil end
+  end
   if sweeping then
     sweeping.at = sweeping.at + dt
     local total = SWEEP_UP + SWEEP_DOWN
@@ -246,7 +276,13 @@ function listen.draw()
   label(spec.name, 32, 88, nil, HEADING)
   label(string.format("%d %s, %d turbo%s%s, %d kg", spec.cylinders, spec.rotary and "rotors" or "cyl", spec.turbos,
     spec.supercharged and ", blown" or "", spec.raceExhaust and ", race" or "", spec.mass), 32, 116, DIM)
-  label("[ and ] change car", 32, 138, DIM)
+  local takes = {}
+  for i, kind in ipairs(takeKinds()) do
+    local n = audio.take[kind]
+    takes[#takes + 1] = string.format("%s %s %s: %s", i == 1 and "Y" or "U", kind, string.char(64 + n), audio.TAKES[kind][n].name)
+  end
+  label("[ and ] change car" .. (#takes > 0 and "   " .. table.concat(takes, "   ") or "")
+    .. "   P pop, O crackle", 32, 138, side == "new" and #takes > 0 and colour or DIM)
   label("Arrow keys or the mouse move the sliders", 32, 160, DIM)
   label(string.format("%d rpm", car.model.rpm), 32, 194, colour, HEADING)
   drawSliders(colour)
@@ -283,6 +319,10 @@ function listen.keypressed(key)
   elseif key == "]" then setCar(carIndex + 1)
   elseif key == "up" then focus = (focus - 2) % #sliders + 1
   elseif key == "down" then focus = focus % #sliders + 1
+  elseif key == "y" then stepTake(1)
+  elseif key == "u" then stepTake(2)
+  elseif key == "p" then popOnce()
+  elseif key == "o" then crackling = 0
   elseif key == "w" then held.throttle = true
   elseif key == "h" then car.horn = true
   elseif key == "n" then toggles.boost = not toggles.boost
@@ -344,9 +384,17 @@ end
 function listen.start()
   love.window.setVSync(1)
   love.keyboard.setKeyRepeat(false)
+  -- Every take of every car, so Y and U swap them live.
+  audio.allTakes, audio.ready = true, false
+  audio.load()
   sides.new, sides.old = audio, loadOriginal()
   assert(audio.ready and sides.old.ready, "the sounds didn't load")
-  setCar(#garage)  -- APEX, while its takes are being picked
+  -- BOXER, while the takes are being picked.
+  local first = #garage
+  for i, s in ipairs(garage) do
+    if s.id == "boxer" then first = i end
+  end
+  setCar(first)
   love.update, love.draw = listen.update, listen.draw
   love.keypressed, love.keyreleased = listen.keypressed, listen.keyreleased
   love.mousepressed, love.mousemoved, love.mousereleased = listen.mousepressed, listen.mousemoved, listen.mousereleased

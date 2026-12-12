@@ -12,7 +12,7 @@ return {
   },
   suspension = { rollBalance = 0.55 },
   tyres = { compound = "sport", frontGrip = 1.24, rearGrip = 1.26 },
-  engine = { type = "electric", speaker = true, peakTorque = 770, redline = 7000 },
+  engine = { type = "electric", speaker = true, crackle = 0.4, peakTorque = 770, redline = 7000 },
   drivetrain = {
     drive = "AWD", awdFront = 0.4, gears = { 3.9, 2.7, 2.05, 1.65, 1.38, 1.18, 1.05, 0.95 },
     finalDrive = 3.6, diff = "lsd", lsdLock = 0.3, wheelRadius = 0.35, shiftTime = 0.06,

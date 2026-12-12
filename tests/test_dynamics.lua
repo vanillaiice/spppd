@@ -1422,3 +1422,65 @@ h.describe("brake tap", function()
   end)
 end)
 
+
+h.describe("engine character", function()
+  local function variant(spec, changes)
+    local copy = {}
+    for k, v in pairs(spec) do copy[k] = v end
+    for k, v in pairs(changes) do copy[k] = v end
+    return engine.build(copy)
+  end
+
+  -- rpm after revving a free engine at the lights for this long.
+  local function revved(spec, seconds)
+    local c = dynamics.new(spec, "arcade")
+    c.rpm = spec.idleRpm
+    for _ = 1, seconds / DT do engine.run(c, 0, 0, DT, 1) end
+    return c.rpm
+  end
+
+  h.it("a light flywheel revs up quicker and a heavy one slower, and none of it changes the pull", function()
+    local spec = garage.byId("wedge")
+    local light, stock, heavy = variant(spec, { flywheel = "light" }), variant(spec, { flywheel = "stock" }),
+      variant(spec, { flywheel = "heavy" })
+    h.assertTrue(revved(light, 0.3) > revved(stock, 0.3) + 300, "light snaps up")
+    h.assertTrue(revved(heavy, 0.3) < revved(stock, 0.3) - 300, "heavy swells")
+    h.assertEq(dynamics.peakPower(light), dynamics.peakPower(heavy))
+  end)
+
+  h.it("anti-lag holds the boost through a lift, so the pull comes back sooner", function()
+    local spec = garage.byId("4wd_monster")
+    h.assertTrue(spec.antilag, "4WD MONSTER runs anti-lag")
+    local function liftThenGas(s)
+      local c = dynamics.new(s, "arcade")
+      c.rpm, c.spool = s.redline * 0.6, 1
+      for _ = 1, 1 / DT do engine.run(c, 0, c.rpm, DT) end
+      return c.spool, engine.run(c, 1, c.rpm, DT)
+    end
+    local heldSpool, heldPull = liftThenGas(spec)
+    local lostSpool, lostPull = liftThenGas(variant(spec, { antilag = false }))
+    h.assertTrue(heldSpool > 0.8 and lostSpool < 0.05, "spool after a second off")
+    h.assertTrue(heldPull > lostPull * 1.2, "more pull straight back on the gas")
+  end)
+
+  h.it("a second cam kicks in at its switch with the same kind of peak power", function()
+    local spec = garage.byId("hot_hatch")
+    h.assertEq(spec.curve, "cam")
+    h.assertEq(spec.turbos, 0)
+    local below = engine.shape(spec, engine.CAM_SWITCH - 0.03)
+    local above = engine.shape(spec, engine.CAM_SWITCH + 0.03)
+    h.assertTrue(above > below * 1.15, "a step in the pull, not a slope")
+    local plain = variant(spec, { cam = "fixed" })
+    h.assertTrue(engine.shape(plain, 0.5) > engine.shape(spec, 0.5), "softer low down than a plain engine")
+  end)
+
+  h.it("an engine that says nothing of its character gets what any engine of its build did", function()
+    local spec = garage.byId("tofu_runner")
+    local plain = variant(spec, { note = "plain", flywheel = "stock" })
+    h.assertEq(plain.revRate, 1)
+    h.assertEq(plain.blowoff, "none", "no turbo, nothing to vent")
+    h.assertEq(garage.byId("apex").blowoff, "flutter", "a sequential pair chops the air")
+    h.assertEq(garage.byId("open_wheeler").blowoff, "none", "a race wastegate just opens")
+    h.assertEq(garage.byId("six_shooter").blowoff, "valve")
+  end)
+end)

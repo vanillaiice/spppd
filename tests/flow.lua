@@ -144,7 +144,7 @@ local function steps()
   step(3, function()
     expect(menu.screen == "setup", "enter opens race setup")
     settings.track = "harbour"
-    settings.car = "hot_hatch"
+    settings.car = "boxer"  -- a turbo car with a valve blow-off
     settings.opponents = 3
     settings.laps = 1
     press("left") press("right")

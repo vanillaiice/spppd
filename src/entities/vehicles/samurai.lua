@@ -10,6 +10,7 @@ return {
   tyres = { compound = "offroad" },
   engine = {
     type = "v", cylinders = 8, displacement = 5.7, peakTorque = 660, redline = 6200,
+    note = "muffled", flywheel = "heavy", lope = 0.15,
   },
   drivetrain = {
     drive = "AWD", awdFront = 0.5, gears = { 3.5, 2.25, 1.65, 1.27, 1, 0.8 }, finalDrive = 3.5,

@@ -128,7 +128,7 @@ there's no QUIT there.
 
 | Car | Engine | Drive | Power | Weight | 0-100 km/h | 0-200 km/h | Top speed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HOT HATCH | Turbo 4-cyl | FWD | 239 kW (321 hp) | 1180 kg | 3.7 s | 12.4 s | 271 km/h |
+| HOT HATCH | 4-cyl, two cams | FWD | 239 kW (321 hp) | 1180 kg | 3.9 s | 12.8 s | 270 km/h |
 | TARTAN | Turbo 4-cyl | FWD | 221 kW (296 hp) | 1350 kg | 4.1 s | 15.0 s | 277 km/h |
 | 4WD MONSTER | Turbo 4-cyl | AWD | 311 kW (417 hp) | 1450 kg | 2.9 s | 10.8 s | 258 km/h |
 | BOXER | Turbo 4-cyl | AWD | 290 kW (389 hp) | 1500 kg | 3.2 s | 12.1 s | 270 km/h |

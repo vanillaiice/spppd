@@ -489,12 +489,12 @@ h.describe("audio", function()
     h.assertTrue(high.turbo > 0 and high.turboPrimary == 0, "the pair once both are in")
     h.assertTrue(audio.sequentialPitch(1, 1) < audio.sequentialPitch(1, 0), "the small one dips as the second opens")
     h.assertEq(audio.engineMix(garage.byId("rocket"), 0.4, 1, 1).turboPrimary, 0, "only for a sequential car")
-    h.assertEq(audio.blowoffName(garage.byId("rocket")), "blowoff")
+    h.assertEq(audio.blowoffName(garage.byId("six_shooter")), "blowoff")
     h.assertTrue(audio.blowoffName(apex) ~= "blowoff", "APEX vents its own way")
   end)
 
   h.it("the single turbo and the pair are different whistles", function()
-    h.assertEq(garage.byId("hot_hatch").turbos, 1)
+    h.assertEq(garage.byId("tartan").turbos, 1)
     h.assertEq(garage.byId("big_bull").turbos, 2)
     local one, two = audio.turboData(1), audio.turboData(2)
     local same = 0
@@ -729,6 +729,55 @@ h.describe("audio", function()
     end
   end)
 
+  h.it("an engine's character changes its voice, and leaving it out changes nothing", function()
+    local function voice(fields)
+      local build = { kind = "inline", cylinders = 4, crank = "cross", race = false, litres = 2, redline = 7000, idle = 900 }
+      for k, v in pairs(fields) do build[k] = v end
+      return audio.engineVoice(build)
+    end
+    local plain = voice({})
+    h.assertEq(voice({ note = "plain", lope = 0, cam = "fixed" }).key, plain.key, "the defaults are the plain voice")
+    local keys = { [plain.key] = true }
+    for _, fields in ipairs({ { headers = "unequal" }, { note = "howl" }, { note = "muffled" }, { lope = 0.5 }, { cam = "switch" } }) do
+      local v = voice(fields)
+      h.assertTrue(not keys[v.key], v.key .. " is a voice of its own")
+      keys[v.key] = true
+    end
+    -- Unequal headers: some pulses late and weaker, a rhythm under the firing.
+    local rumble = voice({ kind = "flat", headers = "unequal" })
+    local late = 0
+    for i, at in ipairs(rumble.firing) do
+      if math.abs(at - (i - 0.9) / 4) > 0.02 then late = late + 1 end
+    end
+    h.assertTrue(late >= 2, "pulses move")
+    h.assertTrue(voice({ note = "howl" }).pipes[4] > plain.pipes[4] * 1.5, "a howl rings in the short pipes")
+    h.assertTrue(voice({ note = "muffled" }).pipes[4] < plain.pipes[4], "a muffled engine doesn't")
+    local cam = voice({ cam = "switch" })
+    h.assertTrue(cam.high and cam.high.pipes[4] > cam.pipes[4], "the wild cam has its own note")
+    h.assertTrue(cam.rpms[2] < cam.switchAt and cam.rpms[3] > cam.switchAt, "loops either side of the switch")
+    h.assertTrue(cam.blendWidth < 1.05, "and the note changes at once")
+  end)
+
+  h.it("a turbo's whistle sets how loud it is, and what it vents", function()
+    h.assertEq(audio.whistleGain({}), 1, "stock")
+    h.assertNear(audio.whistleGain({ whistle = 1 }), 2, 1e-9, "6 dB up")
+    h.assertNear(audio.whistleGain({ whistle = 0 }), 0.5, 1e-9, "6 dB down")
+    h.assertEq(audio.blowoffName({ blowoff = "none" }), nil)
+    h.assertEq(audio.blowoffName({ blowoff = "flutter" }), "vent")
+    h.assertEq(audio.blowoffName({}), "blowoff")
+    local loud = audio.engineMix(garage.byId("six_shooter"), 0.9, 1, 1)
+    local quiet = audio.engineMix(garage.byId("tartan"), 0.9, 1, 1)
+    h.assertTrue(loud.turbo > quiet.turbo * 2, "SIX SHOOTER's turbo is the loud one")
+  end)
+
+  h.it("pops and bangs are short cracks a phone can play", function()
+    for _, name in ipairs({ "pop", "bang" }) do
+      local data = audio.shotData(name)
+      h.assertTrue(data:getDuration() < 0.3, name .. " is short")
+      h.assertBetween(peakOf(data), 0.5, 0.95, name .. " peak")
+    end
+  end)
+
   h.it("the horn loops, and is loud enough to cut through", function()
     local data = audio.hornData()
     local n = data:getSampleCount()
@@ -812,13 +861,13 @@ h.describe("audio", function()
     local garage = require("src.entities.garage")
     local kinds = {}
     for _, spec in ipairs(garage) do kinds[spec.id] = audio.boostKind(spec) end
-    h.assertEq(kinds.hot_hatch, "turbo")
+    h.assertEq(kinds.tartan, "turbo")
     h.assertEq(kinds.quad_turbo, "turbo")
     h.assertEq(kinds.muscle_monster, "blower")
     h.assertEq(kinds.baja_beast, "blower")
     h.assertEq(kinds.cyber, "motor")
     h.assertEq(kinds.apex, "turbo")
-    for _, id in ipairs({ "wedge", "tofu_runner", "samurai", "smiley" }) do
+    for _, id in ipairs({ "wedge", "tofu_runner", "samurai", "smiley", "hot_hatch" }) do
       h.assertEq(kinds[id], "gas", id .. " has nothing else to drive")
     end
     for _, spec in ipairs(garage) do
@@ -834,9 +883,10 @@ h.describe("audio", function()
       local during = audio.engineMix(spec(id), 0.9, 1, 1, 1)[part]
       h.assertTrue(during > before * 1.3, id .. " should be plainly louder")
       h.assertTrue(during <= 1, id .. " can't go past full volume")
-      return during
+      -- A car's own whistle (engine.whistle) aside, so the count is what's compared.
+      return during / (part == "turbo" and audio.whistleGain(spec(id)) or 1)
     end
-    local one, two, four = lift("hot_hatch", "turbo"), lift("rocket", "turbo"), lift("quad_turbo", "turbo")
+    local one, two, four = lift("tartan", "turbo"), lift("rocket", "turbo"), lift("quad_turbo", "turbo")
     h.assertTrue(one < two and two < four, "more turbos are louder")
     lift("muscle_monster", "blower")
     lift("cyber", "motor")

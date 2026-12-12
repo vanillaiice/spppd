@@ -10,11 +10,11 @@ return {
   suspension = { rollBalance = 0.62 },
   tyres = { compound = "sport", frontGrip = 1.25, rearGrip = 1.22, looseDrag = 0.95 },
   engine = {
-    type = "inline", cylinders = 4, displacement = 2, aspiration = "turbo", turboSize = 0.4,
-    peakTorque = 400, redline = 7000,
+    type = "inline", cylinders = 4, displacement = 1.8, peakTorque = 304, redline = 8600,
+    cam = "switch", flywheel = "light",
   },
   drivetrain = {
-    drive = "FWD", gears = { 3.5, 2.2, 1.65, 1.28, 1.02, 0.84 }, finalDrive = 3.9, diff = "lsd",
+    drive = "FWD", gears = { 3.5, 2.2, 1.65, 1.28, 1.08, 0.92 }, finalDrive = 4.4, diff = "lsd",
     lsdLock = 0.25,
   },
   aero = { dragArea = 0.66 },

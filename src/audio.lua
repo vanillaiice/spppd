@@ -104,9 +104,9 @@ audio.TAKES = {
     { name = "gallop", lag = 0.09, level = 0.7, pairs = true },
   },
   howl = {
-    { name = "metal", upper = { 1.7, 2.2 }, rasp = 0.7, fresh = 0.6 },
-    { name = "ring", upper = { 1.7, 2.2 }, rasp = 0.7, fresh = 0.6, rings = { { 1300, 0.5 }, { 2100, 0.35 } } },
-    { name = "scream", upper = { 1.9, 2.6 }, rasp = 0.6, fresh = 0.5, rings = { { 1500, 0.8 }, { 2400, 0.55 } },
+    { name = "metal", upper = { 2.6, 3.6 }, rasp = 0.6, fresh = 0.5 },
+    { name = "ring", upper = { 2.6, 3.6 }, rasp = 0.6, fresh = 0.5, rings = { { 1300, 2.5 }, { 2100, 1.8 } } },
+    { name = "scream", upper = { 3, 4.2 }, rasp = 0.5, fresh = 0.4, rings = { { 1500, 4 }, { 2400, 3 } },
       pipeScale = 1.2 },
   },
   turbo = {
@@ -984,7 +984,7 @@ function audio.engineData(voice, rpm, mode)
     if weak < 1 then
       level = chop(level)
       if not overrun then return level end
-    elseif idle then return level * (0.5 + rng:random() * 0.35)
+    elseif idle then return level * (voice.steady and 0.62 + rng:random() * 0.1 or 0.5 + rng:random() * 0.35)
     elseif not overrun then return level end
     -- Fuel left over lights in the pipe: a pop now and then.
     if voice.pops and rng:random() < voice.pops then return level * 0.7 end
@@ -1129,8 +1129,8 @@ MODELLED.vent = seqVent
 -- exhaust's resonances, saturated, over a dull knock. A bang is anti-lag's or a
 -- hard upshift's: two pulses close together, through bigger pipes.
 local POP_SECONDS, BANG_SECONDS = 0.14, 0.24
-local POP_LEVEL, BANG_LEVEL = 0.4, 0.55
-local function backfireData(seconds, seed, pulses, pipeScale)
+local POP_LEVEL, BANG_LEVEL = 0.55, 0.65
+local function backfireData(seconds, seed, pulses, pipeScale, knockLevel)
   local rng = love.math.newRandomGenerator(seed)
   local voice = audio.voice(6)
   voice.pipeScale = pipeScale
@@ -1141,13 +1141,13 @@ local function backfireData(seconds, seed, pulses, pipeScale)
     local fired = 0
     local pulse = pulses[nextPulse]
     if pulse and t >= pulse[1] then fired, nextPulse = pulse[2], nextPulse + 1 end
-    local crack = math.atan(exhaust(fired, white) * 3)
-    return block(crack * 0.7 + knock(t, white) * 0.4) * math.min(1, (seconds - t) / 0.03)
+    local crack = math.atan(exhaust(fired, white) * 4)
+    return block(crack * 0.8 + knock(t, white) * knockLevel) * math.min(1, (seconds - t) / 0.03)
   end)
   return normalised(data, 0.85)
 end
-function MODELLED.pop() return backfireData(POP_SECONDS, 89, { { 0.002, 1.4 } }, 1.3) end
-function MODELLED.bang() return backfireData(BANG_SECONDS, 97, { { 0.002, 1.6 }, { 0.035, 1.2 } }, 0.9) end
+function MODELLED.pop() return backfireData(POP_SECONDS, 89, { { 0.002, 1.4 } }, 1.3, 0.3) end
+function MODELLED.bang() return backfireData(BANG_SECONDS, 97, { { 0.002, 1.8 }, { 0.04, 1.4 } }, 1.05, 0.2) end
 
 -- The shots every game loads.
 local SHOT_NAMES = { "beep", "go", "click", "select", "shift", "lap", "blowoff", "vent", "finish", "whoosh", "pop", "bang" }
@@ -1747,6 +1747,8 @@ function audio.engineVoice(build)
     high.level = high.level * CAM_LEVEL
     voice.high, voice.switchAt, voice.blendWidth = high, build.redline * engine.CAM_SWITCH, CAM_BLEND
   end
+  -- Paired pulses are a rhythm, and a ragged tick-over would hide it.
+  if build.headers == "unequal" then voice.steady = true end
   if build.headers then key = key .. "_" .. build.headers .. (build.headers == "unequal" and audio.take.rumble or "") end
   if note ~= "plain" then key = key .. "_" .. note .. (note == "howl" and audio.take.howl or "") end
   if lope > 0 then key = key .. string.format("_lope%d", nearest(lope * 100, 1)) end
@@ -1856,8 +1858,8 @@ function audio.engineMix(spec, revs, load, spool, boost, spool2)
     exhaust = electric and 0 or (0.34 + revs * 0.34) * push,
     idle = electric and 0 or IDLE_LEVEL,
     limiter = electric and 0 or (0.39 + revs * 0.39) * push,
-    turbo = turbo and (forced + (turbo.boost - forced) * boost) * loud or 0,
-    turboBoost = turbo and turbo.hiss * boost * loud or 0,
+    turbo = turbo and math.min(1, (forced + (turbo.boost - forced) * boost) * loud) or 0,
+    turboBoost = turbo and math.min(1, turbo.hiss * boost * loud) or 0,
     -- A supercharger is geared to the crank, so it whines the instant the revs rise.
     blower = spec.supercharged and (0.096 + revs * 0.384) * load + BOOST_BLOWER * boost or 0,
     -- An electric car has no pistons to hear: the motor stands in for them,

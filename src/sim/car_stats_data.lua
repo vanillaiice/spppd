@@ -1,8 +1,8 @@
 -- Written by `make car-stats` from src/sim/car_stats.lua. Don't edit by hand.
 return {
-  hot_hatch = { speed = 270.7, accel = 4.53, brake = 32.4, handling = 1.087, tires = 1.288 },
+  hot_hatch = { speed = 269.6, accel = 4.57, brake = 32.5, handling = 1.086, tires = 1.297 },
   tartan = { speed = 276.7, accel = 4.64, brake = 33.3, handling = 1.053, tires = 1.294 },
-  ["4wd_monster"] = { speed = 257.9, accel = 3.17, brake = 31.7, handling = 1.078, tires = 1.322 },
+  ["4wd_monster"] = { speed = 257.9, accel = 3.15, brake = 31.7, handling = 1.079, tires = 1.332 },
   boxer = { speed = 269.8, accel = 3.36, brake = 32.4, handling = 1.008, tires = 1.304 },
   rocket = { speed = 322.8, accel = 2.92, brake = 27.9, handling = 1.003, tires = 1.293 },
   six_shooter = { speed = 338, accel = 3.5, brake = 31.3, handling = 1.04, tires = 1.29 },
@@ -21,5 +21,5 @@ return {
   smiley = { speed = 252.3, accel = 4.21, brake = 31, handling = 1.199, tires = 1.365 },
   tofu_runner = { speed = 257.5, accel = 4.03, brake = 32.2, handling = 1.147, tires = 1.349 },
   apex = { speed = 301.6, accel = 3.58, brake = 29.8, handling = 1.109, tires = 1.319 },
-  killer_b = { speed = 249.2, accel = 2.61, brake = 28.3, handling = 1.213, tires = 1.335 },
+  killer_b = { speed = 249.1, accel = 2.6, brake = 28.3, handling = 1.211, tires = 1.334 },
 }

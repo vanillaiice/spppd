@@ -239,3 +239,40 @@ h.describe("car files", function()
     end
   end)
 end)
+
+h.describe("engine character fields", function()
+  local function engineCar(fields)
+    local e = { type = "inline", cylinders = 4, displacement = 2, peakTorque = 300, redline = 7000 }
+    for k, v in pairs(fields) do e[k] = v end
+    return minimal({ engine = e })
+  end
+
+  h.it("turbo noises need a turbo, and a cam switch needs an engine without one", function()
+    for _, k in ipairs({ "whistle", "blowoff", "antilag" }) do
+      local value = k == "whistle" and 0.8 or k == "blowoff" and "none" or true
+      h.assertTrue((failure(engineCar({ [k] = value })) or ""):find("engine." .. k, 1, true) ~= nil, k)
+      h.assertEq(failure(engineCar({ [k] = value, aspiration = "turbo" })), nil, k .. " on a turbo")
+    end
+    h.assertTrue((failure(engineCar({ cam = "switch", aspiration = "turbo" })) or ""):find("engine.cam", 1, true) ~= nil)
+    h.assertEq(failure(engineCar({ cam = "switch" })), nil)
+  end)
+
+  h.it("a motor has no character of its own to give, unless it plays an engine", function()
+    local motor = minimal({ engine = { type = "electric", note = "howl", peakTorque = 500, redline = 12000 } })
+    h.assertTrue((failure(motor) or ""):find("engine.note", 1, true) ~= nil)
+    local quiet = minimal({ engine = { type = "electric", crackle = 0.5, peakTorque = 500, redline = 12000 } })
+    h.assertTrue((failure(quiet) or ""):find("speaker", 1, true) ~= nil)
+    local speaker = minimal({ engine = { type = "electric", speaker = true, crackle = 0.5, peakTorque = 500, redline = 7000 } })
+    h.assertEq(failure(speaker), nil)
+  end)
+
+  h.it("a rotary has no headers or cams to change", function()
+    local rotary = { type = "rotary", cylinders = 2, displacement = 1.3, peakTorque = 300, redline = 8500 }
+    for _, field in ipairs({ { "headers", "unequal" }, { "cam", "switch" } }) do
+      local e = {}
+      for k, v in pairs(rotary) do e[k] = v end
+      e[field[1]] = field[2]
+      h.assertTrue((failure(minimal({ engine = e })) or ""):find("engine." .. field[1], 1, true) ~= nil, field[1])
+    end
+  end)
+end)

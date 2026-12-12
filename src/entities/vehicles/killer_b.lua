@@ -15,6 +15,7 @@ return {
   engine = {
     type = "inline", cylinders = 4, displacement = 1.8, aspiration = "twincharged",
     turboSize = 0.7, race = true, peakTorque = 450, redline = 8400,
+    antilag = true, flywheel = "light", crackle = 0.5,
   },
   drivetrain = {
     drive = "AWD", awdFront = 0.33, gears = { 2.9, 1.95, 1.45, 1.15, 0.93 }, finalDrive = 4.6,
