@@ -51,13 +51,15 @@ local function phone()
 end
 
 -- Two at one screen, both on autopilot, with a pretend pad for the second:
--- SPPPD_MODE=freestyle for the lot, SPPPD_TIME and SPPPD_TRACK as elsewhere.
+-- SPPPD_MODE=freestyle for the lot (with SPPPD_TRACK, that circuit), SPPPD_TIME and
+-- SPPPD_TRACK as elsewhere.
 local function split()
   local pad = { isConnected = function() return true end, getID = function() return 99 end,
     getGamepadAxis = function() return 0 end, isVibrationSupported = function() return false end }
   local mode = os.getenv("SPPPD_MODE") or "race"
   rm.start({
-    mode = mode, entry = mode == "race" and catalog.find(os.getenv("SPPPD_TRACK") or "mirage") or nil,
+    mode = mode,
+    entry = (mode ~= "freestyle" or os.getenv("SPPPD_TRACK")) and catalog.find(os.getenv("SPPPD_TRACK") or "mirage") or nil,
     spec = garage[3], color = { 0.78, 0.07, 0.09 }, laps = 3, opponents = mode == "race" and 4 or 0,
     difficulty = "pro", time = os.getenv("SPPPD_TIME") or "day", startDelay = 0.2, seed = 3, assist = "sport",
     playerName = "P1", player2 = { spec = garage.byId("muscle_monster"), color = { 0.07, 0.2, 0.62 }, name = "P2" },
@@ -66,6 +68,9 @@ local function split()
   state.screen = "race"
   local AI = require("src.ai_controller")
   local r = rm.race()
+  for i, car in ipairs(r.players) do
+    if car.drift then car.drift.total, car.drift.combo, car.drift.chain = 4210 * i, 830, i + 1 end
+  end
   for i, car in ipairs(r.players) do
     if mode == "race" then
       car.driver = AI.new(r.track, car, { skill = 0.92 - i * 0.02 })
@@ -586,10 +591,11 @@ local SCENES = {
     r.phase = "racing"
     local d = r.player.drift
     d.total, d.combo, d.chain, d.best, d.top = 12840, 1630, 3, 6120, 4
+    d.idle = -1000  -- held, so the combo shows however long the shot waits
     if os.getenv("SPPPD_END") then
       r.time = 60
     else
-      r.time = 40
+      r.time = 20
     end
   end,
   elimination = function()

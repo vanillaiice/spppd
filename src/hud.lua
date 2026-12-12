@@ -188,24 +188,38 @@ local function drawTrialPanel(race, ctx, s)
   end
 end
 
--- The drift score at the top middle: banked, the combo building with its
--- multiplier, and against the clock, the time left over it all.
-local function drawDrift(view, sw, sh, s, race)
+-- The drift score in the top left, where a race has its tower (drift modes have
+-- none), clear of the pace notes in the middle: the clock against it, the score
+-- banked, and the combo building with its multiplier.
+-- With two at a screen it goes in each half's outer corner, under the player tag.
+local function drawDrift(view, sw, sh, s, race, split)
   local drift = view.car.drift
   if not drift then return end
-  local y = hud.topClear(sw, sh, s)
-  if race and race.clock then
-    local left = math.max(0, race.clock - (race.phase == "countdown" and 0 or race.time))
+  local x, y, w = 8 * s, 8 * s, hud.TOWER_W * s
+  if split then
+    w = 80 * s
+    x, y = view.index == 1 and 8 * s or sw - w - 8 * s, 26 * s
+  end
+  local clock = race and race.clock
+  local building = drift.combo > 1
+  local h = 28 * s + (clock and 11 * s or 0) + (building and 11 * s or 0)
+  ui.panel(x, y, w, h, 0.8)
+  if clock then
+    local left = math.max(0, clock - (race.phase == "countdown" and 0 or race.time))
     local c = left < 10 and colors.kerb or colors.marshal
-    ui.text(string.format("%d:%02d", math.floor(left / 60), math.floor(left % 60)), 0, y, 8 * s, c, "center", sw)
+    ui.text("TIME", x + 4 * s, y + 3 * s, 6 * s, colors.muted)
+    ui.text(string.format("%d:%02d", math.floor(left / 60), math.floor(left % 60)), x, y + 3 * s, 6 * s, c,
+      "right", w - 4 * s)
     y = y + 11 * s
   end
-  ui.text(string.format("%d", math.floor(drift.total)), 0, y, 14 * s, colors.paint, "center", sw)
-  ui.text("DRIFT SCORE", 0, y + 17 * s, 6 * s, colors.muted, "center", sw)
-  if drift.combo > 1 then
-    local text = string.format("+%d", math.floor(drift.combo))
-    if drift.chain > 1 then text = text .. string.format("  X%d", drift.chain) end
-    ui.text(text, 0, y + 27 * s, 8 * s, drift.chain > 1 and colors.sectorPurple or colors.marshal, "center", sw)
+  ui.text(string.format("%d", math.floor(drift.total)), x + 4 * s, y + 3 * s, 14 * s, colors.paint)
+  ui.text("DRIFT SCORE", x + 4 * s, y + 19 * s, 6 * s, colors.muted)
+  if building then
+    local c = drift.chain > 1 and colors.sectorPurple or colors.marshal
+    ui.text(string.format("+%d", math.floor(drift.combo)), x + 4 * s, y + 30 * s, 6 * s, c)
+    if drift.chain > 1 then
+      ui.text(string.format("X%d", drift.chain), x, y + 30 * s, 6 * s, c, "right", w - 4 * s)
+    end
   end
 end
 
@@ -717,11 +731,10 @@ function hud.drawView(sw, sh, race, ctx, view, fullW, fullH)
   local left = view.index == 1
   drawMarks(view, s)
   drawPlayerTag(race, view, sw, s)
-  if race.kind.drift then drawDrift(view, sw, sh, s, race) end
+  if race.kind.drift then drawDrift(view, sw, sh, s, race, true) end
   drawDash(car, sw, sh, s, left)
   drawSlipstream(car, sw, sh, s, left)
-  -- The drift score has the top middle in freestyle.
-  if not race.kind.drift then drawPaceNote(view, sw, sh, s) end
+  drawPaceNote(view, sw, sh, s)
   drawStartLights(race, sw, sh, s)
   drawToast(view, sw, sh, s)
   drawWrongWay(car, sw, sh, s)
