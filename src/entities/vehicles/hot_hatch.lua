@@ -21,5 +21,5 @@ return {
   brakes = { handbrake = 0.67 },
   boost = { push = 0.37 },
   handling = { driftHold = 1, driftAngle = 0.85 },
-  looks = { body = "hot_hatch", color = { 0.93, 0.93, 0.95 }, exhaust = "corner" },
+  looks = { body = "hot_hatch", color = { 1, 0.47, 0.02 }, exhaust = "corner" },
 }

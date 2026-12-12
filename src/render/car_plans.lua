@@ -33,6 +33,8 @@ local HELMET = { 0.96, 0.84, 0.16, 1 }
 local NAVY = { 0.06, 0.13, 0.36, 1 }
 local SKY = { 0.26, 0.6, 0.86, 1 }
 local RED = { 0.82, 0.1, 0.1, 1 }
+local CARBON = { 0.17, 0.17, 0.19, 1 }  -- greyer than the glass, so the two part
+local WEAVE = { 1, 1, 1, 0.07 }  -- the twill catching the light
 
 local plans = {}
 
@@ -165,7 +167,8 @@ plans["4wd_monster"] = {
 }
 
 -- A short three-door hatch: stubby rounded nose, slanted lamps, long doors and
--- nearly all cabin, chopped off square at the back with a spoiler on the hatch.
+-- nearly all cabin, chopped off square at the back with a spoiler on the hatch,
+-- and a carbon bonnet whatever the paint.
 plans.hot_hatch = {
   corner = 0.3, axleShift = 0.12,
   headlamp = { 0.88, 0.6 }, taillamp = { 0.97, 0.76 },
@@ -175,7 +178,12 @@ plans.hot_hatch = {
   },
   parts = {
     { SHADE, pair = { 0.34, 0.86, -0.7, 0.88, -0.84, 0.86, -0.88, 0.96, -0.66, 1, -0.2, 0.99, 0.2, 0.98, 0.34, 0.97 } },
-    -- Bonnet with two pressed lines.
+    -- The carbon bonnet, inside its shut lines, with the weave in diagonal bands.
+    { CARBON, across = { 0.955, 0.04, 0.94, 0.5, 0.86, 0.72, 0.64, 0.79, 0.515, 0.76, 0.52, 0.04 }, soft = 1 },
+    { WEAVE, pair = { 0.9, 0.06, 0.92, 0.2, 0.64, 0.72, 0.58, 0.72 } },
+    { WEAVE, pair = { 0.76, 0.06, 0.8, 0.14, 0.56, 0.6, 0.535, 0.5 } },
+    { WEAVE, pair = { 0.64, 0.06, 0.68, 0.12, 0.55, 0.3, 0.53, 0.22 } },
+    -- Two pressed lines.
     { SEAM, trace = { 0.9, 0.54, 0.42, 0.72 } },
     { SEAM, trace = { 0.86, 0.26, 0.46, 0.34 } },
     { LIGHT, solo = { 0.78, -0.08, 0.78, -0.4, 0.46, -0.52, 0.46, -0.14 } },
