@@ -35,11 +35,13 @@ whatever is left goes to my Toyota Supra fund.
 
     make run
 
-Race the AI, set time trials and chase the best laps on the online lap boards, race
-ranked online, play
-in freestyle's lot of cones and containers or cruise any circuit with no clock, build
-your own tracks, or race up to three friends online. There are 22 cars, 11 tracks and
-four times of day.
+Race the AI, knock them out one a lap in elimination, set time trials and chase the
+best laps on the online lap boards, score drifts against the clock, race ranked
+online, play in freestyle's lot of cones and containers or cruise any circuit with no
+clock, build your own tracks, or race up to three friends online. There are 22 cars,
+11 tracks and four times of day.
+
+Each major version has a codename: 5 is **COYOTE**, after the 5.0 litre V8.
 
 ## Controls
 
@@ -116,6 +118,26 @@ controls.
 **Back** is at the top left of every screen. On Android the back button does the same,
 and on the main menu it asks before quitting. An iPhone app doesn't quit itself, so
 there's no QUIT there.
+
+## Modes
+
+PLAY on the main menu picks one, then its setup:
+
+- **RACE**: the AI, from one to seven of them, over the laps you choose.
+- **ELIMINATION**: one lap fewer than there are cars. Each time the leader starts a
+  lap, whoever is last is out, until one car is left. Last place running shows red on
+  the tower. Out yourself, you get your place straight away.
+- **TIME TRIAL**: alone against the clock and your ghost. CLEAN laps go on the online
+  boards.
+- **DRIFT ATTACK**: alone on any circuit for 1, 1.5 or 2 minutes, scored on drifts.
+  A slide builds a combo by its speed and angle, which counts once you're straight
+  again; another slide before then, flicked over to the other side or after a breath,
+  raises the multiplier, up to X5. A wall, all four wheels off the road or a wreck
+  loses the combo in progress. The best score is kept for each track, car and clock.
+- **FREESTYLE**: the lot or any circuit with no clock, scored the same way, with the
+  radio and a car swap in the pause menu.
+
+Split screen works in RACE, ELIMINATION and FREESTYLE. Online races are RACE.
 
 ## Good to know
 

@@ -21,7 +21,10 @@ Last updated 2026-12-12.
 
 - **Tuning:** gears, final drive, differential, brake bias, downforce and tyres, set
   for each car. A setup, not upgrades: every car still has its own engine.
+  5.0 has the groundwork: cars are built with a saved tune, which keeps them off the
+  lap boards, and online uses the stock cars. The screen comes later.
 - **Looks:** vinyls, underglow and liveries, for looks only, as career rewards.
+  5.0 can draw a livery as its own layer over the paint; none ship yet.
 - **Elimination online.**
 - **Sprint races:** point to point instead of laps. City maps (free roam today)
   are where these go: a route through the streets, from start to finish.

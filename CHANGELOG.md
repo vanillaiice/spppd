@@ -1,5 +1,76 @@
 # Changelog
 
+## Unreleased
+
+Draft for 5.0.0 COYOTE: each major version has a codename from now on, shown beside
+the version on the main menu. 5 is COYOTE, after the 5.0 litre V8.
+
+### Modes
+
+- PLAY on the main menu picks a mode: RACE, ELIMINATION, TIME TRIAL, DRIFT ATTACK or
+  FREESTYLE. BACK from setup goes back to it.
+- **ELIMINATION**: one lap fewer than there are cars, and each time the leader starts
+  a lap, whoever is last is out. Last place running shows red on the tower, everyone
+  is told who went, and a driver knocked out gets their place at once (OUT IN 4TH).
+  Split screen works; online waits for a later 5.x.
+- **DRIFT ATTACK**: score drifts on any circuit against a 1, 1.5 or 2 minute clock.
+  Slides linked inside a combo raise a multiplier up to X5, and a wall, four wheels off
+  or a wreck loses the combo in progress. The best score is kept for each track, car
+  and clock, with NEW BEST on the results.
+- FREESTYLE scores drifts the same way, multiplier and all.
+
+### Controls
+
+- **Tilt** steering on phones (CONTROLS > TOUCH STEERING), and **racing wheels and pedals**
+  on computers (CONTROLS > WHEEL). Both are new and untested on real hardware: tell us
+  how they go on Discord.
+- Race setup: L1 and R1 (Q and E) jump between the rows, the car, the track and START.
+
+### Cars
+
+- Seven new cars: TARTAN (a grown-up turbo hot hatch), BOXER (a flat-four rally
+  saloon), SIX SHOOTER (a straight-six grand tourer), SCREAMER (a mid-engined
+  flat-plane V8), ZAPPER (an electric hot hatch), BUCKAROO (a short two-door on big
+  tyres) and KILLER B (a banned-era rally car). 22 in all.
+- The garage goes by class, and the car card names it. Every car is drawn by hand from
+  its own plan, and HOT HATCH, 4WD MONSTER, SMILEY, ROCKET, OPEN WHEELER and FORMULA
+  KID are sized like the cars they're drawn from.
+- Every engine sounds as it's built: cylinders, crank, headers, turbos and
+  superchargers. Each car has its own character on top: rumbles, howls, crackles,
+  anti-lag bangs, lopes and whistles. HOT HATCH is now a 1.8 litre high-revver with a
+  cam switch, bright orange with a carbon bonnet.
+
+### Handling
+
+- Cornering loads the outside wheels: the sideways weight transfer had been the wrong
+  way round since the first model. Every tier is retuned around it and grippier, and a
+  car can no longer get stuck sliding.
+- Tyre compounds (street, sport, semi, slick, all-terrain, off-road), and the handbrake
+  and boost sized to each car's weight.
+- Launch out of a burnout: let go of the brake and the car leaves in first gear with
+  the revs dropped on the clutch, about 0.4 s quicker to 100 km/h.
+
+### Tracks
+
+- HIGHLANDS, HARBOUR, BOAT, RIVIERA and TOUGE are redrawn as real circuits, with
+  corners no tighter than 23 m and roads 16 to 22 m wide. Their lap boards start again.
+- **MARATHON**: 7.3 km, a long straight with two chicanes and sweeping curves.
+
+### Looks
+
+- Top-gear fire in three stages: a bang, a short flame, then a long roaring jet from
+  the car's own tailpipes.
+- On phones the dash moves off the car to the top of the screen, with a ROUND rev dial
+  as an option (HUD > DASH). New installs steer with BUTTONS.
+- Screens fade and rise in, races come up out of black, and buttons, toggles and the
+  focus ease into place.
+
+### Groundwork
+
+- Tuning and liveries are built into how cars are made, ready for their screens in a
+  later 5.x. A tuned car's laps will stay off the boards, and online races use the
+  stock cars.
+
 ## 4.6.0 (2026-12-07)
 
 Races 4.1 and later online. The server now keeps gutters on shared tracks.
