@@ -10,7 +10,8 @@ local M = config.METER
 local abs, min, max, atan, cos, sin = math.abs, math.min, math.max, math.atan, math.cos, math.sin
 local REV_AIM = 0.68  -- throttle that settles the revs in the middle of the launch window
 local MAX_PLAN_ACCEL = 9  -- m/s^2; past this the tyres can't deliver it out of a corner
-local AI_GRIP_SHARE = 0.955  -- of the grip a car really holds in a steady corner
+local AI_GRIP_SHARE = 0.985  -- of the grip a car really holds in a steady corner
+local TRAIL_BRAKE = 0.35  -- the most brake with the wheel wound on
 
 function AI.new(track, car, opts)
   opts = opts or {}
@@ -43,6 +44,8 @@ function AI.new(track, car, opts)
     vmax = top,
     brake = (opts.brakeG or 0.72) * spec.grip * handling.grip * config.GRAVITY,
     accel = accel,
+    -- What the AI brakes with at full lock (see update).
+    trail = TRAIL_BRAKE,
   })
   return self
 end
@@ -171,7 +174,7 @@ function AI:update(car, race, dt)
   if model.slideAngle > 0.14 then throttle = min(throttle, 0.2) end
   -- With the wheel wound on, hard braking takes the grip the corner needs and
   -- swings the tail out: brake gently there, as a driver trail-braking would.
-  if abs(steer) > 0.9 then brake = min(brake, 0.35) end
+  if abs(steer) > 0.9 then brake = min(brake, TRAIL_BRAKE) end
 
   -- Being pointed the wrong way needs more than the racing line can offer. Off
   -- the brake, or gas and brake together would hold it in a burnout.

@@ -948,10 +948,16 @@ function Track:speedProfile(opts)
     v[i] = k > 1e-5 and min(vmax, sqrt(mu * g / k)) or vmax
   end
   local ds = (self.length / n) / M
+  -- Grip spent turning can't also stop the car: braking into a bend gets what the
+  -- corner leaves of it, never less than a trail-brake's share.
+  local trail = opts.trail or 1
   for _ = 1, 2 do
     for i = n, 1, -1 do
       local nextV = v[wrap(i + 1, n)]
-      v[i] = min(v[i], sqrt(nextV * nextV + 2 * brake * ds))
+      local k = abs(samples[i].lineK) * M
+      local used = min(1, nextV * nextV * k / (mu * g))
+      local stop = brake * max(trail, sqrt(1 - used * used))
+      v[i] = min(v[i], sqrt(nextV * nextV + 2 * stop * ds))
     end
     for i = 1, n do
       local prev = v[wrap(i - 1, n)]
