@@ -2952,12 +2952,12 @@ a race never took it past that.
 | --- | --- | --- |
 | `make test` | The Lua suites on every core (`bin/test-parallel`), about 25 seconds on 8 cores | Nothing |
 | `make test-serial` | The same in one process, in order, about 2 minutes | Nothing |
-| `make test-visual` | `tests/flow.lua`: real handlers with graphics and sound | A display, and no pointer over the window |
+| `make test-visual` | `tests/flow.lua`: real handlers with graphics, on a display of its own (`bin/hidden-display`: Xvfb, no sound). `VISIBLE=1` uses the desktop, with no pointer over the window | Xvfb |
 | `make listen` | `tests/sound/listen.lua`: old and new sounds side by side | A display and ears |
 | `make sound-report` | Measures every sound and the mix, old against new | `tests/sound/requirements.txt` |
 | `make test-server` | Go vet, then 51 tests with the race detector | Go |
 | `make test-online` | Up to five clients through a real relay, including 15% packet loss | Go, loopback |
-| `make test-online-visual` | `tests/flow_online.lua`: the real game hosting and joining, against bots | Go, a display |
+| `make test-online-visual` | `tests/flow_online.lua`: the real game hosting and joining, against bots, hidden and silent like `test-visual` | Go, Xvfb |
 
 | Suite | `it` blocks | Covers |
 | --- | --- | --- |

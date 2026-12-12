@@ -317,10 +317,11 @@ without showing in its stats. See `ARCHITECTURE.md`.
     make run-phone            # the phone game on the desktop, the mouse as one finger
     make test                 # simulation, rules, editor, audio, about 30 seconds
     make test LOVE=love       # the same on the system's LÖVE, e.g. 11.5, as the browser build is 11
-    make test-visual          # the real game through its input handlers
+    make test-visual          # the real game through its input handlers, hidden (Xvfb) and silent
     make test-server          # the relay
     make test-online          # clients through a real relay
-    make test-online-visual   # the real game online, against bots
+    make test-online-visual   # the real game online, against bots, hidden and silent
+                              # (VISIBLE=1 on either shows it on the desktop)
     make zip win64 linux macos  # release builds (linux needs appimagetool, fetched once)
     make apk                  # a test build for Android
     make site                 # the website, after the release builds

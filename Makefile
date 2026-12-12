@@ -46,9 +46,10 @@ test:
 test-serial:
 	$(LOVE) . --test
 
-# Plays the real game through its real input handlers. Needs a display.
+# Plays the real game through its real input handlers, on a hidden display of its
+# own (Xvfb) and with no sound. VISIBLE=1 shows it on the desktop.
 test-visual:
-	$(LOVE) . --visual flow
+	./bin/hidden-display $(LOVE) . --visual flow
 
 # Old and new sounds side by side, with the engine on a slider.
 listen:
@@ -78,11 +79,11 @@ test-online:
 	SPPPD_RELAY=127.0.0.1:18080 $(LOVE) . --test network; code=$$?; kill $$pid; exit $$code
 
 # The real game online, through its real input handlers, against three bots and a
-# real relay. Needs a display.
+# real relay. Hidden and silent like test-visual.
 test-online-visual:
 	cd server && go build -o ../dist/relay .
 	./dist/relay -addr 127.0.0.1:18080 -db= -temp-db= -quick-fill 2s & pid=$$!; sleep 0.5; \
-	SPPPD_RELAY=127.0.0.1:18080 $(LOVE) . --visual online; code=$$?; kill $$pid; exit $$code
+	SPPPD_RELAY=127.0.0.1:18080 ./bin/hidden-display $(LOVE) . --visual online; code=$$?; kill $$pid; exit $$code
 
 server:
 	mkdir -p dist
