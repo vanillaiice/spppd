@@ -36,6 +36,11 @@ local TOP_HOLD = 0.5       -- seconds of flat-out, not gaining, that is top spee
 -- reach, where they start under it, how far apart and how wide, in metres.
 local PIPE_OUT, PIPE_IN, PIPE_SPREAD, PIPE_WIDTH = 0.45, 0.25, 0.32, 0.3
 local NEON_PULSE = 2.2     -- radians a second
+-- A crackling engine (engine.crackle) pops off the throttle: from a lift above
+-- CRACKLE_FROM of the redline, for CRACKLE_TIME seconds, up to CRACKLE_RATE pops a
+-- second at full crackle, fewer as it goes, until the revs fall below CRACKLE_TO.
+-- Anti-lag keeps it banging for as long as the foot's off.
+local CRACKLE_FROM, CRACKLE_TO, CRACKLE_TIME, CRACKLE_RATE = 0.55, 0.3, 1.3, 11
 -- Boost blows air out of the car's own tailpipes: a puff of AIR_BURST from each
 -- as it lights, then a jet of AIR_RATE a second split over the pipes, leaving at
 -- AIR_JET px/s on top of the car's speed. More pipes each blow less, by the square
@@ -281,12 +286,34 @@ function view.updateFx(car, dt, alpha)
   if model.gear ~= fx.gear then
     if model.gear > fx.gear and model.rpm > car.spec.redline * 0.75 and fx.popTimer <= 0 and #tips > 0 then
       pop()
+      -- A crackling engine's upshift is heard as well as seen: the cut sparks bang.
+      if (car.spec.crackle or 0) > 0 then fx.pops, fx.bigPop = (fx.pops or 0) + 1, true end
       fx.popTimer = 0.3
       if topGear then
         fx.blaze, fx.burstRearm, fx.bang = 0, BLAZE_REARM, true
       end
     end
     fx.gear = model.gear
+  end
+
+  local crackle = car.spec.crackle or 0
+  if crackle > 0 and #tips > 0 then
+    local redline = car.spec.redline
+    local lifted = (model.throttle or 0) < 0.15 and model.shiftTimer == 0
+    if not lifted then
+      fx.crackleTime = nil
+    elseif not fx.crackleTime and model.rpm > redline * CRACKLE_FROM then
+      fx.crackleTime = 0
+    end
+    if fx.crackleTime then
+      fx.crackleTime = fx.crackleTime + dt
+      local left = car.spec.antilag and 1 or math.max(0, 1 - fx.crackleTime / CRACKLE_TIME)
+      if model.rpm > redline * CRACKLE_TO and love.math.random() < dt * CRACKLE_RATE * crackle * left then
+        local tip = tips[love.math.random(#tips)]
+        vfx.backfire(x + tip[1] * ca - tip[2] * sa, y + tip[1] * sa + tip[2] * ca, back, car.spec.antilag and 3 or 2)
+        fx.pops, fx.bigPop = (fx.pops or 0) + 1, car.spec.antilag or love.math.random() < crackle * 0.25
+      end
+    end
   end
 
   -- Top speed: top gear, foot down, and not gaining any more. Lights once, then

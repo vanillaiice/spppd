@@ -43,6 +43,15 @@ return {
     -- sequential = false,  -- turbo only: two turbos, the small one alone low down
     race = false,           -- a race engine: idles high, wails, spins freely
     -- speaker = false,     -- electric only: plays and drives as a made-up four
+    -- headers = "equal",   -- equal, or unequal: the pulses pair up and rumble
+    note = "plain",         -- muffled, plain, or howl: strident, metallic
+    lope = 0,               -- 0-1: a big cam's lumpy idle
+    crackle = 0,            -- 0-1: pops and bangs off the throttle
+    cam = "fixed",          -- fixed, or switch: a wild second cam high up (no turbo)
+    flywheel = "stock",     -- light, stock or heavy: how quickly it revs free
+    -- whistle = 0.5,       -- turbo only: how loud it spools, 0.5 is stock
+    -- blowoff = "valve",   -- turbo only: valve, flutter or none
+    -- antilag = false,     -- turbo only: holds boost off the throttle, and bangs
     peakTorque = 400,       -- Nm
     redline = 7000,         -- rpm
   },

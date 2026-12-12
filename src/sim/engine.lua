@@ -60,11 +60,25 @@ local TWINCHARGED = {
   { 0.80, 0.97 }, { 0.95, 0.86 }, { 1.05, 0.62 },
 }
 
-engine.CURVES = { piston = PISTON, turbo = TURBO, motor = MOTOR, supercharged = SUPERCHARGED, twincharged = TWINCHARGED }
+-- Two cams: a mild one that's soft up top, then past CAM_SWITCH of the redline a
+-- wild one that pulls hard to the limiter. The step is the kick in the back.
+engine.CAM_SWITCH = 0.69
+local CAM = {
+  { 0.00, 0.52 }, { 0.20, 0.66 }, { 0.40, 0.80 }, { 0.60, 0.84 }, { 0.67, 0.83 },
+  { 0.71, 0.99 }, { 0.80, 1.00 }, { 0.90, 0.97 }, { 1.00, 0.86 }, { 1.05, 0.66 },
+}
+
+engine.CURVES = { piston = PISTON, turbo = TURBO, motor = MOTOR, supercharged = SUPERCHARGED, twincharged = TWINCHARGED,
+  cam = CAM }
 
 engine.TYPES = { "inline", "v", "flat", "rotary", "electric" }
 engine.ASPIRATIONS = { "na", "turbo", "supercharged", "twincharged" }
 engine.CRANKS = { "cross", "flat" }
+engine.HEADERS = { "equal", "unequal" }
+engine.NOTES = { "muffled", "plain", "howl" }
+engine.CAMS = { "fixed", "switch" }
+engine.FLYWHEELS = { "light", "stock", "heavy" }
+engine.BLOWOFFS = { "valve", "flutter", "none" }
 
 -- What a turbo's size does: a bigger one makes its boost later in the revs and
 -- takes longer to spool. At this size the curve is TURBO as written.
@@ -76,6 +90,11 @@ local KNEE_TO = 0.4                              -- the turbo curve's points up 
 -- fire every turn, and a race engine's light internals spin far more freely. An
 -- electric motor's regeneration holds the car back like a 2-litre engine.
 local ENGINE_BRAKE, BRAKE_LITRES, BRAKE_POWER, RACE_BRAKE = 900, 2, 0.3, 0.5
+-- How quickly an engine revs free, against a stock flywheel's: a light one snaps
+-- up and drops, a heavy one swells and sags.
+local FLYWHEEL = { light = 1.5, stock = 1, heavy = 0.65 }
+-- Anti-lag keeps the turbo lit off the throttle: it holds this share of its spool.
+local ANTILAG_HOLD = 0.85
 -- Tick-over, as a share of the redline, within these; a race engine idles high.
 local IDLE_SHARE, IDLE_LOW, IDLE_HIGH, RACE_IDLE = 0.13, 700, 1100, 0.2
 
@@ -99,12 +118,17 @@ function engine.build(spec)
   local motor = electric and not spec.speaker
   local turbo = spec.aspiration == "turbo" or spec.aspiration == "twincharged"
   spec.motor = motor
-  spec.curve = motor and "motor" or spec.aspiration == "na" and "piston" or spec.aspiration
-  spec.torqueCurve = motor and MOTOR or engine.curveFor(spec.curve == "piston" and "piston" or spec.aspiration,
-    spec.turboSize)
+  spec.curve = motor and "motor" or spec.cam == "switch" and "cam" or spec.aspiration == "na" and "piston"
+    or spec.aspiration
+  spec.torqueCurve = motor and MOTOR or spec.curve == "cam" and CAM
+    or engine.curveFor(spec.curve == "piston" and "piston" or spec.aspiration, spec.turboSize)
+  spec.revRate = FLYWHEEL[spec.flywheel or "stock"]
   spec.spool = turbo and TURBO_LAG_MIN + TURBO_LAG_SPAN * spec.turboSize or 0
   spec.turboKnee = turbo and KNEE_MIN + KNEE_SPAN * spec.turboSize or nil
-  if not turbo then spec.turbos, spec.sequential = 0, false end
+  if not turbo then spec.turbos, spec.sequential, spec.antilag = 0, false, false end
+  -- What's heard when the throttle shuts on boost: a race engine's wastegate just
+  -- opens, and a sequential pair's compressor chops the air.
+  spec.blowoff = turbo and (spec.blowoff or spec.race and "none" or spec.sequential and "flutter" or "valve") or "none"
   if electric then spec.cylinders = 0 end
   spec.rotary = spec.engineType == "rotary"
   spec.supercharged = spec.aspiration == "supercharged" or spec.aspiration == "twincharged"
@@ -169,7 +193,7 @@ function engine.run(c, pedal, coupled, dt, rev)
     target = spec.idleRpm
     if not c.revCut then target = target + rev * (spec.redline - spec.idleRpm) end
     -- Slow enough that the revs can be held in the launch window by ear.
-    rate = target > c.rpm and REV_RISE or REV_FALL
+    rate = (target > c.rpm and REV_RISE or REV_FALL) * (spec.revRate or 1)
     if target > c.rpm and c.rpm > spec.redline * LIMITER_ZONE and not spec.motor then rate = LIMITER_RISE end
   end
   local follow = 1 - exp(-dt * rate)
@@ -183,7 +207,9 @@ function engine.run(c, pedal, coupled, dt, rev)
   -- quickly on a lift, or while a gear goes in with the throttle shut.
   local spool = 1
   if (spec.spool or 0) > 0 then
-    engine.spoolStep(c, c.shiftTimer > 0 and 0 or max(pedal, rev or 0), dt)
+    local want = c.shiftTimer > 0 and 0 or max(pedal, rev or 0)
+    if spec.antilag then want = max(want, ANTILAG_HOLD) end
+    engine.spoolStep(c, want, dt)
     spool = SPOOL_LOW + (1 - SPOOL_LOW) * c.spool
   end
 

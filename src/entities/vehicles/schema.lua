@@ -105,6 +105,17 @@ local SECTIONS = {
     { "sequential", default = false, bool = true },                -- two turbos, the small one alone low down
     { "race", default = false, bool = true },                      -- a race engine: idles high, wails
     { "speaker", default = false, bool = true },                   -- electric only: plays and drives as a made-up four
+    -- Its character: what makes it sound and rev like itself. Left out, each is
+    -- what any engine of its build does.
+    { "headers", oneOf = engine.HEADERS },                          -- unequal: the pulses pair up and rumble
+    { "note", default = "plain", oneOf = engine.NOTES },            -- muffled, plain, or a strident howl
+    { "lope", default = 0, min = 0, max = 1 },                      -- a big cam's lumpy idle
+    { "crackle", default = 0, min = 0, max = 1 },                   -- pops and bangs off the throttle
+    { "cam", default = "fixed", oneOf = engine.CAMS },              -- switch: a second cam kicks in high up
+    { "flywheel", default = "stock", oneOf = engine.FLYWHEELS },    -- how quickly it revs free
+    { "whistle", default = 0.5, min = 0, max = 1 },                 -- turbo only: how loud it spools
+    { "blowoff", oneOf = engine.BLOWOFFS },                         -- turbo only: valve, flutter or none
+    { "antilag", default = false, bool = true },                    -- turbo only: holds boost off the throttle
     { "peakTorque", default = 400, min = 30, max = 4000 },         -- Nm
     { "redline", default = 7000, min = 1500, max = 25000 },        -- rpm
   } },
@@ -251,8 +262,14 @@ function schema.check(data)
     local kind, aspiration = e.type or "v", e.aspiration or "na"
     local turbo = aspiration == "turbo" or aspiration == "twincharged"
     if kind == "electric" then
-      for _, k in ipairs({ "cylinders", "crank", "displacement", "aspiration", "turbos", "turboSize", "sequential", "race" }) do
+      for _, k in ipairs({ "cylinders", "crank", "displacement", "aspiration", "turbos", "turboSize", "sequential", "race",
+        "headers", "note", "lope", "cam" }) do
         if e[k] ~= nil then bad("engine." .. k, "isn't for an electric motor") end
+      end
+      if not e.speaker then
+        for _, k in ipairs({ "crackle", "flywheel" }) do
+          if e[k] ~= nil then bad("engine." .. k, "needs an engine to play: speaker = true") end
+        end
       end
     else
       if e.speaker then bad("engine.speaker", "is for an electric motor") end
@@ -262,9 +279,15 @@ function schema.check(data)
       if n > most[kind] then bad("engine.cylinders", "a " .. kind .. " engine has at most " .. most[kind] .. ", got " .. n) end
       if (kind == "v" or kind == "flat") and n % 2 == 1 then bad("engine.cylinders", "a " .. kind .. " engine has an even number") end
       if e.crank ~= nil and not (kind == "v" and n == 8) then bad("engine.crank", "is for a V8 only") end
+      if kind == "rotary" then
+        for _, k in ipairs({ "headers", "cam" }) do
+          if e[k] ~= nil then bad("engine." .. k, "is for a piston engine") end
+        end
+      end
     end
+    if e.cam == "switch" and aspiration ~= "na" then bad("engine.cam", "switch is for an engine without a turbo or blower") end
     if not turbo then
-      for _, k in ipairs({ "turbos", "turboSize", "sequential" }) do
+      for _, k in ipairs({ "turbos", "turboSize", "sequential", "whistle", "blowoff", "antilag" }) do
         if e[k] ~= nil then bad("engine." .. k, "needs a turbo: aspiration \"turbo\" or \"twincharged\"") end
       end
     elseif e.sequential and (e.turbos or 1) ~= 2 then
