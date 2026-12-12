@@ -407,7 +407,7 @@ h.describe("menu screens", function()
     if not ok then error(err, 0) end
   end
 
-  local SCREENS = { "main", "setup", "settings", "keys", "pad", "buttons", "online", "host", "profile", "tracks",
+  local SCREENS = { "main", "play", "setup", "settings", "keys", "pad", "buttons", "online", "host", "profile", "tracks",
     "mytracks", "board", "rankings", "changelog", "credits", "touchlayout" }
 
   h.it("on a phone, everything a finger presses is at least the platforms' minimum, on the screen", function()
@@ -416,7 +416,7 @@ h.describe("menu screens", function()
       fake.around(function()
         withStubs(function()
           for _, screen in ipairs(SCREENS) do
-            for _, mode in ipairs(screen == "setup" and { "race", "trial", "freestyle" } or { "race" }) do
+            for _, mode in ipairs(screen == "setup" and require("src.modes").ORDER or { "race" }) do
               fresh(true)
               settings.mode = mode
               menu.screen = screen
@@ -514,7 +514,7 @@ h.describe("menu screens", function()
   h.it("BACK on a screen goes where it went before", function()
     fake.around(function()
       withStubs(function()
-        for screen, up in pairs({ setup = "main", host = "online", keys = "settings", pad = "settings",
+        for screen, up in pairs({ setup = "play", play = "main", host = "online", keys = "settings", pad = "settings",
           rankings = "online", changelog = "main" }) do
           fresh(true)
           menu.screen = screen

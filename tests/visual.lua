@@ -564,6 +564,8 @@ local SCENES = {
     menu.go("wheel")
     if os.getenv("SPPPD_WAIT") then menu.startWheel("brake") end
   end,
+  play = function() menu.enter() menu.go("play") end,
+  phoneplay = function() phone() menu.enter() menu.go("play") end,
   phonemain = function() phone() menu.enter() end,
   phonesetup = function() phone() menu.enter() settings.mode = "race" menu.go("setup") end,
   phonesettings = function() phone() menu.enter() menu.go("settings") end,

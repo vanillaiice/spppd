@@ -526,13 +526,13 @@ end
 local function drawDriving(sw, sh, race, ctx, view, s)
   local car = view.car
 
-  if race.mode == "race" then
+  local kind = race.kind
+  if kind.standings then
     drawTower(race, s, nil, nil, nil, compactTower())
-  elseif race.mode == "trial" then
+  elseif kind.records then
     drawTrialPanel(race, ctx, s)
-  else
-    drawDrift(view, sw, sh, s)
   end
+  if kind.drift then drawDrift(view, sw, sh, s) end
 
   if settings.minimap and (race.track or race.map) then
     local x, y, size = hud.minimapBox(sw, sh, s)
@@ -621,14 +621,14 @@ end
 -- Whose half this is, top outside corner: name, place, lap.
 local function drawPlayerTag(race, view, sw, s)
   local car = view.car
-  local w, h = 64 * s, race.mode == "race" and 30 * s or 14 * s
+  local w, h = 64 * s, race.kind.standings and 30 * s or 14 * s
   local left = view.index == 1
   local x, y = left and 8 * s or sw - w - 8 * s, 8 * s
   ui.panel(x, y, w, h, 0.8)
   love.graphics.setColor(car.color)
   love.graphics.rectangle("fill", x + 2 * s, y + 2 * s, 2 * s, h - 4 * s)
   ui.text(car.name, x + 7 * s, y + 4 * s, 7 * s, colors.marshal)
-  if race.mode == "race" then
+  if race.kind.standings then
     ui.text(ordinal(car.place), x, y + 4 * s, 7 * s, colors.paint, "right", w - 4 * s)
     ui.text("LAP " .. race:currentLap(car) .. "/" .. race.laps, x + 7 * s, y + 18 * s, 5 * s, colors.muted)
   end
@@ -638,7 +638,7 @@ end
 local function drawWaiting(race, view, sw, sh, s)
   local car = view.car
   local heading, c = hud.finishHeading(car.place, car.timedOut)
-  if race.mode ~= "race" then heading, c = "FINISHED", colors.paint end
+  if not race.kind.standings then heading, c = "FINISHED", colors.paint end
   local y = sh * 0.3
   ui.panel(0, y - 8 * s, sw, 40 * s, 0.75)
   ui.text(heading, 0, y, 12 * s, c, "center", sw)
@@ -682,11 +682,11 @@ function hud.drawView(sw, sh, race, ctx, view, fullW, fullH)
   local left = view.index == 1
   drawMarks(view, s)
   drawPlayerTag(race, view, sw, s)
-  if race.mode == "freestyle" then drawDrift(view, sw, sh, s) end
+  if race.kind.drift then drawDrift(view, sw, sh, s) end
   drawDash(car, sw, sh, s, left)
   drawSlipstream(car, sw, sh, s, left)
   -- The drift score has the top middle in freestyle.
-  if race.mode ~= "freestyle" then drawPaceNote(view, sw, sh, s) end
+  if not race.kind.drift then drawPaceNote(view, sw, sh, s) end
   drawStartLights(race, sw, sh, s)
   drawToast(view, sw, sh, s)
   drawWrongWay(car, sw, sh, s)
@@ -701,7 +701,7 @@ function hud.drawShared(sw, sh, race, ctx)
   love.graphics.rectangle("fill", mid - s, 0, 2 * s, sh)
 
   local results = ctx.finishClock and ctx.finishClock >= hud.FINISH_HOLD
-  if race.mode == "race" and not results then
+  if race.kind.standings and not results then
     -- The lap counter follows whichever of the two is ahead.
     local focus = race.player
     for _, car in ipairs(race.players) do

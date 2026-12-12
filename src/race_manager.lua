@@ -28,6 +28,7 @@ local network = require("src.network_manager")
 local rumble = require("src.rumble")
 local cheats = require("src.cheats")
 local garage = require("src.entities.garage")
+local modes = require("src.modes")
 
 local rm = {}
 
@@ -125,7 +126,7 @@ local function newView(race, car, index, hands)
     car = car,
     hands = hands,
     cam = newCamera(car.curX, car.curY, car.curA),
-    drift = race.mode == "freestyle" and { total = 0, combo = 0, idle = 0 } or nil,
+    drift = race.kind.drift and { total = 0, combo = 0, idle = 0 } or nil,
   }
 end
 
@@ -192,7 +193,7 @@ function rm.start(opts)
     rules = opts.rules,
     player2 = player2,
     playerName = player2 and opts.playerName or nil,
-    lot = opts.mode == "freestyle" and not opts.demo,
+    lot = modes.has(opts.mode, "lot") and not opts.demo,
     map = cityMap,
     manualGearbox = settings.gearbox == "manual",
     onLap = function(car, time, clean) rm.onLap(car, time, clean) end,
@@ -246,7 +247,7 @@ function rm.start(opts)
     race.players[2].driver = readerDriver(hands2, function() return settings.gearbox2 == "manual" end)
   else
     race.player.driver = playerDriver
-    if race.mode == "trial" then
+    if race.kind.records then
       if opts.entry then
         session.bestLap = settings.bestLap(opts.entry.name, opts.spec.id, race.rules)
         session.ghost, session.ghostRate = settings.ghost(opts.entry.name, opts.spec.id, race.rules)
@@ -266,7 +267,7 @@ function rm.start(opts)
   touch.reset()
   rm.syncCamera(1)
   -- The only switch: rm.stop leaves it alone, so a restart doesn't cut the song.
-  radio.tune(race.mode == "freestyle" and not opts.demo)
+  radio.tune(race.kind.radio and not opts.demo)
 end
 
 function rm.stop()
@@ -362,7 +363,7 @@ end
 -- race to keep to.
 function rm.canSwapCars()
   return session ~= nil and not session.demo and not session.opts.online
-    and session.race.mode == "freestyle"
+    and session.race.kind.carSwap
 end
 
 -- A driver's car changed from the pause menu, where it stands. index is their
@@ -462,11 +463,11 @@ function rm.onLap(car, time, clean)
   if not view or session.demo then return end
   local race = session.race
   -- Freestyle counts no laps out loud.
-  if race.mode == "freestyle" then return end
+  if not race.kind.records and not race.kind.lapTimes then return end
   -- The last lap gets the finish sting instead.
-  if race.mode ~= "race" or car.lapsDone < race.laps then audio.play("lap", 0.5) end
+  if not race.kind.laps or car.lapsDone < race.laps then audio.play("lap", 0.5) end
 
-  if race.mode == "trial" then
+  if race.kind.records then
     local entry = session.opts.entry
     if clean then
       -- A test drive from the editor keeps its best in memory only.
@@ -489,7 +490,7 @@ function rm.onLap(car, time, clean)
       rm.setToast("LAP NOT COUNTED", colors.kerb)
     end
     session.ghostFrames = {}
-  elseif race.mode == "race" and car.lapsDone < race.laps then
+  elseif race.kind.lapTimes and car.lapsDone < race.laps then
     local best = car.bestLap == time
     rm.setToast(string.format("LAP %d  %s", car.lapsDone, hud.formatTime(time)), best and colors.sectorGreen or colors.paint, 2,
       nil, view)
@@ -509,7 +510,7 @@ local SPOILED = { off = "OFF TRACK", cut = "SHORTCUT", reset = "RESET", wreck = 
 
 function rm.onSpoil(car, reason)
   if not session or car ~= session.race.player or session.demo then return end
-  if session.race.mode ~= "trial" then return end
+  if not session.race.kind.records then return end
   rm.setToast(SPOILED[reason] .. " - LAP VOID", colors.kerb, reason == "wreck" and Race.WRECK_TIME + 0.3 or 2)
 end
 
@@ -652,7 +653,7 @@ end
 local function recordGhost()
   if not session then return end
   local race = session.race
-  if race.mode ~= "trial" or race.phase ~= "racing" or session.demo then return end
+  if not race.kind.records or race.phase ~= "racing" or session.demo then return end
   local car = race.player
   local f = session.ghostFrames
   if rm.ghostFrameDue(race.time - car.lapStart, #f / 3) then

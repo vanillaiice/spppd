@@ -56,7 +56,7 @@ local function drawTrack(menu, value, x, y, w, h, s)
   end
   local lines = { { string.format("%.2f KM", data.track.length / config.METER / 1000),
     entry.author and ("BY " .. entry.author) or nil } }
-  if settings.mode ~= "freestyle" and menu.screen == "setup" then
+  if not require("src.modes").has(settings.mode, "lot") and menu.screen == "setup" then
     local spec = menu.driverCar(1)
     local best = settings.bestLap(entry.name, spec.id, settings.trialRules)
     lines[2] = { "BEST " .. hud.formatTime(best), nil, best and "record" or "dim" }
@@ -215,8 +215,7 @@ function M.drawPicker(menu, w, h, s, opts)
 end
 
 function M.draw(menu, w, h, s)
-  local names = { race = "RACE", trial = "TIME TRIAL", freestyle = "FREESTYLE" }
-  M.drawPicker(menu, w, h, s, { id = "setup", title = names[settings.mode] or "RACE", rows = menu.rows("setup"),
+  M.drawPicker(menu, w, h, s, { id = "setup", title = require("src.modes").get(settings.mode).name, rows = menu.rows("setup"),
     driver = menu.splitting() and menu.driver or 1 })
 end
 

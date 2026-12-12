@@ -1,0 +1,53 @@
+-- The ways to play offline, each in a file of its own here. A mode says what it
+-- needs as plain fields, and the race, the HUD and the menus read those rather
+-- than its name, so a new mode is a new file and a line in ORDER.
+--
+--   id, name, sub     its id (settings.mode, Race.mode), its title, and the line
+--                     under it on PLAY
+--   opponents         the AI field and a grid; OPPONENTS and DIFFICULTY in setup
+--   laps              "choose": LAPS in setup; "field": one fewer than the cars;
+--                     nil: the laps don't end it
+--   standings         places matter: the timing tower, a place in each tag
+--   lapTimes          a toast for each lap
+--   records           best laps, ghosts, the lap board and RULES: time trial's
+--   clock             seconds a run lasts, as setup picks them (CLOCK row)
+--   drift             a drift score at the top middle, in place of pace notes
+--   anyWay            no WRONG WAY: drive either way round
+--   lot               the playground, and city maps, as well as circuits
+--   radio             the freestyle radio and its music folder
+--   carSwap           CAR and PAINT from the pause menu
+--   split             two at one screen
+--   results           ends on the results screen, as a race does
+--
+-- Hooks, all optional, for what fields can't say:
+--   setup(race, opts) once the cars are on the grid
+--   step(race, dt)    every simulation step while racing
+--   onLap(race, car)  after a car's lap is counted
+local modes = {}
+
+modes.ORDER = { "race", "trial", "freestyle" }
+
+local list = {}
+for _, id in ipairs(modes.ORDER) do
+  local mode = require("src.modes." .. id)
+  mode.id = id
+  list[id] = mode
+end
+
+-- A mode by id. Anything unknown is a race, so an old or broken setting still plays.
+function modes.get(id)
+  return list[id] or list.race
+end
+
+function modes.all()
+  local out = {}
+  for i, id in ipairs(modes.ORDER) do out[i] = list[id] end
+  return out
+end
+
+-- Whether a mode has a field: modes.has("trial", "records").
+function modes.has(id, field)
+  return modes.get(id)[field] and true or false
+end
+
+return modes

@@ -19,6 +19,7 @@ local account = require("src.account")
 local cheats = require("src.cheats")
 local input = require("src.input")
 local wheel = require("src.wheel")
+local modes = require("src.modes")
 local web = require("src.web")
 local net = require("src.net_http")
 local online = require("src.tracks.online")
@@ -162,11 +163,11 @@ menu.driverCar = driverCar
 menu.paintColor = currentColor
 menu.PAINTS = PAINTS
 
--- Two at one screen: a desktop with a pad for the second, in a race or freestyle.
--- Time trial is one driver's, against their own ghost.
+-- Two at one screen: a desktop with a pad for the second, in a mode that has room
+-- for two. Time trial is one driver's, against their own ghost.
 function menu.canSplit(mode)
   mode = mode or settings.mode
-  if ui.mobile or mode == "trial" then return false end
+  if ui.mobile or not modes.has(mode, "split") then return false end
   return #input.gamepads() >= 1
 end
 
@@ -275,9 +276,10 @@ function menu.startRace(extra)
   elseif not extra.fromEditor then
     menu.raceFrom = { screen = menu.screen or "main", focus = ui.focusId }
   end
-  local mode = extra.online and "race" or settings.mode
+  local mode = extra.online and "race" or modes.get(settings.mode).id
+  local kind = modes.get(mode)
   local entry, cityMap
-  if mode == "freestyle" then
+  if kind.lot then
     entry = freestyleEntry()
     local m = not entry and not extra.online and freestyleMap()
     cityMap = m and mapCatalog.build(m) or nil
@@ -300,14 +302,14 @@ function menu.startRace(extra)
     map = cityMap,
     spec = spec,
     color = extra.spec and spec.color or currentColor(spec),
-    laps = extra.laps or (mode == "race" and settings.laps or 9999),
-    opponents = mode == "race" and settings.opponents or 0,
+    laps = extra.laps or (kind.laps == "choose" and settings.laps or 9999),
+    opponents = kind.opponents and settings.opponents or 0,
     difficulty = settings.difficulty,
     time = extra.time or settings.time,
     fromEditor = extra.fromEditor,
     online = extra.online,
-    rules = mode == "trial" and settings.trialRules or nil,
-    ghost = mode == "trial" and not extra.fromEditor and menu.chosenGhost(entry) or nil,
+    rules = kind.records and settings.trialRules or nil,
+    ghost = kind.records and not extra.fromEditor and menu.chosenGhost(entry) or nil,
   })
   state.screen = "race"
 end
@@ -322,13 +324,7 @@ local function mainRows()
         local entry, spec = menu.quickPick()
         menu.startRace({ entry = entry, spec = spec })
       end },
-    { label = "RACE", activate = function() settings.mode = "race" menu.go("setup") end },
-    { label = "TIME TRIAL", activate = function() settings.mode = "trial" menu.go("setup") end },
-    { label = "FREESTYLE", activate = function()
-        settings.mode = "freestyle"
-        radio.scan()
-        menu.go("setup")
-      end },
+    { label = "PLAY", activate = function() menu.go("play") end },
   }
   -- The browser has no sockets.
   if not web.on then
@@ -498,10 +494,18 @@ local function driverRow()
     function(v) menu.driver = v end, { 1, 2 }, { "P1", "P2" })
 end
 
+-- A mode picked on PLAY: its setup.
+function menu.pickMode(mode)
+  settings.mode = mode.id
+  if mode.radio then radio.scan() end
+  menu.go("setup")
+end
+
 local function setupRows()
   local rows = {}
-  local mode = settings.mode
-  rows[#rows + 1] = mode == "freestyle" and freestyleTrackRow() or trackRow()
+  local mode = modes.get(settings.mode).id
+  local kind = modes.get(mode)
+  rows[#rows + 1] = kind.lot and freestyleTrackRow() or trackRow()
   if menu.canSplit(mode) then
     rows[#rows + 1] = stepper("PLAYERS", function() return settings.players end,
       function(v) settings.players = v end, { 1, 2 })
@@ -523,7 +527,7 @@ local function setupRows()
     rows[#rows + 1] = paintRow()
   end
   -- Open counts every lap; clean voids one that goes off, cuts, resets or wrecks.
-  if mode == "trial" then
+  if kind.records then
     rows[#rows + 1] = stepper("RULES", function() return settings.trialRules end,
       function(v) settings.trialRules = v end, RULES, RULE_NAMES)
     rows[#rows].hint = function() return RULE_HINTS[settings.trialRules] end
@@ -537,8 +541,8 @@ local function setupRows()
     end
   end
 
-  if mode == "race" then
-    rows[#rows + 1] = lapsRow()
+  if kind.laps == "choose" then rows[#rows + 1] = lapsRow() end
+  if kind.opponents then
     rows[#rows + 1] = numberStepper("OPPONENTS", "opponents", 0, config.OPPONENTS_MAX)
     rows[#rows + 1] = stepper("DIFFICULTY", function() return settings.difficulty end,
       function(v) settings.difficulty = v end, DIFFICULTIES, DIFFICULTY_NAMES)
@@ -546,7 +550,7 @@ local function setupRows()
   rows[#rows + 1] = timeRow()
   if not two then rows[#rows + 1] = handlingRow("HANDLING", "assists") end
   -- A phone's save folder is out of reach, so there's no way to fill it there.
-  if mode == "freestyle" and not ui.mobile and not web.on then
+  if kind.radio and not ui.mobile and not web.on then
     rows[#rows + 1] = stepper("RADIO", function() return settings.radioVolume end,
       function(v) settings.radioVolume = v end, VOLUMES, VOLUME_NAMES)
     rows[#rows + 1] = { label = "MUSIC FOLDER", value = function()
@@ -1691,6 +1695,7 @@ local SCREENS = {
   controls = { rows = controlsRows },
   keys = { rows = keyRows },
   pad = { rows = padRows },
+  play = { rows = function() return require("src.menus.play").rows(menu.pickMode) end },
   wheel = { rows = wheelRows },
   online = { rows = onlineRows },
   profile = { rows = profileRows },
@@ -1749,6 +1754,7 @@ local function screens() return require("src.menus.screens") end
 local DRAW = {
   main = function(...) require("src.menus.main").draw(...) end,
   setup = function(...) require("src.menus.setup").draw(...) end,
+  play = function(...) require("src.menus.play").draw(...) end,
   host = function(...) require("src.menus.setup").drawHost(...) end,
   online = function(...) require("src.menus.online").draw(...) end,
   settings = function(...) screens().settings(...) end,
@@ -1770,7 +1776,7 @@ local DRAW = {
 }
 
 -- Where BACK goes from each screen; anywhere not listed goes to the main menu.
-local UP = { host = "online", profile = "online", buttons = "controls", keys = "controls", pad = "controls", wheel = "controls",
+local UP = { play = "main", setup = "play", host = "online", profile = "online", buttons = "controls", keys = "controls", pad = "controls", wheel = "controls",
   mytracks = "tracks", board = "setup", rankings = "online" }
 
 -- Back from the screen showing: the header's BACK, Escape, a pad's B and

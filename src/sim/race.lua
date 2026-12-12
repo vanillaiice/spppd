@@ -9,6 +9,7 @@ local slipstream = require("src.sim.slipstream")
 local garage = require("src.entities.garage")
 local world = require("src.world")
 local lot = require("src.sim.lot")
+local modes = require("src.modes")
 
 local Race = {}
 Race.__index = Race
@@ -55,7 +56,9 @@ end
 
 function Race.new(opts)
   local self = setmetatable({}, Race)
-  self.mode = opts.mode or "race"    -- race | trial | freestyle
+  self.mode = opts.mode or "race"    -- an id from src/modes
+  -- What the mode needs, as fields (see src/modes/init.lua).
+  self.kind = modes.get(self.mode)
   -- "clean" voids a lap for going off, cutting, a reset or a wreck; "open" never does.
   self.rules = opts.rules or "clean"
   self.track = opts.track
@@ -95,7 +98,7 @@ function Race.new(opts)
   -- A second driver at the same screen. Local only: never online.
   local second = not online and opts.player2 or nil
   local slot = 1
-  if self.mode == "race" and self.track then slot = online and gridPlace(online, online.slot) or (opts.opponents or 0) + 1 end
+  if self.kind.opponents and self.track then slot = online and gridPlace(online, online.slot) or (opts.opponents or 0) + 1 end
   local x, y, angle, index = 0, 0, -math.pi / 2, nil
   if self.track then
     x, y, angle, index = self.track:gridSlot(slot)
@@ -157,7 +160,7 @@ function Race.new(opts)
       peer.trackIndex = pi
       self.cars[#self.cars + 1] = peer
     end
-  elseif self.mode == "race" and self.track then
+  elseif self.kind.opponents and self.track then
     self:spawnOpponents(opts, slot)
   end
 
@@ -166,6 +169,7 @@ function Race.new(opts)
   self.order = {}
   for i, car in ipairs(self.cars) do self.order[i] = car end
   self:standings()
+  if self.kind.setup then self.kind.setup(self, opts) end
   return self
 end
 
@@ -407,7 +411,7 @@ function Race:updateProgress(car, dt)
     car.wrongWayTime = 0
   end
   -- Freestyle goes whichever way it likes.
-  car.wrongWay = self.mode ~= "freestyle" and car.wrongWayTime > WRONG_WAY_TIME
+  car.wrongWay = not self.kind.anyWay and car.wrongWayTime > WRONG_WAY_TIME
 
   -- Laps
   local completed = floor(car.distance / length)
@@ -421,11 +425,12 @@ function Race:updateProgress(car, dt)
     end
     if self.onLap then self.onLap(car, lapTime, car.lapClean) end
     car.lapClean = true
-    if self.mode == "race" and car.lapsDone >= self.laps then
+    if self.kind.laps and car.lapsDone >= self.laps and not car.finished then
       car.finished = true
       car.finishTime = self.time
       if car.isPlayer then self:onPlayerFinished(car) end
     end
+    if self.kind.onLap then self.kind.onLap(self, car) end
   end
 end
 
@@ -521,6 +526,7 @@ function Race:step(dt)
     for _, car in ipairs(self.cars) do
       if car.driver and not car.wreck then car.driver:update(car, self, dt) end
     end
+    if self.kind.step and self.phase == "racing" then self.kind.step(self, dt) end
   end
 
   for _, car in ipairs(self.cars) do

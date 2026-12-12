@@ -15,13 +15,17 @@ local M = { quitting = false }
 
 -- What a tile says under its name.
 local SUBS = {
-  ["RACE"] = "PICK THE TRACK, CAR AND RIVALS",
-  ["TIME TRIAL"] = "YOU AGAINST THE CLOCK",
-  ["FREESTYLE"] = "DRIFT AND ROAM, NO TIMER",
   ["ONLINE"] = "RACE PEOPLE",
   ["TRACKS ONLINE"] = "TRACKS PLAYERS MADE",
   ["TRACK EDITOR"] = "DRAW YOUR OWN",
 }
+
+-- PLAY's: every mode there is, by name.
+do
+  local names = {}
+  for i, mode in ipairs(require("src.modes").all()) do names[i] = mode.name end
+  SUBS["PLAY"] = table.concat(names, ", ")
+end
 
 -- The header's icons, by the main menu's row each one stands for.
 local ICONS = { CHANGELOG = "news", CREDITS = "info", SETTINGS = "gear" }
@@ -40,9 +44,7 @@ end
 
 -- Each tile's picture (src/menus/art.lua).
 local ART = {
-  ["RACE"] = function(_, x, y, w, h, s) art.race(x, y, w, h, s) end,
-  ["TIME TRIAL"] = function(_, x, y, w, h, s) art.trial(x, y, w, h, s) end,
-  ["FREESTYLE"] = function(_, x, y, w, h, s) art.freestyle(x, y, w, h, s) end,
+  ["PLAY"] = function(_, x, y, w, h, s) art.race(x, y, w, h, s) end,
   ["ONLINE"] = function(_, x, y, w, h, s) art.online(x, y, w, h, s) end,
   ["TRACKS ONLINE"] = function(menu, x, y, w, h, s) art.tracks(menu, x, y, w, h, s) end,
   ["TRACK EDITOR"] = function(menu, x, y, w, h, s) art.editor(menu, x, y, w, h, s) end,
@@ -88,8 +90,8 @@ function M.draw(menu, w, h, s)
     return
   end
 
-  -- The tiles: QUICK RACE down the left; the rest two by two beside it; the
-  -- tracks along the foot.
+  -- The tiles: QUICK RACE down the left; PLAY (every mode) and ONLINE beside it;
+  -- the tracks along the foot.
   local gap = theme.gap("md", s)
   local heroW = math.floor(bw * 0.4)
   local restX, restW = bx + heroW + gap, bw - heroW - gap
@@ -106,19 +108,16 @@ function M.draw(menu, w, h, s)
     return
   end
 
-  local grid = { { "RACE", "TIME TRIAL" }, { "FREESTYLE", "ONLINE" } }
-  for r, labels in ipairs(grid) do
-    local present = {}
-    for _, label in ipairs(labels) do
-      if find(rows, label) then present[#present + 1] = label end
-    end
-    local xs, cw = kit.columns(restX, restW, #present, gap)
-    for i, label in ipairs(present) do
-      if kit.tile("main/" .. label, label, xs[i], by + (r - 1) * (rowH + gap), cw, rowH, s,
-        { sub = SUBS[label], art = tileArt(menu, label, s) }) then
-        find(rows, label).activate()
-        return
-      end
+  local present = {}
+  for _, label in ipairs({ "PLAY", "ONLINE" }) do
+    if find(rows, label) then present[#present + 1] = label end
+  end
+  local xs, cw = kit.columns(restX, restW, #present, gap)
+  for i, label in ipairs(present) do
+    if kit.tile("main/" .. label, label, xs[i], by, cw, 2 * rowH + gap, s,
+      { sub = SUBS[label], art = tileArt(menu, label, s) }) then
+      find(rows, label).activate()
+      return
     end
   end
   local foot = {}
@@ -133,7 +132,8 @@ function M.draw(menu, w, h, s)
       return
     end
   end
-  common.version(w - kit.width("caption", s, "v0.0.0") - theme.gap("lg", s), h - theme.textSize("caption", s) - 2 * s, s)
+  common.version(w - kit.width("caption", s, "v" .. config.versionName()) - theme.gap("lg", s),
+    h - theme.textSize("caption", s) - 2 * s, s)
 
   if M.quitting then
     ui.unblock()
