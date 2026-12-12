@@ -19,7 +19,7 @@ export default {
   trailer: '',
   // The clip at the top of the home page, by name in public/media (name.mp4 and
   // name.jpg).
-  heroClip: 'race',
+  heroClip: 'trailer-hero',
   // Self-hosted Umami (cookieless), deployed from ~/Projects/stats.hblabs.xyz. The ID is
   // public by design. It only counts visits on the real domain, never in dev or preview.
   // Leave websiteId empty to load no analytics at all.
