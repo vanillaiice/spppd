@@ -67,7 +67,8 @@ At the start lights, hold the revs on the white bar for a good launch.
 **Touch** controls appear on phones and tablets: left and right buttons under your left
 thumb (or a stick, in SETTINGS > CONTROLS), DRIFT and BOOST on the right, and reset and
 pause at the top right. On a phone with a tilt sensor, TILT steers by turning the phone
-like a wheel, and BRAKE moves under the left thumb. The car accelerates
+like a wheel, and BRAKE moves under the left thumb. (Tilt isn't tested on a real phone
+yet.) The car accelerates
 by itself unless you turn Auto Gas off. With buttons steering and Auto Gas off, GAS and
 BRAKE sit side by side and one thumb slides between them. The manual gearbox puts DOWN
 on the left and UP on the right, like paddles. Steering Feel makes touch steering
@@ -89,7 +90,8 @@ mid-race, the race pauses.
 WHEEL: pick STEERING and turn the wheel right, pick GAS and BRAKE and press each pedal
 all the way down and let go, then press a button for each action you want on the wheel.
 STEER RANGE sets how much of the wheel's turn is full lock. The wheel steers straight
-from your hands, with no curve. There's no force feedback.
+from your hands, with no curve. There's no force feedback. (Not tested with a real wheel
+yet.)
 
 **Two players at one screen** on a desktop: plug in a pad and set PLAYERS to 2 in race
 or freestyle setup. The screen splits down the middle. With one pad, P1 drives on the
