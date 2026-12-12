@@ -45,6 +45,7 @@ local settings = {
   difficulty = "pro",
   time = "day",
   trialRules = "open",  -- or "clean": see Race.new
+  driftClock = 90,   -- DRIFT ATTACK's seconds
   players = 1,       -- 2 splits the screen, with a pad for the second
   car2 = "4wd_monster",  -- the second driver's car, paint, handling and gearbox
   hue2 = 1,
@@ -148,6 +149,26 @@ end
 function settings.bestLap(trackName, carId, rules)
   local r = records[recordKey(trackName, carId, rules)]
   return r and r.time or nil
+end
+
+-- DRIFT ATTACK's best score on a track in a car, for that many seconds.
+local function driftKey(trackName, carId, clock)
+  return "drift/" .. trackName .. "/" .. carId .. "/" .. tostring(clock)
+end
+
+function settings.driftBest(trackName, carId, clock)
+  local r = records[driftKey(trackName, carId, clock)]
+  return r and r.score or nil
+end
+
+-- Returns true when this score is a new best.
+function settings.submitDrift(trackName, carId, clock, score)
+  local key = driftKey(trackName, carId, clock)
+  local current = records[key]
+  if current and current.score >= score then return false end
+  records[key] = { score = score }
+  love.filesystem.write(RECORDS, "return " .. serialize(records) .. "\n")
+  return true
 end
 
 -- Ghost frames are recorded GHOST_HZ times a second of race time. Ghosts saved

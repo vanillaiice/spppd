@@ -171,6 +171,29 @@ function art.freestyle(x, y, w, h, s)
     math.min(r * 0.95, 56 * s), a + math.pi / 2 + 0.7)
 end
 
+-- DRIFT ATTACK: a car snaking side to side, the multiplier climbing over it.
+function art.drift(x, y, w, h, s)
+  local t = now()
+  local size = math.min(h * 0.42, w * 0.3, 56 * s)
+  local cx, cy = x + w - size * 1.3, y + h * 0.6
+  local swing = math.sin(t * 2.4)
+  local spec = garage[5] or garage[1]
+  -- Its tracks: a wave trailing behind.
+  love.graphics.setLineWidth(math.max(2, 3 * s))
+  love.graphics.setColor(0, 0, 0, 0.35)
+  local points = {}
+  for i = 0, 12 do
+    local k = i / 12
+    points[#points + 1] = cx + math.sin(t * 2.4 - k * 3) * size * 0.45
+    points[#points + 1] = cy + k * h * 0.4
+  end
+  love.graphics.line(points)
+  common.car(spec, spec.color, cx + swing * size * 0.45, cy, size, -math.pi / 2 - swing * 0.6)
+  local chain = 1 + math.floor(t * 0.8) % 5
+  local kit = require("src.ui.kit")
+  kit.text("number", s, "X" .. chain, cx - size, cy - size * 1.15, chain > 1 and "record" or "accent", "center", size * 2)
+end
+
 -- ONLINE: a signal going out, and drivers around it picking it up.
 function art.online(x, y, w, h, s)
   local r = math.min(w, h) * 0.45

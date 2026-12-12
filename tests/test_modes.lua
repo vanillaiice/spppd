@@ -132,4 +132,96 @@ h.describe("modes", function()
     h.assertEq(laps.value(), "5")
     settings.mode, settings.opponents = saved, savedOpp
   end)
+
+  -- A stand-in car for the score: sliding or not, at a speed and angle.
+  local function fakeCar()
+    local car = { fenceHit = 0, model = { beta = 0, slideAngle = 0 }, speed = 20 }
+    car.getSpeed = function(c) return c.speed * require("src.config").METER end
+    car.drift = require("src.sim.drift_score").new()
+    return car
+  end
+  local function slide(car, seconds, angle)
+    local D = require("src.sim.drift_score")
+    car.model.beta, car.model.slideAngle = math.rad(angle or 30), math.rad(angle or 30)
+    for _ = 1, math.floor(seconds * 120) do D.step(car, 1 / 120) end
+  end
+  local function straight(car, seconds)
+    slide(car, seconds, 0)
+  end
+
+  h.it("drift score: a combo banks once the car is straight, and linked slides raise the multiplier", function()
+    local car = fakeCar()
+    local d = car.drift
+    slide(car, 1)
+    h.assertTrue(d.combo > 0 and d.total == 0, "builds while sliding")
+    straight(car, 0.3)
+    slide(car, 1)
+    h.assertEq(d.chain, 2, "a second slide inside the combo")
+    straight(car, 0.3)
+    slide(car, 1)
+    h.assertEq(d.chain, 3)
+    local pending = require("src.sim.drift_score").pending(d)
+    straight(car, 1)
+    h.assertEq(d.total, pending, "banked times the multiplier")
+    h.assertEq(d.chain, 1)
+    h.assertEq(d.top, 3)
+    h.assertEq(d.best, pending)
+    -- Never past five.
+    for _ = 1, 8 do slide(car, 0.6) straight(car, 0.2) end
+    h.assertEq(d.chain, 5)
+  end)
+
+  h.it("drift score: a wall or four wheels off loses the combo in progress, not the bank", function()
+    local car = fakeCar()
+    local d = car.drift
+    slide(car, 1)
+    straight(car, 1)
+    local banked = d.total
+    slide(car, 1)
+    car.fenceHit = 5
+    slide(car, 0.1)
+    h.assertEq(d.total, banked)
+    h.assertEq(d.lost, 1)
+    car.fenceHit = 0
+    slide(car, 1)
+    car.offTrack = true
+    slide(car, 0.1)
+    h.assertEq(d.lost, 2)
+    h.assertEq(d.total, banked)
+  end)
+
+  h.it("DRIFT ATTACK: the clock ends the run, banks what's building and keeps the best", function()
+    local track = Track.new(catalog.builtin()[1].def)
+    local race = Race.new({ mode = "drift", track = track, laps = 9999, opponents = 0, seed = 3, clock = 60,
+      startDelay = 0.01 })
+    h.assertEq(#race.cars, 1, "alone")
+    h.assertEq(race.clock, 60)
+    local you = race.player
+    h.assertTrue(you.drift, "scored")
+    race.phase = "racing"
+    you.drift.combo = 100
+    race.time = 60
+    modes.get("drift").step(race, 0)
+    h.assertTrue(you.finished)
+    h.assertEq(you.drift.total, 100)
+    race:destroy()
+    local name = "test-drift-" .. os.time()
+    h.assertEq(settings.driftBest(name, "wedge", 60), nil)
+    h.assertTrue(settings.submitDrift(name, "wedge", 60, 500))
+    h.assertTrue(not settings.submitDrift(name, "wedge", 60, 400))
+    h.assertTrue(settings.submitDrift(name, "wedge", 60, 600))
+    h.assertEq(settings.driftBest(name, "wedge", 60), 600)
+    h.assertEq(settings.driftBest(name, "wedge", 90), nil, "each clock its own")
+    h.assertEq(require("src.hud").points(12345), "12,345 POINTS")
+  end)
+
+  h.it("DRIFT ATTACK's setup picks the clock, and has no rivals or laps", function()
+    local saved = settings.mode
+    settings.mode = "drift"
+    local got = {}
+    for _, row in ipairs(menu.rows("setup")) do got[row.label] = row end
+    h.assertTrue(got.CLOCK, "CLOCK")
+    h.assertTrue(not got.OPPONENTS and not got.LAPS)
+    settings.mode = saved
+  end)
 end)

@@ -10,6 +10,7 @@ local garage = require("src.entities.garage")
 local world = require("src.world")
 local lot = require("src.sim.lot")
 local modes = require("src.modes")
+local driftScore = require("src.sim.drift_score")
 
 local Race = {}
 Race.__index = Race
@@ -170,6 +171,10 @@ function Race.new(opts)
   self.order = {}
   for i, car in ipairs(self.cars) do self.order[i] = car end
   self:standings()
+  -- A drift score for everyone driving here.
+  if self.kind.drift then
+    for _, car in ipairs(self.players) do car.drift = driftScore.new() end
+  end
   if self.kind.setup then self.kind.setup(self, opts) end
   return self
 end
@@ -577,6 +582,11 @@ function Race:step(dt)
   end
 
   if self.track then self:standings() end
+  if self.kind.drift and self.phase == "racing" then
+    for _, car in ipairs(self.players) do
+      if not car.finished then driftScore.step(car, dt) end
+    end
+  end
   self:resetCones(false)
 
   if self.finishGrace then

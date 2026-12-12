@@ -22,7 +22,7 @@ local function race(opts)
   rm.start({
     mode = opts.mode or "race", entry = opts.track and catalog.find(opts.track), spec = opts.spec or garage[3],
     laps = 3, opponents = opts.opponents or 5, difficulty = "pro", time = opts.time or "day",
-    startDelay = 0.2, seed = 3, assist = opts.assist or "sport",
+    startDelay = 0.2, seed = 3, assist = opts.assist or "sport", clock = opts.clock,
   })
   state.screen = "race"
 end
@@ -567,6 +567,20 @@ local SCENES = {
   play = function() menu.enter() menu.go("play") end,
   -- ELIMINATION a lap in: last place gone, the next in danger. SPPPD_OUT=1 knocks
   -- you out instead, for the banner and the results.
+  -- DRIFT ATTACK mid-combo at X3, or with SPPPD_END=1, time up on a new best.
+  drift = function()
+    race({ track = "mirage", time = "day", mode = "drift", opponents = 0, clock = 60 })
+    autopilot()
+    local r = rm.race()
+    r.phase = "racing"
+    local d = r.player.drift
+    d.total, d.combo, d.chain, d.best, d.top = 12840, 1630, 3, 6120, 4
+    if os.getenv("SPPPD_END") then
+      r.time = 60
+    else
+      r.time = 40
+    end
+  end,
   elimination = function()
     race({ track = "mirage", time = "day", mode = "elimination", opponents = 4 })
     autopilot()

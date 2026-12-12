@@ -126,7 +126,6 @@ local function newView(race, car, index, hands)
     car = car,
     hands = hands,
     cam = newCamera(car.curX, car.curY, car.curA),
-    drift = race.kind.drift and { total = 0, combo = 0, idle = 0 } or nil,
   }
 end
 
@@ -186,7 +185,7 @@ function rm.start(opts)
   -- EASY is a hand against the computer. Online it drives ARCADE, as everyone does.
   if opts.online and assist == "easy" then assist = "arcade" end
   local race = Race.new({
-    mode = opts.mode, track = track, laps = opts.laps, opponents = opts.opponents,
+    mode = opts.mode, track = track, laps = opts.laps, opponents = opts.opponents, clock = opts.clock,
     spec = opts.spec, color = opts.color, assist = assist,
     difficulty = opts.difficulty, seed = opts.seed, startDelay = opts.startDelay,
     online = opts.online,
@@ -376,7 +375,7 @@ function rm.swapCar(index, spec, color)
   local car = view.car
   newCar(car, spec, color)
   view.paceProfile, view.lastGear = nil, nil
-  if view.drift then view.drift.combo = 0 end
+  if car.drift then car.drift.combo, car.drift.chain = 0, 1 end
   local opts = session.opts
   if index == 1 then
     opts.spec, opts.color = spec, color
@@ -579,7 +578,6 @@ local function processImpacts()
             cam.trauma = math.min(1, cam.trauma + math.min(0.6, strength * 0.8))
             hardest[i] = math.max(hardest[i] or 0, strength)
             rumble.crash(strength, i)
-            if view.drift then view.drift.combo = 0 end
           end
         end
       end
@@ -594,21 +592,14 @@ local function processImpacts()
   end
 end
 
-local function updateDrift(view, dt)
-  local drift = view.drift
+-- A combo lost (src/sim/drift_score.lua) is said, once.
+local function updateDrift(view)
+  local drift = view.car.drift
   if not drift then return end
-  local car = view.car
-  local speed = car:getSpeed()
-  if dynamics.sliding(car.model, speed) then
-    drift.combo = drift.combo + speed * math.deg(math.abs(car.model.beta)) * dt * 0.12
-    drift.idle = 0
-  else
-    drift.idle = drift.idle + dt
-    if drift.idle > 0.8 and drift.combo > 0 then
-      drift.total = drift.total + drift.combo
-      drift.combo = 0
-    end
+  if view.driftLost and drift.lost > view.driftLost then
+    rm.setToast("COMBO LOST", colors.kerb, 1.2, nil, view)
   end
+  view.driftLost = drift.lost
 end
 
 -- The call a co-driver would make: what the next corner is, and when to brake.
@@ -735,6 +726,12 @@ local function updateFinish(dt)
       view.finishClock = view.finishClock + dt
     elseif car.finished or car.timedOut or car.outAt then
       view.finishClock = 0
+      -- Time's up on a drift run: against the best here, kept if it's better.
+      local entry = session.opts.entry
+      if car.drift and session.race.clock and entry then
+        car.driftBefore = settings.driftBest(entry.name, car.spec.id, session.race.clock)
+        car.driftRecord = settings.submitDrift(entry.name, car.spec.id, session.race.clock, car.drift.total)
+      end
       view.toast = nil
       rumble.stop(i)
       audio.play("finish", 0.6, car.place == 1 and 1 or 0.84)
@@ -950,7 +947,7 @@ function rm.update(dt)
 
   updateFinish(dt)
   for _, view in ipairs(session.views) do
-    updateDrift(view, dt)
+    updateDrift(view)
     updatePaceNote(view)
     updateCamera(view, dt)
     view.streaks = view.streaks or {}

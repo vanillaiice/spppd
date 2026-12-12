@@ -10,7 +10,7 @@
 --   standings         places matter: the timing tower, a place in each tag
 --   lapTimes          a toast for each lap
 --   records           best laps, ghosts, the lap board and RULES: time trial's
---   clock             seconds a run lasts, as setup picks them (CLOCK row)
+--   clock             the seconds a run can last, for setup's CLOCK row
 --   drift             a drift score at the top middle, in place of pace notes
 --   anyWay            no WRONG WAY: drive either way round
 --   lot               the playground, and city maps, as well as circuits
@@ -26,7 +26,7 @@
 --   onLap(race, car)  after a car's lap is counted
 local modes = {}
 
-modes.ORDER = { "race", "elimination", "trial", "freestyle" }
+modes.ORDER = { "race", "elimination", "trial", "drift", "freestyle" }
 
 local list = {}
 for _, id in ipairs(modes.ORDER) do

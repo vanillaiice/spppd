@@ -56,7 +56,11 @@ local function drawTrack(menu, value, x, y, w, h, s)
   end
   local lines = { { string.format("%.2f KM", data.track.length / config.METER / 1000),
     entry.author and ("BY " .. entry.author) or nil } }
-  if not require("src.modes").has(settings.mode, "lot") and menu.screen == "setup" then
+  local kind = require("src.modes").get(settings.mode)
+  if kind.clock and menu.screen == "setup" then
+    local best = settings.driftBest(entry.name, menu.driverCar(1).id, settings.driftClock)
+    lines[2] = { "BEST " .. (best and tostring(best) or "-"), nil, best and "record" or "dim" }
+  elseif not kind.lot and menu.screen == "setup" then
     local spec = menu.driverCar(1)
     local best = settings.bestLap(entry.name, spec.id, settings.trialRules)
     lines[2] = { "BEST " .. hud.formatTime(best), nil, best and "record" or "dim" }

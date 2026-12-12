@@ -309,6 +309,7 @@ function menu.startRace(extra)
     fromEditor = extra.fromEditor,
     online = extra.online,
     rules = kind.records and settings.trialRules or nil,
+    clock = kind.clock and settings.driftClock or nil,
     ghost = kind.records and not extra.fromEditor and menu.chosenGhost(entry) or nil,
   })
   state.screen = "race"
@@ -547,6 +548,13 @@ local function setupRows()
   if field and settings.opponents < 1 then settings.opponents = 1 end
   if kind.opponents then
     rows[#rows + 1] = numberStepper("OPPONENTS", "opponents", field and 1 or 0, config.OPPONENTS_MAX)
+  end
+  if kind.clock then
+    local names = {}
+    for _, t in ipairs(kind.clock) do names[t] = string.format("%d:%02d", math.floor(t / 60), t % 60) end
+    rows[#rows + 1] = stepper("CLOCK", function() return settings.driftClock end,
+      function(v) settings.driftClock = v end, kind.clock, names)
+    rows[#rows].hint = "How long the run lasts. Each length keeps its own best score."
   end
   if field then
     rows[#rows + 1] = { label = "LAPS", disabled = true, value = function()

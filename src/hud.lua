@@ -188,14 +188,24 @@ local function drawTrialPanel(race, ctx, s)
   end
 end
 
-local function drawDrift(view, sw, sh, s)
-  local drift = view.drift
+-- The drift score at the top middle: banked, the combo building with its
+-- multiplier, and against the clock, the time left over it all.
+local function drawDrift(view, sw, sh, s, race)
+  local drift = view.car.drift
   if not drift then return end
   local y = hud.topClear(sw, sh, s)
+  if race and race.clock then
+    local left = math.max(0, race.clock - (race.phase == "countdown" and 0 or race.time))
+    local c = left < 10 and colors.kerb or colors.marshal
+    ui.text(string.format("%d:%02d", math.floor(left / 60), math.floor(left % 60)), 0, y, 8 * s, c, "center", sw)
+    y = y + 11 * s
+  end
   ui.text(string.format("%d", math.floor(drift.total)), 0, y, 14 * s, colors.paint, "center", sw)
   ui.text("DRIFT SCORE", 0, y + 17 * s, 6 * s, colors.muted, "center", sw)
   if drift.combo > 1 then
-    ui.text(string.format("+%d", math.floor(drift.combo)), 0, y + 27 * s, 8 * s, colors.marshal, "center", sw)
+    local text = string.format("+%d", math.floor(drift.combo))
+    if drift.chain > 1 then text = text .. string.format("  X%d", drift.chain) end
+    ui.text(text, 0, y + 27 * s, 8 * s, drift.chain > 1 and colors.sectorPurple or colors.marshal, "center", sw)
   end
 end
 
@@ -465,6 +475,17 @@ function hud.finishHeading(place, timedOut, out)
   return "FINISHED " .. (ORDINALS[place] or place), colors.paint
 end
 
+-- A drift score with its thousands marked: "12,345 POINTS".
+function hud.points(n)
+  local text = tostring(math.floor(n))
+  while true do
+    local done
+    text, done = text:gsub("^(%d+)(%d%d%d)", "%1,%2")
+    if done == 0 then break end
+  end
+  return text .. " POINTS"
+end
+
 -- When a knocked-out car went: "OUT AFTER LAP 2".
 function hud.outText(car)
   return "OUT AFTER LAP " .. (car.outLap or 0)
@@ -521,9 +542,13 @@ local function drawFinishBanner(car, clock, sw, sh, s)
 
   local alpha = math.max(0, math.min(1, (clock - BANNER_IN * 0.5) / BANNER_IN)) * open
   local heading, c = hud.finishHeading(car.place, car.timedOut, car.outAt)
+  local under = car.outAt and hud.outText(car) or hud.formatTime(car.finishTime)
+  if car.drift then
+    heading, c = "TIME UP", car.driftRecord and colors.sectorPurple or colors.marshal
+    under = hud.points(car.drift.total) .. (car.driftRecord and "  NEW BEST" or "")
+  end
   ui.text(heading, 0, y + 6 * s, 20 * s, { c[1], c[2], c[3], alpha }, "center", sw)
   local m = colors.muted
-  local under = car.outAt and hud.outText(car) or hud.formatTime(car.finishTime)
   ui.text(under, 0, y + 30 * s, 8 * s, { m[1], m[2], m[3], alpha }, "center", sw)
 end
 
@@ -542,7 +567,7 @@ local function drawDriving(sw, sh, race, ctx, view, s)
   elseif kind.records then
     drawTrialPanel(race, ctx, s)
   end
-  if kind.drift then drawDrift(view, sw, sh, s) end
+  if kind.drift then drawDrift(view, sw, sh, s, race) end
 
   if settings.minimap and (race.track or race.map) then
     local x, y, size = hud.minimapBox(sw, sh, s)
@@ -692,7 +717,7 @@ function hud.drawView(sw, sh, race, ctx, view, fullW, fullH)
   local left = view.index == 1
   drawMarks(view, s)
   drawPlayerTag(race, view, sw, s)
-  if race.kind.drift then drawDrift(view, sw, sh, s) end
+  if race.kind.drift then drawDrift(view, sw, sh, s, race) end
   drawDash(car, sw, sh, s, left)
   drawSlipstream(car, sw, sh, s, left)
   -- The drift score has the top middle in freestyle.
