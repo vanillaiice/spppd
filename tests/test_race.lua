@@ -134,6 +134,39 @@ h.describe("race", function()
     race:destroy()
   end)
 
+  h.it("braking into a bend starts earlier than on a straight: turning takes grip from stopping", function()
+    local track = Track.new(catalog.find("boat").def)
+    local opts = { mu = 1.6, vmax = 90, brake = 10, accel = 6 }
+    local plain = track:speedProfile(opts)
+    opts.trail = 0.35
+    local shared = track:speedProfile(opts)
+    local slower, faster = 0, 0
+    for i = 1, track.count do
+      if shared[i] < plain[i] - 0.01 then slower = slower + 1 end
+      if shared[i] > plain[i] + 0.01 then faster = faster + 1 end
+    end
+    h.assertTrue(slower > 0, "somewhere the corner leaves less to brake with")
+    h.assertEq(faster, 0, "and nowhere more")
+  end)
+
+  -- Where the AI ran four wheels off once a lap after the 4.7 redraw: it braked as
+  -- hard into a bend as on a straight, and at full lock it brakes at a third.
+  for _, pair in ipairs({ { "boat", "rocket" }, { "boat", "wedge" }, { "highlands", "rocket" }, { "temple", "boxer" },
+    { "temple", "rocket" } }) do
+    h.it("the AI keeps " .. pair[2] .. " on the road round " .. pair[1], function()
+      local track = Track.new(catalog.find(pair[1]).def)
+      local offs = 0
+      local race = Race.new({ mode = "trial", track = track, laps = 9999, opponents = 0, spec = garage.byId(pair[2]),
+        assist = "arcade", rules = "clean", seed = 3, startDelay = 0.5,
+        onSpoil = function(_, reason) if reason == "off" then offs = offs + 1 end end })
+      race.player.driver = AI.new(track, race.player, { skill = 1.0 })
+      run(race, 400, function(r) return r.player.lapsDone >= 2 end)
+      h.assertEq(race.player.lapsDone, 2)
+      h.assertEq(offs, 0, "all four wheels off")
+      race:destroy()
+    end)
+  end
+
   for _, entry in ipairs(catalog.builtin()) do
     for _, assist in ipairs({ "arcade", "full" }) do
       h.it("the AI laps " .. entry.name .. " in every car on " .. assist, function()

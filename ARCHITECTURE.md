@@ -906,7 +906,9 @@ out-in-out shape comes from this and isn't drawn by hand.
   line, alternating sides.
 - **`Track:speedProfile`** gives a target speed per sample: `sqrt(mu × g / k)`, then
   backward passes for braking and forward passes for acceleration. The AI and pace
-  notes use it with different parameters.
+  notes use it with different parameters. With `trail`, braking into a bend gets
+  only what the corner leaves of the grip, `brake × max(trail, √(1 − used²))`, where
+  `used` is the share of `mu` the bend takes at that speed.
 - **`Track:validate`** reports the editor's warnings: under 300 m, under 7 m wide,
   crossing itself, overlapping.
 - **`Track:toNodes`** converts any track to editable nodes.
@@ -984,10 +986,11 @@ step. Each driver has a `skill`, usually between 0.8 and 1.
 
 | Parameter | Value |
 | --- | --- |
-| `mu` | `cornerGrip × 0.955 × skill` |
+| `mu` | `cornerGrip × 0.985 × skill` |
 | `vmax` | `min(95, gearing limit)` m/s |
 | `brake` | `0.72 × spec.grip × tier grip × g` |
 | `accel` | `min(9, peakPower / (mass × 28))` |
+| `trail` | 0.35, the brake the AI allows itself at full lock |
 
 `dynamics.cornerGrip(spec, tier)` is the sideways grip the car really holds in a
 steady full-lock corner at 30 m/s, run once through the model and kept. A car's
