@@ -57,6 +57,13 @@ the version on the main menu. 5 is COYOTE, after the 5.0 litre V8.
   corners no tighter than 23 m and roads 16 to 22 m wide. Their lap boards start again.
 - **MARATHON**: 7.3 km, a long straight with two chicanes and sweeping curves.
 
+### Rivals
+
+- The AI races around other cars: it leaves room for a car alongside and gets out of
+  the way of one coming across, goes round a slower car or brakes behind it, and
+  leaves the grid in its own lane instead of everyone diving for the racing line.
+- Sit on an AI driver's bumper and it moves over to cover the inside of the next bend.
+
 ### Looks
 
 - Top-gear fire in three stages: a bang, a short flame, then a long roaring jet from
