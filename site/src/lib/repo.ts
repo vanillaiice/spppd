@@ -19,6 +19,21 @@ export function gameVersion(): string {
   return match[1];
 }
 
+// The codename of a version's major, from CODENAMES in src/config.lua: "COYOTE"
+// for 5.x. Undefined for a major without one.
+export function codename(version: string = gameVersion()): string | undefined {
+  const lua = fs.readFileSync(repoFile('src/config.lua'), 'utf8');
+  const table = lua.match(/CODENAMES = \{([^}]*)\}/)?.[1] ?? '';
+  const major = version.split('.')[0];
+  return table.match(new RegExp(`\\[${major}\\] = "([A-Z]+)"`))?.[1];
+}
+
+// "5.0.0 COYOTE", or "4.6.0".
+export function versionName(version: string = gameVersion()): string {
+  const name = codename(version);
+  return name ? `${version} ${name}` : version;
+}
+
 export interface Download {
   id: 'win64' | 'linux' | 'macos' | 'apk' | 'love';
   file: string;

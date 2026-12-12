@@ -1,14 +1,28 @@
 # Roadmap
 
-What's planned for SPPPD after the next release, in no particular order. Nothing here
-has a date: each thing ships when it's ready, and the [changelog](CHANGELOG.md) says
-when it does.
+What's planned for SPPPD, in no particular order. Nothing here has a date: each thing
+ships when it's ready, and the [changelog](CHANGELOG.md) says when it does.
 
-Last updated 2026-12-06.
+Each major version has a codename. 5 is **COYOTE**, after the Mustang's 5.0 litre V8.
 
-## Planned
+Last updated 2026-12-12.
 
-- **Elimination races:** last place drops out at the end of every lap.
+## 5 COYOTE
+
+### Coming in 5.0
+
+- **Elimination races:** last place drops out every time the leader starts a new lap,
+  until one car is left.
+- **Drift attack:** score drifts on any circuit against the clock. Chained slides
+  raise a multiplier, and a wall or all four wheels off loses the combo. The best
+  score is kept for each car and track.
+
+### Planned for later 5.x releases
+
+- **Tuning:** gears, final drive, differential, brake bias, downforce and tyres, set
+  for each car. A setup, not upgrades: every car still has its own engine.
+- **Looks:** vinyls, underglow and liveries, for looks only, as career rewards.
+- **Elimination online.**
 - **Sprint races:** point to point instead of laps. City maps (free roam today)
   are where these go: a route through the streets, from start to finish.
 - **Street circuits:** a lap picked through a city map's streets, with the side
@@ -21,8 +35,6 @@ Last updated 2026-12-06.
   well enough to be fun to escape.
 - **A harder referee for ranked:** checking each car against its own top speed and
   the track's shape, not only what no car can do.
-- **Drift combos in freestyle:** chain slides for a multiplier, with a best score kept
-  for each car.
 - **More to change mid-drive in freestyle:** time of day and handling from the pause
   menu, as car and paint already are.
 - **Pass battles:** a 1v1 in two runs, the leader and the chaser swapping places. The
@@ -38,7 +50,6 @@ Last updated 2026-12-06.
   comes first.
 - **Replays:** a whole race again, from more than one camera, built on the ghosts that
   are already recorded.
-- **Looks:** vinyls, underglow and liveries, for looks only, as career rewards.
 - **Hills:** slopes painted on a track, so a car speeds up going down and slows going
   up, and braking downhill leans harder on the front tyres.
 
@@ -46,6 +57,7 @@ Last updated 2026-12-06.
 
 - **Weather and tyre wear:** SPPPD is an arcade racer, and these push it towards a
   simulation.
-- **Car upgrades:** not before there's a career to earn them in.
+- **Car upgrades:** more power or grip bought for a car. Not before there's a career
+  to earn them in; tuning only sets up what the car has.
 - **Drift scoring in races:** tried and dropped. Sliding fills your boost, and that's
   the reward.

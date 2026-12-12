@@ -5,6 +5,9 @@ local config = {
   -- The Android version code: major * 10000 + minor * 100 + patch. Stores like
   -- F-Droid only offer an update when it goes up, so bump it with VERSION.
   VERSION_CODE = 40600,
+  -- Each major version's codename, shown beside the version: 5 is COYOTE, after
+  -- the Mustang's 5.0 litre V8. A major without one shows the number alone.
+  CODENAMES = { [5] = "COYOTE" },
   -- What the official server keeps, and its rules: PRIVACY.md on the website, which
   -- links to TERMS.md.
   PRIVACY_URL = "https://spppd.xyz/privacy/",
@@ -52,5 +55,18 @@ local config = {
   LAPS_MAX = 20,
   OPPONENTS_MAX = 5,
 }
+
+-- The codename of a version's major ("5.0.0" gives "COYOTE"), or nil.
+function config.codename(version)
+  local major = tonumber(tostring(version or config.VERSION):match("^(%d+)"))
+  return major and config.CODENAMES[major] or nil
+end
+
+-- A version as the game shows it: "5.0.0 COYOTE", or "4.6.0".
+function config.versionName(version)
+  version = version or config.VERSION
+  local name = config.codename(version)
+  return name and version .. " " .. name or version
+end
 
 return config

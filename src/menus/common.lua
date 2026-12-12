@@ -281,7 +281,7 @@ end
 
 -- The version, small, in a corner.
 function common.version(x, y, s)
-  kit.text("caption", s, "v" .. config.VERSION, x, y, "faint")
+  kit.text("caption", s, "v" .. config.versionName(), x, y, "faint")
 end
 
 return common

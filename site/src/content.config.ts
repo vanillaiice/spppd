@@ -30,17 +30,18 @@ function changelog(): Loader {
         for (const section of sections) {
           const newline = section.indexOf('\n');
           const heading = section.slice(0, newline).trim();
-          const match = heading.match(/^(\d+\.\d+\.\d+)\s*\((\d{4}-\d{2}-\d{2})\)$/);
+          // "5.0.0 COYOTE (2027-01-01)": a codename between the version and the date.
+          const match = heading.match(/^(\d+\.\d+\.\d+)(?:\s+([A-Z]+))?\s*\((\d{4}-\d{2}-\d{2})\)$/);
           if (!match) {
             if (heading !== 'Unreleased') logger.warn(`Skipped changelog heading "${heading}"`);
             continue;
           }
-          const [, version, date] = match;
+          const [, version, codename, date] = match;
           // Its own headings sit one level under the version's.
           const body = siteLinks(section.slice(newline + 1).replace(/^### /gm, '#### '));
           store.set({
             id: version,
-            data: { version, date: new Date(`${date}T00:00:00Z`), order: order++ },
+            data: { version, codename, date: new Date(`${date}T00:00:00Z`), order: order++ },
             body,
             rendered: await renderMarkdown(body),
           });
@@ -55,7 +56,7 @@ function changelog(): Loader {
 
 const releases = defineCollection({
   loader: changelog(),
-  schema: z.object({ version: z.string(), date: z.date(), order: z.number() }),
+  schema: z.object({ version: z.string(), codename: z.string().optional(), date: z.date(), order: z.number() }),
 });
 
 // README.md, ROADMAP.md, CONTRIBUTING.md, PRIVACY.md and TERMS.md, as they are in the repository.

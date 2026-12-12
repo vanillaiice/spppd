@@ -60,7 +60,11 @@ function live.start()
   if config.UPDATE_NOTICE then
     net.get(config.VERSION_URL, function(body)
       local data = body and decode(body)
-      if data and live.isNewer(data.version, config.VERSION) then live.newer = data.version end
+      if data and live.isNewer(data.version, config.VERSION) then
+        -- The codename the site says, if it's a short plain word; else our own.
+        local name = type(data.codename) == "string" and #data.codename <= 12 and data.codename:match("^%u+$")
+        live.newer = name and data.version .. " " .. name or config.versionName(data.version)
+      end
     end)
   end
 end

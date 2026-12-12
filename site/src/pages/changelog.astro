@@ -13,7 +13,7 @@ const rendered = await Promise.all(releases.map(async (r) => ({ ...r, Content: (
     rendered.map(({ data, Content }) => (
       <article class="release prose" id={`v${data.version}`}>
         <h2>
-          <a href={`#v${data.version}`}>{data.version}</a>
+          <a href={`#v${data.version}`}>{data.version}{data.codename && ` ${data.codename}`}</a>
         </h2>
         <p class="muted">
           <time datetime={isoDate(data.date)}>{formatDate(data.date)}</time>

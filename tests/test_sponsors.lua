@@ -158,6 +158,15 @@ h.describe("sponsors", function()
     h.assertEq(live.isNewer(nil, "4.4.0"), false)
   end)
 
+  h.it("a major's codename goes beside its version: 5 is COYOTE", function()
+    h.assertEq(config.codename("5.0.0"), "COYOTE")
+    h.assertEq(config.codename("5.12.3"), "COYOTE")
+    h.assertEq(config.codename("4.6.0"), nil)
+    h.assertEq(config.versionName("5.1.0"), "5.1.0 COYOTE")
+    h.assertEq(config.versionName("4.6.0"), "4.6.0")
+    h.assertEq(config.codename("nonsense"), nil)
+  end)
+
   h.it("every sold board is on a built-in track and exists", function()
     for name, spots in pairs(sponsors.spots) do
       local entry = catalog.find(name)
