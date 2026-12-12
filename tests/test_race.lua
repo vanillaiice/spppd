@@ -273,6 +273,131 @@ h.describe("race", function()
     end)
   end
 
+  -- Every time a car starts touching another, while racing.
+  local function countTouches(race, seconds)
+    local touches, was = 0, {}
+    run(race, seconds, function(r)
+      if r.phase ~= "racing" then return end
+      for _, car in ipairs(r.cars) do
+        local now = (car.shunted or 0) > 0
+        if now and not was[car] then touches = touches + 1 end
+        was[car] = now
+      end
+    end)
+    return touches
+  end
+
+  -- They all used to make for the racing line at once off the grid.
+  h.it("a full grid gets away without trading paint", function()
+    local total = 0
+    for _, name in ipairs({ "mirage", "temple", "oasis", "speedway" }) do
+      local track = Track.new(catalog.find(name).def)
+      local race = Race.new({ mode = "race", track = track, laps = 2, opponents = 5,
+        spec = garage[3], difficulty = "pro", seed = 7, startDelay = 0.5 })
+      race.player.driver = AI.new(track, race.player, { skill = 0.93 })
+      local touches = countTouches(race, 15)
+      print(string.format("        %-9s %d touches in the first 15 s", name, touches))
+      total = total + touches
+      race:destroy()
+    end
+    h.assertTrue(total <= 2, "touches off the grid: " .. total)
+  end)
+
+  -- One AI rival racing on SPEEDWAY, and the player's car as a puppet the test
+  -- moves by hand each step, around the rival: put(rival, puppet, t) places it.
+  -- Returns how many times they touched and the rival's distance across the
+  -- road each step.
+  local function puppetRace(put, seconds)
+    local track = Track.new(catalog.find("speedway").def)
+    local race = Race.new({ mode = "race", track = track, laps = 2, opponents = 1,
+      spec = garage[3], difficulty = "pro", seed = 3, startDelay = 0.5 })
+    local rival, puppet = race.cars[2], race.player
+    puppet.driver = { update = function() end }
+    run(race, 4)
+    h.assertEq(race.phase, "racing")
+    local touches, was, lats = 0, false, {}
+    local t = 0
+    for i = 1, math.floor(seconds / DT) do
+      -- With no put, the puppet stays on the grid, out of it.
+      if put then put(rival, puppet, t, track) end
+      race:step(DT)
+      t = t + DT
+      local now = rival.shunted > 0
+      if now and not was then touches = touches + 1 end
+      was = now
+      lats[i] = rival.lateral / M
+    end
+    race:destroy()
+    return touches, lats
+  end
+
+  -- Sets a car going at (x, y) pointing at a, with velocity (vx, vy).
+  local function hold(car, x, y, a, vx, vy)
+    car.body:setPosition(x, y)
+    car.body:setAngle(a)
+    car.body:setLinearVelocity(vx, vy)
+    car.body:setAngularVelocity(0)
+  end
+
+  -- How far apart two runs of the rival went across the road.
+  local function apart(a, b)
+    local most = 0
+    for i = 1, #a do most = math.max(most, math.abs(a[i] - b[i])) end
+    return most
+  end
+
+  h.it("a driver gets out of the way of a car coming across at it", function()
+    -- From the side it's heading for anyway, so only getting out of the way helps.
+    local _, alone = puppetRace(nil, 3)
+    local side = alone[#alone] >= alone[1] and 1 or -1
+    local touches = puppetRace(function(rival, puppet, t, track)
+      local s = track.samples[rival.trackIndex]
+      local lat = rival.lateral / M
+      if not puppet.lat0 then puppet.lat0 = lat end
+      -- Nose at its back wheels, a lane over and sliding across at 1.8 m/s.
+      local across = puppet.lat0 + side * (3.2 - 1.8 * t) - lat
+      local x, y = rival.body:getPosition()
+      x, y = x - s.tx * 3.5 * M + s.nx * across * M, y - s.ty * 3.5 * M + s.ny * across * M
+      local vx, vy = rival.body:getLinearVelocity()
+      hold(puppet, x, y, math.atan2(s.ty, s.tx), vx - s.nx * side * 1.8 * M, vy - s.ny * side * 1.8 * M)
+    end, 3)
+    h.assertEq(touches, 0, "got hit from the side")
+  end)
+
+  h.it("a driver brakes or steers round a car stopping in front of it", function()
+    local px, py, fx, fy, v0
+    local touches = puppetRace(function(rival, puppet, t)
+      if not px then
+        local x, y = rival.body:getPosition()
+        local a = rival.body:getAngle()
+        fx, fy = math.cos(a), math.sin(a)
+        v0 = rival:getSpeed() * M
+        px, py = x + fx * 14 * M, y + fy * 14 * M
+      end
+      -- 14 m up the road at its speed, then on the brakes at 9 m/s^2.
+      local v = math.max(0, v0 - 9 * M * t)
+      local d = v0 * math.min(t, v0 / (9 * M)) - 4.5 * M * math.min(t, v0 / (9 * M)) ^ 2
+      hold(puppet, px + fx * d, py + fy * d, math.atan2(fy, fx), fx * v, fy * v)
+    end, 6)
+    h.assertEq(touches, 0, "ran into it")
+  end)
+
+  h.it("a driver with someone on its bumper moves over", function()
+    local function tailgate(rival, puppet)
+      -- A metre off its back bumper, at its speed, in line.
+      local x, y = rival.body:getPosition()
+      local a = rival.body:getAngle()
+      local back = ((rival.spec.length + puppet.spec.length) / 2 + 1) * M
+      local vx, vy = rival.body:getLinearVelocity()
+      hold(puppet, x - math.cos(a) * back, y - math.sin(a) * back, a, vx, vy)
+    end
+    local _, alone = puppetRace(nil, 4)
+    local touches, pressed = puppetRace(tailgate, 4)
+    h.assertEq(touches, 0)
+    local moved = apart(alone, pressed)
+    h.assertTrue(moved > 1.5, string.format("stayed in line: %.2f m", moved))
+  end)
+
   h.it("opponents race on the same grip as the player", function()
     local track = Track.new(catalog.builtin()[1].def)
     local function gripOf(assist)
