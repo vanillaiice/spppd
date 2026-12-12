@@ -306,14 +306,14 @@ h.describe("race", function()
   -- One AI rival racing on SPEEDWAY, and the player's car as a puppet the test
   -- moves by hand each step, around the rival: put(rival, puppet, t) places it.
   -- Returns how many times they touched and the rival's distance across the
-  -- road each step.
-  local function puppetRace(put, seconds)
+  -- road each step. It starts after `warm` seconds of the race, 4 by default.
+  local function puppetRace(put, seconds, warm)
     local track = Track.new(catalog.find("speedway").def)
     local race = Race.new({ mode = "race", track = track, laps = 2, opponents = 1,
       spec = garage[3], difficulty = "pro", seed = 3, startDelay = 0.5 })
     local rival, puppet = race.cars[2], race.player
     puppet.driver = { update = function() end }
-    run(race, 4)
+    run(race, warm or 4)
     h.assertEq(race.phase, "racing")
     local touches, was, lats = 0, false, {}
     local t = 0
@@ -362,6 +362,40 @@ h.describe("race", function()
       hold(puppet, x, y, math.atan2(s.ty, s.tx), vx - s.nx * side * 1.8 * M, vy - s.ny * side * 1.8 * M)
     end, 3)
     h.assertEq(touches, 0, "got hit from the side")
+  end)
+
+  h.it("a driver squeezed against the edge lifts rather than go on the grass", function()
+    local side, s, lat, i, v
+    local wheelsOff, behind = 0, false
+    puppetRace(function(rival, puppet, _, track)
+      local samples, n = track.samples, track.count
+      if not side then
+        -- Over by the nearer edge, with the puppet level on its other side.
+        side = rival.lateral >= 0 and 1 or -1
+        i, s = rival.trackIndex, rival.trackS
+        local p = samples[i]
+        local by = side * (p.w / 2 / M - 1.5) - rival.lateral / M
+        rival.body:setPosition(rival.body:getX() + p.nx * by * M, rival.body:getY() + p.ny * by * M)
+        lat = side * (p.w / 2 / M - 1.5) - side * 4.5
+        v = rival:getSpeed() + 1
+      end
+      -- A touch quicker than it was, and coming across at 2 m/s until it has it
+      -- pinned, with room for it to drop in behind.
+      s = s + v * M * DT
+      while samples[i % n + 1].s > samples[i].s and samples[i % n + 1].s <= s do i = i % n + 1 end
+      local p = samples[i]
+      local edge = p.w / 2 / M - 1.2
+      lat = side > 0 and math.min(edge - 2.4, lat + 2 * DT) or math.max(-edge + 2.4, lat - 2 * DT)
+      local x = p.x + p.tx * (s - p.s) + p.nx * lat * M
+      local y = p.y + p.ty * (s - p.s) + p.ny * lat * M
+      hold(puppet, x, y, math.atan2(p.ty, p.tx), p.tx * v * M + p.nx * side * 2 * M, p.ty * v * M + p.ny * side * 2 * M)
+      for _, w in ipairs(rival.model.wheels) do
+        if w.surface ~= "asphalt" and w.surface ~= "kerb" then wheelsOff = wheelsOff + 1 break end
+      end
+      if (s - rival.trackS) / M > (rival.spec.length + puppet.spec.length) / 2 then behind = true end
+    end, 3.5, 1.5)
+    h.assertEq(wheelsOff, 0, "wheels on the grass, steps")
+    h.assertTrue(behind, "never dropped in behind")
   end)
 
   h.it("a driver brakes or steers round a car stopping in front of it", function()

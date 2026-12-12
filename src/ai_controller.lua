@@ -26,6 +26,8 @@ local DEFEND_STEP = 2.4   -- how far over
 local DEFEND_HOLD = 2.5   -- held this long
 local DEFEND_REST = 3     -- then left alone this long
 local DEFEND_SCAN = 160   -- how far ahead the bend to cover is looked for
+local SQUEEZE_LIFT = 3    -- m/s under a car that leaves no room, to drop in behind it
+local SQUEEZE_LOOK = 1    -- how far ahead the room running out is seen
 
 function AI.new(track, car, opts)
   opts = opts or {}
@@ -143,6 +145,8 @@ function AI:traffic(car, race, aim, dt)
   if self.defendT > 0 then want = self.defendLat end
 
   local lo, hi = -edge, edge
+  local loBy, hiBy  -- the cars that set them, if a car did
+  local soonLo, soonHi, soonLoBy, soonHiBy = -edge, edge, nil, nil  -- the same, SQUEEZE_LOOK on
   local cap = math.huge
   local block, blockGap, blockLat, blockWide, blockSoon
   local pressed = false
@@ -160,7 +164,15 @@ function AI:traffic(car, race, aim, dt)
       if beside then
         -- Alongside: leave room from where they're heading.
         local their = oLat + oVl * SIDE_LOOK
-        if dLat >= 0 then hi = min(hi, their - wide) else lo = max(lo, their + wide) end
+        local later = oLat + oVl * SQUEEZE_LOOK
+        local by = { other, ds, oV, reach }
+        if dLat >= 0 then
+          if their - wide < hi then hi, hiBy = their - wide, by end
+          if later - wide < soonHi then soonHi, soonHiBy = later - wide, by end
+        else
+          if their + wide > lo then lo, loBy = their + wide, by end
+          if later + wide > soonLo then soonLo, soonLoBy = later + wide, by end
+        end
       elseif ds > 0 then
         local gap = ds - reach
         local closing = myV - oV
@@ -208,12 +220,34 @@ function AI:traffic(car, race, aim, dt)
   end
 
   local squeezed = want < lo or want > hi or block and blockSoon and self.passSide ~= nil
-  if lo > hi then want = (lo + hi) / 2 else want = max(lo, min(hi, want)) end
-  -- Already drifting into someone: aim as far past the room as the car is into it,
-  -- since the point it steers for is well up the road.
+  -- No room, or none soon: between a car and the edge, or two cars. Stay on the
+  -- road and lift to drop in behind whoever is level or ahead. Between two AI
+  -- drivers the one behind gives way, so they don't both back off.
+  if soonLo > soonHi then
+    for _, by in ipairs({ soonLoBy or false, soonHiBy or false }) do
+      if by then
+        local other, ds, oV, reach = by[1], by[2], by[3], by[4]
+        local yields = getmetatable(other.driver) == AI and ds > 0 or ds > -reach * 0.6
+        if yields then cap = min(cap, max(0, oV - SQUEEZE_LIFT)) end
+      end
+    end
+  end
+  local fenceLo, fenceHi = lo, hi
+  if lo > hi then
+    -- Squeezed: the best there is, and that's where the car's sides are.
+    want = max(-edge, min(edge, (lo + hi) / 2))
+    fenceLo, fenceHi = loBy and want or -edge, hiBy and want or edge
+  else
+    want = max(lo, min(hi, want))
+  end
+  -- Already drifting into someone: aim as far past the room as the car is into
+  -- it, since the point it steers for is well up the road. Out to the white line
+  -- at most: a car's wheels stay on the road to make room.
   local drift = myLat + myVl * SIDE_LOOK
-  if drift > hi and hi >= lo then want, squeezed = min(want, hi - (drift - hi)), true
-  elseif drift < lo and hi >= lo then want, squeezed = max(want, lo + (lo - drift)), true end
+  if drift > fenceHi then want, squeezed = min(want, fenceHi - (drift - fenceHi)), true
+  elseif drift < fenceLo then want, squeezed = max(want, fenceLo + (fenceLo - drift)), true end
+  local verge = max(edge, half - myHalf - 0.15)
+  want = max(-verge, min(verge, want))
   local target = want - lineAim
   local rate = squeezed and 8 or 2.5
   self.offset = self.offset + (target - self.offset) * (1 - math.exp(-dt * rate))
