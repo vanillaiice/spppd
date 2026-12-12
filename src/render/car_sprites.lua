@@ -189,9 +189,12 @@ function sprites.spanOf(spec)
   return spec.length + 16 / RES
 end
 
-function sprites.get(spec, sharpness)
+-- livery: the id of one to draw a layer for (src/render/liveries.lua), or nil.
+function sprites.get(spec, sharpness, livery)
   sprites.cache = sprites.cache or {}
+  local design = require("src.render.liveries").get(livery)
   local key = sharpness and spec.id .. "@" .. sharpness or spec.id
+  if design then key = key .. "#" .. livery end
   if sprites.cache[key] then return sprites.cache[key] end
   local sharp = sharpness or SHARPNESS
   local kept = not sharpness and spriteStore()
@@ -202,8 +205,8 @@ function sprites.get(spec, sharpness)
   local poly = bodyOutline(style, hl, hw)
   local width, height = (spec.length * RES + 16) * sharp, (spec.width * RES + 16) * sharp
 
-  local function layer(part, draw)
-    local data = kept and kept:load(name .. "-" .. part)
+  local function layer(part, draw, fresh)
+    local data = kept and not fresh and kept:load(name .. "-" .. part)
     if data then
       local mipmaps = textures.canMipmap(data:getDimensions())
       local image = love.graphics.newImage(data, { mipmaps = mipmaps })
@@ -223,7 +226,7 @@ function sprites.get(spec, sharpness)
     love.graphics.pop()
     canvas:setFilter("linear", "linear")
     if mipmaps then canvas:setMipmapFilter("linear") end
-    if kept then kept:save(name .. "-" .. part, compat.readback(canvas)) end
+    if kept and not fresh then kept:save(name .. "-" .. part, compat.readback(canvas)) end
     return canvas
   end
 
@@ -240,6 +243,8 @@ function sprites.get(spec, sharpness)
       end
     end),
   }
+  -- Liveries aren't shipped made: drawn when a car first wears one.
+  if design then sprite.livery = layer("livery", function() design.draw(hl, hw) end, true) end
   sprites.cache[key] = sprite
   return sprite
 end

@@ -46,6 +46,11 @@ local settings = {
   time = "day",
   trialRules = "open",  -- or "clean": see Race.new
   driftClock = 90,   -- DRIFT ATTACK's seconds
+  -- Groundwork for 5.x: a tune by car id (schema.TUNABLE fields, as garage.tuned
+  -- takes them), and how a car looks, { livery = id, liveryColor = {r,g,b} }.
+  -- No screen sets them yet. Bad ones are dropped on load.
+  tunes = {},
+  looks = {},
   players = 1,       -- 2 splits the screen, with a pad for the second
   car2 = "4wd_monster",  -- the second driver's car, paint, handling and gearbox
   hue2 = 1,
@@ -124,6 +129,41 @@ function settings.load()
   -- MIRAGE replaced LUSAIL. Best laps stay under the old name: it was another road.
   if settings.track == "lusail" then settings.track = "mirage" end
   records = loadTable(RECORDS) or {}
+  settings.cleanCars()
+end
+
+-- Drops tunes that the car file won't take and looks with an unknown livery, so
+-- a car can always be built from what's saved.
+function settings.cleanCars()
+  local garage = require("src.entities.garage")
+  local liveries = require("src.render.liveries")
+  for id, tune in pairs(settings.tunes) do
+    local ok = type(id) == "string" and garage.byId(id).id == id and pcall(garage.tuned, id, tune)
+    if not ok then settings.tunes[id] = nil end
+  end
+  for id, look in pairs(settings.looks) do
+    local ok = type(id) == "string" and garage.byId(id).id == id and type(look) == "table"
+      and (look.livery == nil or liveries.get(look.livery) ~= nil)
+    local c = ok and look.liveryColor
+    if c ~= nil and not (type(c) == "table" and #c == 3 and type(c[1]) == "number" and type(c[2]) == "number"
+      and type(c[3]) == "number") then
+      ok = false
+    end
+    if not ok then settings.looks[id] = nil end
+  end
+end
+
+-- A car as saved here: its tune on top, and its livery, if any.
+function settings.carFor(spec)
+  local tune = settings.tunes[spec.id]
+  local tuned = spec
+  if tune and next(tune) then
+    tuned = require("src.entities.garage").tuned(spec.id, tune)
+    tuned.tuned = true
+  end
+  local look = settings.looks[spec.id]
+  local livery = look and look.livery and { id = look.livery, color = look.liveryColor } or nil
+  return tuned, livery
 end
 
 -- The server as a host and a port. Only people running their own need a port.

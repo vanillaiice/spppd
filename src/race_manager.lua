@@ -186,7 +186,7 @@ function rm.start(opts)
   if opts.online and assist == "easy" then assist = "arcade" end
   local race = Race.new({
     mode = opts.mode, track = track, laps = opts.laps, opponents = opts.opponents, clock = opts.clock,
-    spec = opts.spec, color = opts.color, assist = assist,
+    spec = opts.spec, color = opts.color, assist = assist, livery = opts.livery,
     difficulty = opts.difficulty, seed = opts.seed, startDelay = opts.startDelay,
     online = opts.online,
     rules = opts.rules,
@@ -368,19 +368,20 @@ end
 
 -- A driver's car changed from the pause menu, where it stands. index is their
 -- seat: 1, or 2 with two at a screen. RESTART keeps the new one.
-function rm.swapCar(index, spec, color)
+function rm.swapCar(index, spec, color, livery)
   if not rm.canSwapCars() then return end
   local view = session.views[index]
   if not view then return end
   local car = view.car
   newCar(car, spec, color)
+  car.livery = livery
   view.paceProfile, view.lastGear = nil, nil
   if car.drift then car.drift.combo, car.drift.chain = 0, 1 end
   local opts = session.opts
   if index == 1 then
-    opts.spec, opts.color = spec, color
+    opts.spec, opts.color, opts.livery = spec, color, livery
   elseif opts.player2 then
-    opts.player2.spec, opts.player2.color = spec, color
+    opts.player2.spec, opts.player2.color, opts.player2.livery = spec, color, livery
   end
 end
 
@@ -440,6 +441,7 @@ local function sendLap(time, frames)
   local race = session.race
   local lap = {
     mode = race.mode, rules = race.rules, entry = session.opts.entry, car = session.opts.spec.id,
+    tuned = session.opts.spec.tuned,
     handling = session.assist, gearbox = settings.gearbox, time = time, frames = frames,
   }
   if laps.refusal(lap) then return end

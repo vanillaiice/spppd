@@ -66,6 +66,7 @@ function laps.refusal(lap)
   if lap.rules ~= "clean" then return "only CLEAN laps go on the boards" end
   if not lap.entry or not lap.entry.builtin then return "only the built-in tracks have boards" end
   if not laps.HANDLINGS[lap.handling] then return "EASY laps stay off the boards" end
+  if lap.tuned then return "tuned cars stay off the boards" end
   if not account.driver() then return "no driver" end
   if not settings.sendLaps then return "sending laps is off" end
   return nil

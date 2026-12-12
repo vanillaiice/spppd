@@ -120,6 +120,7 @@ function Race.new(opts)
     name = opts.playerName or "YOU",
   })
   self.player.input.manual = opts.manualGearbox or false
+  self.player.livery = opts.livery
   self.player.trackIndex = index
   self.player.homeX, self.player.homeY, self.player.homeA = x, y, angle
   self.cars[1] = self.player
@@ -141,6 +142,7 @@ function Race.new(opts)
       assist = second.assist or handling,
       name = second.name or "P2",
     })
+    car.livery = second.livery
     car.input.manual = second.manualGearbox or false
     car.trackIndex = si
     car.homeX, car.homeY, car.homeA = sx, sy, sa

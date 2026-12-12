@@ -502,7 +502,7 @@ end
 function view.draw(car, x, y, angle, alpha)
   alpha = alpha or 1
   if car.ghostTimer > 0 then alpha = alpha * (0.4 + 0.25 * math.sin(car.ghostTimer * 22)) end
-  local sprite = sprites.get(car.spec)
+  local sprite = sprites.get(car.spec, nil, car.livery and car.livery.id)
   local model = car.model
 
   love.graphics.push()
@@ -535,6 +535,16 @@ function view.draw(car, x, y, angle, alpha)
     love.graphics.draw(bent, pitch, roll, 0, sprite.scale, sprite.scale, sprite.ox, sprite.oy)
   else
     love.graphics.draw(sprite.paint, pitch, roll, 0, sprite.scale, sprite.scale, sprite.ox, sprite.oy)
+  end
+  if sprite.livery then
+    local lc = car.livery.color or { 1, 1, 1 }
+    love.graphics.setColor(lc[1], lc[2], lc[3], alpha)
+    if bent then
+      bent:setTexture(sprite.livery)
+      love.graphics.draw(bent, pitch, roll, 0, sprite.scale, sprite.scale, sprite.ox, sprite.oy)
+    else
+      love.graphics.draw(sprite.livery, pitch, roll, 0, sprite.scale, sprite.scale, sprite.ox, sprite.oy)
+    end
   end
   love.graphics.setColor(1, 1, 1, alpha)
   if bent then

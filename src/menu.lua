@@ -287,9 +287,13 @@ function menu.startRace(extra)
     entry = extra.entry or currentEntry()
   end
   local player2, playerName
+  -- Online, everyone drives the stock cars; here, each as it's tuned and dressed.
+  local livery
+  if not extra.online then spec, livery = settings.carFor(spec) end
   if not extra.online and not extra.fromEditor and splitting(mode) then
     local spec2, color2 = driverCar(2)
-    player2 = { spec = spec2, color = color2, name = "P2",
+    local tuned2, livery2 = settings.carFor(spec2)
+    player2 = { spec = tuned2, color = color2, name = "P2", livery = livery2,
       assist = settings.assists2, manualGearbox = settings.gearbox2 == "manual" }
     playerName = "P1"
   end
@@ -310,6 +314,7 @@ function menu.startRace(extra)
     online = extra.online,
     rules = kind.records and settings.trialRules or nil,
     clock = kind.clock and settings.driftClock or nil,
+    livery = livery,
     ghost = kind.records and not extra.fromEditor and menu.chosenGhost(entry) or nil,
   })
   state.screen = "race"
@@ -2004,7 +2009,9 @@ end
 -- Freestyle's car and paint, changed on the road from the pause menu. The
 -- saved settings follow, so the setup screen shows them next time too.
 function menu.applyCar(index)
-  rm.swapCar(index, driverCar(index))
+  local spec, color = driverCar(index)
+  local tuned, livery = settings.carFor(spec)
+  rm.swapCar(index, tuned, color, livery)
 end
 
 -- With two at the screen, DRIVER picks whose car CAR and PAINT change, as in setup.

@@ -567,6 +567,17 @@ local SCENES = {
   play = function() menu.enter() menu.go("play") end,
   -- ELIMINATION a lap in: last place gone, the next in danger. SPPPD_OUT=1 knocks
   -- you out instead, for the banner and the results.
+  -- Liveries (5.x groundwork): the test-only stripe on a car, in yellow.
+  livery = function()
+    require("src.render.liveries").register("test_stripe", { name = "TEST STRIPE", draw = function(hl, hw)
+      love.graphics.setColor(1, 1, 1)
+      love.graphics.rectangle("fill", -hl * 0.9, -hw * 0.2, hl * 1.8, hw * 0.4)
+    end })
+    settings.looks.wedge = { livery = "test_stripe", liveryColor = { 1, 0.85, 0.1 } }
+    settings.car, settings.mode = "wedge", "freestyle"
+    menu.startRace({})
+    settings.looks.wedge = nil
+  end,
   -- DRIFT ATTACK mid-combo at X3, or with SPPPD_END=1, time up on a new best.
   drift = function()
     race({ track = "mirage", time = "day", mode = "drift", opponents = 0, clock = 60 })
