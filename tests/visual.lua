@@ -529,6 +529,41 @@ local SCENES = {
     local sw, sh = love.graphics.getDimensions()
     touch.pressed(1, 40, sh - 40, sw, sh)
   end,
+  -- TILT, turned 15 degrees right, as a phone with the sensor reads it.
+  touchtilt = function()
+    phone()
+    local tilt = require("src.tilt")
+    tilt.fake = true
+    tilt.source = function() return 9.81 * math.cos(math.rad(15)), 9.81 * math.sin(math.rad(15)), 0 end
+    settings.touchSteer, settings.touch = "tilt", "on"
+    settings.autoGas = os.getenv("SPPPD_AUTOGAS") ~= "off"
+    race({ track = "mirage", time = "day" })
+    autopilot()
+  end,
+  phonetiltcontrols = function()
+    phone()
+    require("src.tilt").fake = true
+    settings.touchSteer = "tilt"
+    menu.enter()
+    menu.go("controls")
+  end,
+  -- WHEEL with a pretend wheel plugged in, its steering set and turned a little.
+  wheel = function()
+    local axes = { -0.1, 0.2, 1 }
+    local j = {}
+    function j.getGUID() return "fake" end
+    function j.getName() return "Logitech G29 Driving Force Racing Wheel" end
+    function j.isConnected() return true end
+    function j.isGamepad() return false end
+    function j.getAxisCount() return #axes end
+    function j.getAxis(_, i) return axes[i] end
+    love.joystick.getJoysticks = function() return { j } end
+    settings.wheel = { steer = { guid = "fake", axis = 1, sign = -1 },
+      gas = { guid = "fake", axis = 2, rest = 1, full = -1 }, buttons = { shiftUp = { guid = "fake", button = 5 } } }
+    menu.enter()
+    menu.go("wheel")
+    if os.getenv("SPPPD_WAIT") then menu.startWheel("brake") end
+  end,
   phonemain = function() phone() menu.enter() end,
   phonesetup = function() phone() menu.enter() settings.mode = "race" menu.go("setup") end,
   phonesettings = function() phone() menu.enter() menu.go("settings") end,

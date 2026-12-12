@@ -66,11 +66,12 @@ At the start lights, hold the revs on the white bar for a good launch.
 
 **Touch** controls appear on phones and tablets: left and right buttons under your left
 thumb (or a stick, in SETTINGS > CONTROLS), DRIFT and BOOST on the right, and reset and
-pause at the top right. The car accelerates
+pause at the top right. On a phone with a tilt sensor, TILT steers by turning the phone
+like a wheel, and BRAKE moves under the left thumb. The car accelerates
 by itself unless you turn Auto Gas off. With buttons steering and Auto Gas off, GAS and
 BRAKE sit side by side and one thumb slides between them. The manual gearbox puts DOWN
 on the left and UP on the right, like paddles. Steering Feel makes touch steering
-gentler or sharper.
+gentler or sharper; with TILT, it sets how far you turn the phone for full lock.
 
 **TOUCH LAYOUT** moves them: drag any control where your thumb wants it, tap one to
 make it bigger or smaller, show the horn or hide reset, and set the size and opacity of
@@ -84,14 +85,20 @@ lights for a ROUND dial.
 controls get out of the way. Touch the screen to bring them back. If the pad drops out
 mid-race, the race pauses.
 
+**A racing wheel and pedals** work on a computer. Set them up in SETTINGS > CONTROLS >
+WHEEL: pick STEERING and turn the wheel right, pick GAS and BRAKE and press each pedal
+all the way down and let go, then press a button for each action you want on the wheel.
+STEER RANGE sets how much of the wheel's turn is full lock. The wheel steers straight
+from your hands, with no curve. There's no force feedback.
+
 **Two players at one screen** on a desktop: plug in a pad and set PLAYERS to 2 in race
 or freestyle setup. The screen splits down the middle. With one pad, P1 drives on the
 keyboard and P2 on the pad; with two, P1 can use the keyboard or the first pad. Each
 player picks their own car, paint, handling and gearbox.
 
-**SETTINGS > CONTROLS** holds all of this: touch controls on, off or automatic, stick
-or buttons steering, Auto Gas, the gearbox, TOUCH LAYOUT, vibration, and the KEYBOARD
-and PAD screens that change keys and buttons. On a phone, BUTTON LIST shows the touch
+**SETTINGS > CONTROLS** holds all of this: touch controls on, off or automatic, stick,
+buttons or tilt steering, Auto Gas, the gearbox, TOUCH LAYOUT, vibration, the KEYBOARD
+and PAD screens that change keys and buttons, and WHEEL. On a phone, BUTTON LIST shows the touch
 controls.
 
 **Back** is at the top left of every screen. On Android the back button does the same,
@@ -178,7 +185,7 @@ desktops online. What differs:
 | Track editor | Yes | No | Yes on a computer, without sharing |
 | Your own tracks | Make, share and race them | Race them online, from the host | Make and race them in that browser |
 | Freestyle radio, your own music | Yes | No | No |
-| Controls | Keyboard, pad, or touch on a touchscreen | Touch BUTTONS or stick, or a pad | Keyboard or pad on a computer, touch on a phone |
+| Controls | Keyboard, pad, wheel and pedals, or touch on a touchscreen | Touch BUTTONS, stick or TILT, or a pad | Keyboard or pad on a computer, touch on a phone |
 | Auto gas | With touch controls | On by default, can be turned off | As on the device it runs on |
 | Manual gearbox | Yes | Yes, with UP and DOWN buttons | Yes |
 | Dash | BAR or ROUND, bottom right | BAR or ROUND, top or bottom | As on the device it runs on |

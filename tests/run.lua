@@ -1,6 +1,6 @@
 local harness = require("tests.harness")
 
-local SUITES = { "tests/test_track", "tests/test_dynamics", "tests/test_slipstream", "tests/test_feel", "tests/test_race", "tests/test_support", "tests/test_touch", "tests/test_ui", "tests/test_kit", "tests/test_editor", "tests/test_network", "tests/test_cheats", "tests/test_damage", "tests/test_split", "tests/test_controls", "tests/test_account", "tests/test_sponsors", "tests/test_cars", "tests/test_schema", "tests/test_tracks_online", "tests/test_quick", "tests/test_changelog", "tests/test_prebaked", "tests/test_map", "tests/test_laps" }
+local SUITES = { "tests/test_track", "tests/test_dynamics", "tests/test_slipstream", "tests/test_feel", "tests/test_race", "tests/test_support", "tests/test_touch", "tests/test_tilt_wheel", "tests/test_ui", "tests/test_kit", "tests/test_editor", "tests/test_network", "tests/test_cheats", "tests/test_damage", "tests/test_split", "tests/test_controls", "tests/test_account", "tests/test_sponsors", "tests/test_cars", "tests/test_schema", "tests/test_tracks_online", "tests/test_quick", "tests/test_changelog", "tests/test_prebaked", "tests/test_map", "tests/test_laps" }
 
 return function(filter)
   io.stdout:setvbuf("no")

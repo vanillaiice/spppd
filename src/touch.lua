@@ -6,6 +6,7 @@ local ui = require("src.ui")
 local input = require("src.input")
 local colors = require("src.colors")
 local settings = require("src.settings")
+local tilt = require("src.tilt")
 
 local touch = { active = ui.mobile, stick = nil, fingers = {}, armed = {} }
 
@@ -50,7 +51,12 @@ function touch.shown()
 end
 
 function touch.buttons()
-  return settings.touchSteer == "buttons"
+  return settings.touchSteer == "buttons" or (settings.touchSteer == "tilt" and not tilt.available())
+end
+
+-- TILT steers by turning the phone. Where the sensor isn't there, it's BUTTONS.
+function touch.tilt()
+  return settings.touchSteer == "tilt" and tilt.available()
 end
 
 -- TOUCH SIZE scales the buttons where they stand. LARGE is as big as the 16:9
@@ -173,7 +179,16 @@ function touch.layout(sw, sh, own)
     },
   }
   local list = layout.buttons
-  if touch.buttons() then
+  if touch.tilt() then
+    -- Both hands hold the phone, so the left thumb brakes where the steering was.
+    if not settings.autoGas then
+      list[1] = at("throttle", "GAS", 8, 48, 48, 34)
+      list[#list + 1] = at("boost", "BOOST", 7, 134, 104, 26)
+    end
+    local brake = at("brake", "BRAKE", 7, 0, 52, 30)
+    brake.x = 56 * s
+    list[#list + 1] = brake
+  elseif touch.buttons() then
     if settings.autoGas then
       list[#list + 1] = at("brake", "BRAKE", 7, 134, 104, 26)
     else
@@ -195,6 +210,8 @@ function touch.layout(sw, sh, own)
     list[#list + 1] = down
     list[#list + 1] = at("shiftUp", "UP", 5, 128, 160, 18)
   end
+  -- The stick is there when nothing else steers.
+  layout.stick = not touch.tilt() and not touch.buttons()
   personalise(layout, sw, sh, own or settings.touchLayout or {})
   return layout
 end
@@ -238,7 +255,7 @@ function touch.pressed(id, x, y, sw, sh)
     hold(id, hit.action)
   elseif x < sw / 2 and layout.divide then
     hold(id, steerSide(layout, x))
-  elseif x < sw / 2 and not touch.stick then
+  elseif layout.stick and x < sw / 2 and not touch.stick then
     -- The box stays where it's drawn, so the thumb has one place to find, and a
     -- thumb resting elsewhere on the left doesn't steer.
     local r, base = layout.radius, layout.rest
@@ -329,6 +346,7 @@ function touch.reset()
   touch.steering = nil
   touch.pedals = nil
   touch.armed = {}
+  tilt.setEnabled(false)
 end
 
 local function pedal(v)
@@ -351,20 +369,29 @@ end
 
 -- TOUCH STEERING FEEL: how far the stick bends its response round the centre, and
 -- how fast the arrows wind the wheel on.
+-- With TILT, how far the phone turns for full lock.
 touch.FEEL = {
-  low = { bend = 1.0, arrows = 0.75 },
-  medium = { bend = 0.6, arrows = 1 },
-  high = { bend = 0.25, arrows = 1.35 },
+  low = { bend = 1.0, arrows = 0.75, tilt = math.rad(40) },
+  medium = { bend = 0.6, arrows = 1, tilt = math.rad(28) },
+  high = { bend = 0.25, arrows = 1.35, tilt = math.rad(18) },
 }
 
 -- Layered over input.applyTo, so a keyboard or pad keeps working alongside.
 function touch.applyTo(target)
   target.steerRate, target.autoGas = nil, nil
+  local tilting = touch.shown() and touch.tilt()
+  tilt.setEnabled(tilting)
   if not touch.shown() then return end
   local feel = touch.FEEL[settings.touchFeel] or touch.FEEL.medium
   local stick = touch.stick
   local up = stick and stick.y or 0
-  if stick then
+  if tilting then
+    -- The keys and a pad still steer over it, so a pad picked up mid-race works.
+    if target.steer == 0 then
+      target.steer = tilt.steer(feel.tilt)
+      target.keyboard = false
+    end
+  elseif stick then
     target.steer = input.curve(stick.x, feel.bend)
     target.keyboard = false
   elseif touch.buttons() then
@@ -500,7 +527,7 @@ end
 function touch.draw(sw, sh, car)
   if not touch.shown() then return end
   local layout = touch.layout(sw, sh)
-  if not layout.divide then drawStick(layout) end
+  if layout.stick then drawStick(layout) end
   for _, b in ipairs(layout.buttons) do
     if not b.hidden then drawButton(b, car, layout.s) end
   end
@@ -510,7 +537,7 @@ end
 -- marked outlined in red, and selected (a name) lit.
 function touch.drawLayout(layout, marked, selected, car)
   local s = layout.s
-  if not layout.divide then
+  if layout.stick then
     local r = layout.rest
     drawLook(string.format("stick|%.2f|%.2f|%.3f", layout.radius, s, 0.5), math.ceil(layout.radius + 2 * s + 2),
       r.x, r.y, paintStickBase, layout.radius, s, 0.5)
@@ -529,7 +556,7 @@ function touch.drawLayout(layout, marked, selected, car)
       love.graphics.circle("line", x, y, r + 3 * s)
     end
   end
-  if not layout.divide then ring("stick", layout.rest.x, layout.rest.y, layout.radius, true) end
+  if layout.stick then ring("stick", layout.rest.x, layout.rest.y, layout.radius, true) end
   for _, b in ipairs(layout.buttons) do
     if not b.hidden then ring(touch.nameOf(b), b.x, b.y, b.r) end
   end

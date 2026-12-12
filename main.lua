@@ -97,6 +97,7 @@ local state = require("src.state")
 local settings = require("src.settings")
 local input = require("src.input")
 local touch = require("src.touch")
+local wheel = require("src.wheel")
 local ui = require("src.ui")
 local splash = require("src.splash")
 local menu = require("src.menu")
@@ -370,6 +371,16 @@ function love.gamepadaxis(joystick, axis, value)
   touch.padAxis(joystick, value)
 end
 
+-- Every joystick's buttons, a pad's too: a wheel's are read by number.
+function love.joystickpressed(joystick, button)
+  if state.screen == "menu" and menu.takeWheelButton(joystick, button) then return end
+  wheel.pressed(joystick, button)
+end
+
+function love.joystickreleased(joystick, button)
+  wheel.released(joystick, button)
+end
+
 function love.joystickadded(joystick)
   touch.padAdded(joystick)
 end
@@ -377,7 +388,7 @@ end
 -- Losing the pad mid-race pauses, so the car isn't left driving itself. With two
 -- at a screen, that's either driver's pad.
 function love.joystickremoved(joystick)
-  local driving = touch.padRemoved(joystick)
+  local driving = touch.padRemoved(joystick) or wheel.uses(joystick)
   if not driving and not rm.usesPad(joystick) then return end
   if state.screen == "race" and rm.isRunning() and not rm.isFinished() and not rm.isPaused() then
     rm.setPaused(true)

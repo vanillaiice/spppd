@@ -71,7 +71,7 @@ end
 -- Every control showing, as { name, x, y, r, square }.
 local function controls(layout)
   local list = {}
-  if not layout.divide then
+  if layout.stick then
     list[1] = { name = "stick", x = layout.rest.x, y = layout.rest.y, r = layout.radius, square = true }
   end
   for _, b in ipairs(layout.buttons) do

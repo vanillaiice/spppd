@@ -3,6 +3,7 @@ local touch = require("src.touch")
 local input = require("src.input")
 local settings = require("src.settings")
 local ui = require("src.ui")
+local tilt = require("src.tilt")
 
 local SW, SH = 1280, 720
 -- The middle of the stick's box, set by fresh().
@@ -298,7 +299,9 @@ h.describe("touch", function()
   -- With every steering, gas, gearbox and TOUCH SIZE choice.
   local function eachLayout(fn)
     local sizes = { { 640, 480 }, { 800, 360 }, { 1280, 720 }, { 2400, 1080 }, { 640, 360, true }, { 853, 384, true } }
-    for _, steer in ipairs({ "stick", "buttons" }) do
+    -- TILT as on a phone that has the sensor.
+    tilt.fake = true
+    for _, steer in ipairs({ "stick", "buttons", "tilt" }) do
       for _, gas in ipairs({ true, false }) do
         for _, box in ipairs({ "auto", "manual" }) do
           for _, grow in ipairs({ "small", "medium", "large" }) do
@@ -314,6 +317,7 @@ h.describe("touch", function()
     end
     settings.touchSteer, settings.autoGas, ui.mobile = "stick", true, false
     settings.gearbox, settings.touchSize = "auto", "medium"
+    tilt.fake = nil
   end
 
   local function clearOf(b, x, y, w, h)

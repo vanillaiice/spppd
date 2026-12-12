@@ -3,7 +3,9 @@
 -- Need for Speed: Most Wanted on PS2, with the triggers kept for partial gas
 -- and braking. Players can change the keys and buttons on CONTROLS > KEYBOARD
 -- and CONTROLS > PAD (src/menu.lua), and settings.keys and settings.padButtons
--- keep what they changed.
+-- keep what they changed. A wheel and pedals come in through src/wheel.lua.
+local wheel = require("src.wheel")
+
 local input = {
   -- Built from the tables below by input.setBindings: every key, then every pad
   -- button, that does each action.
@@ -65,8 +67,10 @@ local function rebuild()
     local keys = { keyOf[action], input.FIXED_KEYS[action] }
     input.binds[action] = keys
     for _, key in ipairs(keys) do byKey[key] = action end
-    -- The on-screen controls press these, so they work whatever keys are set.
+    -- The on-screen controls and a wheel's buttons press these, so they work
+    -- whatever keys are set.
     byKey["touch:" .. action] = action
+    byKey["wheel:" .. action] = action
   end
   for _, action in ipairs(input.PAD_ACTIONS) do
     input.pads[action] = { buttonOf[action] }
@@ -229,11 +233,14 @@ function input.joystickRemoved(joystick)
 end
 
 -- Every pad that's plugged in, oldest first, so the same pad is the same player.
+-- A wheel that SDL calls a gamepad isn't one here.
 function input.gamepads()
   local list = {}
   if not love.joystick then return list end
   for _, joystick in ipairs(love.joystick.getJoysticks()) do
-    if joystick:isGamepad() and joystick:isConnected() then list[#list + 1] = joystick end
+    if joystick:isGamepad() and joystick:isConnected() and not wheel.isWheel(joystick) then
+      list[#list + 1] = joystick
+    end
   end
   table.sort(list, function(a, b) return a:getID() < b:getID() end)
   return list
@@ -248,7 +255,14 @@ local function keyDown(action)
   for _, key in ipairs(input.binds[action] or {}) do
     if input.held[key] then return true end
   end
-  return input.held["touch:" .. action] == true
+  return input.held["touch:" .. action] == true or input.held["wheel:" .. action] == true
+end
+
+-- The pad driving, unless it's a wheel, which is read as one.
+local function drivingPad()
+  local pad = input.gamepad
+  if pad and pad:isConnected() and not wheel.isWheel(pad) then return pad end
+  return nil
 end
 
 function input.isDown(action)
@@ -295,22 +309,28 @@ end
 
 -- How far the throttle is pressed, on any device.
 function input.throttle()
-  local amount = input.isDown("throttle") and 1 or 0
-  local pad = input.gamepad
-  if pad and pad:isConnected() then
-    amount = math.max(amount, pad:getGamepadAxis("triggerright"))
-  end
+  local amount = math.max(input.isDown("throttle") and 1 or 0, wheel.gas() or 0)
+  local pad = drivingPad()
+  if pad then amount = math.max(amount, pad:getGamepadAxis("triggerright")) end
   return amount
 end
 
 -- How far the brake is pressed, on any device.
 function input.brake()
-  local amount = input.isDown("brake") and 1 or 0
-  local pad = input.gamepad
-  if pad and pad:isConnected() then
-    amount = math.max(amount, pad:getGamepadAxis("triggerleft"))
-  end
+  local amount = math.max(input.isDown("brake") and 1 or 0, wheel.brake() or 0)
+  local pad = drivingPad()
+  if pad then amount = math.max(amount, pad:getGamepadAxis("triggerleft")) end
   return amount
+end
+
+-- A wheel turned off centre steers over the keys, straight, as the hands do.
+local function wheelSteer(target, steer)
+  local turned = wheel.steer()
+  if turned and turned ~= 0 then
+    target.keyboard = false
+    return turned
+  end
+  return steer
 end
 
 -- Fill a car's input table from the player's hands.
@@ -321,14 +341,15 @@ function input.applyTo(target, manualGearbox)
   target.keyboard = true
   target.ai = nil
 
-  local pad = input.gamepad
-  if pad and pad:isConnected() then
+  local pad = drivingPad()
+  if pad then
     local axis = input.curve(pad:getGamepadAxis("leftx"))
     if axis ~= 0 then
       steer = axis
       target.keyboard = false
     end
   end
+  steer = wheelSteer(target, steer)
 
   target.steer, target.throttle, target.brake = steer, input.throttle(), input.brake()
   target.handbrake = input.isDown("handbrake")
@@ -378,14 +399,17 @@ function Reader:connected()
   return self.pad ~= nil and self.pad:isConnected()
 end
 
+-- The wheel goes with the keyboard, which is the first driver's.
 function Reader:throttle()
   local amount = self:isDown("throttle") and 1 or 0
+  if self.keyboard then amount = math.max(amount, wheel.gas() or 0) end
   if self:connected() then amount = math.max(amount, self.pad:getGamepadAxis("triggerright")) end
   return amount
 end
 
 function Reader:brake()
   local amount = self:isDown("brake") and 1 or 0
+  if self.keyboard then amount = math.max(amount, wheel.brake() or 0) end
   if self:connected() then amount = math.max(amount, self.pad:getGamepadAxis("triggerleft")) end
   return amount
 end
@@ -403,6 +427,7 @@ function Reader:applyTo(target, manualGearbox)
       target.keyboard = false
     end
   end
+  if self.keyboard then steer = wheelSteer(target, steer) end
   target.steer, target.throttle, target.brake = steer, self:throttle(), self:brake()
   target.handbrake = self:isDown("handbrake")
   local boostTapped = self:consume("boost")

@@ -18,6 +18,7 @@ local network = require("src.network_manager")
 local account = require("src.account")
 local cheats = require("src.cheats")
 local input = require("src.input")
+local wheel = require("src.wheel")
 local web = require("src.web")
 local net = require("src.net_http")
 local online = require("src.tracks.online")
@@ -663,12 +664,10 @@ function menu.settingsTabs()
     hinted(stepper("TOUCH CONTROLS", function() return settings.touch end,
       function(v) settings.touch = v end, { "auto", "on", "off" }, { auto = "AUTO", on = "ON", off = "OFF" }),
       "AUTO shows them after a touch and hides them for a key or a pad."),
-    hinted(stepper("TOUCH STEERING", function() return settings.touchSteer end,
-      function(v) settings.touchSteer = v end, { "stick", "buttons" }, { stick = "STICK", buttons = "BUTTONS" }),
-      "A stick under the left thumb, or left and right buttons."),
+    menu.touchSteerRow(),
     hinted(stepper("STEERING FEEL", function() return settings.touchFeel end,
       function(v) settings.touchFeel = v end, { "low", "medium", "high" }, { low = "LOW", medium = "MEDIUM", high = "HIGH" }),
-      "How sharply touch steering answers."),
+      "How sharply touch steering answers. With TILT, how far to turn the phone."),
     hinted(toggle("AUTO GAS", "autoGas"), "ON drives the gas for you. OFF gives you a GAS and a BRAKE pedal."),
     hinted(stepper("GEARBOX", function() return settings.gearbox end, function(v) settings.gearbox = v end,
       { "auto", "manual" }, { auto = "AUTO", manual = "MANUAL" }), "MANUAL adds shift buttons on a touch screen."),
@@ -678,6 +677,10 @@ function menu.settingsTabs()
   }
   if not ui.mobile then controls[#controls + 1] = { label = "KEYBOARD", value = "CHANGE KEYS", activate = function() menu.go("keys") end } end
   controls[#controls + 1] = { label = "PAD", value = "CHANGE BUTTONS", activate = function() menu.go("pad") end }
+  if not ui.mobile then
+    controls[#controls + 1] = hinted({ label = "WHEEL", value = "SET UP", activate = function() menu.go("wheel") end },
+      "A racing wheel and pedals.")
+  end
   if ui.mobile then controls[#controls + 1] = { label = "BUTTON LIST", activate = function() menu.go("buttons") end } end
   local more = {
     hinted(serverRow(), "Where online races and TRACKS ONLINE come from."),
@@ -697,6 +700,19 @@ end
 
 menu.settingsTab = 1
 menu.CONTROLS_TAB = 4
+
+-- TILT only where the phone can feel it.
+function menu.touchSteerRow()
+  local tilts = require("src.tilt").available()
+  local choices = tilts and { "stick", "buttons", "tilt" } or { "stick", "buttons" }
+  return hinted(stepper("TOUCH STEERING", function()
+      if settings.touchSteer == "tilt" and not tilts then return "buttons" end
+      return settings.touchSteer
+    end, function(v) settings.touchSteer = v end, choices,
+    { stick = "STICK", buttons = "BUTTONS", tilt = "TILT" }),
+    tilts and "A stick under the left thumb, left and right buttons, or turn the phone like a wheel."
+      or "A stick under the left thumb, or left and right buttons.")
+end
 
 function menu.dashPlaceRow()
   return hinted(stepper("DASH PLACE", function() return settings.dashPlace end,
@@ -792,6 +808,10 @@ end
 local CAPTURE_TIME = 6  -- seconds a row waits for a press
 local NOTE_TIME = 2.5
 local textTaken = false
+-- A wheel's button set a row; the pad press SDL sends with it, if the wheel is
+-- also a pad to it, mustn't work the menu too.
+local wheelTook = false
+local WHEEL_TIME = 10  -- seconds a wheel row waits: a pedal is pressed and let go
 
 local function say(text)
   note = { text = text, age = 0 }
@@ -1107,7 +1127,7 @@ function menu.capturing()
 end
 
 function menu.cancelCapture()
-  capture = nil
+  capture, wheelTook = nil, false
 end
 
 -- A key pressed while a row waits. True when it was used up here.
@@ -1136,7 +1156,10 @@ end
 
 -- A pad button pressed while a row waits. On a keyboard row it lets go.
 function menu.takeButton(button)
+  if wheelTook then return true end
   if not capture then return false end
+  -- A wheel row is answered by the wheel, through menu.takeWheelButton.
+  if capture.kind == "wheel" then return true end
   local kind, action = capture.kind, capture.action
   capture = nil
   if kind ~= "pad" then return true end
@@ -1153,16 +1176,42 @@ function menu.takeButton(button)
   return true
 end
 
+local AXIS_NAMES = { steer = "STEERING", gas = "GAS", brake = "BRAKE" }
+
+-- A joystick's button pressed while a wheel row waits for one.
+function menu.takeWheelButton(joystick, button)
+  if not capture or capture.kind ~= "wheel" then return false end
+  if AXIS_NAMES[capture.action] then return true end
+  wheel.setButton(capture.action, joystick, button)
+  if not wheel.config().name then wheel.config().name = joystick:getName() end
+  capture, wheelTook = nil, true
+  settings.save()
+  ui.played = "select"
+  return true
+end
+
 -- True when the key that made this text was taken by a waiting row.
 function menu.textTaken()
   return textTaken
 end
 
 local function updateRemap(dt)
-  textTaken = false
+  textTaken, wheelTook = false, false
+  if capture and capture.watch then
+    local w = capture.watch
+    local b = wheel.step(w, dt)
+    if not b and capture.age + dt > WHEEL_TIME then b = wheel.giveUp(w) end
+    if b then
+      wheel.setAxis(capture.action, b, w.name)
+      settings.save()
+      ui.played = "select"
+      say(AXIS_NAMES[capture.action] .. " SET")
+      capture = nil
+    end
+  end
   if capture then
     capture.age = capture.age + dt
-    if capture.age > CAPTURE_TIME then capture = nil end
+    if capture.age > (capture.kind == "wheel" and WHEEL_TIME or CAPTURE_TIME) then capture = nil end
   end
   if note then
     note.age = note.age + dt
@@ -1195,6 +1244,63 @@ local function keyRows()
     settings.keys = {}
     settings.save()
     say("KEYS RESET")
+  end }
+  rows[#rows + 1] = { label = "BACK", activate = function() menu.go("controls") end }
+  return rows
+end
+
+-- A wheel's rows: its axes as they read now, so turning it shows it works.
+local function startWheel(action)
+  if not wheel.device() then
+    say("PLUG IN A WHEEL FIRST")
+    return
+  end
+  capture = { kind = "wheel", action = action, age = 0, watch = AXIS_NAMES[action] and wheel.watch(action) or nil }
+  note = nil
+end
+menu.startWheel = startWheel
+
+local function axisValue(kind)
+  if waiting("wheel", kind) then return kind == "steer" and "TURN IT RIGHT" or "PRESS IT DOWN, LET GO" end
+  local b = wheel.bind(kind)
+  if not b then return "NOT SET" end
+  local now = wheel[kind]()
+  if not now then return "AXIS " .. b.axis .. ", UNPLUGGED" end
+  local pct = math.floor(math.abs(now) * 100 + 0.5)
+  if kind == "steer" then
+    return string.format("AXIS %d  %d%%%s", b.axis, pct, now > 0 and " R" or (now < 0 and " L" or ""))
+  end
+  return string.format("AXIS %d  %d%%", b.axis, pct)
+end
+
+local RANGE_NAMES = { [1] = "100%", [0.75] = "75%", [0.5] = "50%", [0.33] = "33%", [0.25] = "25%" }
+
+local function wheelRows()
+  local rows = {
+    { label = "DEVICE", disabled = true, value = function()
+        local j = wheel.device()
+        return j and j:getName():upper():sub(1, 28) or "NONE PLUGGED IN"
+      end },
+    hinted({ label = "STEERING", value = function() return axisValue("steer") end,
+      activate = function() startWheel("steer") end }, "Pick it, then turn the wheel to the right."),
+    hinted(stepper("STEER RANGE", wheel.range, wheel.setRange, wheel.RANGES, RANGE_NAMES),
+      "How much of the wheel's turn gives full lock. Less is quicker."),
+    hinted({ label = "GAS", value = function() return axisValue("gas") end,
+      activate = function() startWheel("gas") end }, "Pick it, press the pedal all the way, then let go."),
+    hinted({ label = "BRAKE, REVERSE", value = function() return axisValue("brake") end,
+      activate = function() startWheel("brake") end }, "Pick it, press the pedal all the way, then let go."),
+  }
+  for _, action in ipairs(wheel.ACTIONS) do
+    rows[#rows + 1] = { label = ACTION_LABELS[action], value = function()
+        if waiting("wheel", action) then return "PRESS A BUTTON" end
+        local b = wheel.buttonFor(action)
+        return b and "BUTTON " .. b.button or "NONE"
+      end, activate = function() startWheel(action) end }
+  end
+  rows[#rows + 1] = { label = "RESET WHEEL", activate = function()
+    wheel.reset()
+    settings.save()
+    say("WHEEL RESET")
   end }
   rows[#rows + 1] = { label = "BACK", activate = function() menu.go("controls") end }
   return rows
@@ -1585,6 +1691,7 @@ local SCREENS = {
   controls = { rows = controlsRows },
   keys = { rows = keyRows },
   pad = { rows = padRows },
+  wheel = { rows = wheelRows },
   online = { rows = onlineRows },
   profile = { rows = profileRows },
   host = { rows = hostRows },
@@ -1610,7 +1717,11 @@ end
 local function touchRows()
   local gas = settings.autoGas and "AUTO" or "HOLD GAS"
   local rows
-  if settings.touchSteer == "buttons" then
+  if require("src.touch").tilt() then
+    rows = {
+      { "STEER", "TURN THE PHONE" }, { "ACCELERATE", gas }, { "BRAKE, REVERSE", "HOLD BRAKE, LEFT" },
+    }
+  elseif settings.touchSteer ~= "stick" then
     rows = {
       { "STEER", "LEFT, RIGHT" }, { "ACCELERATE", gas }, { "BRAKE, REVERSE", "HOLD BRAKE" },
     }
@@ -1643,6 +1754,7 @@ local DRAW = {
   settings = function(...) screens().settings(...) end,
   keys = function(...) screens().keys(...) end,
   pad = function(...) screens().pad(...) end,
+  wheel = function(...) screens().wheel(...) end,
   buttons = function(...) screens().buttons(...) end,
   profile = function(...) screens().profile(...) end,
   tracks = function(...) screens().tracks(...) end,
@@ -1658,7 +1770,7 @@ local DRAW = {
 }
 
 -- Where BACK goes from each screen; anywhere not listed goes to the main menu.
-local UP = { host = "online", profile = "online", buttons = "controls", keys = "controls", pad = "controls",
+local UP = { host = "online", profile = "online", buttons = "controls", keys = "controls", pad = "controls", wheel = "controls",
   mytracks = "tracks", board = "setup", rankings = "online" }
 
 -- Back from the screen showing: the header's BACK, Escape, a pad's B and
@@ -1741,7 +1853,7 @@ function menu.drawScreen(fullW, fullH)
     local s = ui.scale(w, h)
     -- A click or tap anywhere lets go of a waiting key or pad row, and does
     -- nothing else.
-    if (menu.screen == "keys" or menu.screen == "pad") and capture and ui.clicked then
+    if (menu.screen == "keys" or menu.screen == "pad" or menu.screen == "wheel") and capture and ui.clicked then
       capture = nil
       ui.clicked = false
     end

@@ -72,6 +72,12 @@ function M.pad(menu, w, h, s)
     help = "Pick an action, then press the button for it." })
 end
 
+function M.wheel(menu, w, h, s)
+  local title, color = menu.remapTitle("WHEEL")
+  listScreen(menu, w, h, s, { id = "wheel", title = title, titleColor = color, rows = menu.rows("wheel"),
+    help = "Pick a row, then turn the wheel, press the pedal or press the button for it." })
+end
+
 function M.buttons(menu, w, h, s)
   local rows = {}
   for _, r in ipairs(menu.buttonRows()) do rows[#rows + 1] = { label = r[1], value = r[2], disabled = true } end

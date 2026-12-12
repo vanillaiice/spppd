@@ -20,7 +20,7 @@ local settings = {
   showFps = false,
   fullscreen = false,
   touch = "auto",
-  touchSteer = "buttons",  -- or "stick"
+  touchSteer = "buttons",  -- or "stick", or "tilt" where the phone has the sensor
   touchSize = "medium",  -- "small", "medium" or "large"
   touchOpacity = 1,
   -- Controls moved, resized or hidden in TOUCH LAYOUT, by name (see touch.layout).
@@ -30,6 +30,7 @@ local settings = {
   vibration = true,
   keys = {},         -- changed keys and pad buttons, see input.setBindings
   padButtons = {},
+  wheel = {},        -- a racing wheel's axes and buttons, see src/wheel.lua
   tuneHorn = false,  -- cheat codes, see src/cheats.lua
   neon = false,
 
