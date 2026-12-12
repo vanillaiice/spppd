@@ -133,13 +133,35 @@ h.describe("network", function()
     h.assertTrue(not s.horn and not s.boost and not s.reverse)
   end)
 
-  h.it("sync carries the race clock last, where an older reader stops", function()
-    local text = network.packState(stateOf({ round = 1, distance = 50, finish = 0, clock = 12.3456 }))
-    h.assertTrue(text:find("|12%.346$"), text)
-    local older = text:gsub("|[^|]*$", "")
+  h.it("sync carries the race clock, then the lap crossings, where an older reader stops", function()
+    local text = network.packState(stateOf({ round = 1, distance = 50, finish = 0, clock = 12.3456,
+      lap = 2, lapAt = 61.25, seen = 70.5 }))
+    h.assertTrue(text:find("|12%.346|2|61%.250|70%.500$"), text)
+    -- The relay's referee reads the clock as field 18.
+    local parts = {}
+    for f in (text .. "|"):gmatch("([^|]*)|") do parts[#parts + 1] = f end
+    h.assertEq(parts[18], "12.346")
+    local s = network.unpackState(text)
+    h.assertEq(s.lap, 2)
+    h.assertEq(s.lapAt, 61.25)
+    h.assertEq(s.seen, 70.5)
+    local older = text:gsub("|[^|]*|[^|]*|[^|]*|[^|]*$", "")
     h.assertEq(network.unpackState(older).distance, 50, "a packet without the clock still reads")
-    h.assertEq(network.unpackState(text).distance, 50, "and the clock doesn't trip this reader")
-    h.assertTrue(network.FEATURES >= 2, "ranked needs the clock")
+    h.assertEq(network.unpackState(older).lap, nil, "and has no crossings")
+    h.assertEq(network.unpackState(text .. "|more").lap, 2, "and later fields don't trip this reader")
+    h.assertTrue(network.FEATURES >= 4, "ELIMINATION online needs the crossings")
+  end)
+
+  h.it("a setup says its mode, and ELIMINATION needs FEATURES 4 from everyone", function()
+    local setup = { round = 1, hash = "abc123", chunks = 2, laps = 3, time = "day", title = "MIRAGE", needs = 4,
+      mode = "elimination" }
+    local read = network.unpackSetup(network.packSetup(setup))
+    h.assertEq(read.mode, "elimination")
+    h.assertEq(read.needs, 4)
+    local older = network.packSetup(setup):gsub("|elimination$", "")
+    h.assertEq(network.unpackSetup(older).mode, "race", "a setup from before modes is a race")
+    h.assertEq(network.unpackSetup(older .. "|drag").mode, "race", "and a mode this game can't race is too")
+    h.assertEq(network.MODES.elimination, 4)
   end)
 
   h.it("a ranked race's verdict reads, with or without a reason it didn't count", function()
@@ -841,6 +863,39 @@ h.describe("network", function()
     h.assertTrue(pump({ c[2], c[4] }, 3, function() return c[2].isLeader() and c[4].leader == 2 end), "the next seat takes over")
     c[2].disconnect()
     c[4].disconnect()
+  end)
+
+  h.it("an ELIMINATION room: everyone races it, an older game can't hold it up, and crossings arrive", function()
+    local host, port = relayAddress()
+    if not host then return end
+    local race = hostRace()
+    race.mode = "elimination"
+    local c = fillRoom(host, port, 3, race)
+    h.assertEq(c[1].setup.needs, 4, "the setup asks for FEATURES 4")
+    h.assertEq(c[3].setup.mode, "elimination", "and the joiners hear the mode")
+    -- A 4.6 game in the room stops the start, and the host is told why.
+    c[1].peers[2].features = 3
+    h.assertTrue(not c[1].canStart())
+    h.assertTrue(c[1].statusText():find("too old"), c[1].statusText())
+    c[1].peers[2].features = network.FEATURES
+    h.assertTrue(c[1].canStart())
+    c[1].startRace()
+    local loaded = loadWhenReady(c)
+    h.assertTrue(pump(c, 5, function() return c[1].startIn() and c[2].startIn() and c[3].startIn() end, loaded),
+      "everyone should get the start")
+    for _, client in ipairs(c) do h.assertEq(client.raceConfig().mode, "elimination") end
+
+    local car = fakeCar(5000)
+    car.lapsDone, car.lapStart = 1, 61.5
+    h.assertTrue(pump(c, 2, function()
+      c[1].sendCar(car, 62.25)
+      return c[2].peers[1].state and c[3].peers[1].state
+    end), "a car should reach everyone")
+    local s = c[3].peers[1].state
+    h.assertEq(s.lap, 1)
+    h.assertEq(s.lapAt, 61.5)
+    h.assertEq(s.seen, 62.25)
+    for _, client in ipairs(c) do client.disconnect() end
   end)
 
   h.it("a rematch runs when everyone has asked, on the same room", function()

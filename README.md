@@ -137,7 +137,8 @@ PLAY on the main menu picks one, then its setup:
 - **FREESTYLE**: the lot or any circuit with no clock, scored the same way, with the
   radio and a car swap in the pause menu.
 
-Split screen works in RACE, ELIMINATION and FREESTYLE. Online races are RACE.
+Split screen works in RACE, ELIMINATION and FREESTYLE. Online, a room you host races
+RACE or ELIMINATION (MODE on HOST A ROOM); quick match and ranked are RACE.
 
 ## Good to know
 

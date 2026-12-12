@@ -63,6 +63,8 @@ h.describe("modes", function()
   -- These cars cross the line to finish lap n, in this order.
   local function cross(race, n, ...)
     for _, car in ipairs({ ... }) do
+      race.time = race.time + 0.1
+      car.crossed[n] = race.time
       car.lapsDone = n
       car.distance = n * 1000 + car.distance % 1000
       race:standings()
@@ -116,6 +118,68 @@ h.describe("modes", function()
     -- Its laps stop counting, so it can't finish.
     for _ = 1, 240 do race:step(1 / 120) end
     h.assertTrue(not you.finished)
+    race:destroy()
+  end)
+
+  -- Online, as one screen sees it: the cars in `remote` are driven elsewhere, and
+  -- what's known of them is what their packets have said.
+  local function onlineElimination()
+    local race = elimination(2)
+    race.online = true
+    for i = 2, 3 do race.cars[i].remote, race.cars[i].slot, race.cars[i].seen = true, i, 0 end
+    race.player.slot = 1
+    return race
+  end
+
+  -- A rival's packet: across lap n at `at`, or not across as of `seen`.
+  local function heard(race, car, n, at, seen)
+    if at then car.crossed[n], car.lapsDone = at, n end
+    car.seen = seen
+    modes.get("elimination").step(race)
+  end
+
+  local function crossHere(race, n, at)
+    race.time = at
+    race.player.crossed[n], race.player.lapsDone = at, n
+    modes.get("elimination").onLap(race, race.player)
+  end
+
+  h.it("ELIMINATION online: a near tie on the line knocks out the same car on every screen", function()
+    -- Slot 1 crosses at 100.00, slot 3 at 100.05, slot 2 was across long before.
+    -- On slot 1's screen, its own crossing comes first and slot 3's packet later.
+    local one = onlineElimination()
+    local two, three = one.cars[2], one.cars[3]
+    heard(one, two, 1, 90, 95)
+    crossHere(one, 1, 100.00)
+    heard(one, three, 1, nil, 99.95)
+    h.assertTrue(not three.outAt and not one.player.outAt, "not heard from after 100.00 yet: wait")
+    heard(one, three, 1, 100.05, 100.10)
+    h.assertEq(three.outAt, 1, "slot 3 crossed last")
+    one:destroy()
+
+    -- On slot 3's screen, it is the one here, and slot 1 is the packet late.
+    local other = onlineElimination()
+    local p1, p2 = other.cars[2], other.cars[3]
+    p1.slot, p2.slot, other.player.slot = 1, 2, 3
+    heard(other, p2, 1, 90, 95)
+    heard(other, p1, 1, nil, 99.98)
+    crossHere(other, 1, 100.05)
+    h.assertTrue(not other.player.outAt and not p1.outAt, "slot 1 might have crossed first: wait")
+    heard(other, p1, 1, 100.00, 100.10)
+    h.assertEq(other.player.outAt, 1, "the same car is out here: this one")
+    other:destroy()
+  end)
+
+  h.it("ELIMINATION online: not across when the others are, and heard from after, is out", function()
+    local race = onlineElimination()
+    local two, three = race.cars[2], race.cars[3]
+    heard(race, two, 1, 50, 55)
+    crossHere(race, 1, 60)
+    heard(race, three, 1, nil, 59.9)
+    h.assertTrue(not three.outAt)
+    heard(race, three, 1, nil, 60.2)
+    h.assertEq(three.outAt, 1)
+    h.assertEq(race.laps, 2, "three cars, two laps")
     race:destroy()
   end)
 

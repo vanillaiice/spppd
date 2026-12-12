@@ -12,7 +12,8 @@ the version on the main menu. 5 is COYOTE, after the 5.0 litre V8.
 - **ELIMINATION**: one lap fewer than there are cars, and each lap the last car to
   cross the line is out. Last place running shows red on the tower, everyone
   is told who went, and a driver knocked out gets their place at once (OUT IN 4TH).
-  Split screen works; online waits for a later 5.x.
+  Split screen works, and so does online: HOST A ROOM has a MODE row. Every driver
+  in the room needs 5.0 for it.
 - **DRIFT ATTACK**: score drifts on any circuit against a 1, 1.5 or 2 minute clock.
   Slides linked inside a combo raise a multiplier up to X5, and a wall, four wheels off
   or a wreck loses the combo in progress. The best score is kept for each track, car

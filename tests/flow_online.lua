@@ -37,7 +37,7 @@ local function runBots(dt)
         bot.client.ready = false
         bot.client.raceLoaded()
       end
-      if sendEvery <= 0 then bot.client.sendCar(bot.car) end
+      if sendEvery <= 0 then bot.client.sendCar(bot.car, bot.seen) end
     end
   end
   if sendEvery <= 0 then sendEvery = 1 / 20 end
@@ -398,6 +398,96 @@ local function steps()
   step(30, function()
     shot("voted")
     settings.assists = saved.assists
+    for _, bot in ipairs(bots) do bot.client.disconnect() end
+    bots = {}
+    if not rm.isPaused() then press("escape") end
+  end)
+  -- ELIMINATION in a hosted room: MODE on HOST A ROOM, and the bots' crossings
+  -- deciding who's out.
+  step(3, function()
+    expect(rm.isPaused(), "the pause menu")
+    ui.setFocus("pause/QUIT TO MENU")
+    press("return")
+  end)
+  step(5, function()
+    expect(state.screen == "menu" and menu.screen == "online", "QUIT TO MENU leaves the quick match")
+    expect(network.status == "idle", "and its room")
+    saved.onlineMode = settings.onlineMode
+    ui.setFocus("online/HOST A ROOM")
+    press("return")
+  end)
+  step(3, function()
+    expect(menu.screen == "host", "HOST A ROOM again")
+    ui.setFocus("host/MODE")
+    press("right")
+  end)
+  step(10, function()
+    expect(settings.onlineMode == "elimination", "MODE picks ELIMINATION")
+    local laps = false
+    for _, row in ipairs(menu.hostRows()) do laps = laps or row.label == "LAPS" end
+    expect(not laps, "and LAPS goes, as the field sets them")
+    shot("host-elimination")
+    ui.setFocus("host/go")
+    press("return")
+  end)
+  step(1, function()
+    if network.status ~= "lobby" or not network.slot then return "again" end
+    expect(network.setup.mode == "elimination" and network.setup.needs == 4, "the room races ELIMINATION")
+    addBot("join", network.roomCode, "samurai")
+    addBot("join", network.roomCode, "cyber")
+  end)
+  step(1, function()
+    if not network.canStart() then return "again" end
+  end)
+  step(10, function()
+    shot("lobby-elimination")
+    ui.setFocus("online/START RACE")
+    press("return")
+  end)
+  step(1, function()
+    if state.screen ~= "race" then return "again" end
+    expect(rm.race().mode == "elimination", "the race is ELIMINATION")
+    expect(rm.race().laps == 2, "three cars, two laps")
+    expect(bots[1].client.raceConfig().mode == "elimination", "for the joiners too")
+    parkBots()
+  end)
+  step(1, function()
+    if rm.race().phase ~= "racing" then return "again" end
+  end)
+  step(10, function()
+    -- The first bot crosses lap 1, then the player; the second bot is heard from
+    -- after both, still short of the line.
+    local race = rm.race()
+    local length = race.track.length
+    bots[1].car.distance, bots[1].car.lapsDone, bots[1].car.lapStart = length + 1, 1, race.time
+    bots[1].seen = race.time
+    race.player.distance = length + 1
+  end)
+  step(10, function()
+    local race = rm.race()
+    expect(race.player.lapsDone == 1, "the player crosses lap 1")
+    local second
+    for _, car in ipairs(race.order) do
+      if car.slot == bots[2].client.slot then second = car end
+    end
+    expect(second and not second.outAt, "the last car isn't out until it's heard from after the others crossed")
+    bots[2].car.distance = 500
+    bots[2].seen = race.time + 1
+  end)
+  step(1, function()
+    local race = rm.race()
+    local second
+    for _, car in ipairs(race.order) do
+      if car.slot == bots[2].client.slot then second = car end
+    end
+    if not second.outAt then return "again" end
+    expect(second.outAt == 1 and second.place == 3, "then it's out, last")
+    expect(#race.cars == 2, "and off the road")
+    expect(not race.player.outAt, "and the player races on")
+  end)
+  step(20, function()
+    shot("elimination-out")
+    settings.onlineMode = saved.onlineMode
     for _, bot in ipairs(bots) do bot.client.disconnect() end
     bots = {}
     print("ONLINE FLOW PASSED")

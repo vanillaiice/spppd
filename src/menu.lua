@@ -276,7 +276,7 @@ function menu.startRace(extra)
   elseif not extra.fromEditor then
     menu.raceFrom = { screen = menu.screen or "main", focus = ui.focusId }
   end
-  local mode = extra.online and "race" or modes.get(settings.mode).id
+  local mode = extra.online and (extra.mode or "race") or modes.get(settings.mode).id
   local kind = modes.get(mode)
   local entry, cityMap
   if kind.lot then
@@ -1382,14 +1382,40 @@ local function carChangeRows(done)
 end
 
 -- CHANGE TRACK, for the host of a room: the race goes to the others on DONE.
+-- What a hosted room can race. ELIMINATION sets its own laps, so LAPS goes.
+local ONLINE_MODES, ONLINE_MODE_NAMES = { "race", "elimination" }, { race = "RACE", elimination = "ELIMINATION" }
+
+local function onlineMode()
+  return ONLINE_MODE_NAMES[settings.onlineMode] and settings.onlineMode or "race"
+end
+
+local function onlineModeRow()
+  local row = stepper("MODE", onlineMode, function(v) settings.onlineMode = v end, ONLINE_MODES, ONLINE_MODE_NAMES)
+  row.hint = function() return modes.get(onlineMode()).sub end
+  return row
+end
+
+-- The host's race rows: MODE, TRACK, LAPS unless the mode sets them, and TIME.
+local function hostRaceRows()
+  local rows = { onlineModeRow(), trackRow() }
+  if modes.get(onlineMode()).laps == "choose" then rows[#rows + 1] = lapsRow() end
+  rows[#rows + 1] = timeRow()
+  return rows
+end
+
+local function hostRace()
+  local entry = currentEntry()
+  return { def = entry.def, title = entry.title, laps = settings.laps, time = settings.time, mode = onlineMode() }
+end
+
 local function trackChangeRows(done)
-  return { trackRow(), lapsRow(), timeRow(), { label = "DONE", activate = function()
-      local entry = currentEntry()
-      local ok, message = network.changeRace({ def = entry.def, title = entry.title, laps = settings.laps,
-        time = settings.time })
+  local rows = hostRaceRows()
+  rows[#rows + 1] = { label = "DONE", activate = function()
+      local ok, message = network.changeRace(hostRace())
       if ok == false and message then network.message = message end
       done()
-    end } }
+    end }
+  return rows
 end
 
 -- How a driver's car is set up, for the lobby and the results. A 3.0 game
@@ -1641,11 +1667,10 @@ function menu.profileText()
 end
 
 local function hostRows()
-  return {
-    trackRow(), lapsRow(), timeRow(),
-    { label = "START ROOM", activate = function() menu.connect("host") end },
-    { label = "BACK", activate = function() menu.go("online") end },
-  }
+  local rows = hostRaceRows()
+  rows[#rows + 1] = { label = "START ROOM", activate = function() menu.connect("host") end }
+  rows[#rows + 1] = { label = "BACK", activate = function() menu.go("online") end }
+  return rows
 end
 menu.hostRows = hostRows
 
@@ -1654,8 +1679,7 @@ function menu.connect(role)
   -- Every room gets a fresh code, so a host never has to think of one.
   if role == "host" then
     network.roomCode = network.generateCode()
-    local entry = currentEntry()
-    race = { def = entry.def, title = entry.title, laps = settings.laps, time = settings.time }
+    race = hostRace()
   end
   local host, port = settings.serverAddress()
   network.connect(host, port, role, network.roomCode, onlineSelf(), race)
@@ -1944,7 +1968,7 @@ function menu.startOnline()
     }
   end
   menu.startRace({
-    entry = entry, laps = cfg.laps, time = TIME_NAMES[cfg.time] and cfg.time or "day",
+    entry = entry, laps = cfg.laps, time = TIME_NAMES[cfg.time] and cfg.time or "day", mode = cfg.mode,
     online = { slot = cfg.slot, peers = peers, startIn = network.startIn,
       setup = setupText(onlineHandling(), settings.gearbox) },
   })

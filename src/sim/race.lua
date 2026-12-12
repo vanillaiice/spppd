@@ -204,6 +204,8 @@ end
 function Race:initProgress(car)
   car.lapsDone = 0
   car.lapStart = 0
+  -- The race time each lap was crossed, by lap: ELIMINATION's evidence.
+  car.crossed = {}
   car.lastLap = nil
   car.bestLap = nil
   car.finished = false
@@ -428,6 +430,7 @@ function Race:updateProgress(car, dt)
   local completed = floor(car.distance / length)
   if completed > car.lapsDone and self.phase == "racing" and not car.finished and not car.outAt then
     local lapTime = self.time - car.lapStart
+    for n = car.lapsDone + 1, completed do car.crossed[n] = self.time end
     car.lapsDone = completed
     car.lapStart = self.time
     car.lastLap = lapTime

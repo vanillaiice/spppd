@@ -811,7 +811,7 @@ local function updateOnline(dt)
   session.netTimer = (session.netTimer or 0) - dt
   if session.netTimer <= 0 then
     session.netTimer = 1 / 20
-    network.sendCar(race.player)
+    network.sendCar(race.player, race.time)
   end
   session.lookTimer = (session.lookTimer or 0) - dt
   if session.lookTimer <= 0 then

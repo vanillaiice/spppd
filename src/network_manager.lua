@@ -45,8 +45,11 @@ network.PROTOCOL = 5
 -- the setup's `needs`, so the host only starts it when everyone can. 2 adds the
 -- race clock to sync, which ranked races need. 3 is the built-in tracks 4.7
 -- redrew and added: the relay makes rooms for 3 apart from older games, which
--- would build another road from the same track name.
-network.FEATURES = 3
+-- would build another road from the same track name. 4 is ELIMINATION in a
+-- hosted room: the mode in the setup, and each car's lap line crossings in sync.
+network.FEATURES = 4
+-- The modes a hosted room can race, and the FEATURES level each needs.
+network.MODES = { race = 0, elimination = 4 }
 network.MAX_PLAYERS = 4
 
 local RESEND = 0.25
@@ -72,6 +75,7 @@ network.NOT_STARTED = "The race didn't start"
 -- mustn't reach Box2D or a sound's pitch.
 local STATE_LIMITS = {
   x = 1e7, y = 1e7, a = 100, vx = 1e5, vy = 1e5, steer = 2, rpm = 30000, distance = 1e9, finish = 1e6,
+  lap = 1e4, lapAt = 1e6, seen = 1e6,
 }
 
 local function now()
@@ -117,9 +121,12 @@ function network.packState(s)
     + (s.wreck and FLAG_WRECK or 0)
   -- CLOCK, last, came with FEATURES 2: the shared race clock when it was sent, for
   -- a ranked race's referee. Earlier readers stop before it.
-  return string.format("sync|%d|%d|%.1f|%.1f|%.3f|%.1f|%.1f|%.3f|%d|%.2f|%.2f|%d|%d|%.2f|%.0f|%.3f|%.3f",
+  -- LAP|LAPAT|SEEN came with FEATURES 4: the laps done, the race time the last of
+  -- them was crossed, and the race time now. ELIMINATION decides who's out from
+  -- these, so every screen agrees whatever order the packets come in.
+  return string.format("sync|%d|%d|%.1f|%.1f|%.3f|%.1f|%.1f|%.3f|%d|%.2f|%.2f|%d|%d|%.2f|%.0f|%.3f|%.3f|%d|%.3f|%.3f",
     s.round or 0, s.seq or 0, s.x, s.y, s.a, s.vx, s.vy, s.steer, s.rpm, s.throttle, s.brake, s.gear, flags,
-    s.slide or 0, s.distance or 0, s.finish or 0, s.clock or 0)
+    s.slide or 0, s.distance or 0, s.finish or 0, s.clock or 0, s.lap or 0, s.lapAt or 0, s.seen or 0)
 end
 
 local STATE_FIELDS = { "round", "seq", "x", "y", "a", "vx", "vy", "steer", "rpm", "throttle", "brake", "gear",
@@ -134,6 +141,12 @@ function network.unpackState(str)
     -- Written so that NaN fails it too, and tonumber will read "inf" and "nan".
     if value == nil or not (math.abs(value) <= (STATE_LIMITS[name] or 1e15)) then return nil end
     out[name] = value
+  end
+  -- The lap crossings, from a game that sends them. Field 18 is the clock.
+  local lap, lapAt, seen = tonumber(parts[19] or ""), tonumber(parts[20] or ""), tonumber(parts[21] or "")
+  if lap and lapAt and seen and math.abs(lap) <= STATE_LIMITS.lap and math.abs(lapAt) <= STATE_LIMITS.lapAt
+    and math.abs(seen) <= STATE_LIMITS.seen then
+    out.lap, out.lapAt, out.seen = math.max(0, math.floor(lap)), lapAt, seen
   end
   local function clamp(name, low, high) out[name] = math.max(low, math.min(high, out[name])) end
   out.gear = math.floor(out.gear)
@@ -227,10 +240,11 @@ function network.unpackMatch(rest)
   }
 end
 
--- The race, when it starts, and the FEATURES level it needs from everyone.
+-- The race, when it starts, and the FEATURES level it needs from everyone. MODE,
+-- last, came with FEATURES 4; a setup without it is a race.
 function network.packSetup(s)
-  return string.format("setup|%d|%s|%d|%d|%s|%.3f|%s|%d", s.round, s.hash, s.chunks, s.laps, s.time, s.startAt or 0,
-    s.title, s.needs or 0)
+  return string.format("setup|%d|%s|%d|%d|%s|%.3f|%s|%d|%s", s.round, s.hash, s.chunks, s.laps, s.time, s.startAt or 0,
+    s.title, s.needs or 0, s.mode or "race")
 end
 
 function network.unpackSetup(str)
@@ -239,10 +253,12 @@ function network.unpackSetup(str)
   local round, hash, chunks, laps, time, startAt, title, needs =
     known:match("^setup|(%d+)|(%x+)|(%d+)|(%d+)|(%a+)|([%d%.]+)|([^|]*)|(%d+)$")
   if not round then return nil end
+  local mode = split(str)[10] or ""
   return {
     round = tonumber(round), hash = hash, chunks = tonumber(chunks),
     laps = math.max(config.LAPS_MIN, math.min(config.LAPS_MAX, tonumber(laps))),
     time = time, startAt = tonumber(startAt) or 0, title = wire.cleanTitle(title), needs = tonumber(needs),
+    mode = network.MODES[mode] and mode or "race",
   }
 end
 
@@ -280,7 +296,7 @@ local function publish()
   local setup = network.setup
   send(network.packSetup({
     round = network.round, hash = setup.hash, chunks = setup.chunks, laps = setup.laps,
-    time = setup.time, startAt = network.startLocal, title = setup.title, needs = setup.needs,
+    time = setup.time, startAt = network.startLocal, title = setup.title, needs = setup.needs, mode = setup.mode,
   }))
 end
 
@@ -367,7 +383,11 @@ function network.statusText()
     end
     if not next(network.peers) then return "Waiting for drivers. Room code: " .. network.roomCode end
     if network.isLeader() then
-      return network.canStart() and "Everyone's here. Start when you're ready." or "Drivers are getting the track..."
+      if network.canStart() then return "Everyone's here. Start when you're ready." end
+      if network.roomFeatures() < (network.setup and network.setup.needs or 0) then
+        return "Someone's game is too old for this race. They need to update, or pick RACE."
+      end
+      return "Drivers are getting the track..."
     end
     return "Waiting for the host to start."
   end
@@ -522,7 +542,7 @@ end
 function network.raceConfig()
   local setup = network.setup
   return {
-    def = network.def, title = setup.title, laps = setup.laps, time = setup.time,
+    def = network.def, title = setup.title, laps = setup.laps, time = setup.time, mode = setup.mode or "race",
     slot = network.slot, peers = peerList(),
   }
 end
@@ -645,9 +665,11 @@ end
 local function raceSetup(race)
   local text, hash = catalog.fingerprint(race.def)
   if #text > wire.MAX_BYTES or not wire.decode(text) then return nil end
+  local mode = network.MODES[race.mode or "race"] and race.mode or "race"
   return {
     hash = hash, chunks = math.ceil(#text / CHUNK_BYTES), laps = race.laps,
-    time = race.time, title = wire.cleanTitle(race.title), needs = race.needs or 0,
+    time = race.time, title = wire.cleanTitle(race.title), mode = mode,
+    needs = math.max(race.needs or 0, network.MODES[mode]),
   }
 end
 
@@ -927,8 +949,8 @@ local function adoptSetup(setup)
     return false
   end
   local current = network.setup
-  if current and (current.hash ~= setup.hash or current.laps ~= setup.laps or current.time ~= setup.time)
-    and network.round > 0 then
+  if current and (current.hash ~= setup.hash or current.laps ~= setup.laps or current.time ~= setup.time
+    or current.mode ~= setup.mode) and network.round > 0 then
     -- The host changed the race after this driver asked for the rematch.
     network.vote = 0
     notice("race")
@@ -1204,7 +1226,8 @@ function network.stateOf(slot)
   end
 end
 
-function network.sendCar(car)
+-- `raceTime` is the race clock here, sent with the car's last lap crossing.
+function network.sendCar(car, raceTime)
   if not network.udp or network.status ~= "racing" then return end
   network.seq = (network.seq or 0) + 1
   local model = car.model
@@ -1218,6 +1241,7 @@ function network.sendCar(car)
     horn = car.horn, reverse = model.reverse, boost = model.boostState == "active",
     lowBeam = car.lowBeam, highBeam = car.highBeam, ghost = car.ghostTimer > 0, wreck = car.wreck ~= nil,
     slide = slide, distance = car.distance, finish = car.finishTime,
+    lap = car.lapsDone, lapAt = car.lapStart, seen = raceTime,
     clock = network.startLocal and now() - network.startLocal or 0,
   }))
 end

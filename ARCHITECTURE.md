@@ -1037,7 +1037,19 @@ A player who takes the flag gets an AI driver with `skill = 0.7` for the cool-do
 | `race` | Yes | 1 to 20 | Player last, up to 5 AI. Two at a screen take the last two slots, P1 first | At the flag |
 | `trial` | Yes | 9999 | Alone, slot 1 | Never |
 | `freestyle` | THE LOT (a concrete apron with a playground), or any track | 9999 | Alone, or two: slots 1 and 2 on a track, 3 m either side of the start box on the lot | Never |
-| Online | Yes | Host's choice | Two to four drivers, in seat order | 25 s after the first car home |
+| `elimination` | Yes | Cars less one | As `race`; online, as online | At the flag, the last lap a fight between two |
+| Online | Yes | Host's choice, or ELIMINATION's | Two to four drivers, in seat order | 25 s after the first car home |
+
+**ELIMINATION online.** Each lap the last car across the line is out, so every
+screen has to agree which car that was, and packets arrive late and in any order.
+Each car records `crossed[n]`, the race time it crossed lap `n`; a remote car's
+comes from its own game's `sync` (`lap`, `lapAt`), with `seen`, how late in the race
+its game last spoke. `src/modes/elimination.lua` knocks out a car only once that's
+certain from those times: everyone else across with the car not yet across as of a
+`seen` after the latest of their crossings, or, if all are across, the latest
+crossing. Both depend only on times on the clock everyone shares, so each screen
+picks the same car, if a few hundredths of a second apart. A rival silent for 3 s is
+taken as not across, so a lost connection can't stall the race.
 
 Difficulty sets AI skill:
 
@@ -2022,10 +2034,10 @@ forwards with the sender's seat, as `2|sync|...`, so a client can't pose as anot
 | `event\|error\|reason` | Relay to client | Refused entry, or refused a seat back |
 | `event\|closed\|reason` | Relay to client | Removed: a closed room, a ban, a restart |
 | `hello\|car\|paint\|have\|ready\|vote\|features\|handling\|gearbox\|race` | Everyone | Who I am, whether I hold the track, the round I'm ready for, the round I've asked for, my `FEATURES`, the handling and gearbox I drive with (3.0 stops after `features`), and `hash:laps:time` of the race my rematch vote is for (4.0 stops after `gearbox`, and its vote always counts) |
-| `setup\|round\|hash\|chunks\|laps\|time\|startAt\|title\|needs` | Leader | The race, when it starts, and the `FEATURES` it needs |
+| `setup\|round\|hash\|chunks\|laps\|time\|startAt\|title\|needs\|mode` | Leader | The race, when it starts, the `FEATURES` it needs, and its mode, `race` or `elimination` (none before 5.0, read as `race`) |
 | `ping\|t`, `pong\|seat\|t\|leaderTime` | Clients and leader | Finding the leader's clock |
 | `need\|hash\|1,2,3`, `chunk\|hash\|n\|text` | Clients and leader | Fetching a track |
-| `sync\|round\|seq\|x\|y\|a\|vx\|vy\|steer\|rpm\|throttle\|brake\|gear\|flags\|slide\|distance\|finish` | Everyone | Car state, about 100 bytes, 20 Hz |
+| `sync\|round\|seq\|x\|y\|a\|vx\|vy\|steer\|rpm\|throttle\|brake\|gear\|flags\|slide\|distance\|finish\|clock\|lap\|lapAt\|seen` | Everyone | Car state, about 125 bytes, 20 Hz. `clock` from `FEATURES` 2; `lap`, `lapAt` and `seen` (laps done, the race time the last was crossed, the race time now) from 4 |
 
 `paint` is an index into `PAINTS` in `menu.lua`, so that list's order is part of the
 protocol. `flags` holds the horn, reverse, boost, the two beams and whether the car is a ghost.
@@ -2064,6 +2076,7 @@ So a 3.0 game's `host` reads as `features` 0.
 | 1 | Quick match, and each driver's own handling and gearbox online |
 | 2 | `sync` ends with `clock`, the shared race clock when it was sent, which ranked needs |
 | 3 | 4.7's built-in tracks: HIGHLANDS, HARBOUR, BOAT, RIVIERA and TOUGE redrawn under the same names, and MARATHON. The relay seats 3 and up apart from older games in the rooms it makes, each with its own track list, laps and ranked lengths (`matchTracks`, `oldTracks`) |
+| 4 | ELIMINATION in a hosted room (5.0): `setup` ends with `mode`, and `sync` with `lap`, `lapAt` and `seen`. An ELIMINATION setup needs 4. The relay needs no change: it never reads either |
 
 **Change `PROTOCOL` only for a break those rules can't cover**, which is a new major
 version.

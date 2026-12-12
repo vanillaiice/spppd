@@ -46,6 +46,7 @@ local settings = {
   time = "day",
   trialRules = "open",  -- or "clean": see Race.new
   driftClock = 90,   -- DRIFT ATTACK's seconds
+  onlineMode = "race",  -- a hosted room's mode: "race" or "elimination"
   -- Groundwork for 5.x: a tune by car id (schema.TUNABLE fields, as garage.tuned
   -- takes them), and how a car looks, { livery = id, liveryColor = {r,g,b} }.
   -- No screen sets them yet. Bad ones are dropped on load.

@@ -128,12 +128,16 @@ local function drawLobby(menu, x, y, w, h, s)
     + rowH * network.MAX_PLAYERS)
   local ix, iy, iw = kit.card(x, y, w, ch, s, title or "GETTING THE RACE...")
   local laps, time = setupNow and setupNow.laps or match and match.laps, setupNow and setupNow.time or match and match.time
+  local elimination = setupNow and setupNow.mode == "elimination"
   if laps then
-    laps = laps == 1 and "1 LAP" or laps .. " LAPS"
+    -- ELIMINATION's laps are the cars less one, whatever the setup says.
+    laps = elimination and "LAST CAR OUT EVERY LAP" or laps == 1 and "1 LAP" or laps .. " LAPS"
     kit.text("caption", s, laps .. "  .  " .. (menu.TIME_NAMES[time] or "DAY"), ix, iy - 6 * s, "text")
   end
   if match then
     kit.text("caption", s, network.isRanked() and "RANKED" or "QUICK MATCH", ix, iy - 6 * s, "danger", "right", iw)
+  elseif elimination then
+    kit.text("caption", s, "ELIMINATION", ix, iy - 6 * s, "danger", "right", iw)
   end
   local drivers = network.peerList()
   local me = network.me

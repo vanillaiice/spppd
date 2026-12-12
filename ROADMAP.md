@@ -12,7 +12,7 @@ Last updated 2026-12-12.
 ### Coming in 5.0
 
 - **Elimination races:** the last car across the line each lap drops out, until one
-  car is left.
+  car is left. Offline, in split screen, and online in a hosted room.
 - **Drift attack:** score drifts on any circuit against the clock. Chained slides
   raise a multiplier, and a wall or all four wheels off loses the combo. The best
   score is kept for each car and track.
@@ -25,7 +25,6 @@ Last updated 2026-12-12.
   lap boards, and online uses the stock cars. The screen comes later.
 - **Looks:** vinyls, underglow and liveries, for looks only, as career rewards.
   5.0 can draw a livery as its own layer over the paint; none ship yet.
-- **Elimination online.**
 - **Sprint races:** point to point instead of laps. City maps (free roam today)
   are where these go: a route through the streets, from start to finish.
 - **Street circuits:** a lap picked through a city map's streets, with the side

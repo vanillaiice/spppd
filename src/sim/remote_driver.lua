@@ -22,6 +22,8 @@ local GHOST_HOLD = 0.2  -- seconds, so it outlasts the gap between packets
 -- Silent this long, the driver has lost their connection, and their car would
 -- sit on the road as a wall. It's a ghost until they're back or gone.
 local GONE_GHOST = 1
+-- Silent this long, an ELIMINATION stops waiting to hear whether they crossed.
+local LOST = 3
 
 -- `source()` returns the latest state and its age in seconds, or nil.
 function RemoteDriver.new(source)
@@ -90,6 +92,12 @@ function RemoteDriver:update(car, race, dt)
     car.distance = state.distance
     car.lapsDone = math.max(car.lapsDone, math.floor(state.distance / race.track.length))
   end
+  -- When they crossed the line, and how late in the race their game last said
+  -- so, on the race clock everyone shares: ELIMINATION's knockouts come from
+  -- these. Silent too long, they're taken as not across.
+  if state.lap and state.lap > 0 then car.crossed[state.lap] = state.lapAt end
+  if state.seen then car.seen = math.max(car.seen or 0, state.seen) end
+  if age > LOST then car.seen = math.max(car.seen or 0, race.time) end
   if state.finish and state.finish > 0 and not car.finished then
     car.finished = true
     car.finishTime = state.finish
