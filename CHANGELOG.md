@@ -9,8 +9,8 @@ the version on the main menu. 5 is COYOTE, after the 5.0 litre V8.
 
 - PLAY on the main menu picks a mode: RACE, ELIMINATION, TIME TRIAL, DRIFT ATTACK or
   FREESTYLE. BACK from setup goes back to it.
-- **ELIMINATION**: one lap fewer than there are cars, and each time the leader starts
-  a lap, whoever is last is out. Last place running shows red on the tower, everyone
+- **ELIMINATION**: one lap fewer than there are cars, and each lap the last car to
+  cross the line is out. Last place running shows red on the tower, everyone
   is told who went, and a driver knocked out gets their place at once (OUT IN 4TH).
   Split screen works; online waits for a later 5.x.
 - **DRIFT ATTACK**: score drifts on any circuit against a 1, 1.5 or 2 minute clock.

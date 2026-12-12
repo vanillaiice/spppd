@@ -60,14 +60,15 @@ h.describe("modes", function()
     return race
   end
 
-  -- Puts the cars in this order, front first, and has the leader finish lap n.
-  local function lap(race, order, n)
-    for i, car in ipairs(order) do car.distance = (#order - i) * 10 end
-    race:standings()
-    local leader = order[1]
-    leader.lapsDone = n
-    modes.get("elimination").onLap(race, leader)
-    race:standings()
+  -- These cars cross the line to finish lap n, in this order.
+  local function cross(race, n, ...)
+    for _, car in ipairs({ ... }) do
+      car.lapsDone = n
+      car.distance = n * 1000 + car.distance % 1000
+      race:standings()
+      modes.get("elimination").onLap(race, car)
+      race:standings()
+    end
   end
 
   h.it("ELIMINATION runs one lap fewer than the cars, and needs a rival", function()
@@ -79,32 +80,31 @@ h.describe("modes", function()
     race:destroy()
   end)
 
-  h.it("ELIMINATION: each time the leader starts a lap, last place running is out", function()
+  h.it("ELIMINATION: each lap, the last car to cross the line is out", function()
     local race = elimination(3)
     local you, a, b, c = race.player, race.cars[2], race.cars[3], race.cars[4]
-    lap(race, { a, you, b, c }, 1)
-    h.assertEq(c.outAt, 1, "last place goes")
+    cross(race, 1, a, you)
+    h.assertTrue(not c.outAt and not b.outAt, "last place has the lap to fight back")
+    cross(race, 1, c)
+    h.assertEq(b.outAt, 1, "out when the car ahead of it crosses")
     h.assertEq(#race.cars, 3, "and leaves the road")
-    h.assertEq(c.place, 4)
-    h.assertEq(c.outLap, 1)
-    lap(race, { a, you, b }, 1)
-    h.assertEq(b.outAt, nil, "only once a lap")
-    -- Someone behind the leader finishing the same lap changes nothing either.
-    you.lapsDone = 1
-    modes.get("elimination").onLap(race, you)
-    h.assertEq(b.outAt, nil)
-    lap(race, { you, a, b }, 2)
-    h.assertEq(b.outAt, 2)
-    h.assertEq(b.place, 3, "out later ranks above out earlier")
-    h.assertEq(c.place, 4)
-    h.assertTrue(not you.outAt and not a.outAt)
+    h.assertEq(b.place, 4)
+    h.assertEq(b.outLap, 1)
+    cross(race, 2, you, c)
+    h.assertEq(a.outAt, 2)
+    h.assertEq(a.place, 3, "out later ranks above out earlier")
+    h.assertEq(b.place, 4)
+    -- The last lap is a straight fight: crossing first wins, and nobody's knocked out.
+    cross(race, 3, c)
+    h.assertTrue(not you.outAt)
+    h.assertEq(race.outLaps, 2)
     race:destroy()
   end)
 
   h.it("ELIMINATION: knocked out, you ghost on behind your result and the AI drives", function()
     local race = elimination(2)
     local you, a, b = race.player, race.cars[2], race.cars[3]
-    lap(race, { a, b, you }, 1)
+    cross(race, 1, a, b)
     h.assertEq(you.outAt, 1)
     h.assertEq(#race.cars, 3, "your car stays")
     h.assertTrue(you.ghostTimer > 1000, "as a ghost")
@@ -116,6 +116,35 @@ h.describe("modes", function()
     -- Its laps stop counting, so it can't finish.
     for _ = 1, 240 do race:step(1 / 120) end
     h.assertTrue(not you.finished)
+    race:destroy()
+  end)
+
+  h.it("ELIMINATION driven for real: one out after lap 1, the other two race it out", function()
+    local AI = require("src.ai_controller")
+    local race = elimination(2)
+    race.player.driver = AI.new(race.track, race.player, { skill = 0.9 })
+    local all = { race.cars[1], race.cars[2], race.cars[3] }
+    local t, knocked = 0, nil
+    while t < 600 and not (race.phase == "finished" or #race.order > 0 and race.order[1].finished
+        and race.order[2].finished) do
+      race:step(1 / 60)
+      t = t + 1 / 60
+      for _, car in ipairs(all) do
+        if car.outAt and not knocked then
+          knocked = car
+          -- Out the moment the second of the others crossed the line for lap 1.
+          local crossed = 0
+          for _, other in ipairs(all) do if other ~= car and other.lapsDone >= 1 then crossed = crossed + 1 end end
+          h.assertEq(crossed, 2, "both others across")
+          h.assertTrue(car.lapsDone < 1, "and it isn't")
+        end
+      end
+    end
+    h.assertTrue(knocked, "someone went out")
+    h.assertEq(knocked.place, 3)
+    local finished = 0
+    for _, car in ipairs(all) do if car.finished then finished = finished + 1 end end
+    h.assertEq(finished, 2, "the last two finish")
     race:destroy()
   end)
 

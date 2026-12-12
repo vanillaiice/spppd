@@ -124,9 +124,9 @@ there's no QUIT there.
 PLAY on the main menu picks one, then its setup:
 
 - **RACE**: the AI, from one to seven of them, over the laps you choose.
-- **ELIMINATION**: one lap fewer than there are cars. Each time the leader starts a
-  lap, whoever is last is out, until one car is left. Last place running shows red on
-  the tower. Out yourself, you get your place straight away.
+- **ELIMINATION**: one lap fewer than there are cars. Each lap, the last car to cross
+  the line is out, until two are left to fight out the last lap. Last place running
+  shows red on the tower. Out yourself, you get your place straight away.
 - **TIME TRIAL**: alone against the clock and your ghost. CLEAN laps go on the online
   boards.
 - **DRIFT ATTACK**: alone on any circuit for 1, 1.5 or 2 minutes, scored on drifts.

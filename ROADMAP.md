@@ -11,8 +11,8 @@ Last updated 2026-12-12.
 
 ### Coming in 5.0
 
-- **Elimination races:** last place drops out every time the leader starts a new lap,
-  until one car is left.
+- **Elimination races:** the last car across the line each lap drops out, until one
+  car is left.
 - **Drift attack:** score drifts on any circuit against the clock. Chained slides
   raise a multiplier, and a wall or all four wheels off loses the combo. The best
   score is kept for each car and track.
