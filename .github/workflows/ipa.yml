@@ -1,13 +1,10 @@
 # An unsigned iPhone build: LÖVE 12 for iOS, built from the commit every other
 # build runs (bin/love12), with the game fused in. It's for sideloading onto
-# your own phone: AltStore or Sideloadly signs it with a free Apple ID (the app
-# runs for 7 days, then it's signed again). Run it from the Actions tab; the IPA
-# is the run's artifact.
+# your own phone, signed there with a free Apple ID (README.md, "iPhone"). Run it
+# from the Actions tab, on this repo or a fork; the IPA is the run's artifact.
 name: ipa
 on:
   workflow_dispatch:
-  push:
-    branches: [ios-ipa]
 
 env:
   LOVE_COMMIT: ef388d4371f5932491fbdcdd65ac7240e11c31a8  # as in bin/love12

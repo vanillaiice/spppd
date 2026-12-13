@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- An iPhone build to sideload: the **ipa** workflow builds an unsigned IPA on GitHub,
+  and the README's iPhone section says how to install it with a free Apple ID. Up to
+  120 Hz on ProMotion screens.
+
 ## 5.0.0 COYOTE (2026-12-12)
 
 Each major version has a codename from now on, shown beside the version on the main

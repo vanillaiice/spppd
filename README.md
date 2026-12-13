@@ -233,6 +233,26 @@ desktops online. What differs:
 
 `make web` builds the browser version into `site/public/play/`.
 
+### iPhone
+
+There's no App Store version, but you can put the game on your own iPhone. The
+iPhone app is the phone game above (touch, tilt or a pad), at up to 120 Hz on
+ProMotion screens. Only the radio's Opus songs are missing.
+
+1. **Get the IPA.** In this repo's Actions tab (or your fork's), run **ipa** and
+   download `spppd-<version>-ios-unsigned.ipa` from the finished run. A Mac on GitHub
+   builds it, so you need no Mac.
+2. **Sign and install it** with a free Apple ID, the phone plugged in by USB and
+   trusted: [Sideloadly](https://sideloadly.io) on Windows or macOS, or
+   [Plume Impactor](https://github.com/khcrysalis/PlumeImpactor) on Linux (with
+   `usbmuxd` running), Windows or macOS. Open the IPA, sign in, install.
+3. **On the iPhone**, turn on Settings > Privacy & Security > Developer Mode (it
+   shows up once the app is installed; the phone restarts), then trust your Apple ID
+   in Settings > General > VPN & Device Management.
+
+With a free Apple ID the app stops opening after 7 days: install it again the same
+way, and your saves stay.
+
 ## Track editor
 
 Open it from the main menu, on a desktop. Click to add a node, drag to move it, right
@@ -324,6 +344,7 @@ without showing in its stats. See `ARCHITECTURE.md`.
                               # (VISIBLE=1 on either shows it on the desktop)
     make zip win64 linux macos  # release builds (linux needs appimagetool, fetched once)
     make apk                  # a test build for Android
+                              # (the iPhone build is the ipa workflow: see iPhone above)
     make site                 # the website, after the release builds
     make deploy-site          # the website, deployed to spppd.xyz
     make itch                 # the release builds, and the browser demo, to itch.io
