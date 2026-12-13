@@ -24,8 +24,6 @@ info["UIRequiresFullScreen"] = True
 info["UIStatusBarHidden"] = True
 # ProMotion screens hold apps to 60 Hz unless they ask for more.
 info["CADisableMinimumFrameDurationOnPhone"] = True
-# ProMotion screens run apps at 60 Hz unless they ask for more.
-info["CADisableMinimumFrameDurationOnPhone"] = True
 # Plain HTTP to a relay run at home; iOS refuses it to anywhere else.
 info["NSAppTransportSecurity"] = {"NSAllowsLocalNetworking": True}
 info.pop("CFBundleDocumentTypes", None)
