@@ -352,7 +352,8 @@ without showing in its stats. See `ARCHITECTURE.md`.
     make itch                 # the release builds, and the browser demo, to itch.io
 
 `ARCHITECTURE.md` explains how the game works, `SOUND.md` how it's meant to sound,
-`CARS.md` how to make a car, `ROADMAP.md` what's next, and
+`CARS.md` how to make a car, `ROADMAP.md` what's next,
+[DEVELOPING.md](DEVELOPING.md) every target and dev tool, and
 [CONTRIBUTING.md](CONTRIBUTING.md) how to help.
 
 ## License
