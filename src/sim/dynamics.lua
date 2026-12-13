@@ -23,6 +23,22 @@ local LOAD_LAG = 0.07
 local KEY_STEER_RATE = 7.0      -- units/s at a standstill
 local KEY_STEER_FADE = 22       -- speed (m/s) at which that rate halves
 local KEY_STEER_RELEASE = 9.0
+-- AUTO GAS eases off in a hard turn, as a driver would: held flat, the car
+-- picks up speed through the corner and the turn opens out. It lifts as the
+-- steering goes past LIFT_FROM, down to LIFT_GAS at full lock. A slide keeps
+-- the gas (a held drift runs on it), and so does lit boost.
+local AUTO_LIFT_FROM = 0.6
+local AUTO_LIFT_GAS = 0.15
+local AUTO_LIFT_SPEED = 12      -- m/s; slower than this it stays flat
+local AUTO_LIFT_OFF, AUTO_LIFT_ON = 4, 3  -- how fast the gas comes off and back (per s)
+-- Speed grip, on the tiers with `speedGrip`: grip grows with the square of the
+-- speed past SPEED_GRIP_FROM, as downforce would, so a fast car still turns.
+-- `speedGrip` is the share added at SPEED_GRIP_FROM + SPEED_GRIP_SPAN.
+local SPEED_GRIP_FROM, SPEED_GRIP_SPAN = 25, 35  -- m/s: from 90 km/h, full share at 216
+local SPEED_GRIP_MAX = 1.8
+-- The rear tyres get this much more of it, as a real car's wing does: an even
+-- gain snaps the tail round when a fast car changes direction.
+local SPEED_GRIP_REAR = 1.4
 local DRIFT_MIN_SPEED = 9       -- below this the handbrake just stops the car
 local DRIFT_MAX_BETA = 0.7      -- stability control lets a drift get this far
 local REVERSE_DELAY = 0.25      -- hold the brake this long at a stop to back up
@@ -206,12 +222,13 @@ dynamics.SURFACES = {
 --   rollRear  share of the sideways weight transfer moved from the front axle to the
 --             rear off the gas, so a lift or a brake swings the tail as a tail-happy
 --             setup's would (off for SIM and the AI's FULL)
+--   speedGrip grip added with speed, as downforce would (see SPEED_GRIP_FROM)
 --   catchRate how fast a countersteered hold lets go, against the rest: stickier
 --             tyres catch harder, so need a gentler hand
 local NEUTRAL = {
   grip = 1, tyreC = TYRE_C, transfer = 1, keyRate = 1, turn = 0, carry = 0,
   drift = 0, hold = 0, offroad = 0, brake = 1, shift = 1, tow = 0,
-  slideDrop = 0, push = 0, downshift = 0, brakeKick = 0, vector = 0, rollRear = 0,
+  slideDrop = 0, push = 0, downshift = 0, brakeKick = 0, vector = 0, rollRear = 0, speedGrip = 0,
 }
 
 local function tier(values)
@@ -230,6 +247,7 @@ local ARCADE = {
   grip = 1.4, tyreC = 1.15, transfer = 0.7, keyRate = 1.9, turn = 8, carry = 0.9,
   drift = 1, hold = 1, offroad = 0.6, brake = 1.25, shift = 0.5, tow = 0.9,
   slideDrop = 0.03, push = 0.4, brakeCarry = 0, brakeKick = 1, catchRate = 0.7, vector = 0.3, rollRear = 0.2,
+  speedGrip = 0.8,
 }
 
 -- EASY is ARCADE with half as much grip again, on every car. The AI drives ARCADE
@@ -405,6 +423,13 @@ function dynamics.launch(c)
   c.launchTimer = LAUNCH_TIME
 end
 
+-- The tier's grip at this speed.
+function dynamics.tierGrip(assist, speed)
+  local over = speed - SPEED_GRIP_FROM
+  if assist.speedGrip == 0 or over <= 0 then return assist.grip end
+  return assist.grip * min(SPEED_GRIP_MAX, 1 + assist.speedGrip * (over / SPEED_GRIP_SPAN) ^ 2)
+end
+
 -- Steering --------------------------------------------------------------
 
 -- The steering angle a full input asks for at this speed. With assists on
@@ -414,7 +439,7 @@ function dynamics.steerLimit(c, speed)
   local lock = spec.steerLock
   local limit = lock
   if speed > 3 then
-    local grip = spec.grip * c.assist.grip + (c.hookGrip or 0)
+    local grip = spec.grip * dynamics.tierGrip(c.assist, speed) + (c.hookGrip or 0)
     local turnIn = atan(spec.wheelbase * grip * G / (speed * speed)) + c.peakSlip * 0.9
     limit = min(lock, turnIn)
   end
@@ -607,7 +632,7 @@ function K.updateEntries(c, input, speed, dt)
   if throttle >= K.LIFT_FROM then
     c.fullAt = clock
   elseif throttle <= K.LIFT_TO and c.fullAt then
-    local limit = spec.grip * assist.grip * G
+    local limit = spec.grip * c.gripNow * G
     if able and clock - c.fullAt < K.LIFT_TIME and abs(steer) > 0.4 and abs(c.ay) > K.LIFT_LOAD * limit then
       K.kick(c, K.KICK_LIFT)
     end
@@ -660,10 +685,26 @@ local function updateBoost(c, input, speed, dt)
   end
 end
 
+-- The most gas AUTO GAS gives right now (see AUTO_LIFT_FROM).
+local function autoLift(c, vx, dt)
+  local want = 1
+  local steer = abs(c.steerInput)
+  if vx > AUTO_LIFT_SPEED and steer > AUTO_LIFT_FROM and c.boostState ~= "active"
+    and c.drift < 0.05 and c.hold == 0 and c.kick == 0 and c.slideAngle < HOLD_END_BETA then
+    local share = (steer - AUTO_LIFT_FROM) / (1 - AUTO_LIFT_FROM)
+    want = 1 - (1 - AUTO_LIFT_GAS) * share
+  end
+  local gas = c.autoGas or 1
+  local rate = want < gas and AUTO_LIFT_OFF or AUTO_LIFT_ON
+  c.autoGas = gas + max(-rate * dt, min(rate * dt, want - gas))
+  return c.autoGas
+end
+
 -- Turn "accelerate / brake" pedals into drive and brake demands, handling
 -- the shift into reverse when the car is stopped and the brake is held.
 local function resolvePedals(c, input, vx, dt)
   local throttle, brake = input.throttle, input.brake
+  if input.autoGas then throttle = min(throttle, autoLift(c, vx, dt)) end
   -- At the lights the brake only holds the car, for a burnout: no backing up.
   if input.rev then
     c.stoppedOnBrake = 0
@@ -796,7 +837,7 @@ function K.splitDrive(c, assist)
         -- The lighter wheel sets what both get: once it spins it pushes with
         -- what it slides on, and the other gets the same. Traction control
         -- brakes the spinning wheel to give the other more.
-        local function most(w) return w.maxForce or w.grip * assist.grip * w.fz end
+        local function most(w) return w.maxForce or w.grip * c.gripNow * w.fz end
         local weak = min(most(l), most(r)) * K.OPEN_SPIN
         l.cap, r.cap = weak, weak
       end
@@ -812,6 +853,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local wheels = c.wheels
 
   local speed = sqrt(vx * vx + vy * vy)
+  c.gripNow = dynamics.tierGrip(assist, speed)
   -- What gutter walls add to the sideways grip, as a friction coefficient, so
   -- the steering and stability control let a hooked car turn tighter.
   local hooked = 0
@@ -873,7 +915,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local loose = max(drift, holdShare(c))
   local held = holdShare(c) * assist.hold
   if assist.esc > 0 and speed > 4 and vx > 0 then
-    local yawLimit = (spec.grip * assist.grip + c.hookGrip) * G / speed * 1.15
+    local yawLimit = (spec.grip * c.gripNow + c.hookGrip) * G / speed * 1.15
     local yawRef = max(-yawLimit, min(yawLimit, vx * tan(steer) / spec.wheelbase))
     local yawErr = r - yawRef
 
@@ -1050,12 +1092,15 @@ function dynamics.step(c, input, vx, vy, r, dt)
   for i = 1, 4 do
     local w = wheels[i]
     local surface = dynamics.SURFACES[w.surface] or dynamics.SURFACES.asphalt
-    local grip = w.grip * assist.grip * surface.grip
+    local tierGrip = c.gripNow
+    -- Speed grip leans on the rear (see SPEED_GRIP_REAR).
+    if i > 2 then tierGrip = assist.grip + (tierGrip - assist.grip) * SPEED_GRIP_REAR end
+    local grip = w.grip * tierGrip * surface.grip
     local roll, drag = surface.roll, surface.drag
     if surface.loose then
       if spec.looseGrip then grip = grip * spec.looseGrip end
       local forgiven = assist.offroad
-      grip = grip + (w.grip * assist.grip - grip) * forgiven
+      grip = grip + (w.grip * tierGrip - grip) * forgiven
       local penalty = (1 - forgiven) * spec.looseDrag
       if boosting then penalty = penalty * BOOST_LOOSE end
       roll = ASPHALT_ROLL + (roll - ASPHALT_ROLL) * penalty
