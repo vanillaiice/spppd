@@ -1,0 +1,76 @@
+# An unsigned iPhone build: LÖVE 12 for iOS, built from the commit every other
+# build runs (bin/love12), with the game fused in. It's for sideloading onto
+# your own phone, signed there with a free Apple ID (README.md, "iPhone"). Run it
+# from the Actions tab, on this repo or a fork; the IPA is the run's artifact.
+name: ipa
+on:
+  workflow_dispatch:
+
+env:
+  LOVE_COMMIT: ef388d4371f5932491fbdcdd65ac7240e11c31a8  # as in bin/love12
+  APPLE_DEPS_COMMIT: a5522634f1e581a1ebab73bf3ab4bd7a853b7a3e
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+    - uses: actions/checkout@v4
+    - name: Checkout LÖVE
+      uses: actions/checkout@v4
+      with:
+        repository: love2d/love
+        ref: ${{ env.LOVE_COMMIT }}
+        path: love
+    - name: Checkout LÖVE's Apple libraries
+      uses: actions/checkout@v4
+      with:
+        repository: love2d/love-apple-dependencies
+        ref: ${{ env.APPLE_DEPS_COMMIT }}
+        path: apple-dependencies
+    - name: Put the libraries in place
+      run: |
+        cp -R apple-dependencies/iOS/libraries love/platform/xcode/ios
+        cp -R apple-dependencies/macOS/Frameworks love/platform/xcode/macosx
+        cp -R apple-dependencies/shared love/platform/xcode
+
+    # The game's icon in place of LÖVE's, each at the size LÖVE's file is.
+    - name: Icon
+      run: |
+        cd "love/platform/xcode/Images.xcassets/iOS AppIcon.appiconset"
+        for f in *.png; do
+          size=$(sips -g pixelWidth "$f" | awk '/pixelWidth/ {print $2}')
+          sips -s format png -z "$size" "$size" "$GITHUB_WORKSPACE/icons/master.png" --out "$f" > /dev/null
+        done
+
+    # LÖVE for the Mac, only to run bin/bake: the IPA ships the caches made,
+    # like every other build.
+    - name: Build LÖVE for macOS
+      run: |
+        xcodebuild build -project love/platform/xcode/love.xcodeproj -scheme love-macosx \
+          -configuration Release -destination generic/platform=macOS -derivedDataPath build-mac \
+          CODE_SIGNING_ALLOWED=NO -quiet
+    - name: Pack the game
+      run: LOVE="$PWD/build-mac/Build/Products/Release/love.app/Contents/MacOS/love" make zip
+
+    - name: Build LÖVE for iOS
+      run: |
+        xcodebuild build -project love/platform/xcode/love.xcodeproj -scheme love-ios \
+          -configuration Release -sdk iphoneos -destination generic/platform=iOS -derivedDataPath build-ios \
+          CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet
+    - name: Fuse and pack the IPA
+      id: ipa
+      run: |
+        ver=$(sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
+        rm -rf Payload && mkdir Payload
+        cp -R build-ios/Build/Products/Release-iphoneos/love.app Payload/SPPPD.app
+        cp "dist/spppd-$ver.love" Payload/SPPPD.app/spppd.love
+        python3 bin/ios-plist Payload/SPPPD.app/Info.plist "$ver"
+        rm -rf Payload/SPPPD.app/_CodeSignature
+        zip -q -9 -r -y "spppd-$ver-ios-unsigned.ipa" Payload
+        echo "name=spppd-$ver-ios-unsigned.ipa" >> "$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ${{ steps.ipa.outputs.name }}
+        path: ${{ steps.ipa.outputs.name }}
+        compression-level: 0

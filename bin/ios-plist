@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""Turns LÖVE's iOS app into SPPPD's: its name, id and version, landscape only,
+no claim to open .love files (that's for LÖVE itself), and plain HTTP on the
+home network. Run by the ipa workflow (.github/workflows/ipa.yml).
+
+    bin/ios-plist path/to/Info.plist VERSION
+"""
+import plistlib
+import sys
+
+path, version = sys.argv[1], sys.argv[2]
+with open(path, "rb") as f:
+    info = plistlib.load(f)
+info["CFBundleName"] = "SPPPD"
+info["CFBundleDisplayName"] = "SPPPD"
+info["CFBundleIdentifier"] = "xyz.spppd"
+info["CFBundleShortVersionString"] = version
+info["CFBundleVersion"] = version
+# The game is drawn for a wide screen.
+landscape = ["UIInterfaceOrientationLandscapeRight", "UIInterfaceOrientationLandscapeLeft"]
+info["UISupportedInterfaceOrientations"] = landscape
+info["UISupportedInterfaceOrientations~ipad"] = landscape
+info["UIRequiresFullScreen"] = True
+info["UIStatusBarHidden"] = True
+# ProMotion screens hold apps to 60 Hz unless they ask for more.
+info["CADisableMinimumFrameDurationOnPhone"] = True
+# Plain HTTP to a relay run at home; iOS refuses it to anywhere else.
+info["NSAppTransportSecurity"] = {"NSAllowsLocalNetworking": True}
+info.pop("CFBundleDocumentTypes", None)
+info.pop("UTExportedTypeDeclarations", None)
+with open(path, "wb") as f:
+    plistlib.dump(info, f, fmt=plistlib.FMT_BINARY)
