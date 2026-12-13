@@ -1030,6 +1030,8 @@ local function inView(car, cam, reach)
   return dx * dx + dy * dy < reach * reach
 end
 
+-- Dev benches may set rm.drawOnRoad(race, cam) to paint on the road, in world
+-- px, under the cars.
 local function drawWorld(sw, sh, cam)
   local race, env, scene = session.race, session.env, session.scene
   local reach = viewReach(cam, sw, sh) + BODY_REACH
@@ -1037,6 +1039,7 @@ local function drawWorld(sw, sh, cam)
     scene:drawGround()
     skids.draw()
     if race.cones then scene:drawCones(race.cones) end
+    if rm.drawOnRoad then rm.drawOnRoad(race, cam) end
     drawGhost(env)
     for _, car in ipairs(race.cars) do
       if inView(car, cam, reach) then car_view.drawShadow(car, car.drawX, car.drawY, car.drawA, env) end

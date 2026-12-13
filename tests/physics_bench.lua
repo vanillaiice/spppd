@@ -39,6 +39,8 @@ local TIERS = { "easy", "arcade", "sport", "full", "sim" }
 local INPUTS = { "pad", "keys", "buttons" }
 local INPUT_NAMES = { pad = "PAD (analogue)", keys = "KEYS", buttons = "TOUCH BUTTONS" }
 local SPEEDS = { 1, 2, 4, 8 }
+local LINE_MODES = { "manual", "always", "off" }  -- when the AI's line is painted
+local LINE_NAMES = { manual = "line when you drive", always = "line always", off = "line off" }
 -- The engine fields only the sound reads.
 local SOUND = { crank = true, headers = true, note = true, lope = true, crackle = true, whistle = true, blowoff = true }
 local AUTO = {}  -- an optional field left out, for the work-it-out-yourself choice
@@ -51,6 +53,7 @@ local setup = {
 local side = "B"        -- A drives the stored car, B the tuned one
 local human = false     -- the wheel taken
 local speedIndex = 1
+local lineMode = 1
 local shown = true
 local pageIndex = 1
 local message, messageColour = "", DIM
@@ -195,6 +198,40 @@ function driver:update(car, race, dt)
     i.autoGas = nil
   end
   i.ai = setup.aiFlag
+end
+
+-- The AI's racing line, painted on the road: green where it gains speed or
+-- holds it, red where it brakes for what's ahead, by the speed it plans for this
+-- car. Built again whenever the AI is, since a tuned car plans other speeds.
+local lineMesh, lineFor
+local LINE_HALF = 0.35 * config.METER
+
+local function buildLine(ai)
+  local track = ai.track
+  local samples, n, profile = track.samples, track.count, ai.profile
+  local verts = {}
+  for k = 0, n do
+    local i = k % n + 1
+    local s = samples[i]
+    local v, ahead = profile[i] or 30, profile[i % n + 1] or 30
+    local r, g, b = 0.3, 1, 0.45
+    if ahead < v - 0.02 then r, g, b = 1, 0.25, 0.2 end
+    local ox, oy = s.nx * LINE_HALF, s.ny * LINE_HALF
+    verts[#verts + 1] = { s.lineX - ox, s.lineY - oy, 0, 0, r, g, b, 0.7 }
+    verts[#verts + 1] = { s.lineX + ox, s.lineY + oy, 0, 0, r, g, b, 0.7 }
+  end
+  lineMesh = love.graphics.newMesh(verts, "strip", "static")
+  lineFor = ai
+end
+
+local function drawLine()
+  local mode = LINE_MODES[lineMode]
+  if mode == "off" or (mode == "manual" and not human) then return end
+  local ai = driver.ai
+  if not ai then return end
+  if lineFor ~= ai then buildLine(ai) end
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.draw(lineMesh)
 end
 
 -- Laps: each tagged with the side it was driven on, and whole only when nothing
@@ -651,7 +688,7 @@ local function drawPanel()
   y = y + ROW
   text("Tab page  F1 hide  F2 take wheel  F3 A/B  F4 speed x" .. SPEEDS[speedIndex], x, y, DIM)
   y = y + ROW - 3
-  text("F5 reset page  F6 save  F7 restart  PgUp/PgDn scroll", x, y, DIM)
+  text("F5 reset page  F6 save  F7 restart  F8 " .. LINE_NAMES[LINE_MODES[lineMode]] .. "  PgUp/PgDn", x, y, DIM)
   y = y + ROW + 2
   y = drawTabs(x, y)
 
@@ -807,6 +844,10 @@ local KEYS = {
   end,
   f6 = function() bench.save() end,
   f7 = function() start() end,
+  f8 = function()
+    lineMode = lineMode % #LINE_MODES + 1
+    say(LINE_NAMES[LINE_MODES[lineMode]])
+  end,
   pageup = function() scroll(-10) end,
   pagedown = function() scroll(10) end,
 }
@@ -830,6 +871,7 @@ function bench.start()
   end
 
   local update, draw = love.update, love.draw
+  rm.drawOnRoad = drawLine
   local keypressed = love.keypressed
   local mousepressed, mousemoved, mousereleased = love.mousepressed, love.mousemoved, love.mousereleased
   local wheelmoved = love.wheelmoved
@@ -839,7 +881,7 @@ function bench.start()
   local smoke = os.getenv("SPPPD_BENCH_SMOKE")
   local smokeClock, smokeStep = 0, 1
   local SMOKE = {
-    { at = 1, run = function() speedIndex = 3 end },
+    { at = 1, run = function() speedIndex = 3 KEYS.f8() end },
     { at = 8, run = function()
       local e = carEdit(spec().id).edited
       e.chassis.mass = e.chassis.mass + 150
