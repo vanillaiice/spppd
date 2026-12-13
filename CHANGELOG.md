@@ -1,7 +1,22 @@
 # Changelog
 
-## Unreleased
+## 5.1.0 COYOTE (2026-12-13) — beta
 
+A beta, for testing on phones before it goes out everywhere. It races 5.0 online.
+
+- **Touch steering turns.** With AUTO GAS on, holding an arrow through a corner kept
+  the car speeding up, so the turn opened out (72 to 90 km/h in three seconds). Auto
+  gas now eases off as you steer hard, down to a trickle at full lock, and keeps the
+  gas in a drift, a slide or on boost. A held turn at 72 km/h now runs about 28 m
+  wide instead of 39 m.
+- **Fast cars turn.** On ARCADE and EASY the tyres grip harder as speed rises, the way
+  downforce would, from 90 km/h up (+80% at 216 km/h). The rear gets more of it, so a
+  quick change of direction stays planted. HOT HATCH at 180 km/h turns on 120 m instead
+  of 170 m. SPORT and SIM are unchanged. Laps on ARCADE get quicker, the AI's too.
+- **Pops and bangs** are each car's own, built from its engine: louder, with a flash
+  from the pipes, light on the road, sparks and smoke. ROCKET crackles.
+- Car cards keep their blurb on every car, cut short rather than dropped, and it fits
+  on one line on a phone.
 - An iPhone build to sideload: the **ipa** workflow builds an unsigned IPA on GitHub,
   and the README's iPhone section says how to install it with a free Apple ID. Up to
   120 Hz on ProMotion screens.
