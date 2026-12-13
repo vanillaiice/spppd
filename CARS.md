@@ -260,9 +260,9 @@ A change goes onto the car while it drives. F3 swaps between the car as stored (
 and as tuned (B), and each side keeps its own best lap. Only whole laps count for that:
 a flying lap the AI drove from start to finish with nothing changed during it. The
 SPORT car stats show A next to B. F2 takes the wheel and F4 runs at 2, 4 or 8 times
-speed. While you drive, the AI's racing line is painted on the road for this car:
-green where it holds or gains speed, red where it brakes. F8 shows it always, or
-not at all. F6 writes the car's changes into its file, changing only the values you
+speed. The AI's racing line is painted on the road for this car, a reference
+when you drive too: green where it holds or gains speed, red where it brakes. F8
+hides it. F6 writes the car's changes into its file, changing only the values you
 touched. It writes the tier's and the constants' changes to `physics_tuning.txt` in
 the save folder, to be copied into the source. After saving a car, run
 `make car-stats`.

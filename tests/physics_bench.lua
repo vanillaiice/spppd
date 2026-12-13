@@ -39,8 +39,8 @@ local TIERS = { "easy", "arcade", "sport", "full", "sim" }
 local INPUTS = { "pad", "keys", "buttons" }
 local INPUT_NAMES = { pad = "PAD (analogue)", keys = "KEYS", buttons = "TOUCH BUTTONS" }
 local SPEEDS = { 1, 2, 4, 8 }
-local LINE_MODES = { "manual", "always", "off" }  -- when the AI's line is painted
-local LINE_NAMES = { manual = "line when you drive", always = "line always", off = "line off" }
+local LINE_MODES = { "on", "off" }  -- the AI's line painted on the road
+local LINE_NAMES = { on = "line on", off = "line off" }
 -- The engine fields only the sound reads.
 local SOUND = { crank = true, headers = true, note = true, lope = true, crackle = true, whistle = true, blowoff = true }
 local AUTO = {}  -- an optional field left out, for the work-it-out-yourself choice
@@ -202,7 +202,7 @@ end
 
 -- The AI's racing line, painted on the road: green where it gains speed or
 -- holds it, red where it brakes for what's ahead, by the speed it plans for this
--- car. Built again whenever the AI is, since a tuned car plans other speeds.
+-- car, whether it or you drive. Built again whenever the AI is, since a tuned car plans other speeds.
 local lineMesh, lineFor
 local LINE_HALF = 0.35 * config.METER
 
@@ -226,7 +226,7 @@ end
 
 local function drawLine()
   local mode = LINE_MODES[lineMode]
-  if mode == "off" or (mode == "manual" and not human) then return end
+  if mode == "off" then return end
   local ai = driver.ai
   if not ai then return end
   if lineFor ~= ai then buildLine(ai) end
@@ -881,7 +881,7 @@ function bench.start()
   local smoke = os.getenv("SPPPD_BENCH_SMOKE")
   local smokeClock, smokeStep = 0, 1
   local SMOKE = {
-    { at = 1, run = function() speedIndex = 3 KEYS.f8() end },
+    { at = 1, run = function() speedIndex = 3 end },
     { at = 8, run = function()
       local e = carEdit(spec().id).edited
       e.chassis.mass = e.chassis.mass + 150
