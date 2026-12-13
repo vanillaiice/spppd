@@ -14,107 +14,110 @@ local abs, sqrt, atan, atan2, sin, cos, tan, min, max =
   math.abs, math.sqrt, math.atan, math.atan2, math.sin, math.cos, math.tan, math.min, math.max
 local RPM_PER_RADS = engine.RPM_PER_RADS
 
+-- The model's constants share one table, K: `step` is at Lua's limit of upvalues,
+-- and the physics bench (`make physics`) tunes them live through dynamics.K.
+local K = {}
+dynamics.K = K
+
 -- Slip-angle curve shape (Pacejka). C sets how much grip survives past the
 -- peak: sin(C * pi/2) = 0.86 here, so a slide is recoverable but not free.
 local TYRE_C = 1.35
-local MIN_SLIP_SPEED = 2.0
-local LOAD_SENSITIVITY = 0.09
-local LOAD_LAG = 0.07
-local KEY_STEER_RATE = 7.0      -- units/s at a standstill
-local KEY_STEER_FADE = 22       -- speed (m/s) at which that rate halves
-local KEY_STEER_RELEASE = 9.0
+K.MIN_SLIP_SPEED = 2.0
+K.LOAD_SENSITIVITY = 0.09
+K.LOAD_LAG = 0.07
+K.KEY_STEER_RATE = 7.0      -- units/s at a standstill
+K.KEY_STEER_FADE = 22       -- speed (m/s) at which that rate halves
+K.KEY_STEER_RELEASE = 9.0
 -- AUTO GAS eases off in a hard turn, as a driver would: held flat, the car
 -- picks up speed through the corner and the turn opens out. It lifts as the
 -- steering goes past LIFT_FROM, down to LIFT_GAS at full lock. A slide keeps
 -- the gas (a held drift runs on it), and so does lit boost.
-local AUTO_LIFT_FROM = 0.6
-local AUTO_LIFT_GAS = 0.15
-local AUTO_LIFT_SPEED = 12      -- m/s; slower than this it stays flat
-local AUTO_LIFT_OFF, AUTO_LIFT_ON = 4, 3  -- how fast the gas comes off and back (per s)
+K.AUTO_LIFT_FROM = 0.6
+K.AUTO_LIFT_GAS = 0.15
+K.AUTO_LIFT_SPEED = 12      -- m/s; slower than this it stays flat
+K.AUTO_LIFT_OFF, K.AUTO_LIFT_ON = 4, 3  -- how fast the gas comes off and back (per s)
 -- Speed grip, on the tiers with `speedGrip`: grip grows with the square of the
--- speed past SPEED_GRIP_FROM, as downforce would, so a fast car still turns.
--- `speedGrip` is the share added at SPEED_GRIP_FROM + SPEED_GRIP_SPAN.
-local SPEED_GRIP_FROM, SPEED_GRIP_SPAN = 25, 35  -- m/s: from 90 km/h, full share at 216
-local SPEED_GRIP_MAX = 1.8
+-- speed past K.SPEED_GRIP_FROM, as downforce would, so a fast car still turns.
+-- `speedGrip` is the share added at K.SPEED_GRIP_FROM + K.SPEED_GRIP_SPAN.
+K.SPEED_GRIP_FROM, K.SPEED_GRIP_SPAN = 25, 35  -- m/s: from 90 km/h, full share at 216
+K.SPEED_GRIP_MAX = 1.8
 -- The rear tyres get this much more of it, as a real car's wing does: an even
 -- gain snaps the tail round when a fast car changes direction.
-local SPEED_GRIP_REAR = 1.4
-local DRIFT_MIN_SPEED = 9       -- below this the handbrake just stops the car
-local DRIFT_MAX_BETA = 0.7      -- stability control lets a drift get this far
-local REVERSE_DELAY = 0.25      -- hold the brake this long at a stop to back up
-local REVERSE_THROTTLE = 0.6
-local REVERSE_TOP_SPEED = 11
-local SLIPSTREAM_DRAG_CUT = 0.3  -- share of aero drag a full slipstream removes
-local ESC_LAG = 0.06            -- seconds stability control takes to lean in or let go
-local HANDBRAKE_RELEASE = 0.15  -- seconds for the rear wheels to free up again
-local DRIFT_CATCH = 0.5         -- share of the anti-spin moment left after the handbrake is let go
-local DRIFT_CATCH_FADE = 3      -- the catch is at full strength until the drift is down to 1/3
-local DRIFT_SETTLE = 3         -- how firmly a released drift gives up its rotation (per s)
+K.SPEED_GRIP_REAR = 1.4
+K.DRIFT_MIN_SPEED = 9       -- below this the handbrake just stops the car
+K.DRIFT_MAX_BETA = 0.7      -- stability control lets a drift get this far
+K.REVERSE_DELAY = 0.25      -- hold the brake this long at a stop to back up
+K.REVERSE_THROTTLE = 0.6
+K.REVERSE_TOP_SPEED = 11
+K.SLIPSTREAM_DRAG_CUT = 0.3  -- share of aero drag a full slipstream removes
+K.ESC_LAG = 0.06            -- seconds stability control takes to lean in or let go
+K.HANDBRAKE_RELEASE = 0.15  -- seconds for the rear wheels to free up again
+K.DRIFT_CATCH = 0.5         -- share of the anti-spin moment left after the handbrake is let go
+K.DRIFT_CATCH_FADE = 3      -- the catch is at full strength until the drift is down to 1/3
+K.DRIFT_SETTLE = 3         -- how firmly a released drift gives up its rotation (per s)
 -- A held drift: full steering asks for this slip angle (rad), and the tail is
 -- sprung (per s^2) and damped (per s) towards it, so it settles instead of
 -- swinging out, snapping straight and swinging out again.
-local DRIFT_HOLD_BETA = 0.7
-local DRIFT_LET_GO = 2.5         -- damps the tail on its way back after a long hold (per s)
-local DRIFT_HOLD_PULL, DRIFT_HOLD_DAMP = 24, 8.5
-local DRIFT_ENTRY = 15           -- how fast the handbrake takes the car into a drift (per s)
-local DRIFT_REAR_CUT = 0.6      -- share of rear grip a full drift takes away
-local DRIFT_LOCK = 0.55          -- share of the extra steering lock a drift opens up
-local DRIFT_KEYS = 1.5           -- key and arrow steering winds on this much faster in a drift
+K.DRIFT_HOLD_BETA = 0.7
+K.DRIFT_LET_GO = 2.5         -- damps the tail on its way back after a long hold (per s)
+K.DRIFT_HOLD_PULL, K.DRIFT_HOLD_DAMP = 24, 8.5
+K.DRIFT_ENTRY = 15           -- how fast the handbrake takes the car into a drift (per s)
+K.DRIFT_REAR_CUT = 0.6      -- share of rear grip a full drift takes away
+K.DRIFT_LOCK = 0.55          -- share of the extra steering lock a drift opens up
+K.DRIFT_KEYS = 1.5           -- key and arrow steering winds on this much faster in a drift
 -- Let go of the handbrake mid-slide and the gas keeps the drift going, as on a
 -- real car: the stick at rest or countersteering holds it, and the gas sets the
 -- angle. It lasts about the car's `driftHold` seconds and then eases out rather
 -- than snapping straight. Lifting, steering into the corner or boosting ends it
 -- sooner, also eased.
-local HOLD_ARM_BETA = math.rad(15) -- the slide the handbrake must have made
-local HOLD_END_BETA = math.rad(8)  -- a slide this small is over
-local HOLD_THROTTLE = 0.5
-local HOLD_END = 1.5               -- how fast a hold lets go once it's ended (per s)
+K.HOLD_ARM_BETA = math.rad(15) -- the slide the handbrake must have made
+K.HOLD_END_BETA = math.rad(8)  -- a slide this small is over
+K.HOLD_THROTTLE = 0.5
+K.HOLD_END = 1.5               -- how fast a hold lets go once it's ended (per s)
 -- Caught with countersteer, it lets go slower and damps the tail harder, or the
 -- car's rotation carries it out the other side.
-local HOLD_CATCH, HOLD_CATCH_DAMP = 0.7, 1.6
-local HOLD_STEER = 0.15            -- steering past this counts as into or out of the slide
-local HOLD_FADE = 2.5              -- a hold is at full strength until it's down to 1/2.5
-local LAUNCH_FADE = 0.15        -- share of redline over which a launch goes from full to none
-local LAUNCH_PUSH = 7.5           -- extra pull from a perfect launch (m/s^2), fading away
-local LAUNCH_TIME = 1.2
-local BOOST_MIN_TANK = 0.25     -- seconds of boost needed to light it again
+K.HOLD_CATCH, K.HOLD_CATCH_DAMP = 0.7, 1.6
+K.HOLD_STEER = 0.15            -- steering past this counts as into or out of the slide
+K.HOLD_FADE = 2.5              -- a hold is at full strength until it's down to 1/2.5
+K.LAUNCH_FADE = 0.15        -- share of redline over which a launch goes from full to none
+K.LAUNCH_PUSH = 7.5           -- extra pull from a perfect launch (m/s^2), fading away
+K.LAUNCH_TIME = 1.2
+K.BOOST_MIN_TANK = 0.25     -- seconds of boost needed to light it again
 -- Boost takes the car where its nose points: the way it's travelling is swung
 -- towards the nose, faster the further apart they are, up to this much
 -- sideways g. Speed is kept, so a slide becomes forward speed, not scrub.
-local BOOST_BITE_RATE = 4       -- per second, times the slip angle
-local BOOST_BITE_MAX = 0.9      -- g
+K.BOOST_BITE_RATE = 4       -- per second, times the slip angle
+K.BOOST_BITE_MAX = 0.9      -- g
 -- A drift is a bigger slide than the tyres alone get into, so boost gets this
 -- much more to pull one straight with, fading out with the drift.
-local BOOST_BITE_DRIFT = 2.0    -- g
-local BOOST_BITE_MIN_SPEED = 5  -- m/s
-local BOOST_LOOSE = 0.5         -- share of the grass and gravel drag left while boosting
-local SLIDE_REFILL = 3          -- how many times faster the tank fills in a slide
+K.BOOST_BITE_DRIFT = 2.0    -- g
+K.BOOST_BITE_MIN_SPEED = 5  -- m/s
+K.BOOST_LOOSE = 0.5         -- share of the grass and gravel drag left while boosting
+K.SLIDE_REFILL = 3          -- how many times faster the tank fills in a slide
 -- Hard cornering on the racing line reaches 18 degrees; a held drift sits past 25.
-local SLIDE_MIN_BETA = math.rad(20)
-local SLIDE_MIN_SPEED = 7       -- m/s; below this a slide is just a spin
+K.SLIDE_MIN_BETA = math.rad(20)
+K.SLIDE_MIN_SPEED = 7       -- m/s; below this a slide is just a spin
 -- Gas and brake held together near a stop light up the tyres. The brakes hold the
 -- axle the engine doesn't drive, so RWD spins its rears and FWD its fronts. AWD
 -- spins all four, and its brakes can only slow it to a crawl.
-local BURNOUT_PEDAL = 0.5       -- both pedals at least this far down
-local BURNOUT_MAX_SPEED = 4     -- m/s; faster than this it's braking, not a burnout
-local BURNOUT_SPIN = 30         -- slip speed (m/s) of a spinning tyre at full throttle
-local BURNOUT_SIDE_GRIP = 0.3   -- share of side grip a spinning tyre keeps
-local BURNOUT_YAW = 1.4         -- rad/s at full lock: RWD swings its tail round the fronts
-local BURNOUT_TURN = { RWD = 1, FWD = 0.25, AWD = 0.6 }  -- of that, by drive
-local BURNOUT_PIVOT = 10        -- how firmly the turn is pushed towards that (per s)
-local CREEP_SPEED, CREEP_PUSH = 1.5, 1.5  -- AWD's crawl (m/s) and how hard it gets there (m/s^2)
+K.BURNOUT_PEDAL = 0.5       -- both pedals at least this far down
+K.BURNOUT_MAX_SPEED = 4     -- m/s; faster than this it's braking, not a burnout
+K.BURNOUT_SPIN = 30         -- slip speed (m/s) of a spinning tyre at full throttle
+K.BURNOUT_SIDE_GRIP = 0.3   -- share of side grip a spinning tyre keeps
+K.BURNOUT_YAW = 1.4         -- rad/s at full lock: RWD swings its tail round the fronts
+K.BURNOUT_TURN = { RWD = 1, FWD = 0.25, AWD = 0.6 }  -- of that, by drive
+K.BURNOUT_PIVOT = 10        -- how firmly the turn is pushed towards that (per s)
+K.CREEP_SPEED, K.CREEP_PUSH = 1.5, 1.5  -- AWD's crawl (m/s) and how hard it gets there (m/s^2)
 -- Let off the brake with the gas still down and a burnout becomes a launch: the
 -- clutch drops on revs, the car goes in first with its tyres still smoking, and
 -- gets a launch's shove. Only after a real burnout, not a dab of the brake.
-local BURNOUT_ARM = 0.3          -- seconds of burnout before letting go launches
-local BURNOUT_LAUNCH = 0.8       -- launch quality it gives: good, not perfect
-local BURNOUT_LAUNCH_TIME = 0.8  -- seconds the tyres smoke on and the box stays down
+K.BURNOUT_ARM = 0.3          -- seconds of burnout before letting go launches
+K.BURNOUT_LAUNCH = 0.8       -- launch quality it gives: good, not perfect
+K.BURNOUT_LAUNCH_TIME = 0.8  -- seconds the tyres smoke on and the box stays down
 
 -- A rear tyre pushed past its limit breaks away: it slides on less grip than it
 -- held at the peak until its slip comes back under the peak. The tier's `slideDrop`
 -- is how much less. Entering and leaving at different points stops it flickering.
--- (These constants share a table: `step` is at Lua's limit of upvalues.)
-local K = {}
 K.BREAK_ENTER, K.BREAK_EXIT = 2, 1.2      -- slip angle against the peak
 K.BREAK_OVER = 0.2                         -- or demand this far past the friction circle
 K.BREAK_RATE = 14                          -- how fast it breaks or bites again (per s)
@@ -132,8 +135,8 @@ K.OPEN_SPIN = 0.85                         -- share of its grip a spinning wheel
 K.LOCKED_STIFF = 15                        -- longitudinal stiffness per unit slip, in multiples of the load
 K.engineBraking = engine.braking                     -- here: `step` is at the upvalue limit
 -- A held drift runs wider on a car with more power for its weight.
-local DRIFT_POWER_REF = 200                -- W/kg at which the angle is the car's own
-local DRIFT_POWER_SPREAD = 0.12            -- +/- share of the angle power can add
+K.DRIFT_POWER_REF = 200                -- W/kg at which the angle is the car's own
+K.DRIFT_POWER_SPREAD = 0.12            -- +/- share of the angle power can add
 -- Weight-shift entries. Besides the handbrake, a drift starts the ways drivers
 -- start one on a mountain road, each a brief kick that takes grip from the
 -- rear tyres:
@@ -182,10 +185,10 @@ K.ROLL_WAIT = 1                            -- s after a drift before it comes ba
 K.ROLL_BACK = 1                            -- /s, and slower back out on it, so the tail swung stays loose to catch
 K.GUTTER_HOLD = 3                          -- g one wheel's wall can take, of a quarter of the car
 
-local ASPHALT_ROLL = 0.014
+K.ASPHALT_ROLL = 0.014
 
 dynamics.SURFACES = {
-  asphalt = { grip = 1.00, roll = ASPHALT_ROLL, drag = 0.0 },
+  asphalt = { grip = 1.00, roll = K.ASPHALT_ROLL, drag = 0.0 },
   kerb    = { grip = 0.90, roll = 0.020, drag = 0.0 },
   gutter  = { grip = 0.95, roll = 0.020, drag = 0.0 },
   grass   = { grip = 0.48, roll = 0.070, drag = 0.022, loose = true },
@@ -222,7 +225,7 @@ dynamics.SURFACES = {
 --   rollRear  share of the sideways weight transfer moved from the front axle to the
 --             rear off the gas, so a lift or a brake swings the tail as a tail-happy
 --             setup's would (off for SIM and the AI's FULL)
---   speedGrip grip added with speed, as downforce would (see SPEED_GRIP_FROM)
+--   speedGrip grip added with speed, as downforce would (see K.SPEED_GRIP_FROM)
 --   catchRate how fast a countersteered hold lets go, against the rest: stickier
 --             tyres catch harder, so need a gentler hand
 local NEUTRAL = {
@@ -413,21 +416,21 @@ end
 function dynamics.launchQuality(c)
   local ratio = c.rpm / c.spec.redline
   local miss = max(dynamics.LAUNCH_LOW - ratio, ratio - dynamics.LAUNCH_HIGH, 0)
-  return max(0, 1 - miss / LAUNCH_FADE)
+  return max(0, 1 - miss / K.LAUNCH_FADE)
 end
 
 -- Called as the lights go out.
 function dynamics.launch(c)
   -- A burnout let go of on the lights is a launch already.
-  c.launch = max(dynamics.launchQuality(c), c.burnLaunch > 0 and BURNOUT_LAUNCH or 0)
-  c.launchTimer = LAUNCH_TIME
+  c.launch = max(dynamics.launchQuality(c), c.burnLaunch > 0 and K.BURNOUT_LAUNCH or 0)
+  c.launchTimer = K.LAUNCH_TIME
 end
 
 -- The tier's grip at this speed.
 function dynamics.tierGrip(assist, speed)
-  local over = speed - SPEED_GRIP_FROM
+  local over = speed - K.SPEED_GRIP_FROM
   if assist.speedGrip == 0 or over <= 0 then return assist.grip end
-  return assist.grip * min(SPEED_GRIP_MAX, 1 + assist.speedGrip * (over / SPEED_GRIP_SPAN) ^ 2)
+  return assist.grip * min(K.SPEED_GRIP_MAX, 1 + assist.speedGrip * (over / K.SPEED_GRIP_SPAN) ^ 2)
 end
 
 -- Steering --------------------------------------------------------------
@@ -452,10 +455,10 @@ local function filterKeyboardSteer(c, wanted, speed, dt, scale)
   local current = c.steerInput
   local rate
   if wanted == 0 or wanted * current < 0 then
-    rate = KEY_STEER_RELEASE
+    rate = K.KEY_STEER_RELEASE
   else
-    rate = KEY_STEER_RATE * c.assist.keyRate / (1 + speed / KEY_STEER_FADE)
-    rate = rate * (1 + (DRIFT_KEYS - 1) * c.drift * c.assist.drift) * (scale or 1)
+    rate = K.KEY_STEER_RATE * c.assist.keyRate / (1 + speed / K.KEY_STEER_FADE)
+    rate = rate * (1 + (K.DRIFT_KEYS - 1) * c.drift * c.assist.drift) * (scale or 1)
   end
   local delta = max(-rate * dt, min(rate * dt, wanted - current))
   c.steerInput = current + delta
@@ -468,8 +471,8 @@ local function updateDrift(c, input, vx, dt)
   if c.assist.drift == 0 then return end
   local rate = 1
   local target = 0
-  if (input.handbrake or c.kick > K.KICK_DRIFT) and vx > DRIFT_MIN_SPEED then
-    target, rate = 1, DRIFT_ENTRY
+  if (input.handbrake or c.kick > K.KICK_DRIFT) and vx > K.DRIFT_MIN_SPEED then
+    target, rate = 1, K.DRIFT_ENTRY
   elseif abs(c.beta) < 0.15 or input.throttle < 0.5 then
     rate = 2.5
   end
@@ -480,18 +483,18 @@ end
 
 -- Steering against the slide.
 local function countersteering(c)
-  return c.beta * c.steerInput > 0 and abs(c.steerInput) > HOLD_STEER
+  return c.beta * c.steerInput > 0 and abs(c.steerInput) > K.HOLD_STEER
 end
 
 -- Whether the driver is still holding a let-go drift: on the gas, not steering
 -- into the corner. Boost is the way out of a slide, so lighting it lets go.
 local function holdingDrift(c, input, vx)
   if c.boostState == "active" then return false end
-  if input.throttle < HOLD_THROTTLE or vx < DRIFT_MIN_SPEED or abs(c.beta) < HOLD_END_BETA then
+  if input.throttle < K.HOLD_THROTTLE or vx < K.DRIFT_MIN_SPEED or abs(c.beta) < K.HOLD_END_BETA then
     return false
   end
   local steer = c.steerInput
-  return not (c.beta * steer < 0 and abs(steer) > HOLD_STEER)
+  return not (c.beta * steer < 0 and abs(steer) > K.HOLD_STEER)
 end
 
 local function updateHold(c, input, vx, dt)
@@ -499,19 +502,19 @@ local function updateHold(c, input, vx, dt)
   if strength == 0 then return end
   if input.handbrake then
     c.hold = 0
-    c.holdArmed = vx > DRIFT_MIN_SPEED and abs(c.beta) > HOLD_ARM_BETA
+    c.holdArmed = vx > K.DRIFT_MIN_SPEED and abs(c.beta) > K.HOLD_ARM_BETA
     return
   end
   -- A kick is over before the tail has swung far, so it arms the hold whatever
-  -- the angle; a slide that never comes is let go below HOLD_END_BETA.
+  -- the angle; a slide that never comes is let go below K.HOLD_END_BETA.
   if c.kick > K.KICK_DRIFT then
     c.hold = 0
-    c.holdArmed = vx > DRIFT_MIN_SPEED
+    c.holdArmed = vx > K.DRIFT_MIN_SPEED
     return
   end
   if c.holdArmed then c.hold, c.holdArmed = 1, false end
   if c.hold == 0 then return end
-  local rate = countersteering(c) and HOLD_CATCH * (c.assist.catchRate or 1) or HOLD_END
+  local rate = countersteering(c) and K.HOLD_CATCH * (c.assist.catchRate or 1) or K.HOLD_END
   if holdingDrift(c, input, vx) then rate = 1 / ((c.spec.driftHold or 2) * strength) end
   c.hold = max(0, c.hold - rate * dt)
 end
@@ -521,7 +524,7 @@ end
 -- holds it there.
 local function holdShare(c)
   if c.hold == 0 or c.assist.hold == 0 then return 0 end
-  return min(1, c.hold * HOLD_FADE)
+  return min(1, c.hold * K.HOLD_FADE)
 end
 
 -- The slip angle a let-go drift is sprung towards, on the side it's sliding,
@@ -531,9 +534,9 @@ end
 local function driftBeta(c)
   if not c.driftBeta then
     local spec = c.spec
-    local ratio = dynamics.peakPower(spec) / spec.mass / DRIFT_POWER_REF
+    local ratio = dynamics.peakPower(spec) / spec.mass / K.DRIFT_POWER_REF
     local power = max(-1, min(1, math.log(ratio) / math.log(2)))
-    c.driftBeta = DRIFT_HOLD_BETA * (spec.driftAngle or 1) * (1 + DRIFT_POWER_SPREAD * power)
+    c.driftBeta = K.DRIFT_HOLD_BETA * (spec.driftAngle or 1) * (1 + K.DRIFT_POWER_SPREAD * power)
   end
   return c.driftBeta
 end
@@ -554,7 +557,7 @@ local function updateSteering(c, input, vx, vy, r, dt)
   local drift = c.drift * assist.drift
   local loose = max(drift, holdShare(c))
   local maxAngle = dynamics.steerLimit(c, speed)
-  maxAngle = maxAngle + (lock - maxAngle) * drift * DRIFT_LOCK
+  maxAngle = maxAngle + (lock - maxAngle) * drift * K.DRIFT_LOCK
   local steerInput = input.steer
   if input.keyboard then
     steerInput = filterKeyboardSteer(c, steerInput, speed, dt, input.steerRate)
@@ -594,7 +597,7 @@ function K.updateEntries(c, input, speed, dt)
       c.tapTime = (c.tapTime or 0) + dt
     elseif input.brake < K.TAP_OFF and c.tapTime then
       if c.tapTime < K.TAP_TIME and speed > K.ENTRY_SPEED and not c.reverse and not input.handbrake
-        and abs(c.steerInput) > K.TAP_STEER and abs(c.beta) < HOLD_ARM_BETA and c.hold == 0
+        and abs(c.steerInput) > K.TAP_STEER and abs(c.beta) < K.HOLD_ARM_BETA and c.hold == 0
         and c.drift < K.KICK_DRIFT then
         K.kick(c, K.KICK_TAP * assist.brakeKick)
       end
@@ -607,7 +610,7 @@ function K.updateEntries(c, input, speed, dt)
   local steer = c.steerInput
   -- Not already sliding: lifting out of a drift isn't a lift into one.
   local able = speed > K.ENTRY_SPEED and not c.reverse and not input.handbrake and input.brake < 0.3
-    and abs(c.beta) < HOLD_ARM_BETA and c.hold == 0 and c.drift < K.KICK_DRIFT
+    and abs(c.beta) < K.HOLD_ARM_BETA and c.hold == 0 and c.drift < K.KICK_DRIFT
 
   -- A feint: out of steady steering, a short spell past FEINT_IN one way, then
   -- quickly past it the other.
@@ -653,7 +656,7 @@ end
 
 -- A real slide, not hard cornering: this is what fills the tank faster.
 function dynamics.sliding(c, speed)
-  return (c.slideAngle or abs(c.beta)) > SLIDE_MIN_BETA and speed > SLIDE_MIN_SPEED and not c.reverse
+  return (c.slideAngle or abs(c.beta)) > K.SLIDE_MIN_BETA and speed > K.SLIDE_MIN_SPEED and not c.reverse
 end
 
 -- Each press switches the boost on or off, so a tank can be spent in sips. It
@@ -673,9 +676,9 @@ local function updateBoost(c, input, speed, dt)
   else
     local refill = spec.boostTime / spec.boostCooldown * dt
     c.boostFilling = dynamics.sliding(c, speed) and c.boostTank < spec.boostTime and not input.wrecked
-    if c.boostFilling then refill = refill * SLIDE_REFILL end
+    if c.boostFilling then refill = refill * K.SLIDE_REFILL end
     c.boostTank = min(spec.boostTime, c.boostTank + refill)
-    if c.boostTank < BOOST_MIN_TANK then
+    if c.boostTank < K.BOOST_MIN_TANK then
       c.boostState = "cooldown"
     elseif pressed and not braking then
       c.boostState = "active"
@@ -685,17 +688,17 @@ local function updateBoost(c, input, speed, dt)
   end
 end
 
--- The most gas AUTO GAS gives right now (see AUTO_LIFT_FROM).
+-- The most gas AUTO GAS gives right now (see K.AUTO_LIFT_FROM).
 local function autoLift(c, vx, dt)
   local want = 1
   local steer = abs(c.steerInput)
-  if vx > AUTO_LIFT_SPEED and steer > AUTO_LIFT_FROM and c.boostState ~= "active"
-    and c.drift < 0.05 and c.hold == 0 and c.kick == 0 and c.slideAngle < HOLD_END_BETA then
-    local share = (steer - AUTO_LIFT_FROM) / (1 - AUTO_LIFT_FROM)
-    want = 1 - (1 - AUTO_LIFT_GAS) * share
+  if vx > K.AUTO_LIFT_SPEED and steer > K.AUTO_LIFT_FROM and c.boostState ~= "active"
+    and c.drift < 0.05 and c.hold == 0 and c.kick == 0 and c.slideAngle < K.HOLD_END_BETA then
+    local share = (steer - K.AUTO_LIFT_FROM) / (1 - K.AUTO_LIFT_FROM)
+    want = 1 - (1 - K.AUTO_LIFT_GAS) * share
   end
   local gas = c.autoGas or 1
-  local rate = want < gas and AUTO_LIFT_OFF or AUTO_LIFT_ON
+  local rate = want < gas and K.AUTO_LIFT_OFF or K.AUTO_LIFT_ON
   c.autoGas = gas + max(-rate * dt, min(rate * dt, want - gas))
   return c.autoGas
 end
@@ -714,16 +717,16 @@ local function resolvePedals(c, input, vx, dt)
     if throttle > 0.05 then
       c.reverse = false
     elseif vx < -0.5 or brake > 0.05 then
-      return brake * REVERSE_THROTTLE, 0
+      return brake * K.REVERSE_THROTTLE, 0
     else
       return 0, 0
     end
   elseif brake > 0.05 and throttle < 0.05 and vx < 0.8 and not input.wrecked then
     c.stoppedOnBrake = c.stoppedOnBrake + dt
-    if c.stoppedOnBrake > REVERSE_DELAY then
+    if c.stoppedOnBrake > K.REVERSE_DELAY then
       c.reverse = true
       c.stoppedOnBrake = 0
-      return brake * REVERSE_THROTTLE, 0
+      return brake * K.REVERSE_THROTTLE, 0
     end
     return 0, brake
   else
@@ -734,8 +737,8 @@ end
 
 -- How hard the tyres are being lit up: 0, or the throttle doing it.
 function dynamics.burnoutAmount(throttle, brake, speed, reverse)
-  if reverse or speed > BURNOUT_MAX_SPEED then return 0 end
-  if throttle < BURNOUT_PEDAL or brake < BURNOUT_PEDAL then return 0 end
+  if reverse or speed > K.BURNOUT_MAX_SPEED then return 0 end
+  if throttle < K.BURNOUT_PEDAL or brake < K.BURNOUT_PEDAL then return 0 end
   return throttle
 end
 
@@ -745,7 +748,7 @@ function dynamics.showBurnout(c, speed)
   local amount = dynamics.burnoutAmount(c.throttle, c.brake, speed, c.reverse)
   c.burnout = amount
   for _, w in ipairs(c.wheels) do
-    w.spin = w.driven and BURNOUT_SPIN * amount or 0
+    w.spin = w.driven and K.BURNOUT_SPIN * amount or 0
   end
 end
 
@@ -807,7 +810,7 @@ local function driveForce(c, pedal, wheelSpeed, dt, rev)
   local coupled = wheelOmega * ratio * RPM_PER_RADS
   local torque = engine.run(c, pedal, coupled, dt, rev)
   if c.shiftTimer > 0 then return 0 end
-  if c.reverse and abs(wheelSpeed) > REVERSE_TOP_SPEED then torque = 0 end
+  if c.reverse and abs(wheelSpeed) > K.REVERSE_TOP_SPEED then torque = 0 end
 
   local force = torque * ratio * spec.drivelineEfficiency / spec.wheelRadius
   return c.reverse and -force or force
@@ -877,12 +880,12 @@ function dynamics.step(c, input, vx, vy, r, dt)
   if burnout > 0 then
     c.burnTime, c.burnLaunch = c.burnTime + dt, 0
   else
-    if c.burnTime >= BURNOUT_ARM and pedal >= BURNOUT_PEDAL and not c.rev and not c.reverse
+    if c.burnTime >= K.BURNOUT_ARM and pedal >= K.BURNOUT_PEDAL and not c.rev and not c.reverse
         and not input.wrecked then
-      c.burnLaunch = BURNOUT_LAUNCH_TIME
-      c.launch = max(c.launchTimer > 0 and c.launch or 0, BURNOUT_LAUNCH)
-      c.launchTimer = LAUNCH_TIME
-    elseif pedal < BURNOUT_PEDAL * 0.5 then
+      c.burnLaunch = K.BURNOUT_LAUNCH_TIME
+      c.launch = max(c.launchTimer > 0 and c.launch or 0, K.BURNOUT_LAUNCH)
+      c.launchTimer = K.LAUNCH_TIME
+    elseif pedal < K.BURNOUT_PEDAL * 0.5 then
       c.burnLaunch = 0
     end
     c.burnTime = 0
@@ -891,7 +894,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
   if input.handbrake then
     c.handbrakeHold = 1
   else
-    c.handbrakeHold = max(0, c.handbrakeHold - dt / HANDBRAKE_RELEASE)
+    c.handbrakeHold = max(0, c.handbrakeHold - dt / K.HANDBRAKE_RELEASE)
   end
 
   local boosting = c.boostState == "active"
@@ -943,7 +946,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
     end
 
     -- A drift is allowed to run wide of what stability control would accept.
-    local slide = max(0, c.slideAngle - (0.11 + (DRIFT_MAX_BETA - 0.11) * loose)) / 0.3
+    local slide = max(0, c.slideAngle - (0.11 + (K.DRIFT_MAX_BETA - 0.11) * loose)) / 0.3
     local over = max(0, abs(yawErr) - 0.18 - loose * 2)
     if over > 0 or slide > 0 then
       local amount = min(1, over * 1.1 + slide)
@@ -954,9 +957,9 @@ function dynamics.step(c, input, vx, vy, r, dt)
       -- It hands back to plain stability control as the drift runs out, rather
       -- than all at once, or the yaw jolts as a released drift ends.
       if drift > 0 and slide > 0 then
-        local catch = DRIFT_CATCH + (1 - DRIFT_CATCH) * c.handbrakeHold
+        local catch = K.DRIFT_CATCH + (1 - K.DRIFT_CATCH) * c.handbrakeHold
         moment = spec.mass * G * spec.wheelbase * min(1, slide * 3) * catch
-        local share = min(1, drift * DRIFT_CATCH_FADE)
+        local share = min(1, drift * K.DRIFT_CATCH_FADE)
         escMoment = escMoment * (1 - share) + (beta > 0 and moment or -moment) * share
       end
       pedal = pedal * (1 - min(0.8, slide * 1.4) * assist.esc)
@@ -967,7 +970,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
     -- tail swinging straight past the middle and out the other way.
     if drift > 0 and not entering then
       local rate = max(-3, min(3, betaRate))
-      local settle = spec.inertia * (yawErr * DRIFT_SETTLE - rate * DRIFT_LET_GO) * drift
+      local settle = spec.inertia * (yawErr * K.DRIFT_SETTLE - rate * K.DRIFT_LET_GO) * drift
       local limit = spec.mass * G * spec.wheelbase * 0.4
       escMoment = escMoment - max(-limit, min(limit, settle))
     end
@@ -978,7 +981,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
     if drift > 0 and entering and beta * steerInput <= 0 then
       local wanted = -steerInput * driftBeta(c)
       local rate = max(-3, min(3, betaRate))
-      local hold = spec.inertia * (DRIFT_HOLD_DAMP * rate - DRIFT_HOLD_PULL * (wanted - beta))
+      local hold = spec.inertia * (K.DRIFT_HOLD_DAMP * rate - K.DRIFT_HOLD_PULL * (wanted - beta))
       local limit = spec.mass * G * spec.wheelbase * 0.5
       escMoment = max(-limit, min(limit, hold)) * drift
     elseif held > 0 and not entering then
@@ -987,9 +990,9 @@ function dynamics.step(c, input, vx, vy, r, dt)
       -- corrections as the hold runs out.
       local wanted, holding = holdAngle(c, input)
       local rate = max(-3, min(3, betaRate))
-      local damp = DRIFT_HOLD_DAMP
-      if not holding and countersteering(c) then damp = damp * HOLD_CATCH_DAMP end
-      local hold = spec.inertia * (damp * rate - DRIFT_HOLD_PULL * (wanted - beta))
+      local damp = K.DRIFT_HOLD_DAMP
+      if not holding and countersteering(c) then damp = damp * K.HOLD_CATCH_DAMP end
+      local hold = spec.inertia * (damp * rate - K.DRIFT_HOLD_PULL * (wanted - beta))
       local limit = spec.mass * G * spec.wheelbase * 0.5
       escMoment = escMoment * (1 - held) + max(-limit, min(limit, hold)) * held
     end
@@ -997,7 +1000,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
     -- a correction the tyres hold off pours energy into the car: it crabbed
     -- round a tight turn, gaining speed with no gas. They come in with speed,
     -- all there by the slowest a drift runs.
-    escMoment = escMoment * min(1, (speed - 4) / (DRIFT_MIN_SPEED - 4))
+    escMoment = escMoment * min(1, (speed - 4) / (K.DRIFT_MIN_SPEED - 4))
   end
 
   -- Vertical loads -------------------------------------------------------
@@ -1011,12 +1014,12 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local latTotal = spec.mass * c.ay * spec.cgHeight / spec.track * assist.transfer
   -- Off the gas, eased in, so a lift or a brake swings the tail but a car
   -- driven round on the throttle keeps its balance. It starts a slide rather
-  -- than swinging one further, so it's gone by HOLD_ARM_BETA, in a drift (which
+  -- than swinging one further, so it's gone by K.HOLD_ARM_BETA, in a drift (which
   -- has its own spring) and for a moment after one; and the AI never means to
   -- swing it.
   c.rollWait = max(drift, held) > 0 and K.ROLL_WAIT or max(0, (c.rollWait or 0) - dt)
   local off = (input.ai or c.rollWait > 0) and 0 or max(0, 1 - c.throttle / K.ROLL_GAS)
-    * max(0, 1 - (c.slideAngle or 0) / HOLD_ARM_BETA)
+    * max(0, 1 - (c.slideAngle or 0) / K.HOLD_ARM_BETA)
   local was = c.rollOff or 0
   c.rollOff = was + (off - was) * min(1, dt * (off > was and K.ROLL_EASE or K.ROLL_BACK))
   local rollBalance = max(0.1, spec.rollBalance - assist.rollRear * c.rollOff)
@@ -1093,8 +1096,8 @@ function dynamics.step(c, input, vx, vy, r, dt)
     local w = wheels[i]
     local surface = dynamics.SURFACES[w.surface] or dynamics.SURFACES.asphalt
     local tierGrip = c.gripNow
-    -- Speed grip leans on the rear (see SPEED_GRIP_REAR).
-    if i > 2 then tierGrip = assist.grip + (tierGrip - assist.grip) * SPEED_GRIP_REAR end
+    -- Speed grip leans on the rear (see K.SPEED_GRIP_REAR).
+    if i > 2 then tierGrip = assist.grip + (tierGrip - assist.grip) * K.SPEED_GRIP_REAR end
     local grip = w.grip * tierGrip * surface.grip
     local roll, drag = surface.roll, surface.drag
     if surface.loose then
@@ -1102,18 +1105,18 @@ function dynamics.step(c, input, vx, vy, r, dt)
       local forgiven = assist.offroad
       grip = grip + (w.grip * tierGrip - grip) * forgiven
       local penalty = (1 - forgiven) * spec.looseDrag
-      if boosting then penalty = penalty * BOOST_LOOSE end
-      roll = ASPHALT_ROLL + (roll - ASPHALT_ROLL) * penalty
+      if boosting then penalty = penalty * K.BOOST_LOOSE end
+      roll = K.ASPHALT_ROLL + (roll - K.ASPHALT_ROLL) * penalty
       drag = drag * penalty
     end
     -- A drifting tail keeps enough grip to hold the angle, not to stop it.
     -- A kick loosens it for a moment, where no drift already has.
     if not w.front then
-      grip = grip * (1 - max(max(drift, held) * DRIFT_REAR_CUT, min(1, c.kick) * K.KICK_CUT))
+      grip = grip * (1 - max(max(drift, held) * K.DRIFT_REAR_CUT, min(1, c.kick) * K.KICK_CUT))
     end
 
     local loadRatio = w.fz / nominalLoad
-    local mu = grip * max(0.6, 1 - LOAD_SENSITIVITY * (loadRatio - 1))
+    local mu = grip * max(0.6, 1 - K.LOAD_SENSITIVITY * (loadRatio - 1))
     -- A broken-away tyre slides on less, except in a drift, which sets the
     -- tail's grip itself, and under the handbrake, which already has it sliding.
     local maxForce = mu * w.fz * (1 - assist.slideDrop * w.broken * (1 - loose) * (1 - c.handbrakeHold))
@@ -1128,7 +1131,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
     end
     w.vx, w.vy = tvx, tvy
 
-    local alpha = atan2(tvy, max(abs(tvx), MIN_SLIP_SPEED))
+    local alpha = atan2(tvy, max(abs(tvx), K.MIN_SLIP_SPEED))
     w.alpha = alpha
 
     -- A burnout spins the driven tyres and the brakes hold the others still. A
@@ -1137,7 +1140,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
 
     -- Lateral force, never enough to reverse the slip within one step.
     local fy = -maxForce * sin(c.tyreC * atan(w.tyreB * alpha))
-    if spinning then fy = fy * BURNOUT_SIDE_GRIP end
+    if spinning then fy = fy * K.BURNOUT_SIDE_GRIP end
     local stopY = abs(tvy) * massPerWheel / dt
     if fy > stopY then fy = stopY elseif fy < -stopY then fy = -stopY end
 
@@ -1162,7 +1165,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
       -- hold, so it crawls along at a pace its brakes can manage.
       fx, braking = 0, 0
       if c.drivenCount == 4 and not c.rev then
-        fx = massPerWheel * max(-CREEP_PUSH, min(CREEP_PUSH, (CREEP_SPEED * burnout - vx) * 2))
+        fx = massPerWheel * max(-K.CREEP_PUSH, min(K.CREEP_PUSH, (K.CREEP_SPEED * burnout - vx) * 2))
       end
     end
     if c.handbrakeHold > 0 and not w.front then
@@ -1273,10 +1276,10 @@ function dynamics.step(c, input, vx, vy, r, dt)
       end
     end
     if spinning then
-      slipTarget = BURNOUT_SPIN * burnout
+      slipTarget = K.BURNOUT_SPIN * burnout
     elseif w.driven and c.burnLaunch > 0 then
       -- Launched out of a burnout, the tyres smoke on and hook up.
-      slipTarget = max(slipTarget, BURNOUT_SPIN * 0.7 * c.burnLaunch / BURNOUT_LAUNCH_TIME)
+      slipTarget = max(slipTarget, K.BURNOUT_SPIN * 0.7 * c.burnLaunch / K.BURNOUT_LAUNCH_TIME)
     end
     w.spin = w.spin + (slipTarget - w.spin) * (1 - math.exp(-dt * 16))
 
@@ -1321,13 +1324,13 @@ function dynamics.step(c, input, vx, vy, r, dt)
   end
 
   -- Aero drag acts through the centre of the car
-  local dragForce = 0.5 * 1.2 * spec.dragArea * speed * (1 - c.slipstream * SLIPSTREAM_DRAG_CUT)
+  local dragForce = 0.5 * 1.2 * spec.dragArea * speed * (1 - c.slipstream * K.SLIPSTREAM_DRAG_CUT)
   fxTotal = fxTotal - dragForce * vx
   fyTotal = fyTotal - dragForce * vy
 
   -- Corrections ease in and out, so the car is steered back and never snapped.
   -- Mid-drift they stay instant, or a fast drift would spin before they arrive.
-  local ease = entering and 1 or 1 - math.exp(-dt / ESC_LAG)
+  local ease = entering and 1 or 1 - math.exp(-dt / K.ESC_LAG)
   c.escMoment = c.escMoment + (escMoment - c.escMoment) * ease
   mzTotal = mzTotal + c.escMoment
   -- Steered in a burnout, the car turns on the spot, pivoting on the held tyres
@@ -1335,9 +1338,9 @@ function dynamics.step(c, input, vx, vy, r, dt)
   -- grip, FWD least, as its steered tyres are the spinning ones. AWD pivots on
   -- its fronts.
   if burnout > 0 and not c.rev then
-    local wanted = c.steer / spec.steerLock * BURNOUT_YAW * (BURNOUT_TURN[spec.drive] or 1) * burnout
+    local wanted = c.steer / spec.steerLock * K.BURNOUT_YAW * (K.BURNOUT_TURN[spec.drive] or 1) * burnout
     local axle = spec.drive == "FWD" and wheels[1].x or wheels[3].x
-    local push = spec.inertia * (wanted - r) * BURNOUT_PIVOT / axle
+    local push = spec.inertia * (wanted - r) * K.BURNOUT_PIVOT / axle
     local limit = spec.mass * G * 0.8
     push = max(-limit, min(limit, push))
     fyTotal = fyTotal + push
@@ -1354,8 +1357,8 @@ function dynamics.step(c, input, vx, vy, r, dt)
   if c.launchTimer > 0 then
     c.launchTimer = max(0, c.launchTimer - dt)
     if not c.reverse then
-      local fade = c.launchTimer / LAUNCH_TIME
-      fxTotal = fxTotal + spec.mass * LAUNCH_PUSH * c.launch * fade * pedal
+      local fade = c.launchTimer / K.LAUNCH_TIME
+      fxTotal = fxTotal + spec.mass * K.LAUNCH_PUSH * c.launch * fade * pedal
     end
   end
   -- Boost pushes the car itself. Sent through the tyres it would be cut by
@@ -1364,9 +1367,9 @@ function dynamics.step(c, input, vx, vy, r, dt)
     fxTotal = fxTotal + spec.boostForce
     -- The bite: a push across the direction of travel, towards the nose. It
     -- leaves the nose alone, so the driver still has to point it somewhere.
-    if vx > 0 and speed > BOOST_BITE_MIN_SPEED then
-      local most = (BOOST_BITE_MAX + BOOST_BITE_DRIFT * drift) * G
-      local bite = spec.mass * min(most, speed * BOOST_BITE_RATE * abs(beta))
+    if vx > 0 and speed > K.BOOST_BITE_MIN_SPEED then
+      local most = (K.BOOST_BITE_MAX + K.BOOST_BITE_DRIFT * drift) * G
+      local bite = spec.mass * min(most, speed * K.BOOST_BITE_RATE * abs(beta))
       if beta < 0 then bite = -bite end
       fxTotal = fxTotal + bite * vy / speed
       fyTotal = fyTotal - bite * vx / speed
@@ -1378,7 +1381,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
   c.absActive = absHit
 
   -- Filtered accelerations drive next step's weight transfer.
-  local k = 1 - math.exp(-dt / LOAD_LAG)
+  local k = 1 - math.exp(-dt / K.LOAD_LAG)
   c.ax = c.ax + (fxTotal / spec.mass - c.ax) * k
   c.ay = c.ay + (fyTotal / spec.mass - c.ay) * k
 

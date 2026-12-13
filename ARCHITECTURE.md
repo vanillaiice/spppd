@@ -2954,6 +2954,7 @@ a race never took it past that.
 | `make test-serial` | The same in one process, in order, about 2 minutes | Nothing |
 | `make test-visual` | `tests/flow.lua`: real handlers with graphics, on a display of its own (`bin/hidden-display`: Xvfb, no sound). `VISIBLE=1` uses the desktop, with no pointer over the window | Xvfb |
 | `make listen` | `tests/sound/listen.lua`: old and new sounds side by side | A display and ears |
+| `make physics` | `tests/physics_bench.lua`: the AI laps one car while its file, tier and constants are tuned (see CARS.md). `SPPPD_BENCH_SMOKE=name` runs it alone and quits, under `bin/hidden-display` | A display |
 | `make sound-report` | Measures every sound and the mix, old against new | `tests/sound/requirements.txt` |
 | `make test-server` | Go vet, then 51 tests with the race detector | Go |
 | `make test-online` | Up to five clients through a real relay, including 15% packet loss | Go, loopback |
@@ -2970,6 +2971,7 @@ a race never took it past that.
 | `test_touch` | 20 | Stick, buttons, phone layout |
 | `test_editor` | 12 | Document model |
 | `test_network` | 29 | Packets, track sharing, hostile input, remote cars, rooms, start sync, rematch, a real relay when `SPPPD_RELAY` names one on this machine or the LAN |
+| `test_physics_bench` | 5 | The physics bench: what it tunes, car files written back as tuned |
 
 Things to know about the harness:
 

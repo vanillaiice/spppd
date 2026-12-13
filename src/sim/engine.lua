@@ -15,18 +15,23 @@ local abs, max, min, exp = math.abs, math.max, math.min, math.exp
 local RPM_PER_RADS = 60 / (2 * math.pi)
 engine.RPM_PER_RADS = RPM_PER_RADS
 
-local REV_RISE, REV_FALL = 3, 1.5  -- how quickly a free engine gains and sheds rpm (per s)
+-- The constants share one table, so the physics bench (`make physics`) can tune
+-- them live through engine.K. Most are read when a car's spec is built.
+local K = {}
+engine.K = K
+
+K.REV_RISE, K.REV_FALL = 3, 1.5  -- how quickly a free engine gains and sheds rpm (per s)
 -- Share of redline where the limiter cuts in and lets go, and the share above
 -- which it's in charge. Far above the launch window, so that stays easy to hold.
-local LIMITER_TOP, LIMITER_LOW, LIMITER_ZONE = 0.97, 0.92, 0.9
-local LIMITER_RISE = 25            -- the revs snap back up off a cut (per s)
-local COUPLED_RATE = 14            -- how quickly the revs follow the wheels in gear (per s)
-local LAUNCH_RPM = 0.48            -- share of redline the clutch holds at full throttle
-local DUMP_RPM = 0.75              -- out of a burnout the clutch slips at this share
-local CUT_RPM = 1.02               -- no torque past this share of redline
-local SPOOL_DROP = 4               -- how fast a turbo comes off boost on a lift (per s)
+K.LIMITER_TOP, K.LIMITER_LOW, K.LIMITER_ZONE = 0.97, 0.92, 0.9
+K.LIMITER_RISE = 25            -- the revs snap back up off a cut (per s)
+K.COUPLED_RATE = 14            -- how quickly the revs follow the wheels in gear (per s)
+K.LAUNCH_RPM = 0.48            -- share of redline the clutch holds at full throttle
+K.DUMP_RPM = 0.75              -- out of a burnout the clutch slips at this share
+K.CUT_RPM = 1.02               -- no torque past this share of redline
+K.SPOOL_DROP = 4               -- how fast a turbo comes off boost on a lift (per s)
 -- A turbo engine's boost builds over its `spool` seconds; off boost it makes this share.
-local SPOOL_LOW = 0.65
+K.SPOOL_LOW = 0.65
 
 -- Engine torque shape over rpm / redline.
 local PISTON = {
@@ -82,29 +87,29 @@ engine.BLOWOFFS = { "valve", "flutter", "none" }
 
 -- What a turbo's size does: a bigger one makes its boost later in the revs and
 -- takes longer to spool. At this size the curve is TURBO as written.
-local TURBO_LAG_MIN, TURBO_LAG_SPAN = 0.1, 0.25  -- s, smallest turbo and what the biggest adds
-local KNEE_MIN, KNEE_SPAN = 0.8, 0.4             -- the low end's rpm, scaled, smallest to biggest
-local KNEE_TO = 0.4                              -- the turbo curve's points up to here move with it
+K.TURBO_LAG_MIN, K.TURBO_LAG_SPAN = 0.1, 0.25  -- s, smallest turbo and what the biggest adds
+K.KNEE_MIN, K.KNEE_SPAN = 0.8, 0.4             -- the low end's rpm, scaled, smallest to biggest
+K.KNEE_TO = 0.4                              -- the turbo curve's points up to here move with it
 -- Engine braking: friction and pumping, so it grows with the engine's size: this
 -- many N from a 2-litre engine. A rotary's litres count double, as its rotors
 -- fire every turn, and a race engine's light internals spin far more freely. An
 -- electric motor's regeneration holds the car back like a 2-litre engine.
-local ENGINE_BRAKE, BRAKE_LITRES, BRAKE_POWER, RACE_BRAKE = 900, 2, 0.3, 0.5
+K.ENGINE_BRAKE, K.BRAKE_LITRES, K.BRAKE_POWER, K.RACE_BRAKE = 900, 2, 0.3, 0.5
 -- How quickly an engine revs free, against a stock flywheel's: a light one snaps
 -- up and drops, a heavy one swells and sags.
-local FLYWHEEL = { light = 1.5, stock = 1, heavy = 0.65 }
+K.FLYWHEEL = { light = 1.5, stock = 1, heavy = 0.65 }
 -- Anti-lag keeps the turbo lit off the throttle: it holds this share of its spool.
-local ANTILAG_HOLD = 0.85
+K.ANTILAG_HOLD = 0.85
 -- Tick-over, as a share of the redline, within these; a race engine idles high.
-local IDLE_SHARE, IDLE_LOW, IDLE_HIGH, RACE_IDLE = 0.13, 700, 1100, 0.2
+K.IDLE_SHARE, K.IDLE_LOW, K.IDLE_HIGH, K.RACE_IDLE = 0.13, 700, 1100, 0.2
 
 -- The torque curve of an engine with this aspiration and turbo size.
 function engine.curveFor(aspiration, turboSize)
   if aspiration ~= "turbo" then return engine.CURVES[aspiration] end
-  local knee = KNEE_MIN + KNEE_SPAN * turboSize
+  local knee = K.KNEE_MIN + K.KNEE_SPAN * turboSize
   local out = {}
   for i, p in ipairs(TURBO) do
-    out[i] = { p[1] <= KNEE_TO and p[1] * knee or p[1], p[2] }
+    out[i] = { p[1] <= K.KNEE_TO and p[1] * knee or p[1], p[2] }
   end
   return out
 end
@@ -122,9 +127,9 @@ function engine.build(spec)
     or spec.aspiration
   spec.torqueCurve = motor and MOTOR or spec.curve == "cam" and CAM
     or engine.curveFor(spec.curve == "piston" and "piston" or spec.aspiration, spec.turboSize)
-  spec.revRate = FLYWHEEL[spec.flywheel or "stock"]
-  spec.spool = turbo and TURBO_LAG_MIN + TURBO_LAG_SPAN * spec.turboSize or 0
-  spec.turboKnee = turbo and KNEE_MIN + KNEE_SPAN * spec.turboSize or nil
+  spec.revRate = K.FLYWHEEL[spec.flywheel or "stock"]
+  spec.spool = turbo and K.TURBO_LAG_MIN + K.TURBO_LAG_SPAN * spec.turboSize or 0
+  spec.turboKnee = turbo and K.KNEE_MIN + K.KNEE_SPAN * spec.turboSize or nil
   if not turbo then spec.turbos, spec.sequential, spec.antilag = 0, false, false end
   -- What's heard when the throttle shuts on boost: a race engine's wastegate just
   -- opens, and a sequential pair's compressor chops the air.
@@ -136,12 +141,12 @@ function engine.build(spec)
   if motor then
     spec.idleRpm = 0
   elseif spec.race then
-    spec.idleRpm = spec.redline * RACE_IDLE
+    spec.idleRpm = spec.redline * K.RACE_IDLE
   else
-    spec.idleRpm = max(IDLE_LOW, min(IDLE_HIGH, spec.redline * IDLE_SHARE))
+    spec.idleRpm = max(K.IDLE_LOW, min(K.IDLE_HIGH, spec.redline * K.IDLE_SHARE))
   end
-  local litres = electric and BRAKE_LITRES or spec.displacement * (spec.rotary and 2 or 1)
-  spec.engineBrake = ENGINE_BRAKE * (litres / BRAKE_LITRES) ^ BRAKE_POWER * (spec.race and RACE_BRAKE or 1)
+  local litres = electric and K.BRAKE_LITRES or spec.displacement * (spec.rotary and 2 or 1)
+  spec.engineBrake = K.ENGINE_BRAKE * (litres / K.BRAKE_LITRES) ^ K.BRAKE_POWER * (spec.race and K.RACE_BRAKE or 1)
   return spec
 end
 
@@ -170,7 +175,7 @@ end
 
 -- A turbo's spool (c.spool, 0..1) for one step towards want, the throttle.
 function engine.spoolStep(c, want, dt)
-  local step = want > c.spool and 1 / c.spec.spool or SPOOL_DROP
+  local step = want > c.spool and 1 / c.spec.spool or K.SPOOL_DROP
   c.spool = c.spool + max(-step * dt, min(step * dt, want - c.spool))
 end
 
@@ -181,52 +186,52 @@ function engine.run(c, pedal, coupled, dt, rev)
   local spec = c.spec
   -- Clutch slips off the line so the engine stays in its power band.
   -- A motor has no clutch and needs no revs: it is geared straight to the wheels.
-  local launch = spec.idleRpm + (spec.motor and 0 or pedal * (spec.redline * LAUNCH_RPM - spec.idleRpm))
+  local launch = spec.idleRpm + (spec.motor and 0 or pedal * (spec.redline * K.LAUNCH_RPM - spec.idleRpm))
   -- Out of a burnout the clutch drops on revs, and they only come down as it bites.
-  if c.burnLaunch > 0 and not spec.motor then launch = max(launch, spec.redline * DUMP_RPM * pedal) end
+  if c.burnLaunch > 0 and not spec.motor then launch = max(launch, spec.redline * K.DUMP_RPM * pedal) end
   local target = max(coupled, launch)
-  local rate = COUPLED_RATE
+  local rate = K.COUPLED_RATE
   if rev then
     -- A motor has no sparks to cut: it just holds its top speed.
-    if c.rpm > spec.redline * LIMITER_TOP and not spec.motor then c.revCut = true
-    elseif c.rpm < spec.redline * LIMITER_LOW then c.revCut = false end
+    if c.rpm > spec.redline * K.LIMITER_TOP and not spec.motor then c.revCut = true
+    elseif c.rpm < spec.redline * K.LIMITER_LOW then c.revCut = false end
     target = spec.idleRpm
     if not c.revCut then target = target + rev * (spec.redline - spec.idleRpm) end
     -- Slow enough that the revs can be held in the launch window by ear.
-    rate = (target > c.rpm and REV_RISE or REV_FALL) * (spec.revRate or 1)
-    if target > c.rpm and c.rpm > spec.redline * LIMITER_ZONE and not spec.motor then rate = LIMITER_RISE end
+    rate = (target > c.rpm and K.REV_RISE or K.REV_FALL) * (spec.revRate or 1)
+    if target > c.rpm and c.rpm > spec.redline * K.LIMITER_ZONE and not spec.motor then rate = K.LIMITER_RISE end
   end
   local follow = 1 - exp(-dt * rate)
   c.rpm = c.rpm + (target - c.rpm) * follow
   c.clutch = coupled < launch and 1 - coupled / launch or 0
   -- For the sound. In gear there's no cut to bounce off: the revs just stop climbing.
   local held = max(pedal, rev or 0) > 0.5
-  c.limiting = held and not spec.motor and c.rpm > spec.redline * (rev and LIMITER_ZONE or 0.98)
+  c.limiting = held and not spec.motor and c.rpm > spec.redline * (rev and K.LIMITER_ZONE or 0.98)
 
   -- A turbo comes on boost over its spool time on the gas, and drops off it
   -- quickly on a lift, or while a gear goes in with the throttle shut.
   local spool = 1
   if (spec.spool or 0) > 0 then
     local want = c.shiftTimer > 0 and 0 or max(pedal, rev or 0)
-    if spec.antilag then want = max(want, ANTILAG_HOLD) end
+    if spec.antilag then want = max(want, K.ANTILAG_HOLD) end
     engine.spoolStep(c, want, dt)
-    spool = SPOOL_LOW + (1 - SPOOL_LOW) * c.spool
+    spool = K.SPOOL_LOW + (1 - K.SPOOL_LOW) * c.spool
   end
 
   local rpm = max(spec.motor and coupled or c.rpm, spec.idleRpm)
   local torque = spec.peakTorque * engine.shape(spec, rpm / spec.redline) * pedal * spool
-  if rpm > spec.redline * CUT_RPM then torque = 0 end
+  if rpm > spec.redline * K.CUT_RPM then torque = 0 end
   return torque
 end
 
 -- 0..1 the boost pressure a turbo is making: what it pulls with, and what's
 -- heard whistling. It builds with the throttle over the turbo's lag, and with
 -- the revs up to where the torque curve has its boost; 0 with no turbo.
-local PRESSURE_REVS = 1.4  -- full pressure from 1/1.4 of redline, for a mid-size turbo
+K.PRESSURE_REVS = 1.4  -- full pressure from 1/1.4 of redline, for a mid-size turbo
 function engine.pressure(c)
   local spec = c.spec
   if not spec.turboKnee then return 0 end
-  return c.spool * min(1, c.rpm / spec.redline * PRESSURE_REVS / spec.turboKnee)
+  return c.spool * min(1, c.rpm / spec.redline * K.PRESSURE_REVS / spec.turboKnee)
 end
 
 -- The force (N, against the way the car goes) the engine holds it back with

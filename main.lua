@@ -178,6 +178,10 @@ function love.load(args)
           require("tests.fx_bench").start()
           return
         end
+        if b == "physics" then
+          require("tests.physics_bench").start()
+          return
+        end
       end
       require("tests.visual").start(args)
       return
