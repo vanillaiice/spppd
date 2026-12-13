@@ -64,12 +64,16 @@ function vfx.load(dustColor)
   sparks:setColors(1, 0.95, 0.75, 1, 1, 0.68, 0.22, 1, 1, 0.3, 0.05, 0)
   vfx.sparks = sparks
 
-  local pop = newSystem(textures.smoke, 60)
-  pop:setParticleLifetime(0.04, 0.1)
-  pop:setSizes(0.14, 0.24, 0.02)
-  pop:setSpeed(40, 120)
-  pop:setSpread(0.5)
-  pop:setColors(1, 0.8, 0.4, 0.9, 1, 0.35, 0.08, 0)
+  -- A pop's spit of fire: yellow at the pipe, orange, then gone. Faint each, as a
+  -- pop is a pile of them.
+  local pop = newSystem(textures.smoke, 200)
+  pop:setParticleLifetime(0.06, 0.15)
+  pop:setSizes(0.1, 0.32, 0.1)
+  pop:setSizeVariation(0.4)
+  pop:setSpin(-4, 4)
+  pop:setRotation(0, math.pi * 2)
+  pop:setLinearDamping(4, 7)
+  pop:setColors(1, 0.82, 0.45, 0.6, 1, 0.5, 0.1, 0.6, 0.9, 0.22, 0.04, 0)
   vfx.pop = pop
 
   -- A jet of fire from the exhaust, cooling from yellow through orange to red as
@@ -146,10 +150,13 @@ function vfx.scrape(x, y, nx, ny, strength)
   vfx.sparks:emit(math.min(26, math.floor(4 + strength * 10)))
 end
 
-function vfx.backfire(x, y, angle, count)
-  vfx.pop:setPosition(x, y)
-  vfx.pop:setDirection(angle)
-  vfx.pop:emit(count or 4)
+-- A spit of fire out of a tailpipe at x, y along angle, on top of the car's
+-- velocity vx, vy (px/s) when given.
+local POP_JET = 160
+function vfx.backfire(x, y, angle, count, vx, vy)
+  aim(vfx.pop, x, y, (vx or 0) + math.cos(angle) * POP_JET, (vy or 0) + math.sin(angle) * POP_JET, 0.4)
+  vfx.pop:setSpread(0.6)
+  vfx.pop:emit(math.max(1, math.floor((count or 4) * vfx.density + 0.5)))
 end
 
 -- Burning bits thrown out of a tailpipe by a bang, along angle.

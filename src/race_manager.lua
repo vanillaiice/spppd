@@ -899,10 +899,10 @@ local function updateFeel(view, i, dt)
       rumble.shift(i)
     end
   end
-  -- The bang that lights the top-gear fire: the shift's crack, deeper and louder.
+  -- The bang that lights the top-gear fire: the car's own, a little deeper.
   if car.fx and car.fx.bang then
     car.fx.bang = false
-    audio.play("shift", math.min(1, audio.SHIFT_LEVEL * 1.6), 0.62)
+    audio.backfire(car.spec, "bang", 1, 0.85)
   end
 end
 

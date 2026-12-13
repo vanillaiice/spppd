@@ -8,11 +8,11 @@ local rm = require("src.race_manager")
 local catalog = require("src.tracks.catalog")
 local garage = require("src.entities.garage")
 local car_view = require("src.render.car_view")
-local vfx = require("src.vfx_manager")
 
 local bench = {}
 
 local B = car_view.BLAZE
+local P = car_view.POP
 local PANEL_W, ROW, PAD = 330, 19, 10
 local INK = { 0.92, 0.94, 0.97 }
 local DIM = { 0.62, 0.66, 0.72 }
@@ -32,8 +32,9 @@ local saved = ""
 local rows = {}  -- the rows on screen this frame, for the mouse: { x, y, w, h, row }
 
 -- The numbers as they started, for F5.
-local original = {}
+local original, originalPop = {}, {}
 for k, v in pairs(B) do original[k] = v end
+for k, v in pairs(P) do originalPop[k] = v end
 
 local function player()
   local race = rm.race()
@@ -92,7 +93,25 @@ local FLAMES = {
   number(B, "longCrackle", "Pops a second", 0, 40),
 }
 
-local PAGES = { { name = "BANG AND STAGES", rows = SHAPE }, { name = "FLAMES", rows = FLAMES } }
+local POPS = {
+  { heading = "Flash" },
+  number(P, "flash", "Pop flash m", 0, 4),
+  number(P, "bangFlash", "Bang flash m", 0, 6),
+  number(P, "flashTime", "Pop flash s", 0.01, 0.4),
+  number(P, "bangTime", "Bang flash s", 0.01, 0.5),
+  number(P, "light", "Road light m", 0, 12),
+  { heading = "Fire, sparks, smoke" },
+  number(P, "fire", "Pop fire", 0, 30),
+  number(P, "bangFire", "Bang fire", 0, 40),
+  number(P, "sparks", "Pop sparks", 0, 20),
+  number(P, "bangSparks", "Bang sparks", 0, 30),
+  number(P, "smoke", "Pop smoke chance", 0, 1),
+  number(P, "bangSmoke", "Bang smoke chance", 0, 1),
+}
+
+local PAGES = {
+  { name = "BANG AND STAGES", rows = SHAPE }, { name = "FLAMES", rows = FLAMES }, { name = "POPS", rows = POPS },
+}
 
 local function fire()
   local car = player()
@@ -102,16 +121,10 @@ local function fire()
   hold = false
 end
 
--- An upshift's pop, out of every tailpipe.
-local function pop()
+-- A pop, or a bang, out of every tailpipe, heard as well.
+local function pop(big)
   local car = player()
-  local tips = car and car.fx and car.fx.tips
-  if not (tips and tips[1]) then return end
-  local back = car.body:getAngle() + math.pi
-  for _, tip in ipairs(tips) do
-    local x, y = car:toWorld(tip[1], tip[2])
-    vfx.backfire(x, y, back, #tips > 1 and 3 or 4)
-  end
+  if car then car_view.pop(car, big) end
 end
 
 local function hit()
@@ -125,7 +138,7 @@ local KEYS = {
   { key = "1", label = "Top-gear fire, from the bang", run = fire },
   { key = "2", label = "Hold the fire at Age, or let go", run = function() hold = not hold end },
   { key = "3", label = "Speed", run = function() speedIndex = speedIndex % #SPEEDS + 1 end },
-  { key = "4", label = "Upshift pop", run = pop },
+  { key = "4", label = "Pop", run = function() pop(false) end },
   { key = "5", label = "Fill the boost (then boost as usual)", run = function()
     local car = player()
     if car then car.model.boostTank = car.spec.boostTime end
@@ -135,6 +148,7 @@ local KEYS = {
     if car then car_view.flames(car, 3) end
   end },
   { key = "7", label = "Hit sparks", run = hit },
+  { key = "9", label = "Bang", run = function() pop(true) end },
   { key = "8", label = "Time of day", run = function()
     timeIndex = timeIndex % #TIMES + 1
     start()
@@ -156,6 +170,7 @@ local KEYS = {
 -- Back to the numbers it started with.
 function bench.reset()
   for k, v in pairs(original) do B[k] = v end
+  for k, v in pairs(originalPop) do P[k] = v end
   hold = false
 end
 
@@ -172,6 +187,11 @@ function bench.text()
       g(B.choke), g(B.midCrackle)),
     string.format("  longJet = %s, longRate = %s, longCrackle = %s,", g(B.longJet), g(B.longRate),
       g(B.longCrackle)),
+    "-- POP",
+    string.format("  flash = %s, bangFlash = %s, flashTime = %s, bangTime = %s, light = %s,", g(P.flash),
+      g(P.bangFlash), g(P.flashTime), g(P.bangTime), g(P.light)),
+    string.format("  fire = %s, bangFire = %s, sparks = %s, bangSparks = %s, smoke = %s, bangSmoke = %s,",
+      g(P.fire), g(P.bangFire), g(P.sparks), g(P.bangSparks), g(P.smoke), g(P.bangSmoke)),
   }, "\n") .. "\n"
 end
 

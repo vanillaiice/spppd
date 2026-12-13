@@ -230,8 +230,8 @@ moment. `--sounds new` prints its times separately.
 | `scrape` | sfxr | A graze, strength under 0.15 | One-shot, 2 voices, ±6% pitch |
 | `shift` | model | Upshift | One-shot at 0.55, ±7% pitch |
 | `blowoff` | model | Pressure dumped | One-shot, volume from pressure, pitch from turbos, ±7% |
-| `pop` | model | Crackle, after a lift | One-shot: a crack of gas through the pipes over a dull knock |
-| `bang` | model | Anti-lag, and a hard upshift | One-shot: two pulses through bigger pipes |
+| `pop<car>_<n>` | model | Crackle, after a lift | One-shot, each car its own (`audio.backfireOf`): a ripple of pulses spaced as its cylinders fire, through its own pipes; a turbo dulls it, anti-lag rings, a big engine whumps. Two takes each |
+| `bang<car>_<n>` | model | Anti-lag, a hard upshift, the top-gear fire | One-shot: the car's ripple hit harder through bigger pipes, then again behind it (three times with anti-lag) |
 | `beep`, `go` | sfxr | Start lights | One-shot at 0.6 and 0.7 |
 | `lap` | sfxr | A lap, except the last | One-shot at 0.5 |
 | `finish` | model | Crossing the line | One-shot at 0.6, lower if not first |

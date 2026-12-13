@@ -41,6 +41,16 @@ local NEON_PULSE = 2.2     -- radians a second
 -- second at full crackle, fewer as it goes, until the revs fall below CRACKLE_TO.
 -- Anti-lag keeps it banging for as long as the foot's off.
 local CRACKLE_FROM, CRACKLE_TO, CRACKLE_TIME, CRACKLE_RATE = 0.55, 0.3, 1.3, 11
+-- What a pop or a bang out of a tailpipe looks like: a flash at the pipe that
+-- lights the road, a spit of fire, and from a bang sparks and now and then a wisp
+-- of smoke. Flash and light in metres across, times in seconds, fire and sparks in
+-- particles, smoke the chance of a wisp. One table, so `make fx` can tune it.
+local POP = {
+  flash = 0.9, bangFlash = 1.7, flashTime = 0.06, bangTime = 0.11, light = 4,
+  fire = 5, bangFire = 10, sparks = 0, bangSparks = 7, smoke = 0, bangSmoke = 0.35,
+}
+view.POP = POP
+local POP_FLASHES = 8      -- at most this many lit on a car at once
 -- Boost blows air out of the car's own tailpipes: a puff of AIR_BURST from each
 -- as it lights, then a jet of AIR_RATE a second split over the pipes, leaving at
 -- AIR_JET px/s on top of the car's speed. More pipes each blow less, by the square
@@ -112,6 +122,59 @@ local function exhaustTips(car, fx)
     end
   end
   return fx.tips
+end
+
+-- How a car's pops look, from its engine, as shares of POP's: anti-lag burns hot
+-- and blue at the heart and throws more sparks, a big engine a fat, slow ball and
+-- more smoke, a rotary spits sparks, a small four a quick, sharp flash.
+local function popStyle(spec)
+  local style = { size = 1, time = 1, sparks = 1, smoke = 1, core = { 1, 0.85, 0.45 } }
+  local cylinders = spec.cylinders or 0
+  if spec.engineType == "rotary" or spec.rotary then
+    style.size, style.sparks = 0.9, 2
+  elseif cylinders >= 8 then
+    style.size, style.time, style.smoke = 1.3, 1.35, 2
+  elseif cylinders <= 4 then
+    style.size, style.time = 0.85, 0.8
+  end
+  if spec.antilag then
+    style.size, style.sparks, style.core = style.size * 1.2, style.sparks + 1, { 0.55, 0.7, 1 }
+  end
+  return style
+end
+
+-- One pop (or a bang, big) out of the tailpipe at tip, in the car's frame, with
+-- the car at x, y facing ca, sa and moving at vx, vy.
+local function popAt(car, fx, tip, big, x, y, ca, sa, vx, vy)
+  if fx.popStyleFor ~= car.spec then fx.popStyle, fx.popStyleFor = popStyle(car.spec), car.spec end
+  local style = fx.popStyle
+  local tx, ty = x + tip[1] * ca - tip[2] * sa, y + tip[1] * sa + tip[2] * ca
+  local back = math.atan2(-sa, -ca)
+  vfx.backfire(tx, ty, back, math.floor((big and POP.bangFire or POP.fire) * style.size + 0.5), vx, vy)
+  local sparks = math.floor((big and POP.bangSparks or POP.sparks) * style.sparks + 0.5)
+  if sparks > 0 then vfx.embers(tx, ty, back, sparks) end
+  if love.math.random() < (big and POP.bangSmoke or POP.smoke) * style.smoke then
+    vfx.smokeBurst(tx, ty, vx * 0.6, vy * 0.6, 1)
+  end
+  fx.flashes = fx.flashes or {}
+  if #fx.flashes >= POP_FLASHES then table.remove(fx.flashes, 1) end
+  fx.flashes[#fx.flashes + 1] = {
+    x = tip[1], y = tip[2], age = 0, core = style.core,
+    life = (big and POP.bangTime or POP.flashTime) * style.time,
+    size = (big and POP.bangFlash or POP.flash) * style.size,
+  }
+end
+
+-- Pops out of every one of a car's tailpipes now, where it is: for the effects bench.
+function view.pop(car, big)
+  local fx = car.fx
+  local tips = fx and exhaustTips(car, fx)
+  if not (tips and tips[1]) then return end
+  local x, y = car.body:getPosition()
+  local a = car.body:getAngle()
+  local vx, vy = car.body:getLinearVelocity()
+  for _, tip in ipairs(tips) do popAt(car, fx, tip, big, x, y, math.cos(a), math.sin(a), vx, vy) end
+  fx.pops, fx.bigPop = (fx.pops or 0) + 1, big
 end
 
 -- Boost's air: a puff from every pipe as it lights, then a jet that eases off
@@ -271,13 +334,21 @@ function view.updateFx(car, dt, alpha)
   local back = a + math.pi
 
   local ca, sa = math.cos(a), math.sin(a)
+  local vx, vy = car.body:getLinearVelocity()
   local tips = exhaustTips(car, fx)
-  local function pop()
-    for _, tip in ipairs(tips) do
-      vfx.backfire(x + tip[1] * ca - tip[2] * sa, y + tip[1] * sa + tip[2] * ca, back, #tips > 1 and 3 or 4)
-    end
+  local function pop(big)
+    for _, tip in ipairs(tips) do popAt(car, fx, tip, big, x, y, ca, sa, vx, vy) end
   end
   local topGear = model.gear == #car.spec.gears
+
+  -- The flashes at the pipes burn out.
+  if fx.flashes then
+    for i = #fx.flashes, 1, -1 do
+      local f = fx.flashes[i]
+      f.age = f.age + dt
+      if f.age >= f.life then table.remove(fx.flashes, i) end
+    end
+  end
 
   -- An upshift at high revs pops out of every tailpipe, where boost's air comes
   -- from. A car with none, the electric one, doesn't pop. Into top gear, fire follows.
@@ -285,9 +356,10 @@ function view.updateFx(car, dt, alpha)
   fx.burstRearm = math.max(0, (fx.burstRearm or 0) - dt)
   if model.gear ~= fx.gear then
     if model.gear > fx.gear and model.rpm > car.spec.redline * 0.75 and fx.popTimer <= 0 and #tips > 0 then
-      pop()
-      -- A crackling engine's upshift is heard as well as seen: the cut sparks bang.
-      if (car.spec.crackle or 0) > 0 then fx.pops, fx.bigPop = (fx.pops or 0) + 1, true end
+      -- A crackling engine's upshift bangs, heard as well as seen.
+      local crackles = (car.spec.crackle or 0) > 0
+      pop(crackles)
+      if crackles then fx.pops, fx.bigPop = (fx.pops or 0) + 1, true end
       fx.popTimer = 0.3
       if topGear then
         fx.blaze, fx.burstRearm, fx.bang = 0, BLAZE_REARM, true
@@ -309,9 +381,9 @@ function view.updateFx(car, dt, alpha)
       fx.crackleTime = fx.crackleTime + dt
       local left = car.spec.antilag and 1 or math.max(0, 1 - fx.crackleTime / CRACKLE_TIME)
       if model.rpm > redline * CRACKLE_TO and love.math.random() < dt * CRACKLE_RATE * crackle * left then
-        local tip = tips[love.math.random(#tips)]
-        vfx.backfire(x + tip[1] * ca - tip[2] * sa, y + tip[1] * sa + tip[2] * ca, back, car.spec.antilag and 3 or 2)
-        fx.pops, fx.bigPop = (fx.pops or 0) + 1, car.spec.antilag or love.math.random() < crackle * 0.25
+        local big = car.spec.antilag or love.math.random() < crackle * 0.25
+        popAt(car, fx, tips[love.math.random(#tips)], big, x, y, ca, sa, vx, vy)
+        fx.pops, fx.bigPop = (fx.pops or 0) + 1, big
       end
     end
   end
@@ -326,11 +398,10 @@ function view.updateFx(car, dt, alpha)
   end
   if not flatOut or speed < (fx.topSpeed or 0) * 0.9 then fx.topSpeed = nil end
   if fx.topHeld >= TOP_HOLD and not fx.topSpeed and fx.burstRearm <= 0 and #tips > 0 then
-    pop()
+    pop(true)
     fx.blaze, fx.burstRearm, fx.topSpeed, fx.bang = 0, BLAZE_REARM, speed, true
   end
 
-  local vx, vy = car.body:getLinearVelocity()
   -- A jet of fire out of each of points (in the car's frame), strongest at first
   -- and dying off at the end, crackling as it goes.
   -- jetK and rateK scale the jet and how much of it there is, crackle is pops a
@@ -350,7 +421,7 @@ function view.updateFx(car, dt, alpha)
         local jx, jy = vx + math.cos(back) * jet, vy + math.sin(back) * jet
         vfx.flame(tx - jx * dt, ty - jy * dt, jx, jy, count)
       end
-      if love.math.random() < dt * (crackle or FLAME_CRACKLE) / #points then vfx.backfire(tx, ty, back) end
+      if love.math.random() < dt * (crackle or FLAME_CRACKLE) / #points then vfx.backfire(tx, ty, back, nil, vx, vy) end
     end
   end
 
@@ -373,7 +444,7 @@ function view.updateFx(car, dt, alpha)
         local tx, ty = x + p[1] * ca - p[2] * sa, y + p[1] * sa + p[2] * ca
         local jx, jy = vx + math.cos(back) * FLAME_JET * 1.4, vy + math.sin(back) * FLAME_JET * 1.4
         vfx.flame(tx - jx * dt, ty - jy * dt, jx, jy, math.max(2, math.floor(10 * vfx.density / math.sqrt(#tips))))
-        vfx.backfire(tx, ty, back, 6)
+        vfx.backfire(tx, ty, back, 6, vx, vy)
         vfx.embers(tx, ty, back, math.floor(B.sparks / math.sqrt(#tips) + 0.5))
       end
     end
@@ -626,6 +697,28 @@ local function drawBlaze(car, x, y, angle)
   love.graphics.setColor(1, 1, 1, 1)
 end
 
+-- The flashes of pops at the pipes: a tongue of orange fire out of the pipe with a
+-- hot heart at its root, shrinking as it dies.
+local function drawPops(car, x, y, angle)
+  local flashes = car.fx and car.fx.flashes
+  if not (flashes and flashes[1]) then return end
+  local blob = textures.blob
+  local bw = blob:getWidth()
+  local ca, sa = math.cos(angle), math.sin(angle)
+  local function tongue(fx_, fy, long, wide, r, g, b, a)
+    love.graphics.setColor(r, g, b, a)
+    love.graphics.draw(blob, x + fx_ * ca - fy * sa, y + fx_ * sa + fy * ca, angle, long / bw, wide / bw, bw / 2, bw / 2)
+  end
+  for _, f in ipairs(flashes) do
+    local k = 1 - f.age / f.life
+    local size = f.size * M * (0.55 + 0.45 * k)
+    local c = f.core
+    tongue(f.x - size * 0.7, f.y, size * 1.9, size * 0.55, 1, 0.3, 0.03, k * 0.6)
+    tongue(f.x - size * 0.4, f.y, size * 1, size * 0.32, 1, 0.55, 0.1, k * 0.7)
+    tongue(f.x - size * 0.12, f.y, size * 0.4, size * 0.2, c[1], c[2], c[3], k * 0.8)
+  end
+end
+
 -- Lamps as emissive light, for the scene and the glow pass.
 function view.drawLamps(car, x, y, angle)
   local hl, hw = car.length / 2, car.width / 2
@@ -658,6 +751,7 @@ function view.drawLamps(car, x, y, angle)
     end
   end
   drawBlaze(car, x, y, angle)
+  drawPops(car, x, y, angle)
 end
 
 -- Pools of light on the road, for the night lightmap.
@@ -686,6 +780,16 @@ function view.drawBeams(car, x, y, angle, beams)
     local f = 0.7 + 0.3 * love.math.random()
     love.graphics.setColor(f, f * 0.5, f * 0.15, 1)
     love.graphics.draw(glow, x - ca * hl * 1.8, y - sa * hl * 1.8, 0, s, s, 32, 32)
+  end
+  -- A pop lights the road behind it.
+  local flashes = car.fx and car.fx.flashes
+  if flashes then
+    for _, f in ipairs(flashes) do
+      local k = (1 - f.age / f.life) * math.min(1.5, f.size)
+      local ls = POP.light * M / glow:getWidth() * (0.6 + 0.4 * f.size)
+      love.graphics.setColor(k, k * 0.5, k * 0.15, 1)
+      love.graphics.draw(glow, x + (f.x * ca - f.y * sa), y + (f.x * sa + f.y * ca), 0, ls, ls, 32, 32)
+    end
   end
   if car.neon then
     local r, g, b = neonColor(car)

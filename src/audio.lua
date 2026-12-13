@@ -1107,32 +1107,98 @@ local function seqVent()
 end
 MODELLED.vent = seqVent
 
--- Fuel lighting in a hot pipe off the throttle: one hard pulse of gas through the
--- exhaust's resonances, saturated, over a dull knock. A bang is anti-lag's or a
--- hard upshift's: two pulses close together, through bigger pipes.
-local POP_SECONDS, BANG_SECONDS = 0.14, 0.24
-local POP_LEVEL, BANG_LEVEL = 0.55, 0.65
-local function backfireData(seconds, seed, pulses, pipeScale, knockLevel)
-  local rng = love.math.newRandomGenerator(seed)
-  local voice = audio.voice(6)
-  voice.pipeScale = pipeScale
-  local exhaust, knock, block = newExhaust(SHIFT_PIPES, voice, 0.8), newKnock(), dcBlock()
-  local nextPulse = 1
+-- Fuel lighting in a hot pipe off the throttle, every car its own. One pulse of
+-- gas is a crack through the exhaust's resonances, saturated, over a dull knock;
+-- a car's pop is a ripple of them spaced as its cylinders fire, through its own
+-- pipes, with its own rasp. A turbo in the way dulls the crack, and anti-lag's
+-- rings off the hot manifold. A bang is anti-lag's, a hard upshift's or the top
+-- gear fire's: the ripple hit harder through bigger pipes, then a second one
+-- behind it, and with anti-lag a third.
+-- seconds: how long each lasts; level: as audio.play's; variants: takes of each, so
+-- a run of crackle doesn't repeat; pool: sources per take, so pops overlap.
+-- ripple: pulses in a pop by how the engine is built; spread: the 60% of the
+-- redline the ripple is spaced at. dull: the cutoff a turbo leaves, by how many;
+-- whump: a big engine's. ring: anti-lag's, in Hz, and how loud.
+local BACKFIRE = {
+  pop = { seconds = 0.16, level = 0.8, burst = 0.0035, pipes = 1, drive = 4 },
+  bang = { seconds = 0.28, level = 0.95, burst = 0.0045, pipes = 0.85, drive = 5 },
+  variants = 2, pool = 2, spread = 0.6,
+  dull = { [0] = 7000, 4200, 3600, [4] = 3000 },
+  ring = 2900, ringLevel = 40, whump = 2600,
+}
+audio.BACKFIRE = BACKFIRE
+
+-- How a car's pops are built, from its engine, or nil for a car without one.
+function audio.backfireOf(spec)
+  local voice = audio.voiceOf(spec)
+  if not voice then return nil end
+  local build = audio.buildOf(spec)
+  local kind, cylinders = build.kind, build.cylinders
+  local count = (kind == "rotary" and 4) or (build.headers == "unequal" and 2) or (cylinders <= 4 and 1)
+    or (cylinders <= 6 and 3) or (cylinders <= 8 and 2) or 4
+  local firing, levels = voice.firing, voice.levels
+  local cycle = 120 / (build.redline * BACKFIRE.spread)
+  local ripple = {}
+  for i = 1, count do
+    local at = ((firing[i] or firing[1]) - firing[1]) % 1 * cycle
+    ripple[i] = { at, (levels[i] or 1) * 0.8 ^ (i - 1) }
+  end
+  local turbos = TURBOS[spec.turbos] and spec.turbos or 0
+  local antilag = spec.antilag and true or false
+  local params = {
+    voice = voice, ripple = ripple, antilag = antilag,
+    -- A big engine's pops are a deep whump more than a crack.
+    cutoff = math.min(antilag and BACKFIRE.dull[0] * 0.8 or BACKFIRE.dull[turbos],
+      kind ~= "rotary" and cylinders >= 8 and not build.race and BACKFIRE.whump or math.huge),
+    -- A big engine's pipes take longer to clear before the second bang.
+    gap = 0.012 + 0.03 / voice.pipeScale,
+    knock = kind == "v" and cylinders >= 8 and 0.45 or 0.25,
+  }
+  params.key = string.format("%s_t%d%s", voice.key, turbos, antilag and "_als" or "")
+  return params
+end
+
+-- One take of a car's pop or bang (kind), variant picking its noise and lilt.
+function audio.backfireData(params, kind, variant)
+  local shape = BACKFIRE[kind]
+  local rng = love.math.newRandomGenerator(89 + variant * 31 + (kind == "bang" and 7 or 0))
+  local voice = params.voice
+  local pipe = { pipeScale = voice.pipeScale * shape.pipes, noise = voice.noise, charge = 1, burst = shape.burst }
+  local exhaust, knock, block = newExhaust(voice.pipes, pipe, voice.rasp + 0.4), newKnock(), dcBlock()
+  local tone, tune = lowpass(1.2)
+  tune(params.cutoff)
+  local ring = params.antilag and resonator(BACKFIRE.ring * voice.pipeScale, 0.9985)
+  -- Every pulse, the ripple once for a pop, and again behind it for a bang.
+  local pulses = {}
+  local groups = kind == "pop" and 1 or params.antilag and 3 or 2
+  local hit = kind == "pop" and 1.4 or 1.8
+  for g = 1, groups do
+    local from = (g - 1) * params.gap * (0.85 + 0.3 * rng:random())
+    for _, p in ipairs(params.ripple) do
+      local at = from + p[1] * (0.9 + 0.2 * rng:random())
+      pulses[#pulses + 1] = { at, hit * p[2] * (0.85 + 0.3 * rng:random()) * 0.75 ^ (g - 1) }
+    end
+  end
+  table.sort(pulses, function(a, b) return a[1] < b[1] end)
+  local nextPulse, seconds = 1, shape.seconds
   local data = soundData(seconds, function(t)
     local white = rng:random() * 2 - 1
     local fired = 0
     local pulse = pulses[nextPulse]
-    if pulse and t >= pulse[1] then fired, nextPulse = pulse[2], nextPulse + 1 end
-    local crack = math.atan(exhaust(fired, white) * 4)
-    return block(crack * 0.8 + knock(t, white) * knockLevel) * math.min(1, (seconds - t) / 0.03)
+    while pulse and t >= pulse[1] do
+      fired, nextPulse = math.max(fired, pulse[2]), nextPulse + 1
+      pulse = pulses[nextPulse]
+    end
+    local gas = exhaust(fired, white)
+    local crack = math.atan(tone(gas) * shape.drive * voice.drive)
+    local metal = ring and ring(gas) * BACKFIRE.ringLevel or 0
+    return block(crack * 0.8 + metal + knock(t, white) * params.knock) * math.min(1, (seconds - t) / 0.03)
   end)
   return normalised(data, 0.85)
 end
-function MODELLED.pop() return backfireData(POP_SECONDS, 89, { { 0.002, 1.4 } }, 1.3, 0.3) end
-function MODELLED.bang() return backfireData(BANG_SECONDS, 97, { { 0.002, 1.8 }, { 0.04, 1.4 } }, 1.05, 0.2) end
 
 -- The shots every game loads.
-local SHOT_NAMES = { "beep", "go", "click", "select", "shift", "lap", "blowoff", "vent", "finish", "whoosh", "pop", "bang" }
+local SHOT_NAMES = { "beep", "go", "click", "select", "shift", "lap", "blowoff", "vent", "finish", "whoosh" }
 
 -- What a car's turbo does on a lift: valve, flutter or none, from engine.blowoff.
 local function blowoffOf(spec)
@@ -1259,6 +1325,13 @@ function audio.jobs()
   add("blower", audio.blowerData)
   add("motor", audio.motorData)
   for _, name in ipairs(SHOT_NAMES) do add(name, audio.shotData, name) end
+  audio.eachBackfire(function(params)
+    for v = 1, BACKFIRE.variants do
+      for _, kind in ipairs({ "pop", "bang" }) do
+        add(kind .. params.key .. "_" .. v, audio.backfireData, params, kind, v)
+      end
+    end
+  end)
   add("startup", audio.startupData)
   for size = 0, #IMPACT_TIERS do
     local name = size == 0 and "scrape" or "impact" .. size
@@ -1386,6 +1459,20 @@ function audio.load()
     audio.shots = {}
     for _, name in ipairs(SHOT_NAMES) do audio.shots[name] = shot(name) end
     audio.shots.startup = shot("startup")
+    -- Each car's pops and bangs: every take, BACKFIRE.pool times over, taken in turn.
+    audio.backfires = {}
+    audio.eachBackfire(function(params)
+      local set = { turn = { pop = 0, bang = 0 } }
+      for _, kind in ipairs({ "pop", "bang" }) do
+        local list = {}
+        for v = 1, BACKFIRE.variants do
+          local first = shot(kind .. params.key .. "_" .. v)
+          for p = 1, BACKFIRE.pool do list[(p - 1) * BACKFIRE.variants + v] = p == 1 and first or first:clone() end
+        end
+        set[kind] = list
+      end
+      audio.backfires[params.key] = set
+    end)
     -- impacts[0] is the graze, then the sizes of crash. Each size can overlap itself.
     audio.impacts = {}
     for size = 0, #IMPACT_TIERS do
@@ -1414,6 +1501,46 @@ end
 
 function audio.setVolume(v)
   if love.audio then love.audio.setVolume(v) end
+end
+
+-- Every car's backfire, once each.
+function audio.eachBackfire(fn)
+  local seen = {}
+  for _, spec in ipairs(garage) do
+    local params = audio.backfireOf(spec)
+    if params and not seen[params.key] then
+      seen[params.key] = true
+      fn(params)
+    end
+  end
+end
+
+-- The key of a car's backfire, worked out once a spec.
+audio.backfireKeys = setmetatable({}, { __mode = "k" })
+function audio.backfireKey(spec)
+  local key = audio.backfireKeys[spec]
+  if key == nil then
+    local params = audio.backfireOf(spec)
+    key = params and params.key or false
+    audio.backfireKeys[spec] = key
+  end
+  return key or nil
+end
+
+-- A car's own pop or bang (kind). The next source in turn, so a run of them
+-- overlaps instead of cutting itself off.
+function audio.backfire(spec, kind, volume, pitch)
+  if not audio.ready then return end
+  local set = audio.backfires[audio.backfireKey(spec)]
+  if not set then return end
+  local list = set[kind]
+  local turn = set.turn[kind] % #list + 1
+  set.turn[kind] = turn
+  local s = list[turn]
+  s:stop()
+  s:setVolume(math.min(1, (volume or 1) * BACKFIRE[kind].level))
+  s:setPitch(pitch or 1)
+  s:play()
 end
 
 function audio.play(name, volume, pitch)
@@ -2131,8 +2258,7 @@ function audio.update(dt, car, rival, rivalDistance, who)
   local pops = car.fx and car.fx.pops
   if pops and pops ~= ch.pops then
     if ch.pops then
-      local big = car.fx.bigPop
-      audio.play(big and "bang" or "pop", (big and BANG_LEVEL or POP_LEVEL) * ch.gain, audio.variedPitch(0.12))
+      audio.backfire(car.spec, car.fx.bigPop and "bang" or "pop", ch.gain, audio.variedPitch(0.06))
     end
     ch.pops = pops
   end
