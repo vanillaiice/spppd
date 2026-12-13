@@ -777,11 +777,26 @@ h.describe("audio", function()
   end)
 
   h.it("pops and bangs are short cracks a phone can play", function()
+    local params = audio.backfireOf(garage.byId("rocket"))
     for _, name in ipairs({ "pop", "bang" }) do
-      local data = audio.shotData(name)
-      h.assertTrue(data:getDuration() < 0.3, name .. " is short")
+      local data = audio.backfireData(params, name, 1)
+      h.assertTrue(data:getDuration() <= 0.3, name .. " is short")
       h.assertBetween(peakOf(data), 0.5, 0.95, name .. " peak")
     end
+  end)
+
+  h.it("every car pops its own way", function()
+    local keys = {}
+    for _, id in ipairs({ "rocket", "boxer", "4wd_monster", "big_bull", "apex", "quad_turbo" }) do
+      local key = audio.backfireKey(garage.byId(id))
+      h.assertTrue(key and not keys[key], id .. " has a backfire of its own")
+      keys[key] = true
+    end
+    h.assertEq(audio.backfireKey(garage.byId("cyber")), nil, "no engine, no pops")
+    local rocket = audio.backfireOf(garage.byId("rocket"))
+    local monster = audio.backfireOf(garage.byId("4wd_monster"))
+    h.assertTrue(#rocket.ripple > #monster.ripple, "the flat six ripples, the four cracks once")
+    h.assertTrue(monster.antilag and not rocket.antilag)
   end)
 
   h.it("the horn loops, and is loud enough to cut through", function()
