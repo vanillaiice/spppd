@@ -17,7 +17,7 @@ It races 5.0 online.
   from the pipes, light on the road, sparks and smoke. ROCKET crackles.
 - Car cards keep their blurb on every car, cut short rather than dropped, and it fits
   on one line on a phone.
-- An iPhone build to sideload: the **ipa** workflow builds an unsigned IPA on GitHub,
+- An iPhone build to sideload: download the unsigned IPA from the site or the release,
   and the README's iPhone section says how to install it with a free Apple ID. Up to
   120 Hz on ProMotion screens.
 

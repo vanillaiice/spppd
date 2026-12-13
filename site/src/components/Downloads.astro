@@ -12,7 +12,7 @@ interface Props {
 
 const { files, version, date } = Astro.props;
 
-const about: Record<Download['id'], { name: string; how: string }> = {
+const about: Record<Download['id'], { name: string; how: string; steps?: string }> = {
   win64: { name: 'Windows, 64-bit', how: 'Unzip it anywhere, then run spppd.exe.' },
   linux: { name: 'Linux', how: 'Make the file executable (chmod +x, or Properties, Allow executing), then run it.' },
   macos: {
@@ -22,6 +22,11 @@ const about: Record<Download['id'], { name: string; how: string }> = {
   apk: {
     name: 'Android',
     how: 'Open the file on your phone. Android asks you to allow installs from your browser the first time.',
+  },
+  ipa: {
+    name: 'iPhone',
+    how: 'Not on the App Store: sign and install it yourself with a free Apple ID, from a computer.',
+    steps: '/guide/#iphone',
   },
   love: {
     name: 'The game file, for LÖVE',
@@ -39,7 +44,10 @@ const about: Record<Download['id'], { name: string; how: string }> = {
         <li class="panel">
           <div>
             <h3>{about[f.id].name}</h3>
-            <p>{about[f.id].how}</p>
+            <p>
+              {about[f.id].how}{' '}
+              {about[f.id].steps && <a href={about[f.id].steps}>How to install it</a>}
+            </p>
           </div>
           <a class="button drive" href={f.href} data-umami-event="download" data-umami-event-file={f.id}>
             Download <small>{megabytes(f.bytes)}</small>

@@ -35,7 +35,7 @@ export function versionName(version: string = gameVersion()): string {
 }
 
 export interface Download {
-  id: 'win64' | 'linux' | 'macos' | 'apk' | 'love';
+  id: 'win64' | 'linux' | 'macos' | 'apk' | 'ipa' | 'love';
   file: string;
   href: string;
   bytes: number;
@@ -56,6 +56,7 @@ export function downloads(): Download[] {
     ['linux', `spppd-${v}-linux.AppImage`],
     ['macos', `spppd-${v}-macos.zip`],
     ['apk', `spppd-${v}-android.apk`],
+    ['ipa', `spppd-${v}-ios-unsigned.ipa`],
     ['love', `spppd-${v}.love`],
   ];
   return files.map(([id, file]) => {

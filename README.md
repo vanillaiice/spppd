@@ -239,8 +239,10 @@ There's no App Store version, but you can put the game on your own iPhone. The
 iPhone app is the phone game above (touch, tilt or a pad), at up to 120 Hz on
 ProMotion screens. Only the radio's Opus songs are missing.
 
-1. **Get the IPA.** In this repo's Actions tab (or your fork's), run **ipa** and
-   download `spppd-<version>-ios-unsigned.ipa` from the finished run. A Mac on GitHub
+1. **Get the IPA**, `spppd-<version>-ios-unsigned.ipa`, on a computer: from
+   [spppd.xyz](https://spppd.xyz/#download) or the
+   [latest release](https://github.com/vanillaiice/spppd/releases/latest). To build
+   your own, run **ipa** in this repo's Actions tab (or your fork's): a Mac on GitHub
    builds it, so you need no Mac.
 2. **Sign and install it** with a free Apple ID, the phone plugged in by USB and
    trusted: [Sideloadly](https://sideloadly.io) on Windows or macOS, or

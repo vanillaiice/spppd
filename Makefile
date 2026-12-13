@@ -107,13 +107,24 @@ deploy-backup:
 	./bin/backup-deploy
 
 # The website, in site/. It links this version's release builds on GitHub and shows
-# their sizes, so build those first with make zip win64 linux macos apk.
-site_files := $(name)-$(ver)-win64.zip $(name)-$(ver)-linux.AppImage $(name)-$(ver)-macos.zip $(name)-$(ver)-android.apk $(name)-$(ver).love
+# their sizes, so build those first with make zip win64 linux macos apk, and make
+# ipa once the tag is pushed.
+site_files := $(name)-$(ver)-win64.zip $(name)-$(ver)-linux.AppImage $(name)-$(ver)-macos.zip $(name)-$(ver)-android.apk $(name)-$(ver).love $(name)-$(ver)-ios-unsigned.ipa
 
 release-files:
 	@for f in $(site_files); do \
-	  [ -f dist/$$f ] || { echo "dist/$$f is missing: run make zip win64 linux macos apk first"; exit 1; }; \
+	  [ -f dist/$$f ] || { echo "dist/$$f is missing: run make zip win64 linux macos apk, and make ipa once the tag is pushed"; exit 1; }; \
 	done
+
+# The unsigned iPhone IPA, built on a GitHub macOS runner from the pushed tag
+# v$(ver) by the ipa workflow, and fetched into dist/. It goes on the release with
+# the other files.
+ipa:
+	gh workflow run ipa.yml --ref v$(ver)
+	sleep 8
+	id=$$(gh run list --workflow ipa.yml --branch v$(ver) -L 1 --json databaseId -q '.[0].databaseId') && \
+	  gh run watch $$id --exit-status --interval 30 && \
+	  gh run download $$id -n $(name)-$(ver)-ios-unsigned.ipa -D dist
 
 site-downloads: release-files
 	rm -rf site/public/download
