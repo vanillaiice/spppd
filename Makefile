@@ -1,4 +1,4 @@
-.PHONY: run run-phone car-stats lap-data board-maps test test-serial test-visual test-server test-online test-online-visual listen fx sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: run run-phone car-stats lap-data board-maps test test-serial test-visual test-server test-online test-online-visual listen fx physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -58,6 +58,11 @@ listen:
 # The car effects on the lot, set off and tuned by hand. See tests/fx_bench.lua.
 fx:
 	$(LOVE) . --visual fx
+
+# The cars' physics, tuned while the AI drives: car files, the handling tiers and
+# the model's constants, on the car as it laps. See tests/physics_bench.lua.
+physics:
+	$(LOVE) . --visual physics
 
 # Measures every sound and the mix, old against new. See SOUND.md.
 # pip install -r tests/sound/requirements.txt first.

@@ -239,3 +239,28 @@ are still the stock car's.
 - **Drift car:** RWD, `lsd`, light, a long `driftHold` and a `driftAngle` above 1.
 - **Measure, don't guess.** Grip is what sets lap times. After a change, run
   `make car-stats` and look at the five bars, then drive the car.
+
+## The physics bench
+
+`make physics` opens a bench where the AI laps a track in one car while you change it.
+SPPPD_CAR and SPPPD_TRACK set what it opens with.
+
+- **SETUP:** the track, the car, the handling tier, and the controls the AI drives
+  with. PAD is analogue, KEYS is digital, and TOUCH BUTTONS adds the arrows' steering
+  rate. AUTO GAS can be on with any of them. The SETUP page also sets the AI's skill,
+  and whether the dynamics see the driver as the AI. That second setting matters
+  because a person's hands get the weight-shift kicks and the AI's don't.
+- **CHASSIS to HANDLING:** every field of the car file except `looks`, the sound's
+  fields included. A value the file leaves out shows what the spec works out, marked
+  `~`.
+- **TIER:** the handling tier's numbers (`dynamics.ASSISTS`).
+- **CORE and ENGINE CORE:** the model's constants (`dynamics.K` and `engine.K`).
+
+A change goes onto the car while it drives. F3 swaps between the car as stored (A)
+and as tuned (B), and each side keeps its own best lap. Only whole laps count for that:
+a flying lap the AI drove from start to finish with nothing changed during it. The
+SPORT car stats show A next to B. F2 takes the wheel and F4 runs at 2, 4 or 8 times
+speed. F6 writes the car's changes into its file, changing only the values you
+touched. It writes the tier's and the constants' changes to `physics_tuning.txt` in
+the save folder, to be copied into the source. After saving a car, run
+`make car-stats`.
