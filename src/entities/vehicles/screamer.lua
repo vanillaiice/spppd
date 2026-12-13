@@ -4,7 +4,7 @@ return {
   id = "screamer",
   name = "SCREAMER",
   class = "american",
-  blurb = "A flat-plane V8 behind your head. Revs to 8600 and howls all the way.",
+  blurb = "Flat-plane V8 behind you. Howls all the way to 8600.",
   chassis = {
     mass = 1560, weightFront = 0.4, cgHeight = 0.44, wheelbase = 2.72, track = 1.68,
     length = 4.68, width = 2.02, layout = "mid",

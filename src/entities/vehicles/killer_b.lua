@@ -5,7 +5,7 @@ return {
   id = "killer_b",
   name = "KILLER B",
   class = "exotic",
-  blurb = "A banned rally car. Supercharged and turbocharged, light as a feather.",
+  blurb = "Banned rally car. Twin-charged and light as a feather.",
   chassis = {
     mass = 1050, weightFront = 0.4, cgHeight = 0.5, wheelbase = 2.44, track = 1.5,
     length = 3.85, width = 1.74, layout = "mid", inertia = 1644,

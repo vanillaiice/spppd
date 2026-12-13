@@ -5,7 +5,7 @@ return {
   id = "zapper",
   name = "ZAPPER",
   class = "electric",
-  blurb = "An electric hot hatch that fakes an engine and its gearbox, for fun.",
+  blurb = "Electric hot hatch. Fakes an engine and gears, for fun.",
   chassis = {
     mass = 2100, weightFront = 0.54, cgHeight = 0.5, wheelbase = 2.85, track = 1.62,
     length = 4.45, width = 1.88,

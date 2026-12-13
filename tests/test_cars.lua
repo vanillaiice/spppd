@@ -97,3 +97,26 @@ h.describe("smiley and apex", function()
     h.assertEq(apex.drive, "RWD")
   end)
 end)
+
+h.describe("car blurbs", function()
+  -- The car card keeps one line for the blurb on a phone and cuts anything longer
+  -- short. 4WD MONSTER's line is the widest seen to fit whole on one (2026-12-13);
+  -- a blurb past it lost its words there.
+  h.it("fit one line of a phone's car card", function()
+    local theme = require("src.ui.theme")
+    local utf8 = require("utf8")
+    -- Measured glyph by glyph: the headless tests have no graphics module.
+    local font = love.font.newRasterizer(theme.FACES.medium, 100)
+    local function width(text)
+      local w = 0
+      for _, code in utf8.codes(text) do w = w + font:getGlyphData(code):getAdvance() end
+      return w
+    end
+    local budget = 2190
+    for _, spec in ipairs(garage) do
+      h.assertTrue(spec.blurb ~= nil, spec.name .. " has a blurb")
+      local w = width(spec.blurb)
+      h.assertTrue(w <= budget, string.format("%s's blurb is %d wide, over %d: shorten it", spec.name, w, budget))
+    end
+  end)
+end)

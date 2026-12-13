@@ -198,13 +198,27 @@ function common.carCard(spec, color, x, y, w, h, s, opts)
   -- The car needs at least this much height, or the stats and then the blurb give way.
   local minCar = math.max(28 * s, h * 0.28)
   local withStats = opts.stats ~= false and h >= headH + minCar + statsH + 4 * pad
-  local blurb = spec.blurb
-  if blurb then
-    local blurbH = kit.wrapHeight("caption", s, blurb, innerW) + 4 * s
-    if headH + blurbH + minCar + (withStats and statsH + pad or 0) + 3 * pad > h then
-      blurb = nil
-    else
-      headH = headH + blurbH
+  -- The blurb gets the same room on every car, so the car doesn't jump about as
+  -- the carousel turns: two lines where they fit, else one. A blurb longer than
+  -- that is cut short, never dropped.
+  local font = kit.font("caption", s)
+  local lineH = font:getHeight() * font:getLineHeight()
+  local blurbLines = {}
+  local room = 0
+  if spec.blurb then
+    local below = minCar + (withStats and statsH + pad or 0) + 3 * pad
+    for n = 2, 1, -1 do
+      if headH + n * lineH + 4 * s + below <= h then room = n break end
+    end
+    if room > 0 then
+      local _, lines = font:getWrap(spec.blurb, innerW)
+      for i = 1, math.min(room, #lines) do blurbLines[i] = lines[i] end
+      if #lines > room then
+        local last = blurbLines[room]
+        while #last > 0 and font:getWidth(last .. "...") > innerW do last = last:sub(1, -2) end
+        blurbLines[room] = last:gsub("[%s%p]+$", "") .. "..."
+      end
+      headH = headH + room * lineH + 4 * s
     end
   end
 
@@ -215,12 +229,13 @@ function common.carCard(spec, color, x, y, w, h, s, opts)
   kit.text("caption", s, facts, x + pad, ly, "accent")
   -- Its class on the right, when there's room beside the numbers.
   local class = schema.CLASS_NAMES[spec.class]
-  local font = kit.font("caption", s)
   if class and font:getWidth(facts) + font:getWidth(class) + 2 * pad <= innerW then
     kit.text("caption", s, class, x, ly, "dim", "right", w - pad)
   end
   ly = ly + theme.textSize("caption", s) + 4 * s
-  if blurb then kit.text("caption", s, blurb, x + pad, ly, "dim", "left", innerW) end
+  for i, line in ipairs(blurbLines) do
+    kit.text("caption", s, line, x + pad, ly + (i - 1) * lineH, "dim")
+  end
   if opts.tag then kit.text("title", s, opts.tag, x, top, "accent", "right", w - pad) end
 
   -- The car fills the row between, kept clear of the carousel's arrows at the sides.

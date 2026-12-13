@@ -4,7 +4,7 @@ return {
   id = "boxer",
   name = "BOXER",
   class = "awd",
-  blurb = "A flat-four rally saloon. It rumbles, it grips, it never gives up.",
+  blurb = "Flat-four rally saloon. It rumbles, it grips, it never quits.",
   chassis = {
     mass = 1500, weightFront = 0.58, cgHeight = 0.52, wheelbase = 2.63, track = 1.53,
     length = 4.58, width = 1.8,

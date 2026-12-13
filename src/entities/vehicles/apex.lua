@@ -4,7 +4,7 @@ return {
   id = "apex",
   name = "APEX",
   class = "exotic",
-  blurb = "Two rotors, two turbos, one after the other. Revs like a siren.",
+  blurb = "Two rotors, two turbos in sequence. Revs like a siren.",
   chassis = {
     mass = 1280, weightFront = 0.5, cgHeight = 0.46, wheelbase = 2.43, track = 1.46,
     length = 4.29, width = 1.76, inertiaScale = 0.94,

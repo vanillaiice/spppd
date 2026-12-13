@@ -666,7 +666,13 @@ local SCENES = {
   keyswait = function() menu.enter() menu.go("keys") menu.startCapture("key", "boost") end,
   pad = function() menu.enter() menu.go("pad") end,
   phonepad = function() phone() menu.enter() menu.go("pad") end,
-  phoneonline = function() phone() menu.enter() settings.mode = "race" menu.go("online") end,
+  -- SPPPD_CAR=boxer shows that car on the card.
+  phoneonline = function()
+    phone()
+    settings.car = os.getenv("SPPPD_CAR") or settings.car
+    settings.seenOnlineNotes = true
+    menu.enter() settings.mode = "race" menu.go("online")
+  end,
   -- TOUCH LAYOUT. SPPPD_DRAG=1 drops BOOST onto DRIFT, to see a clash.
   phonetouchlayout = function()
     phone()

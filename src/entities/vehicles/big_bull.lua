@@ -2,7 +2,7 @@ return {
   id = "big_bull",
   name = "BIG BULL",
   class = "suv",
-  blurb = "A super SUV. Massive power, massive weight, late on the brakes.",
+  blurb = "Super SUV. Huge power, huge weight, late braking.",
   chassis = {
     mass = 2250, weightFront = 0.53, cgHeight = 0.6, wheelbase = 3, track = 1.72, length = 5.1,
     width = 2.02,

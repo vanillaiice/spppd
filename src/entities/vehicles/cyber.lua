@@ -2,7 +2,7 @@ return {
   id = "cyber",
   name = "CYBER",
   class = "electric",
-  blurb = "Tri-motor electric. Brutal off the line, silent at 320 km/h.",
+  blurb = "Tri-motor EV. Brutal off the line, silent at 320 km/h.",
   chassis = {
     mass = 2160, weightFront = 0.48, cgHeight = 0.46, wheelbase = 2.96, track = 1.68,
     length = 4.97, width = 1.96, inertiaScale = 0.92,

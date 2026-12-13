@@ -4,7 +4,7 @@ return {
   id = "six_shooter",
   name = "SIX SHOOTER",
   class = "rwd",
-  blurb = "One big turbo on a straight six. Nothing, nothing, then everything.",
+  blurb = "Big turbo six. Nothing, nothing, then everything.",
   chassis = {
     mass = 1510, weightFront = 0.53, cgHeight = 0.48, wheelbase = 2.55, track = 1.52,
     length = 4.35, width = 1.76,

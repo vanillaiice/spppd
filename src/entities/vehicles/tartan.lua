@@ -4,7 +4,7 @@ return {
   id = "tartan",
   name = "TARTAN",
   class = "hot_hatch",
-  blurb = "The grown-up hot hatch. Torquey, quick to shift, calm at the limit.",
+  blurb = "Grown-up hot hatch. Torquey, quick, calm at the limit.",
   chassis = {
     mass = 1350, weightFront = 0.61, cgHeight = 0.52, wheelbase = 2.63, track = 1.54,
     length = 4.27, width = 1.79,

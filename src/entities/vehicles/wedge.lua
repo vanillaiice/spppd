@@ -2,7 +2,7 @@ return {
   id = "wedge",
   name = "WEDGE",
   class = "supercar",
-  blurb = "A screaming mid-engined V12. Sharp on turn-in, huge on the poster.",
+  blurb = "Mid-engined V12. Sharp on turn-in, huge on the poster.",
   chassis = {
     mass = 1520, weightFront = 0.42, cgHeight = 0.45, wheelbase = 2.5, track = 1.64,
     length = 4.2, width = 2, layout = "mid",

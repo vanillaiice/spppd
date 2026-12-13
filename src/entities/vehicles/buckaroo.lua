@@ -4,7 +4,7 @@ return {
   id = "buckaroo",
   name = "BUCKAROO",
   class = "offroad",
-  blurb = "A short two-door on big tyres. Nimble on the dirt, a handful on tarmac.",
+  blurb = "Short two-door, big tyres. Nimble on dirt, wild on road.",
   chassis = {
     mass = 1950, weightFront = 0.55, cgHeight = 0.66, wheelbase = 2.55, track = 1.7,
     length = 4.41, width = 1.93,
