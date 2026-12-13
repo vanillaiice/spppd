@@ -315,6 +315,10 @@ p {
   padding: 0.1em 0.3em;
 }
 
+.prose img {
+  margin: 2rem 0 0.5rem;
+}
+
 .prose table {
   width: 100%;
   border-collapse: collapse;

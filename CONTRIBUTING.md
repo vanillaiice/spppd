@@ -102,7 +102,8 @@ source game that anyone can build, change and run themselves, including its serv
   [PRIVACY.md](PRIVACY.md).
 
 For anything big, talk it over first, and check the [roadmap](ROADMAP.md), including
-what's not planned. To make a car, see
+what's not planned. [DEVELOPING.md](DEVELOPING.md) covers building, testing and every
+dev tool. To make a car, see
 [CARS.md](https://github.com/vanillaiice/spppd/blob/master/CARS.md), and to learn how
 the game works,
 [ARCHITECTURE.md](https://github.com/vanillaiice/spppd/blob/master/ARCHITECTURE.md).
@@ -111,7 +112,7 @@ Tracks made in the editor can be sent to the track server from inside the game.
 Before a pull request:
 
 - Run `make test`. For changes to `server/`, run `make test-server` too, and for
-  online play, `make test-online`.
+  online play, `make test-online`. See [DEVELOPING.md](DEVELOPING.md#tests) for the rest.
 - Add what changed for players to [the changelog](CHANGELOG.md), under Unreleased, in
   players' words. If how the game works changed, update ARCHITECTURE.md.
 - Code is under the [GPL-3.0](LICENSE), and the relay in `server/` under the

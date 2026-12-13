@@ -1,0 +1,191 @@
+# Developing
+
+How to build, run, test and tune SPPPD from source. Read
+[CONTRIBUTING.md](CONTRIBUTING.md) first for what's wanted and the rules a change has
+to follow. [ARCHITECTURE.md](https://github.com/vanillaiice/spppd/blob/master/ARCHITECTURE.md)
+explains how the game works inside.
+
+Everything runs through `make`. Run each target from the repository's root.
+
+## What you need
+
+| For | Needs |
+| --- | --- |
+| Running the game and `make test` | Linux, `curl`. `bin/love12` fetches the LÖVE 12 build the game is pinned to the first time |
+| `make car-stats` | LuaJIT |
+| The relay, `make test-server`, `make test-online` | Go 1.25 |
+| `make test-visual`, `make test-online-visual` | Xvfb |
+| The website and the browser version | Node 24 |
+| `make zip` and the desktop builds | `zip`, `unzip`, Python 3 (macOS) |
+| `make apk` | The Android SDK and NDK, JDK 17, and the `android/love-android` submodule (`git submodule update --init`) |
+| `make sound-report` | Python 3 and `pip install -r tests/sound/requirements.txt` |
+| `bin/icons` | ImageMagick and Pillow |
+
+`make test LOVE=love` (or any other target) uses the system's LÖVE instead of
+`bin/love12`. That's how to check the code still runs on LÖVE 11, which the browser
+version uses.
+
+## The repository
+
+| Path | What's in it |
+| --- | --- |
+| `main.lua`, `conf.lua` | LÖVE's entry points, and the command-line modes below |
+| `src/sim/` | Track geometry, car dynamics, the engine model, car stats |
+| `src/tracks/` | The track catalogue, and sharing tracks online |
+| `src/entities/` | The car object, the garage, and one plain-data file per car in `vehicles/` (see [CARS.md](https://github.com/vanillaiice/spppd/blob/master/CARS.md)) |
+| `src/render/` | Everything drawn: cars, tracks, scenery, effects |
+| `src/menus/`, `src/ui/`, `src/menu.lua`, `src/hud.lua` | Menus, the UI kit and the HUD |
+| `src/modes/` | Race modes |
+| `src/maps/` | The city maps |
+| `src/audio.lua`, `src/music.lua` | Synthesised sound and music (see [SOUND.md](https://github.com/vanillaiice/spppd/blob/master/SOUND.md)) |
+| `src/network_manager.lua`, `src/account.lua` | Online play, through the relay |
+| `src/config.lua` | The version, and the game's constants |
+| `server/` | The relay, in Go: rooms, quick match, drivers, rankings, lap boards, the track server, the dashboard |
+| `tests/` | Test suites, visual scenes and the dev benches |
+| `bin/` | Scripts the Makefile runs |
+| `android/` | The Android build |
+| `site/` | This website, in Astro |
+| `web/` | The browser version's page code |
+
+## Running the game
+
+    make run                  # the game
+    make run-phone            # the phone game at the Galaxy A04's 853x384, the mouse as one finger
+
+`make run-phone` takes `SIZE=852x393` for another screen, and
+`SAFE=left,top,right,bottom` to fake a notch.
+
+To play online against a relay of your own:
+
+    make server
+    ./dist/relay -addr :8080 -status :8081 -laps -ranked -tracks
+
+Then point the game at it under ONLINE. `./dist/relay -h` lists every flag. Online features
+are behind flags of their own and are off unless asked for.
+
+## Tests
+
+Run `make test` before every pull request. Run the others when a change touches what
+they cover.
+
+| Command | What it runs | Needs |
+| --- | --- | --- |
+| `make test` | The Lua suites in `tests/test_*.lua` on every core, in about 25 seconds | Nothing |
+| `make test-serial` | The same in one process, in order | Nothing |
+| `make test-visual` | `tests/flow.lua`: the real game through its real input handlers, on a hidden display with no sound | Xvfb |
+| `make test-server` | `go vet`, then the relay's tests with the race detector | Go |
+| `make test-online` | Up to five clients racing through a real relay on this machine, with packet loss | Go |
+| `make test-online-visual` | `tests/flow_online.lua`: the real game hosting and joining against bots, hidden and silent | Go, Xvfb |
+
+- **Run one suite or test** with a filter, matched against the suite and test names:
+  `./bin/test-parallel dynamics` or `./bin/love12 . --test "slipstream"`.
+- **Watch the visual tests** with `VISIBLE=1 make test-visual`.
+- **Test on real OpenGL ES**, which catches shader errors desktop GL lets through:
+  `LOVE_GRAPHICS_USE_OPENGLES=1 ./bin/hidden-display ./bin/love12 . --visual flow`.
+- **A test that hangs** fails after `SPPPD_TEST_LIMIT` seconds (120 by default), with
+  a traceback.
+- **`--test` has no audio or graphics**, so a change to drawing needs a visual scene
+  (below) to check it.
+- **Never point the network tests at the official relay.** Their rooms and races
+  end up in its stats. `make test-online` starts a relay of its own.
+
+## Dev tools
+
+| Command | What it is |
+| --- | --- |
+| `make physics` | The physics bench: the AI laps a car while you change its car file, its handling tier and the model's constants as it drives. F3 swaps between the car as stored and as tuned, and F6 writes the changes back. `SPPPD_CAR` and `SPPPD_TRACK` pick what it opens with. See [CARS.md](https://github.com/vanillaiice/spppd/blob/master/CARS.md#the-physics-bench) |
+| `make fx` | The car effects bench, on the lot: boost, fire, pops, smoke and sparks, set off and tuned by hand (`tests/fx_bench.lua`) |
+| `make listen` | Old and new sounds side by side, with the engine on a slider |
+| `make sound-report` | Writes every sound out as a WAV and measures each one and the mix, old against new (see [SOUND.md](https://github.com/vanillaiice/spppd/blob/master/SOUND.md)) |
+| `./bin/love12 . --visual <scene> [out.png] [frames]` | Opens a scripted scene and saves a screenshot: a race at each time of day, the menus, the editor, the phone layouts and more. The scenes are the `SCENES` table in `tests/visual.lua`. `SPPPD_SIZE=853x384` sets the window, and `SPPPD_CAR` and `SPPPD_TRACK` pick the car and track in scenes that read them. Wrap it in `./bin/hidden-display` to keep it off the screen |
+| `./bin/love12 . --perf` | Drives an AI through nine cases, day to midnight, low and high effects and sustained boost, and prints fps, frame times, draw calls, garbage and time per subsystem |
+| `make apk-perf` | An APK that runs `--perf` when it opens, for measuring on a phone. Read it with `adb logcat \| grep PERF` |
+| `bin/icons [take]` | Draws the app icon with the game and makes every size the builds and the site use |
+
+![The physics bench: the setup page on the left, the AI lapping MIRAGE in the HOT HATCH, and the live readouts and car stats on the right](site/public/media/dev/physics.webp)
+
+*`make physics`: the AI laps while the panels change the car. The right side shows
+the live forces, the laps for A and B, and the car stats.*
+
+![The effects bench: the WEDGE on the lot with its top-gear fire held, and the bang and stage sliders](site/public/media/dev/fx.webp)
+
+*`make fx`: number keys set off each effect, and the sliders tune the fire while it
+burns.*
+
+![The sound bench: the engine sliders for the BOXER, and the keys for each situation and event](site/public/media/dev/listen.webp)
+
+*`make listen`: one key per situation or event, TAB for old against new.*
+
+![Two visual scenes: a midnight race with headlights, and the track editor](site/public/media/dev/scenes.webp)
+
+*`--visual midnight` and `--visual editor`.*
+
+![Two scenes at phone size: the touch buttons in a race, and the race setup](site/public/media/dev/phone-pair.webp)
+
+*`--visual touchbuttons` and `--visual setup` with `SPPPD_SIZE=853x384`, the Galaxy
+A04's screen.*
+
+Performance is measured against mid-range phones with 60 Hz screens. The Galaxy A04
+is the slowest phone the game has to stay playable on.
+
+## Generated files
+
+Some files in the repository are made by code, and a test fails until they're made
+again after a change.
+
+| Command | Makes | Run it after changing |
+| --- | --- | --- |
+| `make car-stats` | `src/sim/car_stats_data.lua`, the car stats in the race setup, measured through the real dynamics | A car, or the handling |
+| `make lap-data` | `server/lapdata.json`, what the relay's lap boards know of the tracks and cars | A built-in track, or the cars |
+| `make board-maps` | The numbered sponsor board maps for the [support](/support/) page | The sponsor boards. Never once one is sold |
+
+`bin/bake` (run by `make zip`) makes what the game would otherwise make on its first
+launch, the sounds, songs, textures, car sprites and built tracks, so every build
+ships with them. Its folders are named after a hash of the code that makes them, so
+a stale one is never read.
+
+## Builds
+
+| Command | Makes, in `dist/` |
+| --- | --- |
+| `make zip` | `spppd-<version>.love`, which every other build packs. Tests stay out |
+| `make win64` | The Windows zip |
+| `make linux` | The AppImage. It fetches appimagetool once |
+| `make macos` | The macOS app, unsigned |
+| `make apk` | An Android APK signed with a local test key. The first build compiles LÖVE for Android, about 1 GB; after that it takes seconds |
+| `make aab` | The bundle Google Play takes, signed with the upload key |
+| `make web` | The browser version, into `site/public/play/` |
+| `make server` | `dist/relay` |
+| `make all` | `clean`, which wipes `dist/`, then the `.love` and the desktop builds |
+
+The iPhone build is an unsigned IPA made by the `ipa` workflow on a GitHub macOS
+runner. F-Droid builds the APK from source itself, from `android/fdroid.yml`.
+
+The version lives in `src/config.lua`, as `VERSION` and `VERSION_CODE`. The Makefile,
+the Android build and this website all read it from there.
+
+## The website
+
+`site/` is an Astro site. The guide, the changelog, the roadmap, the contributing
+guide, this page and the privacy policy are the repository's own Markdown files,
+read at build time.
+
+    make site-dev             # the site on a local server, reloading as you edit
+
+It shows this version's downloads with their sizes, so it needs the release builds
+in `dist/` first (`make zip win64 linux macos apk`), or a `site/src/downloads.json`
+for the current version.
+
+## Releases and deploys
+
+`make deploy-relay`, `make deploy-site`, `make itch`, `make ipa`, `make check-relay` and
+`make deploy-backup` publish the official builds and run the official servers. They
+need the maintainer's keys and aren't needed for contributing.
+
+## Before a pull request
+
+- `make test`, and the other tests for what you changed.
+- Rerun any generated file your change affects (above).
+- Add what changed for players to [the changelog](CHANGELOG.md), under Unreleased.
+- If how the game works changed, update ARCHITECTURE.md, and CARS.md or SOUND.md if
+  it touched cars or sound.
