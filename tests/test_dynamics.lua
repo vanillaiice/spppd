@@ -1271,6 +1271,55 @@ h.describe("kicks", function()
     end
   end)
 
+  -- Held flat, a car picks up speed through a long corner and the turn opens out.
+  local function heldTurn(spec, assist, kmh, extra)
+    local s = sim(spec, assist)
+    s.vx = kmh / 3.6
+    local t = { steer = 1, throttle = 1, keyboard = true }
+    for k, v in pairs(extra or {}) do t[k] = v end
+    for _ = 1, 3 / DT do s:step(input(t)) end
+    return speedOf(s) * 3.6, speedOf(s) / math.abs(s.r)
+  end
+
+  h.it("AUTO GAS eases off in a hard turn, so the car holds its line", function()
+    for _, spec in ipairs(garage) do
+      local flatSpeed, flatRadius = heldTurn(spec, "arcade", 72)
+      local autoSpeed, autoRadius = heldTurn(spec, "arcade", 72, { autoGas = true })
+      h.assertTrue(autoSpeed < flatSpeed * 0.9, string.format("%s %.0f km/h (flat %.0f)", spec.name, autoSpeed, flatSpeed))
+      h.assertTrue(autoRadius < flatRadius * 0.9, string.format("%s %.0f m (flat %.0f)", spec.name, autoRadius, flatRadius))
+    end
+  end)
+
+  h.it("AUTO GAS keeps the gas in a drift and on boost", function()
+    local spec = garage.byId("hot_hatch")
+    local c = dynamics.new(spec, "arcade")
+    c.steerInput = 1
+    for _ = 1, 0.5 / DT do
+      dynamics.step(c, input({ steer = 1, throttle = 1, keyboard = true, autoGas = true, handbrake = true }), 25, 0, 0, DT)
+    end
+    h.assertEq(c.autoGas or 1, 1, "drifting")
+    c = dynamics.new(spec, "arcade")
+    c.steerInput, c.boostTank = 1, spec.boostTime
+    -- One press lights it.
+    for i = 1, 0.3 / DT do
+      dynamics.step(c, input({ steer = 1, throttle = 1, keyboard = true, autoGas = true, boost = i == 1 }), 25, 0, 0, DT)
+    end
+    h.assertEq(c.boostState, "active", "lit")
+    h.assertEq(c.autoGas or 1, 1, "boosting")
+  end)
+
+  h.it("ARCADE grips harder with speed, so a fast car still turns", function()
+    for _, spec in ipairs(garage) do
+      local arcade = dynamics.ASSISTS.arcade
+      h.assertEq(dynamics.tierGrip(arcade, 20), arcade.grip, "no change at 72 km/h")
+      h.assertEq(dynamics.tierGrip(dynamics.ASSISTS.sport, 60), dynamics.ASSISTS.sport.grip, "SPORT is left as it was")
+      local _, radius = heldTurn(spec, "arcade", 180, { throttle = 0.6 })
+      local flat = spec.grip * arcade.grip * G
+      -- Without it the radius is v^2 over the tyres' grip, about 130-200 m here.
+      h.assertTrue(radius < (180 / 3.6) ^ 2 / flat, string.format("%s %.0f m", spec.name, radius))
+    end
+  end)
+
   h.it("lifting all at once at the limit kicks the tail out", function()
     for _, spec in ipairs(garage) do
       local slid, _, kick = entry(spec, "arcade", "lift")
