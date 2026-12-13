@@ -102,6 +102,29 @@ they cover.
 | `make apk-perf` | An APK that runs `--perf` when it opens, for measuring on a phone. Read it with `adb logcat \| grep PERF` |
 | `bin/icons [take]` | Draws the app icon with the game and makes every size the builds and the site use |
 
+![The physics bench: the setup page on the left, the AI lapping MIRAGE in the HOT HATCH, and the live readouts and car stats on the right](site/public/media/dev/physics.webp)
+
+*`make physics`: the AI laps while the panels change the car. The right side shows
+the live forces, the laps for A and B, and the car stats.*
+
+![The effects bench: the WEDGE on the lot with its top-gear fire held, and the bang and stage sliders](site/public/media/dev/fx.webp)
+
+*`make fx`: number keys set off each effect, and the sliders tune the fire while it
+burns.*
+
+![The sound bench: the engine sliders for the BOXER, and the keys for each situation and event](site/public/media/dev/listen.webp)
+
+*`make listen`: one key per situation or event, TAB for old against new.*
+
+![Two visual scenes: a midnight race with headlights, and the track editor](site/public/media/dev/scenes.webp)
+
+*`--visual midnight` and `--visual editor`.*
+
+![Two scenes at phone size: the touch buttons in a race, and the race setup](site/public/media/dev/phone-pair.webp)
+
+*`--visual touchbuttons` and `--visual setup` with `SPPPD_SIZE=853x384`, the Galaxy
+A04's screen.*
+
 Performance is measured against mid-range phones with 60 Hz screens. The Galaxy A04
 is the slowest phone the game has to stay playable on.
 

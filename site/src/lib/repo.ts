@@ -85,7 +85,10 @@ const PAGES: Record<string, { href: string; name: string }> = {
 
 export function siteLinks(markdown: string): string {
   return markdown.replace(/(!?)\[([^\]]+)\]\(([^)\s]+)\)/g, (link, bang, text, href) => {
-    if (bang || /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(href)) return link;
+    // A picture in site/public/media, as the repository's Markdown names it for
+    // GitHub, is the site's own media file.
+    if (bang && href.startsWith('site/public/media/')) return `![${text}](${media(href.slice('site/public/media/'.length))})`;
+    if (bang ||/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(href)) return link;
     const [file, hash] = href.split('#');
     const page = PAGES[file];
     if (!page) return text;
