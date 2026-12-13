@@ -1,8 +1,8 @@
 # Changelog
 
-## 5.1.0 COYOTE (2026-12-13) — beta
+## 5.1.0 COYOTE (2026-12-13)
 
-A beta, for testing on phones before it goes out everywhere. It races 5.0 online.
+It races 5.0 online.
 
 - **Touch steering turns.** With AUTO GAS on, holding an arrow through a corner kept
   the car speeding up, so the turn opened out (72 to 90 km/h in three seconds). Auto
