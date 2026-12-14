@@ -548,7 +548,7 @@ local SCENES = {
   -- SPPPD_HELD=none for them at rest. SPPPD_STEER=stick or tilt for the others.
   touchpedals = function()
     phone()
-    settings.touch, settings.touchPedals, settings.autoGas = "on", true, false
+    settings.touch, settings.autoGas = "on", false
     settings.touchSteer = os.getenv("SPPPD_STEER") or "buttons"
     require("src.tilt").fake = settings.touchSteer == "tilt" or nil
     race({ track = "mirage", time = os.getenv("SPPPD_TIME") or "day" })

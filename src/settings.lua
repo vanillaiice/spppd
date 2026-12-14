@@ -26,8 +26,7 @@ local settings = {
   -- Controls moved, resized or hidden in TOUCH LAYOUT, by name (see touch.layout).
   touchLayout = {},
   touchFeel = "medium",  -- how sharply touch steering answers: "low", "medium" or "high"
-  autoGas = true,
-  touchPedals = false,  -- GAS & BRAKE: PEDALS, a gas and a brake pedal on touch
+  autoGas = true,  -- off: GAS & BRAKE is PEDALS on touch
   vibration = true,
   keys = {},         -- changed keys and pad buttons, see input.setBindings
   padButtons = {},

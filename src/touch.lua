@@ -63,14 +63,14 @@ function touch.tilt()
   return settings.touchSteer == "tilt" and tilt.available()
 end
 
--- GAS & BRAKE: PEDALS puts a gas and a brake pedal under the right thumb, close
--- enough that the thumb can press both. The gas is the player's then.
+-- GAS & BRAKE: without AUTO GAS, PEDALS put a gas and a brake pedal under the
+-- right thumb, close enough that the thumb can press both.
 function touch.pedalMode()
-  return settings.touchPedals == true
+  return not settings.autoGas
 end
 
 function touch.autoGas()
-  return settings.autoGas and not touch.pedalMode()
+  return settings.autoGas
 end
 
 -- TOUCH SIZE scales the buttons where they stand. LARGE is as big as the 16:9
@@ -243,28 +243,14 @@ function touch.layout(sw, sh, own)
   end
   if touch.tilt() then
     -- Both hands hold the phone, so the left thumb brakes where the steering was.
-    if pedals then
-      -- Gas and brake are both on the right.
-    elseif not settings.autoGas then
-      list[1] = at("throttle", "GAS", 8, 48, 48, 34)
-      list[#list + 1] = at("boost", "BOOST", 7, 134, 104, 26)
-    end
+    -- With the pedals, gas and brake are both on the right.
     if not pedals then
       local brake = at("brake", "BRAKE", 7, 0, 52, 30)
       brake.x = 56 * s
       list[#list + 1] = brake
     end
   elseif touch.buttons() then
-    if pedals then
-      -- They're placed above.
-    elseif settings.autoGas then
-      list[#list + 1] = at("brake", "BRAKE", 7, 134, 104, 26)
-    else
-      list[1] = at("boost", "BOOST", 6, 196, 96, 22)
-      list[2] = at("handbrake", "DRIFT", 7, 134, 104, 26)
-      list[#list + 1] = at("brake", "BRAKE", 7, 124, 40, 26)
-      list[#list + 1] = at("throttle", "GAS", 8, 48, 48, 34)
-    end
+    if not pedals then list[#list + 1] = at("brake", "BRAKE", 7, 134, 104, 26) end
     local grow = math.min(k, ARROW_MAX)
     local left = { action = "steerLeft", shape = "left", x = 42 * s, y = sh - 46 * s, r = 32 * s * grow }
     local right = { action = "steerRight", shape = "right", x = 116 * s, y = sh - 46 * s, r = 32 * s * grow }
@@ -401,23 +387,10 @@ function touch.pressed(id, x, y, sw, sh)
   if action == "steerLeft" or action == "steerRight" then
     touch.steering = touch.steering or {}
     touch.steering[id] = { sw = sw, sh = sh }
-  elseif (has(action, "throttle") or has(action, "brake")) and (pedal or not settings.autoGas) then
+  elseif (has(action, "throttle") or has(action, "brake")) and pedal then
     touch.pedals = touch.pedals or {}
     touch.pedals[id] = { sw = sw, sh = sh }
   end
-end
-
--- A thumb on the pedal pair slides between gas and brake without lifting, the
--- way it rocks between the steering arrows.
-local function nearestPedal(layout, x, y)
-  local best, nearest = nil, math.huge
-  for _, b in ipairs(layout.buttons) do
-    if (b.action == "throttle" or b.action == "brake") and not b.hidden then
-      local d = (x - b.x) ^ 2 + (y - b.y) ^ 2
-      if d < nearest then best, nearest = b.action, d end
-    end
-  end
-  return best
 end
 
 local function clamp(v)
@@ -439,8 +412,9 @@ function touch.moved(id, x, y)
   local pedals = touch.pedals and touch.pedals[id]
   if pedals then
     local layout = touch.layout(pedals.sw, pedals.sh)
-    local action
-    if touch.pedalMode() then action = pedalAt(layout, x, y, true) else action = nearestPedal(layout, x, y) end
+    -- A thumb on the pedals slides between them without lifting, the way it
+    -- rocks between the steering arrows.
+    local action = pedalAt(layout, x, y, true)
     if action then hold(id, action) end
     return
   end

@@ -741,17 +741,12 @@ function menu.touchSteerRow()
       or "A stick under the left thumb, or left and right buttons.")
 end
 
--- GAS & BRAKE: AUTO GAS drives for you, BUTTONS gives round GAS and BRAKE
--- buttons, PEDALS a pair of pedals a thumb can press both of.
+-- GAS & BRAKE: AUTO GAS drives for you; PEDALS gives a gas and a brake pedal a
+-- thumb can press both of.
 function menu.gasRow()
-  return hinted(stepper("GAS & BRAKE", function()
-      if settings.touchPedals then return "pedals" end
-      return settings.autoGas and "auto" or "buttons"
-    end, function(v)
-      settings.touchPedals = v == "pedals"
-      settings.autoGas = v == "auto"
-    end, { "auto", "buttons", "pedals" }, { auto = "AUTO GAS", buttons = "BUTTONS", pedals = "PEDALS" }),
-    "AUTO GAS drives the gas for you. BUTTONS and PEDALS give you a gas and a brake; a thumb can hold both pedals.")
+  return hinted(stepper("GAS & BRAKE", function() return settings.autoGas and "auto" or "pedals" end,
+    function(v) settings.autoGas = v == "auto" end, { "auto", "pedals" }, { auto = "AUTO GAS", pedals = "PEDALS" }),
+    "AUTO GAS drives the gas for you. PEDALS gives you a gas and a brake; a thumb across both presses both.")
 end
 
 function menu.dashPlaceRow()
@@ -1780,8 +1775,8 @@ end
 -- The on-screen controls, for a phone. Keys and pad buttons have screens of
 -- their own, where they can be changed.
 local function touchRows()
-  local pedals = settings.touchPedals
-  local gas = pedals and "GAS PEDAL" or (settings.autoGas and "AUTO" or "HOLD GAS")
+  local pedals = not settings.autoGas
+  local gas = pedals and "GAS PEDAL" or "AUTO"
   local rows
   if require("src.touch").tilt() then
     rows = {
@@ -1794,7 +1789,7 @@ local function touchRows()
     }
   else
     rows = {
-      { "STEER", "STICK" }, { "ACCELERATE", pedals and "GAS PEDAL" or (settings.autoGas and "AUTO" or "STICK UP") },
+      { "STEER", "STICK" }, { "ACCELERATE", pedals and "GAS PEDAL, OR STICK UP" or "AUTO" },
       { "BRAKE, REVERSE", pedals and "BRAKE PEDAL" or "STICK DOWN" },
     }
   end
