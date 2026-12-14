@@ -463,7 +463,14 @@ ARCADE on themselves.
 
 On a loose surface grip is multiplied by `spec.looseGrip`, then pulled back towards
 full grip by the tier's `offroad`. The rolling and drag penalties are scaled by
-`(1 - offroad) * spec.looseDrag`.
+`(1 - offroad) * spec.looseDrag`. ARCADE forgives 0.45, EASY 0.6.
+
+A kerb is raised and ridged. A wheel running onto one above 18 m/s strikes it, up to
+full at 45 m/s: that wheel loses up to 30% of its grip and the car is twisted towards
+its side (6 rad/s² per wheel at full), both fading at 7/s. ARCADE's stability control
+would cancel a drag force, so the twist is added after it: about 1.5° of heading at
+180 km/h on ARCADE. `c.kerbStrike` holds the hardest strike until the camera reads it
+for a knock and a pad thump. Riding along a kerb is no new strike.
 
 A wheel in a gutter also has a wall. `Track:surfaceAt` returns which way it pushes
 (away from the road, as long as the wall is firm, 0 to 1, easing over a gutter's four
@@ -1216,7 +1223,8 @@ The camera eases towards a target at a rate of 4/s:
   by about 320, so the middle of the range keeps the view close and the ground quick.
 - **Rotation** (chase camera) follows heading plus 55% of the slip angle.
 - **Position** looks ahead of the car by a quarter of the screen height.
-- **Shake** adds up crash trauma, kerb buzz, buffet from about 90 km/h, and boost.
+- **Shake** adds up crash trauma, a knock for a kerb struck fast, kerb buzz, buffet from
+  about 90 km/h, and boost.
 
 From about 90 km/h the sides of the frame smear a little (`speedBlur` in the final
 pass) and `render/speed_lines.lua` pins streaks of air ahead and to the sides of the
@@ -1744,7 +1752,7 @@ been seen. A key press or pad button in a race hands back.
 
 `rumble.lua` reads what the car is doing, never the input.
 
-- **Pad:** heavy motor for crashes, boost and grass. Light motor for gears, boost,
+- **Pad:** heavy motor for crashes, boost, grass and kerbs struck fast. Light motor for gears, boost,
   kerbs and slip. Messages go at most 30 times a second, each lasting 0.2 s, so a
   stall can't leave the motors running.
 - **Phone:** one crude buzzer, so only crashes and boost lighting, with a 0.15 s

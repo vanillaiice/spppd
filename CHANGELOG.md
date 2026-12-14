@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## 5.2.0 COYOTE (2026-12-14)
 
+It races 5.0 online.
+
+- **Kerbs bite.** Hit one fast and the car knocks and twitches towards it: the camera
+  jolts, the pad thumps, and the wheels on it skip for a moment. Riding along a kerb
+  is as smooth as before, and slow hits do nothing.
+- **ARCADE's grass is stricter.** It forgives less of the slowdown off the road: about
+  10 to 15 km/h more lost over 120 m at 250 km/h. EASY keeps the old grass.
 - **New ground for three tracks.** RIVIERA is now sandstone flagstones under umbrella
   pines, cypresses and pink oleanders, with white and sea-blue barriers.
   HIGHLANDS runs through pine forest, moss and muddy patches among the spruces. TOUGE
