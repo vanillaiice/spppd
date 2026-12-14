@@ -227,7 +227,7 @@ function touch.layout(sw, sh, own)
     },
   }
   local list = layout.buttons
-  list[6].shape, list[7].shape = "lowBeam", "highBeam"
+  list[3].shape, list[6].shape, list[7].shape = "pause", "lowBeam", "highBeam"
   local pedals = touch.pedalMode()
   if pedals then
     local grow = math.min(k, PEDAL_MAX)
@@ -609,11 +609,15 @@ local function paintButton(x, y, b, c, held, a, s)
   if held then
     love.graphics.setColor(c[1], c[2], c[3], 0.6 * a)
   else
-    love.graphics.setColor(panel[1], panel[2], panel[3], 0.3 * a)
+    -- Pause is the way out of a race, so it stands out from the rest of the row.
+    love.graphics.setColor(panel[1], panel[2], panel[3], (b.shape == "pause" and 0.55 or 0.3) * a)
   end
   body("fill")
-  -- Boost's ring shows whether it's ready.
-  if b.action == "boost" and not held then
+  -- Boost's ring shows whether it's ready, and pause's is the accent's.
+  if b.shape == "pause" and not held then
+    local m = colors.marshal
+    love.graphics.setColor(m[1], m[2], m[3], 0.9 * a)
+  elseif b.action == "boost" and not held then
     love.graphics.setColor(c[1], c[2], c[3], 0.8 * a)
   else
     white((held and 0.95 or 0.55) * a)
@@ -630,6 +634,13 @@ local function paintButton(x, y, b, c, held, a, s)
     chevron(x, y + b.hh * 0.2, b.hw * 0.42, 0, 1, 3 * s)
   elseif b.shape == "lowBeam" or b.shape == "highBeam" then
     drawLamp(x, y, b.r, b.shape == "highBeam", s)
+  elseif b.shape == "pause" then
+    -- Two chunky bars with rounded ends, drawn, not typed.
+    local bw, bh, gap = b.r * 0.22, b.r * 0.9, b.r * 0.2
+    for side = -1, 1, 2 do
+      local bx = x + side * (gap / 2 + bw / 2) - bw / 2
+      love.graphics.rectangle("fill", bx, y - bh / 2, bw, bh, bw * 0.35)
+    end
   else
     local text = (b.action == "boost" and not held) and fade(c, a) or { 1, 1, 1, (held and 1 or 0.85) * a }
     ui.text(b.label, x - b.r, y - b.size / 2, b.size, text, "center", b.r * 2)
