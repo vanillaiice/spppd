@@ -1189,6 +1189,27 @@ h.describe("car character", function()
     h.assertTrue(s.c.spool < 0.9, "a shift lets some go: " .. s.c.spool)
   end)
 
+  h.it("a wheel running onto a kerb fast strikes it once, a slow one doesn't", function()
+    local spec = garage[1]
+    local function onto(speed)
+      local c = dynamics.new(spec, "arcade")
+      local go = { throttle = 0.5, brake = 0, steer = 0 }
+      dynamics.step(c, go, speed, 0, 0, DT)
+      c.wheels[2].surface, c.wheels[4].surface = "kerb", "kerb"
+      dynamics.step(c, go, speed, 0, 0, DT)
+      return c
+    end
+    h.assertTrue((onto(10).kerbStrike or 0) == 0, "slow: no strike")
+    local c = onto(40)
+    h.assertTrue(c.kerbStrike > 0.7, "fast: strikes " .. tostring(c.kerbStrike))
+    h.assertTrue(c.wheels[2].bump > 0 and c.wheels[1].bump == 0, "only the wheels on it")
+    c.kerbStrike = nil
+    dynamics.step(c, { throttle = 0.5, brake = 0, steer = 0 }, 40, 0, 0, DT)
+    h.assertEq(c.kerbStrike, nil, "riding along it is no new strike")
+    for _ = 1, 1 / DT do dynamics.step(c, { throttle = 0.5, brake = 0, steer = 0 }, 40, 0, 0, DT) end
+    h.assertEq(c.wheels[2].bump, 0, "the wheel settles")
+  end)
+
   h.it("the AI plans its corners from the grip each car really holds", function()
     for _, spec in ipairs(garage) do
       local mu = dynamics.cornerGrip(spec, "arcade")

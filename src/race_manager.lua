@@ -804,7 +804,7 @@ local function updateWhoosh(view)
   view.lastBoard = near or view.lastBoard
 end
 
-local function updateCamera(view, dt)
+local function updateCamera(view, dt, who)
   local cam = view.cam
   syncView(view, 1 - math.exp(-dt * 4))
 
@@ -813,6 +813,13 @@ local function updateCamera(view, dt)
   local rumble = 0
   for _, w in ipairs(car.model.wheels) do
     if w.surface == "kerb" or w.surface == "gutter" then rumble = 0.05 end
+  end
+  -- A kerb struck fast knocks the view once.
+  local strike = car.model.kerbStrike
+  if strike then
+    car.model.kerbStrike = nil
+    cam.trauma = math.min(1, cam.trauma + 0.4 * strike)
+    if not session.demo then rumble.kerb(strike, who) end
   end
   cam.trauma = math.max(0, cam.trauma - dt * 1.8)
   local speed = car:getSpeed()
@@ -980,10 +987,10 @@ function rm.update(dt)
   if session.opts.online then updateOnline(dt) end
 
   updateFinish(dt)
-  for _, view in ipairs(session.views) do
+  for i, view in ipairs(session.views) do
     updateDrift(view)
     updatePaceNote(view)
-    updateCamera(view, dt)
+    updateCamera(view, dt, i)
     view.streaks = view.streaks or {}
     speedLines.update(view.streaks, view.car, dt, view.car.model.boostState == "active")
     updateWhoosh(view)

@@ -54,6 +54,12 @@ function rumble.crash(strength, who)
   if seat == first then buzz(PHONE_MIN + (PHONE_MAX - PHONE_MIN) * amount) end
 end
 
+-- A wheel striking a kerb, 0..1: a knock in the heavy motor, too small for a phone.
+function rumble.kerb(strength, who)
+  local seat = seats[who or 1]
+  seat.thump = math.max(seat.thump, 0.15 + 0.35 * strength)
+end
+
 -- A gear going in: a tap in the light motor, too small for a phone.
 function rumble.shift(who)
   local seat = seats[who or 1]

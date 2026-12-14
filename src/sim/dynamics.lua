@@ -184,6 +184,11 @@ K.ROLL_EASE = 15                           -- /s rollRear comes in off the pedal
 K.ROLL_WAIT = 1                            -- s after a drift before it comes back
 K.ROLL_BACK = 1                            -- /s, and slower back out on it, so the tail swung stays loose to catch
 K.GUTTER_HOLD = 3                          -- g one wheel's wall can take, of a quarter of the car
+-- Kerbs are raised and ridged: a wheel hitting one fast skips for a moment.
+K.KERB_STRIKE_SPEED = 18                   -- m/s where a kerb starts to bite
+K.KERB_STRIKE_FULL = 45                    -- m/s where it bites hardest
+K.KERB_STRIKE_GRIP = 0.3                   -- of that wheel's grip lost at the hardest strike
+K.KERB_STRIKE_FADE = 7                     -- /s, how fast the wheel settles
 
 K.ASPHALT_ROLL = 0.014
 
@@ -355,6 +360,7 @@ function dynamics.new(spec, assist)
     w.peakSlip = (w.front and spec.frontPeakSlip or spec.rearPeakSlip) or spec.peakSlip or 0.15
     w.tyreB = shape / w.peakSlip
     w.surface = "asphalt"
+    w.bump = 0      -- 0..1 how hard this wheel just struck a kerb
     w.broken = 0    -- 0..1 how far this tyre has broken away
     w.share = 0.5   -- of its axle's drive
     w.fz = spec.mass * G / 4
@@ -850,6 +856,22 @@ end
 
 -- Main step -------------------------------------------------------------
 
+-- A wheel running onto a kerb fast strikes it. c.kerbStrike holds the hardest
+-- strike until whoever shows it (camera, pad) reads and clears it.
+function K.kerbStrikes(c, speed, dt)
+  local hit = min(1, max(0, (speed - K.KERB_STRIKE_SPEED) / (K.KERB_STRIKE_FULL - K.KERB_STRIKE_SPEED)))
+  for i = 1, 4 do
+    local w = c.wheels[i]
+    w.bump = max(0, w.bump - dt * K.KERB_STRIKE_FADE)
+    local on = w.surface == "kerb"
+    if on and not w.onKerb and hit > 0 then
+      w.bump = max(w.bump, hit)
+      c.kerbStrike = max(c.kerbStrike or 0, hit)
+    end
+    w.onKerb = on
+  end
+end
+
 function dynamics.step(c, input, vx, vy, r, dt)
   local spec = c.spec
   local assist = c.assist
@@ -865,6 +887,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
     if w.hookX then hooked = hooked + sqrt(w.hookX * w.hookX + w.hookY * w.hookY) end
   end
   c.hookGrip = hooked * K.GUTTER_HOLD / 4
+  K.kerbStrikes(c, speed, dt)
   updateBoost(c, input, speed, dt)
   updateDrift(c, input, vx, dt)
   updateSteering(c, input, vx, vy, r, dt)
@@ -1099,6 +1122,8 @@ function dynamics.step(c, input, vx, vy, r, dt)
     -- Speed grip leans on the rear (see K.SPEED_GRIP_REAR).
     if i > 2 then tierGrip = assist.grip + (tierGrip - assist.grip) * K.SPEED_GRIP_REAR end
     local grip = w.grip * tierGrip * surface.grip
+    -- Arcade forgives half of what it forgives off the road.
+    if w.bump > 0 then grip = grip * (1 - K.KERB_STRIKE_GRIP * w.bump * (1 - assist.offroad / 2)) end
     local roll, drag = surface.roll, surface.drag
     if surface.loose then
       if spec.looseGrip then grip = grip * spec.looseGrip end
