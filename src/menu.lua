@@ -237,8 +237,8 @@ function menu.enter()
   end
 end
 
--- QUICK RACE's own track and car, picked at random when the game opens and again
--- after every finished race. The race's laps, grid and time are the setup's.
+-- QUICK RACE's own track and car, picked at random when the game opens, again
+-- after every finished race, and on leaving a QUICK RACE however it ended. The race's laps, grid and time are the setup's.
 -- RACE keeps what you picked there.
 local quick
 
@@ -269,6 +269,7 @@ function menu.startRace(extra)
   extra = extra or {}
   local spec = extra.spec or currentCar()
   menu.demoRunning = false
+  menu.quickRunning = extra.quick or false
   -- Where QUIT goes back to: the screen the race was started from, with what was
   -- focused there (START, as a rule). An online race goes back to ONLINE.
   if extra.online then
@@ -328,7 +329,7 @@ local function mainRows()
     { label = "QUICK RACE", activate = function()
         settings.mode = "race"
         local entry, spec = menu.quickPick()
-        menu.startRace({ entry = entry, spec = spec })
+        menu.startRace({ entry = entry, spec = spec, quick = true })
       end },
     { label = "PLAY", activate = function() menu.go("play") end },
   }
@@ -1993,7 +1994,8 @@ local RESULTS_SLIDE = 0.3
 local function quitRace()
   local opts = rm.race() and rm.opts()
   local fromEditor = opts and opts.fromEditor
-  if rm.isFinished() then menu.rollQuick() end
+  if rm.isFinished() or menu.quickRunning then menu.rollQuick() end
+  menu.quickRunning = false
   menu.voting = false
   network.disconnect()
   rm.stop()

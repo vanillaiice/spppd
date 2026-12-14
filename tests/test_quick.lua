@@ -29,4 +29,39 @@ h.describe("quick race", function()
     h.assertTrue(count(tracks) >= 5, "most tracks come up")
     h.assertTrue(count(cars) >= 5, "and most cars")
   end)
+
+  h.it("quitting a QUICK RACE before the end rolls a new one; quitting RACE doesn't", function()
+    local rm = require("src.race_manager")
+    local mode = settings.mode
+    settings.mode = "race"
+    -- No graphics here: the race is only its options, never finished.
+    local real, started = {}, nil
+    for _, k in ipairs({ "start", "opts", "race", "isFinished", "isOnline", "stop" }) do real[k] = rm[k] end
+    rm.start = function(opts) started = opts end
+    rm.opts = function() return started end
+    rm.race = function() return started end
+    rm.isFinished = function() return false end
+    rm.isOnline = function() return false end
+    rm.stop = function() started = nil end
+    local function quit()
+      for _, row in ipairs(menu.pauseRows()) do
+        if row.label == "QUIT TO MENU" then row.activate() return end
+      end
+      error("no QUIT TO MENU")
+    end
+    local ok, err = pcall(function()
+      local entry, spec = menu.quickPick()
+      menu.startRace({ entry = entry, spec = spec, quick = true })
+      quit()
+      h.assertTrue(menu.quickPick().name ~= entry.name, "a new track after quitting")
+      entry = menu.quickPick()
+      menu.startRace({})
+      quit()
+      h.assertEq(menu.quickPick().name, entry.name, "RACE leaves QUICK RACE's pick alone")
+    end)
+    for k, f in pairs(real) do rm[k] = f end
+    settings.mode = mode
+    require("src.state").screen = "menu"
+    if not ok then error(err, 0) end
+  end)
 end)
