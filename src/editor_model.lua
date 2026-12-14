@@ -9,7 +9,7 @@ local model = {}
 
 model.MIN_WIDTH = 18
 model.MAX_WIDTH = 140
-model.THEMES = { "meadow", "desert", "marina" }
+model.THEMES = { "meadow", "desert", "marina", "riviera", "moor", "forest" }
 local MAX_UNDO = 100
 
 local function copyNodes(nodes)

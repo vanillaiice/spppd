@@ -22,7 +22,16 @@ h.describe("environment", function()
       for _, field in ipairs({ "groundA", "groundB", "road", "gravel", "dust", "barrierA", "barrierB" }) do
         h.assertTrue(type(theme[field]) == "table", name .. " is missing " .. field)
       end
-      h.assertBetween(theme.pattern, 0, 2, name .. " pattern")
+      h.assertBetween(theme.pattern, 0, 4, name .. " pattern")
+    end
+    -- Every theme the editor offers has a look and survives a track code.
+    local wire = require("src.tracks.wire")
+    for _, name in ipairs(require("src.editor_model").THEMES) do
+      h.assertTrue(environment.THEMES[name] ~= nil, name .. " has no look")
+      local def = wire.decode(wire.encode({ title = "T", theme = name, nodes = {
+        { x = 0, y = 0, wl = 30, wr = 30 }, { x = 400, y = 0, wl = 30, wr = 30 },
+        { x = 400, y = 400, wl = 30, wr = 30 }, { x = 0, y = 400, wl = 30, wr = 30 } } }))
+      h.assertEq(def and def.theme, name, name .. " in a track code")
     end
     for name, time in pairs(environment.TIMES) do
       h.assertTrue(time.saturation > 0, name .. " saturation")

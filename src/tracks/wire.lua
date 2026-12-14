@@ -9,7 +9,7 @@ local wire = {}
 wire.MAX_BYTES = 64000
 
 local HEADER = "spppd-track 1"
-local THEMES = { meadow = true, desert = true, marina = true }
+local THEMES = { meadow = true, desert = true, marina = true, riviera = true, moor = true, forest = true }
 local KINDS = { line = true, curve = true, startPt = true, kerb = true }
 local SIDES = { left = true, right = true }
 
@@ -56,7 +56,9 @@ function wire.encode(def, shapeOnly)
   local lines = { HEADER, "title " .. wire.cleanTitle(def.title) }
   local author = not shapeOnly and wire.cleanAuthor(def.author)
   if author then lines[#lines + 1] = "author " .. author end
-  lines[#lines + 1] = "theme " .. (def.theme or "meadow")
+  -- A fingerprint is of the road, and a built-in track that got a new look keeps
+  -- the theme it had, so its hash, its lap board and older games still agree.
+  lines[#lines + 1] = "theme " .. ((shapeOnly and def.hashTheme) or def.theme or "meadow")
   if def.scale then lines[#lines + 1] = string.format("scale %.3f", def.scale) end
   if def.runoff then lines[#lines + 1] = string.format("runoff %.2f", def.runoff) end
   if def.gutters then lines[#lines + 1] = "gutters" end
