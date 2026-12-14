@@ -261,7 +261,7 @@ function listen.draw()
   label(string.format("%d %s, %d turbo%s%s, %d kg", spec.cylinders, spec.rotary and "rotors" or "cyl", spec.turbos,
     spec.supercharged and ", blown" or "", spec.raceExhaust and ", race" or "", spec.mass), 32, 116, DIM)
   if spec.rotary and side == "new" then
-    label(string.format("[ and ] change car   P pop, O crackle   R brap take %s", audio.rotaryTake:upper()),
+    label(string.format("[ and ] change car   P pop, O crackle   R brap take %s   D downshift blip", audio.rotaryTake:upper()),
       32, 138, colour)
   else
     label("[ and ] change car   P pop, O crackle", 32, 138, DIM)
@@ -320,6 +320,10 @@ function listen.keypressed(key)
     end
     audio.silence()
     lastPlayed = "Brap take " .. audio.rotaryTake:upper()
+  elseif key == "d" and side == "new" then
+    -- A downshift's rev blip, as the race plays it, landing at the revs shown.
+    audio.blip(spec, car.model.rpm)
+    lastPlayed = "Downshift blip"
   elseif key == "e" then
     running = not running
     if not running then current().silence() end

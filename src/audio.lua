@@ -763,8 +763,8 @@ local ROTARY_TAKES = {
     brap = { idle = 0.25, run = 0.2, gap = 0.09, crack = 1.1, jitter = 0.1, drop = 0.08 } },
 }
 audio.ROTARY_TAKES = { "old", "a", "b", "c" }
-audio.rotaryTake = (os.getenv("SPPPD_BRAP") or "a"):lower()
-if not ROTARY_TAKES[audio.rotaryTake] then audio.rotaryTake = "a" end
+audio.rotaryTake = (os.getenv("SPPPD_BRAP") or "b"):lower()
+if not ROTARY_TAKES[audio.rotaryTake] then audio.rotaryTake = "b" end
 
 function audio.rotaryVoice(rotors, take)
   take = take or audio.rotaryTake
@@ -797,6 +797,7 @@ function audio.rotaryVoice(rotors, take)
     brap = t.brap,
     pops = t.pops,
     smoothLift = true,
+    blips = true,
     take = take,
   }
 end
@@ -921,6 +922,43 @@ function audio.startupData()
     mixed = mixed / (1 + math.abs(mixed) * 0.5)  -- a soft ceiling for the firing peaks
     return (mixed + venting) * 0.85 * math.min(1, (audio.STARTUP_LENGTH - t) / 0.12)
   end)
+end
+
+-- A rev blip, the throttle stabbed and let go on a downshift: modelled on a
+-- rotary's, measured off a recording. The revs leap up in 50 ms and the note comes
+-- in over 40, holds loud for about 110, steps down to half for 70, and falls to a
+-- low, even buzz that fades. One clean bwap, not loop pieces crossfading. Rendered at the voice's
+-- middle revs: played pitched to where the downshift lands (audio.blip).
+audio.BLIP = { seconds = 0.34, up = 0.05, rise = 0.04, hold = 0.15, fall = 0.07, leap = 1.75, lands = 1.2 }
+function audio.blipData(voice)
+  local b = audio.BLIP
+  local rng = love.math.newRandomGenerator(41)
+  local base = voice.rpms[2]
+  local firing, exhaust = newFiring(voice), newExhaust(voice.pipes, voice, voice.rasp * 1.2)
+  local data = soundData(b.seconds, function(t)
+    -- The revs: up fast, a little more while the throttle's held, then falling
+    -- towards where the gear lands.
+    local k
+    if t < b.up then k = 1 + (b.leap - 1) * math.sin(t / b.up * math.pi / 2)
+    elseif t < b.hold then k = b.leap + 0.05 * (t - b.up) / (b.hold - b.up)
+    else k = b.lands + (b.leap + 0.05 - b.lands) * math.exp(-(t - b.hold) / 0.06) end
+    local lifted = t >= b.hold + b.fall
+    local white = rng:random() * 2 - 1
+    local fired = firing(base * k, function(level) return lifted and level * 0.3 or level end)
+    local engine = math.atan(exhaust(fired, white) * (lifted and 0.8 or 1.6)) * 0.5
+    local gain
+    if t < b.rise then gain = math.sin(t / b.rise * math.pi / 2)
+    elseif t < b.hold then gain = 1
+    elseif t < b.hold + b.fall then gain = 0.55
+    else gain = math.exp(-(t - b.hold - b.fall) / 0.06) end
+    return engine * gain
+  end)
+  local n, peak = data:getSampleCount(), 0
+  for i = 0, n - 1 do peak = math.max(peak, math.abs(data:getSample(i))) end
+  if peak > 0 then
+    for i = 0, n - 1 do data:setSample(i, data:getSample(i) * 0.9 / peak) end
+  end
+  return data
 end
 
 -- One steady speed of an engine, as a loop. Whole engine cycles, so the firing
@@ -1324,6 +1362,7 @@ function audio.jobs()
     add(name .. "_overrun", audio.engineData, voice, voice.rpms[2], "overrun")
     add(name .. "_idle", audio.engineData, voice, voice.idleAt, "idle")
     add(name .. "_limiter", audio.engineData, voice, voice.rpms[#voice.rpms], "limiter")
+    if voice.blips then add(name .. "_blip", audio.blipData, voice) end
   end
   local function addTurbo(count)
     if turbos[count] then return end
@@ -1467,8 +1506,10 @@ function audio.load()
     audio.rivalHorn = audio.horn:clone()
     audio.flame = loop("flame")
     audio.engines, audio.turbos, audio.turboBoosts = {}, {}, {}
+    audio.blips = audio.blips or {}
     audio.eachVoice(function(voice)
       if not audio.engines[voice.key] then audio.engines[voice.key] = engineLoops(voice) end
+      if voice.blips and not audio.blips[voice.key] then audio.blips[voice.key] = shot("engine" .. voice.key .. "_blip") end
     end)
     for _, spec in ipairs(garage) do
       for _, count in ipairs({ spec.turbos, spec.sequential and 1 or nil }) do
@@ -2030,6 +2071,22 @@ end
 -- a screen, is a clone of every loop: clones share their samples, so it costs
 -- sources and no memory to speak of.
 local channels = { audio }
+
+-- A downshift off the gas, in a car whose engine blips (the rotary): the rev blip,
+-- pitched to the revs the gear lands at, with the engine's loops ducked under it.
+audio.BLIP_LEVEL = 0.6
+function audio.blip(spec, rpm, who)
+  if not audio.ready or not audio.blips then return end
+  local voice = audio.voiceOf(spec)
+  local source = voice and audio.blips[voice.key]
+  local ch = channels[who or 1]
+  if not source or not ch then return end
+  source:stop()
+  source:setVolume(audio.BLIP_LEVEL * (ch.gain or 1))
+  source:setPitch(math.max(0.6, math.min(1.5, rpm / (voice.rpms[2] * audio.BLIP.lands))))
+  source:play()
+  ch.duck = math.max(ch.duck, 0.8)
+end
 audio.gain = 1
 
 local function fadeCh(ch, source, target, dt, rate)
