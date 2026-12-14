@@ -43,11 +43,13 @@ input.FIXED_KEYS = {
 -- triggers give partial gas and brake whatever is set here; a button for gas or
 -- brake is full on, on top of them.
 input.PAD_ACTIONS = {
-  "throttle", "brake", "handbrake", "boost", "shiftUp", "shiftDown", "respawn", "camera", "radio", "horn",
-  "pause",
+  "throttle", "brake", "handbrake", "boost", "shiftUp", "shiftDown", "lowBeam", "highBeam", "respawn", "camera",
+  "radio", "horn", "pause",
 }
+-- The lights on the D-pad: up for high beams, down for low.
 input.DEFAULT_BUTTONS = {
   handbrake = "rightshoulder", boost = "leftshoulder", shiftUp = "x", shiftDown = "a",
+  lowBeam = "dpdown", highBeam = "dpup",
   respawn = "y", camera = "back", radio = "dpright", horn = "b", pause = "start",
 }
 -- What a pad can be asked for. The guide button belongs to the system.
