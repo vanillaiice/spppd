@@ -810,9 +810,9 @@ local function updateCamera(view, dt, who)
 
   -- Impacts shake the view; kerbs give it the slightest buzz.
   local car = view.car
-  local rumble = 0
+  local buzz = 0
   for _, w in ipairs(car.model.wheels) do
-    if w.surface == "kerb" or w.surface == "gutter" then rumble = 0.05 end
+    if w.surface == "kerb" or w.surface == "gutter" then buzz = 0.05 end
   end
   -- A kerb struck fast knocks the view once.
   local strike = car.model.kerbStrike
@@ -825,7 +825,7 @@ local function updateCamera(view, dt, who)
   local speed = car:getSpeed()
   local buffet = speedCues.buffet(speed)
   if car.model.boostState == "active" then buffet = buffet + 0.05 end
-  local shake = cam.trauma * cam.trauma + rumble * math.min(1, speed / 30) + buffet
+  local shake = cam.trauma * cam.trauma + buzz * math.min(1, speed / 30) + buffet
   cam.shakeX = (love.math.random() - 0.5) * 22 * shake
   cam.shakeY = (love.math.random() - 0.5) * 22 * shake
 end
