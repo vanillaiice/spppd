@@ -8,7 +8,6 @@ local rm = require("src.race_manager")
 local hud = require("src.hud")
 local network = require("src.network_manager")
 local minimap = require("src.minimap")
-local motion = require("src.ui.motion")
 
 local M = {}
 
@@ -45,11 +44,16 @@ local function stack(listId, rows, x, y, w, s, columns, measure)
 end
 
 -- What the race is at, as the pause screen shows it: { label, value, colour }.
+-- With two at a screen, where each of them is instead of one POSITION.
 function M.pauseFacts(race)
   local car, kind = race.player, race.kind
   local list = {}
   if kind.standings and #race.order > 1 then
-    list[#list + 1] = { "POSITION", car.place .. "/" .. #race.order, "accent" }
+    if #race.players > 1 then
+      for _, p in ipairs(race.players) do list[#list + 1] = { p.name, p.place .. "/" .. #race.order, "accent" } end
+    else
+      list[#list + 1] = { "POSITION", car.place .. "/" .. #race.order, "accent" }
+    end
   end
   if kind.laps then list[#list + 1] = { "LAP", race:currentLap(car) .. "/" .. race.laps } end
   if car.drift then list[#list + 1] = { "SCORE", tostring(math.floor(car.drift.total)), "accent" } end
@@ -62,69 +66,99 @@ function M.pauseFacts(race)
   return list
 end
 
--- Where the race is: the track and mode, the car, the map with everyone on it,
--- and the figures across the foot. Slides in from the left as the pause opens.
-local function raceCard(heading, x, y, w, h, s, roomy)
-  local race = rm.race()
-  local car = race.player
-  local pad = theme.gap("lg", s)
-  kit.panel(x, y, w, h, s, theme.alpha.bar, theme.CUT * 2 * s)
-  kit.kerb(x, y, w, 3 * s, s)
-  -- The heading: big while it's PAUSED, smaller when it says more.
-  local role = kit.width("display", s, heading) <= w - 2 * pad and "display" or "title"
-  local ty = y + 3 * s + pad
-  kit.text(role, s, heading, x + pad, ty, "accent")
-  ty = ty + theme.textSize(role, s) + theme.gap("md", s)
+-- Where the race is, for the heading: the track, city map or THE LOT.
+local function wherePaused(race)
   local opts = rm.opts()
   local entry, map = opts.entry, not race.track and opts.map
-  local where = (entry and (entry.title or entry.name) or map and map.title or (race.track and "TRACK" or "THE LOT")):upper()
-  kit.text("label", s, where, x + pad, ty, "text")
-  local whereW = kit.width("label", s, where)
-  kit.label("caption", s, race.kind.name, x + pad + whereW + theme.gap("md", s), ty, w, theme.textSize("label", s),
-    "dim")
-  ty = ty + theme.textSize("label", s) + theme.gap("md", s)
-
-  -- The figures along the foot, a column each.
-  local facts = M.pauseFacts(race)
-  local fw = (w - 2 * pad) / #facts
-  -- In the timing screen's pixel figures, or where they won't fit, in plain ones.
-  local valueRole = "number"
-  for _, f in ipairs(facts) do
-    if kit.width("number", s, f[2]) > fw - theme.gap("md", s) then valueRole = "heading" end
-  end
-  local capH, numH = theme.textSize("caption", s), theme.textSize(valueRole, s)
-  local factsH = capH + theme.gap("xs", s) + numH
-  local fy = y + h - pad - factsH
-  for i, f in ipairs(facts) do
-    local fx = x + pad + (i - 1) * fw
-    kit.text("caption", s, f[1], fx, fy, "dim")
-    kit.text(valueRole, s, f[2], fx, fy + capH + theme.gap("xs", s), f[3] or "text")
-  end
-  theme.set("line")
-  love.graphics.setLineWidth(math.max(1, s))
-  love.graphics.line(x + pad, fy - theme.gap("md", s), x + w - pad, fy - theme.gap("md", s))
-
-  -- Between them, with room: the map on the left and the car on the right.
-  local my = ty + theme.gap("xs", s)
-  local mh = fy - theme.gap("lg", s) - my
-  if not roomy or mh < 48 * s then return end
-  -- The lot has no map to show: the car takes the room.
-  local size = (race.track or map) and math.min(mh, (w - 2 * pad) * 0.55) or 0
-  if size > 0 then
-    local before = ui.clip(x + pad, my, w - 2 * pad, mh)
-    minimap.draw(x + pad, my + (mh - size) / 2, size, race.cars, car)
-    ui.unclip(before)
-  end
-  local cx0 = x + pad + (size > 0 and size + theme.gap("lg", s) or 0)
-  local cw = x + w - pad - cx0
-  if cw < 40 * s then return end
-  local nameH = theme.textSize("label", s)
-  local carSize = math.min(cw * 0.9, (mh - nameH - theme.gap("md", s)) * 1.9, 110 * s)
-  local cy = my + (mh - nameH - theme.gap("sm", s)) / 2
-  common.car(car.spec, car.color, cx0 + cw / 2, cy, carSize, 0)
-  kit.text("label", s, car.spec.name, cx0, cy + carSize * 0.32 + theme.gap("sm", s), "text", "center", cw)
+  return (entry and (entry.title or entry.name) or map and map.title or (race.track and "TRACK" or "THE LOT")):upper()
 end
 
+-- The heading: PAUSED (or what the menu says instead) and under it the track and
+-- mode. Returns how tall it is, or with measure, only that.
+local function pauseHead(heading, x, y, w, s, measure)
+  local role = kit.width("display", s, heading) <= w and "display" or "title"
+  local h = theme.textSize(role, s) + theme.gap("sm", s) + theme.textSize("label", s)
+  if measure then return h end
+  local race = rm.race()
+  kit.text(role, s, heading, x, y, "accent")
+  local ty = y + theme.textSize(role, s) + theme.gap("sm", s)
+  local where = wherePaused(race)
+  kit.text("label", s, where, x, ty, "text")
+  kit.label("caption", s, race.kind.name, x + kit.width("label", s, where) + theme.gap("md", s), ty, w,
+    theme.textSize("label", s), "dim")
+  return h
+end
+
+-- The figures, a column each, captions over values. Returns how tall they are.
+local function factsHeight(s)
+  return theme.textSize("caption", s) + theme.gap("xs", s) + theme.textSize("heading", s)
+end
+
+local function drawFacts(facts, x, y, w, s)
+  local fw = w / #facts
+  local capH = theme.textSize("caption", s)
+  for i, f in ipairs(facts) do
+    local fx = x + (i - 1) * fw
+    kit.text("caption", s, f[1], fx, y, "dim")
+    kit.text("heading", s, f[2], fx, y + capH + theme.gap("xs", s), f[3] or "text")
+  end
+end
+
+-- A car with its name under it, centred in a box.
+local function carTile(car, x, y, w, h, s, tag)
+  local nameH = theme.textSize("label", s)
+  local size = math.min(w * 0.9, (h - nameH - theme.gap("sm", s)) * 1.9, 110 * s)
+  if size < 24 * s then return end
+  local cy = y + (h - nameH - theme.gap("sm", s)) / 2
+  common.car(car.spec, car.color, x + w / 2, cy, size, 0)
+  local name = tag and (tag .. "  " .. car.spec.name) or car.spec.name
+  if kit.width("label", s, name) > w then name = tag or car.spec.name end
+  kit.label("label", s, name, x, cy + size * 0.32 + theme.gap("sm", s), w, nameH, "text", "center")
+end
+
+-- The race as it stands: the map with everyone on it, the car (both, two at a
+-- screen), and the figures along the foot.
+local function raceArt(x, y, w, h, s)
+  local race = rm.race()
+  local facts = M.pauseFacts(race)
+  local fh = factsHeight(s)
+  local fy = y + h - fh
+  drawFacts(facts, x, fy, w, s)
+  theme.set("line")
+  love.graphics.setLineWidth(math.max(1, s))
+  local ly = fy - theme.gap("md", s)
+  love.graphics.line(x, ly, x + w, ly)
+
+  local mh = ly - theme.gap("md", s) - y
+  if mh < 48 * s then return end
+  local hasMap = race.track or not race.track and rm.opts().map
+  local size = hasMap and math.min(mh, w * 0.5) or 0
+  if size > 0 then
+    local before = ui.clip(x, y, w, mh)
+    minimap.draw(x, y + (mh - size) / 2, size, race.cars, race.player)
+    ui.unclip(before)
+  end
+  local cx0 = x + (size > 0 and size + theme.gap("lg", s) or 0)
+  local cw = x + w - cx0
+  if cw < 40 * s then return end
+  local players = race.players
+  if #players > 1 then
+    local half = cw / #players
+    for i, p in ipairs(players) do carTile(p, cx0 + (i - 1) * half, y, half, mh, s, p.name) end
+  else
+    carTile(race.player, cx0, y, cw, mh, s)
+  end
+end
+
+-- How wide the art side wants to be: a map and a car, or on the lot only the car.
+local function artWidth(s)
+  local race = rm.race()
+  local hasMap = race.track or rm.opts().map
+  return (hasMap and 300 or 200) * s
+end
+
+-- One panel over a darkened race: the heading across the top, the race on the
+-- left and the buttons on the right, or on a tall screen the buttons under it.
 function M.pause(menu, fullW, fullH)
   ui.inSafeArea(fullW, fullH, function(w, h)
     local s = ui.scale(w, h)
@@ -135,36 +169,59 @@ function M.pause(menu, fullW, fullH)
       return
     end
     local rows, heading, list = menu.pauseRows()
+    local margin = theme.gap("lg", s)
     local pad = theme.gap("lg", s)
     local gap = theme.gap("lg", s)
-    kit.scrim()
-    -- The race card on the left and the buttons beside it, or on a tall screen the
-    -- card above them.
+    love.graphics.push()
+    love.graphics.origin()
+    theme.set({ 0, 0, 0 }, 0.78)
+    love.graphics.rectangle("fill", 0, 0, fullW, fullH)
+    love.graphics.pop()
+
     local tall = h > w
-    local total = math.min(w - 2 * pad, 540 * s)
-    local bw = tall and total or math.max(150 * s, math.min(240 * s, total * 0.38))
+    local kerb = 3 * s
+    local bw = tall and 0 or math.max(150 * s, math.min(210 * s, (w - 2 * margin) * 0.36))
+    local pw = tall and (w - 2 * margin) or math.min(w - 2 * margin, artWidth(s) + bw + gap + 2 * pad)
+    local inner = pw - 2 * pad
+    if tall then bw = inner end
+    local artW = tall and inner or inner - bw - gap
+    local headH = pauseHead(heading, 0, 0, inner, s, true)
     local columns = 1
     local buttons = stack(list, rows, 0, 0, bw, s, columns, true)
-    if not tall and buttons > h - 2 * pad then
-      columns, bw = 2, total * 0.5
+    local room = h - 2 * margin - kerb - 2 * pad - headH - gap
+    if not tall and buttons > room then
+      -- Too many rows for one column: two across, with the panel as wide as it goes
+      -- and most of it theirs.
+      columns = 2
+      pw = w - 2 * margin
+      inner = pw - 2 * pad
+      bw = math.floor(inner * 0.58)
+      artW = inner - bw - gap
       buttons = stack(list, rows, 0, 0, bw, s, columns, true)
     end
-    local cardW = tall and total or total - bw - gap
-    local cardH = tall and math.min(h - 2 * pad - buttons - gap, 220 * s)
-      or math.min(h - 2 * pad, math.max(buttons, 200 * s))
-    local ox = (w - total) / 2
-    local oy = tall and (h - cardH - gap - buttons) / 2 or (h - cardH) / 2
-    -- In as it opens: the card from the left, quickly.
-    motion.to("pause:in", 0, 0)
-    local come = motion.to("pause:in", 1, 14)
-    love.graphics.push()
-    love.graphics.translate(-(1 - come) * 24 * s, 0)
-    raceCard(heading, ox, oy, cardW, cardH, s, not tall or cardH >= 160 * s)
-    love.graphics.pop()
+    local minArt = 150 * s
+    local bodyH
     if tall then
-      stack(list, rows, ox, oy + cardH + gap, bw, s, columns)
+      bodyH = math.max(0, math.min(220 * s, room - buttons - gap))
     else
-      stack(list, rows, ox + cardW + gap, oy + math.max(0, (cardH - buttons) / 2), bw, s, columns)
+      bodyH = math.min(room, math.max(buttons, minArt))
+    end
+    local ph = kerb + 2 * pad + headH + gap + bodyH + (tall and (gap + buttons) or 0)
+    local px, py = (w - pw) / 2, math.max(margin, (h - ph) / 2)
+    kit.panel(px, py, pw, ph, s, 1, theme.CUT * 2 * s)
+    kit.kerb(px, py, pw, kerb, s)
+    local ix, iy = px + pad, py + kerb + pad
+    pauseHead(heading, ix, iy, inner, s)
+    local by = iy + headH + gap
+    if bodyH >= 60 * s then raceArt(ix, by, artW, bodyH, s) end
+    if tall then
+      stack(list, rows, ix, by + bodyH + gap, bw, s, columns)
+    else
+      local bx = ix + artW + gap
+      theme.set("line")
+      love.graphics.setLineWidth(math.max(1, s))
+      love.graphics.line(bx - gap / 2, by, bx - gap / 2, by + bodyH)
+      stack(list, rows, bx, by + math.max(0, (bodyH - buttons) / 2), bw, s, columns)
     end
     if ui.consumeBack() then
       if menu.voting then menu.voting = false else rm.setPaused(false) end
