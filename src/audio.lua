@@ -796,6 +796,7 @@ function audio.rotaryVoice(rotors, take)
     level = 1,
     brap = t.brap,
     pops = t.pops,
+    smoothLift = true,
     take = take,
   }
 end
@@ -980,6 +981,9 @@ function audio.engineData(voice, rpm, mode)
   local function strength(level)
     shot = shot + 1
     if limiter then return (shot - 1) % (pulses * 2) < pulses and level or 0 end
+    -- A rotary off the gas, a downshift above all: an even, low buzz. A rotor's long
+    -- bursts, some lost and some popping at random, rattled like rocks in a pot.
+    if overrun and voice.smoothLift then return level * (0.3 + rng:random() * 0.04) end
     if stumble > 0 then
       if stumbled then
         stumbled, level = false, level * LOPE.hit
