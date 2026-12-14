@@ -13,7 +13,7 @@ return {
   tyres = { compound = "slick", frontGrip = 1.275, rearGrip = 1.315 },
   engine = {
     type = "inline", cylinders = 4, displacement = 1.6, aspiration = "turbo", turboSize = 0.4,
-    race = true, peakTorque = 250, redline = 7200,
+    race = true, peakTorque = 250, redline = 7200, crackle = 0.2,
   },
   drivetrain = {
     gears = { 3, 2.3, 1.85, 1.55, 1.34, 1.18 }, finalDrive = 3.4, diff = "lsd", lsdLock = 0.45,
