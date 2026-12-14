@@ -6,7 +6,7 @@ SPPPD is a top-down racing game. Race the AI, knock them out one a lap in elimin
 
 <b>Handling your way.</b> Arcade is the default: big grip and a held drift on the handbrake. Sport adds realistic grip with driver aids, and Sim takes the aids away.
 
-<b>Made for phones too.</b> Buttons, a stick or tilt to steer, with gas that comes on by itself unless you turn it off, and controls you can resize and fade. Plug in a pad and the touch controls get out of the way.
+<b>Made for phones too.</b> Buttons, a stick or tilt to steer, with gas that comes on by itself or gas and brake pedals, and see-through controls you can move, resize and fade. Plug in a pad and the touch controls get out of the way.
 
 <b>Five modes.</b> Race, elimination (the last car across the line each lap is out), time trial, drift attack (score drifts against a 1 to 2 minute clock) and freestyle: a lot full of cones and containers, or any circuit with no clock.
 

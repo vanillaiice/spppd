@@ -52,7 +52,7 @@ Each major version has a codename: 5 is **COYOTE**, after the 5.0 litre V8.
 | Handbrake (drift on Arcade) | Shift | RB / R1 |
 | Boost on/off | Space | LB / L1 |
 | Reset to the track | R | Y / Triangle |
-| Headlights (low, high) | F, G | |
+| Headlights (low, high) | F, G | D-pad down, up |
 | Change camera | C | Back / Share |
 | Shift gears in manual | Q, E | X A / Square Cross |
 | Next song in freestyle | N | D-pad right |
@@ -71,8 +71,10 @@ thumb (or a stick, in SETTINGS > CONTROLS), DRIFT and BOOST on the right, and re
 pause at the top right. On a phone with a tilt sensor, TILT steers by turning the phone
 like a wheel, and BRAKE moves under the left thumb. (Tilt isn't tested on a real phone
 yet.) The car accelerates
-by itself unless you turn Auto Gas off. With buttons steering and Auto Gas off, GAS and
-BRAKE sit side by side and one thumb slides between them. The manual gearbox puts DOWN
+by itself, or with GAS & BRAKE set to PEDALS you get a tall gas pedal on the right edge
+and a brake beside it: a thumb across the gap presses both, and a thumb slides from one
+to the other without lifting. LOW and HIGH beam buttons sit in the top row. Every touch
+control is see-through until it's pressed. The manual gearbox puts DOWN
 on the left and UP on the right, like paddles. Steering Feel makes touch steering
 gentler or sharper; with TILT, it sets how far you turn the phone for full lock.
 
@@ -111,7 +113,7 @@ keyboard and P2 on the pad; with two, P1 can use the keyboard or the first pad. 
 player picks their own car, paint, handling and gearbox.
 
 **SETTINGS > CONTROLS** holds all of this: touch controls on, off or automatic, stick,
-buttons or tilt steering, Auto Gas, the gearbox, TOUCH LAYOUT, vibration, the KEYBOARD
+buttons or tilt steering, GAS & BRAKE (AUTO GAS or PEDALS), the gearbox, TOUCH LAYOUT, vibration, the KEYBOARD
 and PAD screens that change keys and buttons, and WHEEL. On a phone, BUTTON LIST shows the touch
 controls.
 
@@ -221,10 +223,10 @@ desktops online. What differs:
 | Your own tracks | Make, share and race them | Race them online, from the host | Make and race them in that browser |
 | Freestyle radio, your own music | Yes | No | No |
 | Controls | Keyboard, pad, wheel and pedals, or touch on a touchscreen | Touch BUTTONS, stick or TILT, or a pad | Keyboard or pad on a computer, touch on a phone |
-| Auto gas | With touch controls | On by default, can be turned off | As on the device it runs on |
+| Auto gas | With touch controls | On by default; PEDALS in CONTROLS swaps it for gas and brake pedals | As on the device it runs on |
 | Manual gearbox | Yes | Yes, with UP and DOWN buttons | Yes |
 | Dash | BAR or ROUND, bottom right | BAR or ROUND, top or bottom | As on the device it runs on |
-| Headlights | Low or high beam | High beam only | As on the device it runs on |
+| Headlights | Low or high beam | Low or high beam, on buttons or the pad's D-pad | As on the device it runs on |
 | Camera | Switch while driving | In SETTINGS, or Share on a pad | As on the device it runs on |
 | Vibration | Pad rumble, road and hits | Phone buzz on hits | No |
 | Fullscreen | Optional | Always | The browser's own (F11) |

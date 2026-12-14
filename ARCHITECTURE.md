@@ -1645,7 +1645,7 @@ These are the defaults:
 | Camera | C | Back / Share |
 | Next song | N | D-pad right |
 | Horn | H | B / Circle |
-| Lights | F, G | None |
+| Lights | F, G | D-pad down (low), up (high) |
 | Pause | Esc, P | Start / Options |
 
 The pad layout borrows R1 handbrake and L1 boost from Need for Speed: Most Wanted on
@@ -1694,16 +1694,20 @@ the nearest button wins. Each look of a button (its colour, held or not, size an
 opacity) is drawn once into a canvas and kept, because redrawing the circles each
 frame cost the A04 more than the rest of the HUD.
 
-With AUTO GAS on, the car accelerates by itself and the stick only brakes. Stick up
+GAS & BRAKE (`settings.autoGas`) is AUTO GAS or PEDALS; with PEDALS the round GAS and BRAKE buttons give way to pedals. With AUTO GAS on, the car accelerates by itself and the stick only brakes. Stick up
 revs at the lights, past a deadzone of 0.3. With the manual gearbox, DOWN sits on the
 left above the steering and UP on the right above the buttons, like paddles.
 
 TOUCH STEERING (`settings.touchSteer`) swaps the stick for buttons. The left and right
 arrows press the steering actions as keys do, so they wind on through the same filter
 as the arrow keys. A thumb anywhere on the left half steers towards its side of the
-line between the arrows, and can rock across without lifting. BRAKE sits above DRIFT,
-out of the dash's row, which is too narrow on 16:9 phones. Without AUTO GAS, GAS takes
-the corner and BOOST moves beside BRAKE. An action held by two fingers is let go only
+line between the arrows, and can rock across without lifting. With AUTO GAS, BRAKE sits
+above DRIFT, out of the dash's row, which is too narrow on 16:9 phones. With PEDALS, a
+tall gas pedal stands on the right edge with a shorter brake beside it, DRIFT over the
+brake and BOOST beyond; a thumb on the seam between them holds both (`pedalAt`), and a
+thumb slides from one to the other without lifting. LOW and HIGH beam buttons (`lowBeam`,
+`highBeam`, optional, in the top row) press the headlight actions. Controls are
+see-through at rest and fill when pressed. An action held by two fingers is let go only
 when the last one lifts. `layout.buttons[1..5]` keep their order in both layouts
 (boost, drift, pause, reset, horn), because `tests/flow.lua` picks them by index. HORN
 starts hidden (`touch.HIDDEN`): it keeps its slot, with `hidden` set, and takes no thumb.
