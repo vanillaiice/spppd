@@ -355,21 +355,26 @@ function view.updateFx(car, dt, alpha)
   fx.popTimer = fx.popTimer - dt
   fx.burstRearm = math.max(0, (fx.burstRearm or 0) - dt)
   if model.gear ~= fx.gear then
-    if model.gear > fx.gear and model.rpm > car.spec.redline * 0.75 and fx.popTimer <= 0 and #tips > 0 then
-      -- A crackling engine's upshift bangs, heard as well as seen.
-      local crackles = (car.spec.crackle or 0) > 0
+    local crackles = (car.spec.crackle or 0) > 0
+    if model.gear > fx.gear and model.rpm > car.spec.redline * 0.75 and fx.popTimer <= 0
+      and (#tips > 0 or crackles and car.spec.speaker) then
+      -- A crackling engine's upshift bangs, heard as well as seen (heard only, from
+      -- speakers).
       pop(crackles)
       if crackles then fx.pops, fx.bigPop = (fx.pops or 0) + 1, true end
       fx.popTimer = 0.3
-      if topGear then
+      if topGear and #tips > 0 then
         fx.blaze, fx.burstRearm, fx.bang = 0, BLAZE_REARM, true
       end
     end
     fx.gear = model.gear
   end
 
+  -- An electric car with speakers (ZAPPER) crackles through them: heard, with no
+  -- pipes to flash at.
   local crackle = car.spec.crackle or 0
-  if crackle > 0 and #tips > 0 then
+  local speaker = car.spec.speaker and #tips == 0
+  if crackle > 0 and (#tips > 0 or speaker) then
     local redline = car.spec.redline
     local lifted = (model.throttle or 0) < 0.15 and model.shiftTimer == 0
     if not lifted then
@@ -382,7 +387,7 @@ function view.updateFx(car, dt, alpha)
       local left = car.spec.antilag and 1 or math.max(0, 1 - fx.crackleTime / CRACKLE_TIME)
       if model.rpm > redline * CRACKLE_TO and love.math.random() < dt * CRACKLE_RATE * crackle * left then
         local big = car.spec.antilag or love.math.random() < crackle * 0.25
-        popAt(car, fx, tips[love.math.random(#tips)], big, x, y, ca, sa, vx, vy)
+        if not speaker then popAt(car, fx, tips[love.math.random(#tips)], big, x, y, ca, sa, vx, vy) end
         fx.pops, fx.bigPop = (fx.pops or 0) + 1, big
       end
     end

@@ -275,6 +275,18 @@ h.describe("top gear flames", function()
     end)
   end)
 
+  h.it("ZAPPER crackles through its speakers off the throttle, with nothing at pipes it lacks", function()
+    run("zapper", function(car, flashes)
+      local m = car.model
+      car.input.throttle, m.throttle, m.shiftTimer = 0, 0, 0
+      m.gear, m.rpm = 3, car.spec.redline * 0.95
+      car_view.updateFx(car, 1 / 60)
+      for _ = 1, 60 do car_view.updateFx(car, 1 / 60) end
+      h.assertTrue((car.fx.pops or 0) > 0, "heard")
+      h.assertEq(flashes(), 0)
+    end)
+  end)
+
   h.it("flat out in top gear and no longer gaining lights them once", function()
     run("hot_hatch", function(car)
       local m = car.model
