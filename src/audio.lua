@@ -2079,9 +2079,18 @@ function audio.split(on)
   audio.seats = count
 end
 
-local function updateExhaust(ch, dt, engine, mix, model, load, spec)
+local function updateExhaust(ch, dt, engine, mix, model, load, spec, dead)
   local rpm, limiting = model.rpm, model.limiting
   local voice = engine.voice
+  if dead then
+    -- Wrecked: the engine drops to tick-over, with none of the burble of a lift.
+    for _, source in ipairs(engine.speeds) do fadeCh(ch, source, 0, dt, 12) end
+    fadeCh(ch, engine.overrun, 0, dt, 12)
+    fadeCh(ch, engine.limiter, 0, dt, 30)
+    engine.idle:setPitch(1)
+    fadeCh(ch, engine.idle, mix.idle, dt, 8)
+    return
+  end
   local rpms = voice.rpms
   local power = (load - audio.engineLoad(0, true)) / (audio.engineLoad(1, false) - audio.engineLoad(0, true))
   local blend = audio.engineBlend(rpm, rpms, voice.blendWidth)
@@ -2106,10 +2115,11 @@ end
 
 -- Pressure builds with a lag and has to go somewhere when the throttle shuts. A
 -- race engine's wastegate just opens, with none of a road car's blow-off.
-local function updateTurbo(ch, dt, model, spec, revs)
+local function updateTurbo(ch, dt, model, spec, revs, dead)
   local turbo = TURBOS[spec.turbos]
-  if not turbo then
-    ch.spool = 0
+  if not turbo or dead then
+    -- A wreck lets the pressure go without a sound: no blow-off, no whistle.
+    ch.spool, ch.spool2, ch.dumped = 0, 0, turbo and true or nil
     return
   end
   local onPower = model.throttle > 0.4 and model.shiftTimer == 0
@@ -2135,14 +2145,14 @@ local function updateTurbo(ch, dt, model, spec, revs)
   end
 end
 
-local function updateEngineLayers(ch, dt, model, spec, revs, load)
-  updateTurbo(ch, dt, model, spec, revs)
+local function updateEngineLayers(ch, dt, model, spec, revs, load, dead)
+  updateTurbo(ch, dt, model, spec, revs, dead)
   local boosting = model.boostState == "active"
   ch.boost = audio.boostStep(ch.boost, boosting, model.boostTank / spec.boostTime, dt)
   -- The bottle shutting off dumps the pressure, like lifting off does.
   local turbo = TURBOS[spec.turbos]
   local vent = audio.blowoffName(spec)
-  if turbo and vent and ch.boosting and not boosting and not spec.antilag and ch.spool >= BLOWOFF_SPOOL then
+  if turbo and vent and ch.boosting and not boosting and not spec.antilag and not dead and ch.spool >= BLOWOFF_SPOOL then
     audio.play(vent, audio.blowoffVolume(1) * turbo.ventLevel * ventGain(spec), audio.variedPitch() * turbo.ventPitch)
   end
   ch.boosting = boosting
@@ -2150,7 +2160,7 @@ local function updateEngineLayers(ch, dt, model, spec, revs, load)
   ch.duck = math.max(0, ch.duck - DUCK_RECOVERY * dt)
   mix.exhaust = mix.exhaust * (1 - ch.duck)
   local voice = audio.voiceOf(spec)
-  if voice then updateExhaust(ch, dt, ch.engines[voice.key], mix, model, load, spec) end
+  if voice then updateExhaust(ch, dt, ch.engines[voice.key], mix, model, load, spec, dead) end
   local loud = audio.loudTurbo(spec)
   local whistle = loud and ch.turbos[loud] or ch.turbos[spec.turbos]
   for key, source in pairs(ch.turbos) do
@@ -2214,7 +2224,9 @@ function audio.update(dt, car, rival, rivalDistance, who)
   local spec = car.spec
   local revs = math.max(0, math.min(1.1, model.rpm / spec.redline))
   local load = audio.engineLoad(model.throttle, model.shiftTimer > 0)
-  updateEngineLayers(ch, dt, model, spec, revs, load)
+  -- Wrecked, here or on a rival's own screen: the engine is dead until it's back.
+  local dead = car.wreck ~= nil or car.remoteWreck == true
+  updateEngineLayers(ch, dt, model, spec, revs, load, dead)
 
   local speed = car:getSpeed()
   local slide, offRoad = 0, 0
@@ -2249,7 +2261,7 @@ function audio.update(dt, car, rival, rivalDistance, who)
   if hornOn == nil then hornOn = car.horn end
   fadeCh(ch, ch.horn, hornOn and HORN_LEVEL or 0, dt, HORN_FADE)
   -- The flame cheat, or the burst into top gear (src/render/car_view.lua).
-  local fire = car.fx and math.max(car.fx.flameTime or 0, (car.fx.roar or 0) * FLAME_FADE) or 0
+  local fire = car.fx and not dead and math.max(car.fx.flameTime or 0, (car.fx.roar or 0) * FLAME_FADE) or 0
   local flame = FLAME_LEVEL * math.min(1, fire / FLAME_FADE)
   ch.flame:setPitch(0.9 + 0.2 * math.min(1, fire / FLAME_FADE))
   fadeCh(ch, ch.flame, flame, dt, flame * ch.gain > ch.flame:getVolume() and FLAME_IN or FLAME_OUT)
@@ -2257,7 +2269,7 @@ function audio.update(dt, car, rival, rivalDistance, who)
   -- Pops and bangs out of the pipes, as src/render/car_view.lua lights them.
   local pops = car.fx and car.fx.pops
   if pops and pops ~= ch.pops then
-    if ch.pops then
+    if ch.pops and not dead then
       audio.backfire(car.spec, car.fx.bigPop and "bang" or "pop", ch.gain, audio.variedPitch(0.06))
     end
     ch.pops = pops

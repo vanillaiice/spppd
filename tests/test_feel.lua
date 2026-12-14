@@ -289,6 +289,35 @@ h.describe("top gear flames", function()
     end)
   end)
 
+  h.it("a wrecked car stops crackling, banging and burning", function()
+    run("4wd_monster", function(car, pops)
+      local m = car.model
+      -- Anti-lag bangs for as long as the foot's off: lift at high revs, and it does.
+      m.gear = #car.spec.gears - 1
+      car_view.updateFx(car, 1 / 60)
+      m.gear, m.rpm, m.throttle, m.shiftTimer = #car.spec.gears, car.spec.redline * 0.9, 0, 0
+      for _ = 1, 60 do car_view.updateFx(car, 1 / 60) end
+      h.assertTrue(pops() > 0 and car.fx.blaze ~= nil, "it banged and burned before the wreck")
+      car.wreck = 1
+      car_view.updateFx(car, 1 / 60)
+      local before, count = pops(), car.fx.pops
+      for _ = 1, 2 * 60 do
+        m.rpm = car.spec.redline * 0.9
+        car_view.updateFx(car, 1 / 60)
+      end
+      h.assertEq(pops(), before, "no fire out of the pipes")
+      h.assertEq(car.fx.pops, count, "and nothing for the sound to bang")
+      h.assertTrue(car.fx.blaze == nil, "the flame is out")
+      -- Back on the road, an upshift pops again.
+      car.wreck = nil
+      m.gear = #car.spec.gears - 1
+      car_view.updateFx(car, 1 / 60)
+      m.gear = #car.spec.gears
+      car_view.updateFx(car, 1 / 60)
+      h.assertTrue(pops() > before, "it pops again once it's back")
+    end)
+  end)
+
   h.it("goes bang, a short flame, then a long one that dies away", function()
     local function reach(age) return select(2, car_view.blazeShape(age)) end
     local _, _, ball = car_view.blazeShape(0.05)
