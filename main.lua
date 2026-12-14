@@ -148,7 +148,8 @@ function love.load(args)
     settings.keys, settings.padButtons = input.keyChanges(), input.buttonChanges()
   end
   music.setTake(settings.musicTake)
-  if settings.fullscreen then love.window.setFullscreen(true, "desktop") end
+  -- A fixed SPPPD_SIZE window (make run-phone, recording) stays that size.
+  if settings.fullscreen and not os.getenv("SPPPD_SIZE") then love.window.setFullscreen(true, "desktop") end
   loading = coroutine.create(loadGame)
 
   for _, a in ipairs(args) do

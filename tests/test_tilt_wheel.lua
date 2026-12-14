@@ -172,7 +172,7 @@ h.describe("tilt", function()
     doneTilt()
   end)
 
-  h.it("has no stick or arrows: brake goes under the left thumb", function()
+  h.it("has no stick or arrows: brake goes under the left thumb, or with the pedals", function()
     freshTilt()
     for _, gas in ipairs({ true, false }) do
       settings.autoGas = gas
@@ -180,7 +180,11 @@ h.describe("tilt", function()
       h.assertTrue(not layout.stick and not layout.divide, "nothing steers on screen")
       h.assertEq(find(layout, "steerLeft"), nil)
       local brake = find(layout, "brake")
-      h.assertTrue(brake.x < SW / 4 and brake.y > SH / 2, "brake bottom left")
+      if gas then
+        h.assertTrue(brake.x < SW / 4 and brake.y > SH / 2, "brake bottom left")
+      else
+        h.assertTrue(brake.hw and brake.x > SW / 2, "without auto gas, the brake pedal is on the right")
+      end
       h.assertTrue(find(layout, "boost") and find(layout, "handbrake"), "boost and drift on the right")
       h.assertEq(find(layout, "throttle") ~= nil, not gas, "gas only without auto gas")
       touch.pressed(1, brake.x, brake.y, SW, SH)

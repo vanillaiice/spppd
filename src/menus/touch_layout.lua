@@ -16,6 +16,7 @@ local M = { draft = nil, selected = nil }
 
 local NAMES = {
   boost = "BOOST", handbrake = "DRIFT", pause = "PAUSE", respawn = "RESET", horn = "HORN", brake = "BRAKE",
+  lowBeam = "LOW BEAMS", highBeam = "HIGH BEAMS",
   throttle = "GAS", steerLeft = "LEFT", steerRight = "RIGHT", shiftDown = "SHIFT DOWN", shiftUp = "SHIFT UP",
   stick = "STICK",
 }
@@ -68,32 +69,28 @@ local function entry(name)
   return M.draft[name]
 end
 
--- Every control showing, as { name, x, y, r, square }.
+-- Every control showing, as { name, x, y, r } or, for a box (the stick's, a
+-- pedal), { name, x, y, r, hw, hh }.
 local function controls(layout)
   local list = {}
   if layout.stick then
-    list[1] = { name = "stick", x = layout.rest.x, y = layout.rest.y, r = layout.radius, square = true }
+    local r = layout.radius
+    list[1] = { name = "stick", x = layout.rest.x, y = layout.rest.y, r = r, hw = r, hh = r }
   end
   for _, b in ipairs(layout.buttons) do
-    if not b.hidden then list[#list + 1] = { name = touch.nameOf(b), x = b.x, y = b.y, r = b.r } end
+    if not b.hidden then
+      list[#list + 1] = { name = touch.nameOf(b), x = b.x, y = b.y, r = b.r, hw = b.hw, hh = b.hh }
+    end
   end
   return list
 end
 
--- How far a control's edge reaches from its middle towards px, py: a stick's box
--- is square.
 local function overlapsRect(c, x, y, w, h)
-  if c.square then
-    return c.x + c.r > x and c.x - c.r < x + w and c.y + c.r > y and c.y - c.r < y + h
-  end
-  local nx, ny = math.max(x, math.min(c.x, x + w)), math.max(y, math.min(c.y, y + h))
-  return (c.x - nx) ^ 2 + (c.y - ny) ^ 2 < c.r ^ 2
+  return not touch.apart(c, { x = x + w / 2, y = y + h / 2, hw = w / 2, hh = h / 2 })
 end
 
 local function overlaps(a, b)
-  if a.square then return overlapsRect(b, a.x - a.r, a.y - a.r, 2 * a.r, 2 * a.r) end
-  if b.square then return overlapsRect(a, b.x - b.r, b.y - b.r, 2 * b.r, 2 * b.r) end
-  return (a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 < (a.r + b.r) ^ 2
+  return not touch.apart(a, b)
 end
 
 -- Which controls overlap another or something of the HUD's: a set of names.
@@ -159,15 +156,15 @@ end
 local function handle(list, sw, sh, s)
   for _, c in ipairs(list) do
     local id = "touchlayout/control/" .. c.name
-    local reach = c.r * 1.15
-    ui.dragArea(id, "xy", c.x - reach, c.y - reach, reach * 2, reach * 2)
+    local rw, rh = (c.hw or c.r) * 1.15, (c.hh or c.r) * 1.15
+    ui.dragArea(id, "xy", c.x - rw, c.y - rh, rw * 2, rh * 2)
     local active, dx, dy = ui.drag(id)
     if active then
       M.selected = c.name
       local at = touch.anchor(c.x + dx, c.y + dy, sw, sh, s)
       local e = entry(c.name)
       e.corner, e.x, e.y = at.corner, at.x, at.y
-    elseif select(2, ui.hit(id, "control", c.x - reach, c.y - reach, reach * 2, reach * 2)) then
+    elseif select(2, ui.hit(id, "control", c.x - rw, c.y - rh, rw * 2, rh * 2)) then
       M.selected = M.selected ~= c.name and c.name or nil
     end
   end

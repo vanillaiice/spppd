@@ -695,7 +695,7 @@ function menu.settingsTabs()
     hinted(stepper("STEERING FEEL", function() return settings.touchFeel end,
       function(v) settings.touchFeel = v end, { "low", "medium", "high" }, { low = "LOW", medium = "MEDIUM", high = "HIGH" }),
       "How sharply touch steering answers. With TILT, how far to turn the phone."),
-    hinted(toggle("AUTO GAS", "autoGas"), "ON drives the gas for you. OFF gives you a GAS and a BRAKE pedal."),
+    menu.gasRow(),
     hinted(stepper("GEARBOX", function() return settings.gearbox end, function(v) settings.gearbox = v end,
       { "auto", "manual" }, { auto = "AUTO", manual = "MANUAL" }), "MANUAL adds shift buttons on a touch screen."),
     hinted({ label = "TOUCH LAYOUT", value = "EDIT", activate = function() menu.openTouchLayout() end },
@@ -739,6 +739,14 @@ function menu.touchSteerRow()
     { stick = "STICK", buttons = "BUTTONS", tilt = "TILT" }),
     tilts and "TILT turns the phone like a wheel. It's new and untested: tell us how it goes on Discord."
       or "A stick under the left thumb, or left and right buttons.")
+end
+
+-- GAS & BRAKE: AUTO GAS drives for you; PEDALS gives a gas and a brake pedal a
+-- thumb can press both of.
+function menu.gasRow()
+  return hinted(stepper("GAS & BRAKE", function() return settings.autoGas and "auto" or "pedals" end,
+    function(v) settings.autoGas = v == "auto" end, { "auto", "pedals" }, { auto = "AUTO GAS", pedals = "PEDALS" }),
+    "AUTO GAS drives the gas for you. PEDALS gives you a gas and a brake; a thumb across both presses both.")
 end
 
 function menu.dashPlaceRow()
@@ -1767,26 +1775,29 @@ end
 -- The on-screen controls, for a phone. Keys and pad buttons have screens of
 -- their own, where they can be changed.
 local function touchRows()
-  local gas = settings.autoGas and "AUTO" or "HOLD GAS"
+  local pedals = not settings.autoGas
+  local gas = pedals and "GAS PEDAL" or "AUTO"
   local rows
   if require("src.touch").tilt() then
     rows = {
-      { "STEER", "TURN THE PHONE" }, { "ACCELERATE", gas }, { "BRAKE, REVERSE", "HOLD BRAKE, LEFT" },
+      { "STEER", "TURN THE PHONE" }, { "ACCELERATE", gas },
+      { "BRAKE, REVERSE", pedals and "BRAKE PEDAL" or "HOLD BRAKE, LEFT" },
     }
   elseif settings.touchSteer ~= "stick" then
     rows = {
-      { "STEER", "LEFT, RIGHT" }, { "ACCELERATE", gas }, { "BRAKE, REVERSE", "HOLD BRAKE" },
+      { "STEER", "LEFT, RIGHT" }, { "ACCELERATE", gas }, { "BRAKE, REVERSE", pedals and "BRAKE PEDAL" or "HOLD BRAKE" },
     }
   else
     rows = {
-      { "STEER", "STICK" }, { "ACCELERATE", settings.autoGas and "AUTO" or "STICK UP" },
-      { "BRAKE, REVERSE", "STICK DOWN" },
+      { "STEER", "STICK" }, { "ACCELERATE", pedals and "GAS PEDAL, OR STICK UP" or "AUTO" },
+      { "BRAKE, REVERSE", pedals and "BRAKE PEDAL" or "STICK DOWN" },
     }
   end
   rows[#rows + 1] = { "DRIFT", "HOLD DRIFT" }
   rows[#rows + 1] = { "BOOST", "TAP BOOST" }
   if settings.gearbox == "manual" then rows[#rows + 1] = { "SHIFT GEARS", "DOWN LEFT, UP RIGHT" } end
-  rows[#rows + 1] = { "HORN, RESET, PAUSE", "TOP RIGHT" }
+  if pedals then rows[#rows + 1] = { "GAS AND BRAKE AT ONCE", "THUMB ACROSS BOTH PEDALS" } end
+  rows[#rows + 1] = { "LIGHTS, HORN, RESET, PAUSE", "TOP RIGHT" }
   return rows
 end
 

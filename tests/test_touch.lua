@@ -302,14 +302,14 @@ h.describe("touch", function()
     -- TILT as on a phone that has the sensor.
     tilt.fake = true
     for _, steer in ipairs({ "stick", "buttons", "tilt" }) do
-      for _, gas in ipairs({ true, false }) do
+      for _, gas in ipairs({ "auto", "pedals" }) do
         for _, box in ipairs({ "auto", "manual" }) do
           for _, grow in ipairs({ "small", "medium", "large" }) do
             for _, size in ipairs(sizes) do
-              settings.touchSteer, settings.autoGas, ui.mobile = steer, gas, size[3] or false
+              settings.touchSteer, settings.autoGas, ui.mobile = steer, gas == "auto", size[3] or false
               settings.gearbox, settings.touchSize = box, grow
               fn(touch.layout(size[1], size[2]), size[1], size[2],
-                string.format("%s %s %s %s %dx%d", steer, gas and "auto gas" or "gas", box, grow, size[1], size[2]))
+                string.format("%s %s %s %s %dx%d", steer, gas, box, grow, size[1], size[2]))
             end
           end
         end
@@ -321,9 +321,7 @@ h.describe("touch", function()
   end
 
   local function clearOf(b, x, y, w, h)
-    local nx = math.max(x, math.min(b.x, x + w))
-    local ny = math.max(y, math.min(b.y, y + h))
-    return (b.x - nx) ^ 2 + (b.y - ny) ^ 2 > b.r ^ 2
+    return touch.apart(b, { x = x + w / 2, y = y + h / 2, hw = w / 2, hh = h / 2 })
   end
 
   -- As drawn: each ring's line is 2 units wide, half of it outside the radius.
@@ -333,8 +331,7 @@ h.describe("touch", function()
       for i = 1, #list do
         for j = i + 1, #list do
           local a, b = list[i], list[j]
-          local d = math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2)
-          h.assertTrue(d > a.r + b.r + 2 * s, a.action .. " overlaps " .. b.action .. " on " .. name)
+          h.assertTrue(touch.apart(a, b, 2 * s), a.action .. " overlaps " .. b.action .. " on " .. name)
         end
       end
     end)
@@ -360,8 +357,9 @@ h.describe("touch", function()
       local dw, dh = 112 * s, 44 * s
       local dx, dy = (sw - dw) / 2, sh - dh - 8 * s
       for _, b in ipairs(layout.buttons) do
+        local hw, hh = touch.halfSize(b)
         h.assertTrue(clearOf(b, dx, dy, dw, dh), b.action .. " covers the dash on " .. name)
-        h.assertTrue(b.x - b.r >= 0 and b.x + b.r <= sw and b.y - b.r >= 0 and b.y + b.r <= sh,
+        h.assertTrue(b.x - hw >= 0 and b.x + hw <= sw and b.y - hh >= 0 and b.y + hh <= sh,
           b.action .. " off the screen on " .. name)
       end
     end)
@@ -498,40 +496,95 @@ h.describe("touch", function()
     h.assertTrue(not input.isDown("steerLeft"), "reset lets go of steering")
   end)
 
-  h.it("without auto gas, gas and brake share the bottom row like pedals", function()
+  h.it("PEDALS: a tall gas on the edge, the brake beside it, whatever steers", function()
+    for _, steer in ipairs({ "stick", "buttons", "tilt" }) do
+      fresh()
+      tilt.fake = true
+      settings.touchSteer, settings.autoGas = steer, false
+      local gas, brake = button("throttle"), button("brake")
+      h.assertTrue(gas and brake and gas.hw and brake.hw, "both pedals on " .. steer)
+      h.assertTrue(gas.x > brake.x, "gas on the right on " .. steer)
+      h.assertTrue(gas.hh > brake.hh, "gas is the tall one on " .. steer)
+      h.assertTrue(brake.x > SW / 2, "brake on the right too on " .. steer)
+      local count = 0
+      for _, b in ipairs(touch.layout(SW, SH).buttons) do
+        if b.action == "brake" or b.action == "throttle" then count = count + 1 end
+      end
+      h.assertEq(count, 2, "one of each on " .. steer)
+      tilt.fake = nil
+    end
+    settings.autoGas = true
+  end)
+
+  h.it("PEDALS: gas and brake alone, both at once across the gap, and a thumb slides", function()
     fresh()
     settings.touchSteer, settings.autoGas = "buttons", false
-    local gas, brake, drift = button("throttle"), button("brake"), button("handbrake")
-    h.assertTrue(math.abs(gas.y - brake.y) < gas.r, "side by side")
-    h.assertTrue(drift.y < brake.y - brake.r, "drift goes up out of the way")
-    touch.pressed(1, gas.x, gas.y, SW, SH)
-    h.assertEq(apply().throttle, 1)
-    touch.moved(1, brake.x + 3, brake.y - 4)
+    local gas, brake = button("throttle"), button("brake")
+    h.assertEq(apply().throttle, 0, "no auto gas")
+    touch.pressed(1, gas.x, gas.y - gas.hh * 0.8, SW, SH)
     local t = apply()
-    h.assertEq(t.brake, 1, "a thumb slides across to the brake")
-    h.assertEq(t.throttle, 0, "and lets go of the gas")
-    touch.moved(1, gas.x, gas.y)
-    t = apply()
-    h.assertEq(t.throttle, 1, "and back")
+    h.assertEq(t.throttle, 1)
     h.assertEq(t.brake, 0)
     touch.released(1)
+    touch.pressed(1, brake.x, brake.y, SW, SH)
+    t = apply()
+    h.assertEq(t.brake, 1)
+    h.assertEq(t.throttle, 0)
+    -- Across the gap, level with the brake.
+    local gap = (brake.x + brake.hw + gas.x - gas.hw) / 2
+    touch.moved(1, gap, brake.y)
+    t = apply()
+    h.assertEq(t.brake, 1, "both: brake")
+    h.assertEq(t.throttle, 1, "both: gas")
+    touch.moved(1, gas.x, brake.y)
+    t = apply()
+    h.assertEq(t.throttle, 1, "slid onto the gas")
+    h.assertEq(t.brake, 0, "and off the brake")
+    touch.moved(1, gas.x + 200, gas.y)
+    h.assertEq(apply().throttle, 1, "sliding off the edge keeps the nearer pedal")
+    touch.released(1)
+    t = apply()
+    h.assertEq(t.throttle, 0)
+    h.assertEq(t.brake, 0)
+    -- A thumb pressing down on the gap at once.
+    touch.pressed(1, gap, brake.y, SW, SH)
+    t = apply()
+    h.assertTrue(t.throttle == 1 and t.brake == 1, "landing on the gap presses both")
+    -- A second thumb on the gas, then the first lifts: the gas stays.
+    touch.pressed(2, gas.x, gas.y, SW, SH)
+    touch.released(1)
+    t = apply()
+    h.assertEq(t.throttle, 1, "the other thumb still holds the gas")
+    h.assertEq(t.brake, 0)
+    touch.released(2)
     h.assertEq(apply().throttle, 0)
     touch.reset()
     settings.autoGas = true
   end)
 
-  h.it("without auto gas the buttons get a gas pedal", function()
+  h.it("PEDALS: the arrows still steer, alongside the pedals", function()
     fresh()
     settings.touchSteer, settings.autoGas = "buttons", false
-    h.assertEq(apply().throttle, 0)
-    local b = button("throttle")
-    touch.pressed(1, b.x, b.y, SW, SH)
-    h.assertEq(apply().throttle, 1)
-    h.assertEq(touch.revs(), 0, "the gas button revs through the keyboard's own throttle")
-    h.assertEq(input.throttle(), 1)
-    touch.released(1)
-    h.assertEq(apply().throttle, 0)
+    local gas, left = button("throttle"), button("steerLeft")
+    touch.pressed(1, gas.x, gas.y, SW, SH)
+    touch.pressed(2, left.x, left.y, SW, SH)
+    h.assertTrue(input.isDown("steerLeft"), "steering left")
+    h.assertEq(apply().throttle, 1, "on the gas")
+    touch.reset()
     settings.autoGas = true
+  end)
+
+  h.it("the lights are in the top row, and each tap switches them", function()
+    fresh()
+    for _, action in ipairs({ "lowBeam", "highBeam" }) do
+      local b = button(action)
+      h.assertTrue(b and not b.hidden, action .. " shows as it comes")
+      h.assertTrue(b.y < SH / 4, action .. " up top")
+      touch.pressed(1, b.x, b.y, SW, SH)
+      h.assertTrue(input.consume(action), action .. " pressed")
+      touch.released(1)
+      h.assertTrue(touch.OPTIONAL[action], action .. " can be hidden")
+    end
   end)
 
   h.it("the stick layout has no steering or pedal buttons", function()

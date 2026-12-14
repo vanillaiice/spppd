@@ -544,6 +544,27 @@ local SCENES = {
     local sw, sh = love.graphics.getDimensions()
     touch.pressed(1, 40, sh - 40, sw, sh)
   end,
+  -- GAS & BRAKE: PEDALS, a thumb across both pedals and one on the right arrow.
+  -- SPPPD_HELD=none for them at rest. SPPPD_STEER=stick or tilt for the others.
+  touchpedals = function()
+    phone()
+    settings.touch, settings.autoGas = "on", false
+    settings.touchSteer = os.getenv("SPPPD_STEER") or "buttons"
+    require("src.tilt").fake = settings.touchSteer == "tilt" or nil
+    race({ track = "mirage", time = os.getenv("SPPPD_TIME") or "day" })
+    autopilot()
+    if os.getenv("SPPPD_HELD") == "none" then return end
+    local touch = require("src.touch")
+    local sw, sh = love.graphics.getDimensions()
+    local layout = touch.layout(sw, sh)
+    local gas, brake, right
+    for _, b in ipairs(layout.buttons) do
+      if b.action == "throttle" then gas = b elseif b.action == "brake" then brake = b
+      elseif b.action == "steerRight" then right = b end
+    end
+    touch.pressed(1, (brake.x + brake.hw + gas.x - gas.hw) / 2, brake.y, sw, sh)
+    if right then touch.pressed(2, right.x, right.y, sw, sh) end
+  end,
   -- TILT, turned 15 degrees right, as a phone with the sensor reads it.
   touchtilt = function()
     phone()

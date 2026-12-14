@@ -536,11 +536,15 @@ local function handleControls(view)
   local race = session.race
   local car, hands = view.car, view.hands
   car.horn = hands:isDown("horn")
-  if hands:consume("lowBeam") then
+  -- The D-pad works the lights, and the results under a finished car, so the
+  -- lights stay as they are once it's over.
+  local lowBeam, highBeam = hands:consume("lowBeam"), hands:consume("highBeam")
+  if car.finished then lowBeam, highBeam = false, false end
+  if lowBeam then
     car.lowBeam = not car.lowBeam
     if car.lowBeam then car.highBeam = false end
   end
-  if hands:consume("highBeam") then
+  if highBeam then
     car.highBeam = not car.highBeam
   end
   if hands:consume("camera") then
