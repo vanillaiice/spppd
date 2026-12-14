@@ -27,6 +27,7 @@ local settings = {
   touchLayout = {},
   touchFeel = "medium",  -- how sharply touch steering answers: "low", "medium" or "high"
   autoGas = true,
+  touchPedals = false,  -- GAS & BRAKE: PEDALS, a gas and a brake pedal on touch
   vibration = true,
   keys = {},         -- changed keys and pad buttons, see input.setBindings
   padButtons = {},
