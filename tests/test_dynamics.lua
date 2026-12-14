@@ -232,7 +232,7 @@ h.describe("dynamics", function()
       surface(s, "grass")
       s.vx = 40
       for _ = 1, 2 / DT do s:step(input({ throttle = 1 })) end
-      h.assertTrue(speedOf(s) / 40 >= 0.88, "too slow on grass: " .. speedOf(s))
+      h.assertTrue(speedOf(s) / 40 >= 0.85, "too slow on grass: " .. speedOf(s))
     end)
   end
 
@@ -942,11 +942,13 @@ h.describe("easy handling", function()
     return peak / G
   end
 
-  h.it("is ARCADE with more grip and nothing else", function()
+  h.it("is ARCADE with more grip, kinder grass and nothing else", function()
     local easy, arcade = dynamics.ASSISTS.easy, dynamics.ASSISTS.arcade
     for k, v in pairs(arcade) do
       if k == "grip" then
         h.assertNear(easy.grip, v * dynamics.EASY_GRIP, 1e-9)
+      elseif k == "offroad" then
+        h.assertTrue(easy.offroad > v, "forgives more of the grass")
       else
         h.assertEq(easy[k], v, k)
       end
@@ -1187,6 +1189,48 @@ h.describe("car character", function()
     s:step(input({ throttle = 1, manual = true, shiftUp = true }))
     for _ = 1, 0.08 / DT do s:step(input({ throttle = 1, manual = true })) end
     h.assertTrue(s.c.spool < 0.9, "a shift lets some go: " .. s.c.spool)
+  end)
+
+  h.it("a wheel running onto a kerb fast strikes it once, a slow one doesn't", function()
+    local spec = garage[1]
+    local function onto(speed)
+      local c = dynamics.new(spec, "arcade")
+      local go = { throttle = 0.5, brake = 0, steer = 0 }
+      dynamics.step(c, go, speed, 0, 0, DT)
+      c.wheels[2].surface, c.wheels[4].surface = "kerb", "kerb"
+      dynamics.step(c, go, speed, 0, 0, DT)
+      return c
+    end
+    h.assertTrue((onto(10).kerbStrike or 0) == 0, "slow: no strike")
+    local c = onto(40)
+    h.assertTrue(c.kerbStrike > 0.7, "fast: strikes " .. tostring(c.kerbStrike))
+    h.assertTrue(c.wheels[2].bump > 0 and c.wheels[1].bump == 0, "only the wheels on it")
+    c.kerbStrike = nil
+    dynamics.step(c, { throttle = 0.5, brake = 0, steer = 0 }, 40, 0, 0, DT)
+    h.assertEq(c.kerbStrike, nil, "riding along it is no new strike")
+    for _ = 1, 1 / DT do dynamics.step(c, { throttle = 0.5, brake = 0, steer = 0 }, 40, 0, 0, DT) end
+    h.assertEq(c.wheels[2].bump, 0, "the wheel settles")
+  end)
+
+  h.it("a kerb struck on one side twitches the car that way, a little", function()
+    local spec = garage[1]
+    local function twitch(a, b)
+      local c = dynamics.new(spec, "arcade")
+      local go = { throttle = 0.5, brake = 0, steer = 0 }
+      local vx, vy, r, yaw = 50, 0, 0, 0
+      dynamics.step(c, go, vx, vy, r, DT)
+      c.wheels[a].surface, c.wheels[b].surface = "kerb", "kerb"
+      for _ = 1, 1 / DT do
+        local fx, fy, mz = dynamics.step(c, go, vx, vy, r, DT)
+        vy = vy + (fy / spec.mass - r * vx) * DT
+        r = r + mz / spec.inertia * DT
+        yaw = yaw + r * DT
+      end
+      return math.deg(yaw)
+    end
+    local right, left = twitch(2, 4), twitch(1, 3)
+    h.assertBetween(right, 0.5, 4, "towards the struck side")
+    h.assertBetween(left, -4, -0.5, "and the other way")
   end)
 
   h.it("the AI plans its corners from the grip each car really holds", function()
