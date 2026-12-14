@@ -764,7 +764,7 @@ local ROTARY_TAKES = {
     brap = { idle = 0.3, run = 0.13, gap = 0.06, crack = 1, jitter = 0.2, drop = 0.08 } },
 }
 audio.ROTARY_TAKES = { "old", "a", "b", "c" }
-audio.rotaryTake = os.getenv("SPPPD_BRAP") or "a"
+audio.rotaryTake = (os.getenv("SPPPD_BRAP") or "a"):lower()
 if not ROTARY_TAKES[audio.rotaryTake] then audio.rotaryTake = "a" end
 
 function audio.rotaryVoice(rotors, take)
