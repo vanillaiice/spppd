@@ -19,6 +19,8 @@ end
 local visual = {}
 
 local function race(opts)
+  -- The car the settings name, so the pause menu's CAR row says the one on the road.
+  settings.car = (opts.spec or garage[3]).id
   rm.start({
     mode = opts.mode or "race", entry = opts.track and catalog.find(opts.track), spec = opts.spec or garage[3],
     laps = 3, opponents = opts.opponents or 5, difficulty = opts.difficulty or "pro", time = opts.time or "day",
@@ -443,6 +445,7 @@ local SCENES = {
   city = function()
     local maps = require("src.maps.catalog")
     local entry = maps.find(os.getenv("SPPPD_MAP") or "downtown")
+    settings.car = garage[3].id
     rm.start({
       mode = "freestyle", map = maps.build(entry), spec = garage[3], color = { 0.78, 0.07, 0.09 },
       laps = 9999, opponents = 0, time = os.getenv("SPPPD_TIME") or "day", startDelay = 0.2, seed = 3,
@@ -838,7 +841,10 @@ SCENES.kit = function()
 end
 
 local waitFrames = 180
-local PAUSED = { pause = true, freepause = true, phonefreepause = true, splitpause = true, phonepause = true }
+-- The pause menu on a city map, whose streets stand in for the lap's outline.
+SCENES.citypause = SCENES.city
+local PAUSED = { pause = true, freepause = true, phonefreepause = true, splitpause = true, phonepause = true,
+  citypause = true }
 local RESULTS = { results = true, phoneresults = true, rankedresults = true, phonerankedresults = true }
 
 function visual.start(args)
