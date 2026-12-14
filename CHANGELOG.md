@@ -1,5 +1,16 @@
 # Changelog
 
+## 5.1.1 COYOTE (2026-12-14), beta
+
+A beta, for testing on phones. It races 5.0 online.
+
+- **Bigger cars on phones.** The camera stands a quarter closer on a phone and pulls
+  back less as speed builds and on boost, so a car flat out on boost is about 1.7
+  times the size it was. Desktop and split screen are unchanged.
+- **The dash at the bottom no longer hides the car.** With touch controls and DASH
+  PLACE on BOTTOM, the camera lifts the car so it sits above the dash and the
+  slipstream label.
+
 ## 5.1.0 COYOTE (2026-12-13)
 
 It races 5.0 online.
