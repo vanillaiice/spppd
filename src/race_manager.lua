@@ -669,6 +669,24 @@ end
 -- framing. A half shows less road to the sides, so it stands a little further off.
 local SPLIT_ZOOM = 0.88
 
+-- A phone's screen is a hand's width, so the same pixels make a car a few
+-- millimetres long: on phones the camera stands closer and pulls back less with
+-- speed and boost, or a car flat out is a speck.
+local PHONE_ZOOM, PHONE_PULLBACK, PHONE_BOOST = 1.25, 0.6, 0.93
+
+-- With touch controls up and the dash at the bottom middle, the car would sit
+-- right on it: lift the car so its tail clears the dash and the label row above
+-- it (slipstream, towing). Returns how far below the middle of the view, in
+-- pixels, the car may sit at most.
+local CAR_HALF = 2.6 * M
+local function carDropCap(sh, zoom)
+  if session.split or not touch.shown() or settings.dashPlace ~= "bottom" then return math.huge end
+  local fullW, fullH = love.graphics.getDimensions()
+  local s = ui.scale(fullW, fullH)
+  local _, dashY = hud.dashBox(fullW, fullH, s)
+  return math.max(sh * 0.05, dashY - sh / 2 - CAR_HALF * zoom - 18 * s)
+end
+
 local function syncView(view, blend)
   local cam = view.cam
   local car = view.car
@@ -682,14 +700,16 @@ local function syncView(view, blend)
   local base = math.min(fullW / 1280, fullH / 720) * (session.split and SPLIT_ZOOM or 1)
   local framing = ZOOM[settings.zoom] or ZOOM.near
   local speedFade = speedCues.pullBack(speed)
-  local targetZoom = base * framing.close * (1 - framing.pullBack * speedFade)
+  local phone = ui.mobile and not session.split
+  local pullBack = framing.pullBack * (phone and PHONE_PULLBACK or 1)
+  local targetZoom = base * framing.close * (phone and PHONE_ZOOM or 1) * (1 - pullBack * speedFade)
 
   -- The camera breathes with the car: it falls back under power and leans
   -- in under braking, and boost throws it back further.
   local model = car.model
   local surge = math.max(-1, math.min(1, model.ax / 10))
   targetZoom = targetZoom * (1 - surge * 0.05)
-  if model.boostState == "active" then targetZoom = targetZoom * 0.86 end
+  if model.boostState == "active" then targetZoom = targetZoom * (phone and PHONE_BOOST or 0.86) end
   cam.zoom = cam.zoom + (targetZoom - cam.zoom) * blend * 1.1
 
   local chase = settings.camera == "chase"
@@ -700,7 +720,7 @@ local function syncView(view, blend)
   local lookX, lookY
   if chase then
     -- The car slides around the frame: back under power, out in corners.
-    local fwd = (sh * 0.25 - surge * sh * 0.035) / cam.zoom
+    local fwd = math.min(sh * 0.25 - surge * sh * 0.035, carDropCap(sh, cam.zoom)) / cam.zoom
     local side = -math.max(-1, math.min(1, model.ay / 11)) * sw * 0.035 / cam.zoom
     local ca, sa = math.cos(a), math.sin(a)
     lookX, lookY = ca * fwd - sa * side, sa * fwd + ca * side
