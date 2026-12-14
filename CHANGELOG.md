@@ -4,10 +4,11 @@
 
 - **New ground for three tracks.** RIVIERA is now sandstone flagstones under umbrella
   pines, cypresses and pink oleanders, with white and sea-blue barriers.
-  HIGHLANDS is moorland: moss and heather, gorse, boulders and the odd tree. TOUGE
-  climbs through pine forest. Lap boards carry on as before: the roads haven't changed.
-- **Three new scenery themes for your own tracks:** RIVIERA, MOOR and FOREST, in the
-  editor's SCENERY row. Older games draw them as MEADOW.
+  HIGHLANDS runs through pine forest, moss and muddy patches among the spruces. TOUGE
+  climbs through plain woods. Lap boards carry on as before: the roads haven't changed.
+- **Four new scenery themes for your own tracks:** RIVIERA, MOOR, FOREST and WOODS, in
+  the editor's SCENERY row. Older games draw them as MEADOW.
+- **Anti-lag pops are a deep boom**, no longer a glassy crack: 4WD MONSTER and KILLER B.
 
 ## 5.1.1 COYOTE (2026-12-14)
 

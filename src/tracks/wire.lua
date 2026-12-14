@@ -9,7 +9,7 @@ local wire = {}
 wire.MAX_BYTES = 64000
 
 local HEADER = "spppd-track 1"
-local THEMES = { meadow = true, desert = true, marina = true, riviera = true, moor = true, forest = true }
+local THEMES = { meadow = true, desert = true, marina = true, riviera = true, moor = true, forest = true, woods = true }
 local KINDS = { line = true, curve = true, startPt = true, kerb = true }
 local SIDES = { left = true, right = true }
 

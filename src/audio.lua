@@ -1184,13 +1184,16 @@ MODELLED.vent = seqVent
 -- a run of crackle doesn't repeat; pool: sources per take, so pops overlap.
 -- ripple: pulses in a pop by how the engine is built; spread: the 60% of the
 -- redline the ripple is spaced at. dull: the cutoff a turbo leaves, by how many;
--- whump: a big engine's. ring: anti-lag's, in Hz, and how loud.
+-- whump: a big engine's. als: anti-lag's cutoff, ring (Hz, level, decay) and drive.
 local BACKFIRE = {
   pop = { seconds = 0.16, level = 0.8, burst = 0.0035, pipes = 1, drive = 4 },
   bang = { seconds = 0.28, level = 0.95, burst = 0.0045, pipes = 0.85, drive = 5 },
   variants = 2, pool = 2, spread = 0.6,
   dull = { [0] = 7000, 4200, 3600, [4] = 3000 },
-  ring = 2900, ringLevel = 40, whump = 2600,
+  whump = 2600,
+  -- Anti-lag's pops: dull as a big turbo's, with a short low ring off the manifold.
+  -- (A bright crack and a loud ring at 2.9 kHz sounded like glass breaking.)
+  als = { cutoff = 2200, ring = 650, ringLevel = 5, r = 0.996, drive = 0.7 },
 }
 audio.BACKFIRE = BACKFIRE
 
@@ -1214,7 +1217,7 @@ function audio.backfireOf(spec)
   local params = {
     voice = voice, ripple = ripple, antilag = antilag,
     -- A big engine's pops are a deep whump more than a crack.
-    cutoff = math.min(antilag and BACKFIRE.dull[0] * 0.8 or BACKFIRE.dull[turbos],
+    cutoff = math.min(antilag and BACKFIRE.als.cutoff or BACKFIRE.dull[turbos],
       kind ~= "rotary" and cylinders >= 8 and not build.race and BACKFIRE.whump or math.huge),
     -- A big engine's pipes take longer to clear before the second bang.
     gap = 0.012 + 0.03 / voice.pipeScale,
@@ -1233,7 +1236,8 @@ function audio.backfireData(params, kind, variant)
   local exhaust, knock, block = newExhaust(voice.pipes, pipe, voice.rasp + 0.4), newKnock(), dcBlock()
   local tone, tune = lowpass(1.2)
   tune(params.cutoff)
-  local ring = params.antilag and resonator(BACKFIRE.ring * voice.pipeScale, 0.9985)
+  local als = params.antilag and BACKFIRE.als
+  local ring = als and resonator(als.ring * voice.pipeScale, als.r)
   -- Every pulse, the ripple once for a pop, and again behind it for a bang.
   local pulses = {}
   local groups = kind == "pop" and 1 or params.antilag and 3 or 2
@@ -1256,8 +1260,8 @@ function audio.backfireData(params, kind, variant)
       pulse = pulses[nextPulse]
     end
     local gas = exhaust(fired, white)
-    local crack = math.atan(tone(gas) * shape.drive * voice.drive)
-    local metal = ring and ring(gas) * BACKFIRE.ringLevel or 0
+    local crack = math.atan(tone(gas) * shape.drive * voice.drive * (als and als.drive or 1))
+    local metal = ring and ring(gas) * als.ringLevel or 0
     return block(crack * 0.8 + metal + knock(t, white) * params.knock) * math.min(1, (seconds - t) / 0.03)
   end)
   return normalised(data, 0.85)

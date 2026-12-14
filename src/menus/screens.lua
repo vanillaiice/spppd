@@ -95,7 +95,7 @@ end
 
 -- TRACKS ONLINE and MY TRACKS -------------------------------------------------------
 
-local THEME_NAMES = { meadow = "MEADOW", desert = "DESERT", marina = "MARINA", riviera = "RIVIERA", moor = "MOOR", forest = "FOREST" }
+local THEME_NAMES = { meadow = "MEADOW", desert = "DESERT", marina = "MARINA", riviera = "RIVIERA", moor = "MOOR", forest = "FOREST", woods = "WOODS" }
 
 local function trackPreview(row, x, y, w, h, s)
   local track = row.track

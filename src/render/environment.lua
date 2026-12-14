@@ -74,11 +74,18 @@ environment.THEMES = {
     gravel = { 0.92, 0.84, 0.62 }, dust = { 0.72, 0.68, 0.56 }, scenery = "heath", clump = 0.4,
     barrierA = { 0.98, 0.98, 0.96 }, barrierB = { 0.52, 0.22, 0.62 },
   },
-  -- A mountain pass through pine forest: moss and needle litter, dense conifers.
+  -- Highland pine forest: moss and muddy needle litter, spruces among round trees.
   forest = {
     groundA = { 0.27, 0.52, 0.26 }, groundB = { 0.56, 0.43, 0.25 }, pattern = 3,
     road = { 0.28, 0.29, 0.36 },
     gravel = { 0.86, 0.76, 0.54 }, dust = { 0.62, 0.52, 0.36 }, scenery = "conifers", clump = 0.26,
+    barrierA = { 0.98, 0.98, 0.96 }, barrierB = { 0.95, 0.5, 0.08 },
+  },
+  -- Plain woods: an even forest floor under close trees.
+  woods = {
+    groundA = { 0.24, 0.50, 0.27 }, groundB = { 0.22, 0.46, 0.25 }, pattern = 3,
+    road = { 0.28, 0.29, 0.36 },
+    gravel = { 0.86, 0.78, 0.56 }, dust = { 0.62, 0.56, 0.40 }, scenery = "conifers", clump = 0.22,
     barrierA = { 0.98, 0.98, 0.96 }, barrierB = { 0.95, 0.5, 0.08 },
   },
 }

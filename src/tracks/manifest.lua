@@ -642,7 +642,7 @@ tracks["boat"] = {
 -- straight, a sweeping run back down and a chicane before the line.
 tracks["highlands"] = {
   title = "HIGHLANDS",
-  theme = "moor",
+  theme = "forest",
   hashTheme = "meadow",
   nodes = {
     {x = -1619.5, y = -1780.0, wl = 42.0, wr = 42.0},
@@ -2605,7 +2605,7 @@ tracks["ardennes"] = {
 -- A mountain pass: switchbacks up, a run along the ridge, switchbacks down.
 tracks["touge"] = {
   title = "TOUGE",
-  theme = "forest",
+  theme = "woods",
   hashTheme = "meadow",
   runoff = 9,
   gutters = true,
