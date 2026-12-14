@@ -7,6 +7,8 @@ local common = require("src.menus.common")
 local rm = require("src.race_manager")
 local hud = require("src.hud")
 local network = require("src.network_manager")
+local minimap = require("src.minimap")
+local motion = require("src.ui.motion")
 
 local M = {}
 
@@ -42,6 +44,87 @@ local function stack(listId, rows, x, y, w, s, columns, measure)
   return cy - y - gap
 end
 
+-- What the race is at, as the pause screen shows it: { label, value, colour }.
+function M.pauseFacts(race)
+  local car, kind = race.player, race.kind
+  local list = {}
+  if kind.standings and #race.order > 1 then
+    list[#list + 1] = { "POSITION", car.place .. "/" .. #race.order, "accent" }
+  end
+  if kind.laps then list[#list + 1] = { "LAP", race:currentLap(car) .. "/" .. race.laps } end
+  if car.drift then list[#list + 1] = { "SCORE", tostring(math.floor(car.drift.total)), "accent" } end
+  if race.clock then
+    list[#list + 1] = { "TIME LEFT", hud.formatTime(math.max(0, race.clock - math.max(0, race.time))) }
+  else
+    list[#list + 1] = { "TIME", hud.formatTime(math.max(0, race.time)) }
+  end
+  if car.bestLap then list[#list + 1] = { "BEST LAP", hud.formatTime(car.bestLap), "record" } end
+  return list
+end
+
+-- Where the race is: the track and mode, the car, the map with everyone on it,
+-- and the figures across the foot. Slides in from the left as the pause opens.
+local function raceCard(heading, x, y, w, h, s, roomy)
+  local race = rm.race()
+  local car = race.player
+  local pad = theme.gap("lg", s)
+  kit.panel(x, y, w, h, s, theme.alpha.bar, theme.CUT * 2 * s)
+  kit.kerb(x, y, w, 3 * s, s)
+  -- The heading: big while it's PAUSED, smaller when it says more.
+  local role = kit.width("display", s, heading) <= w - 2 * pad and "display" or "title"
+  local ty = y + 3 * s + pad
+  kit.text(role, s, heading, x + pad, ty, "accent")
+  ty = ty + theme.textSize(role, s) + theme.gap("md", s)
+  local opts = rm.opts()
+  local entry, map = opts.entry, not race.track and opts.map
+  local where = (entry and (entry.title or entry.name) or map and map.title or (race.track and "TRACK" or "THE LOT")):upper()
+  kit.text("label", s, where, x + pad, ty, "text")
+  local whereW = kit.width("label", s, where)
+  kit.label("caption", s, race.kind.name, x + pad + whereW + theme.gap("md", s), ty, w, theme.textSize("label", s),
+    "dim")
+  ty = ty + theme.textSize("label", s) + theme.gap("md", s)
+
+  -- The figures along the foot, a column each.
+  local facts = M.pauseFacts(race)
+  local fw = (w - 2 * pad) / #facts
+  -- In the timing screen's pixel figures, or where they won't fit, in plain ones.
+  local valueRole = "number"
+  for _, f in ipairs(facts) do
+    if kit.width("number", s, f[2]) > fw - theme.gap("md", s) then valueRole = "heading" end
+  end
+  local capH, numH = theme.textSize("caption", s), theme.textSize(valueRole, s)
+  local factsH = capH + theme.gap("xs", s) + numH
+  local fy = y + h - pad - factsH
+  for i, f in ipairs(facts) do
+    local fx = x + pad + (i - 1) * fw
+    kit.text("caption", s, f[1], fx, fy, "dim")
+    kit.text(valueRole, s, f[2], fx, fy + capH + theme.gap("xs", s), f[3] or "text")
+  end
+  theme.set("line")
+  love.graphics.setLineWidth(math.max(1, s))
+  love.graphics.line(x + pad, fy - theme.gap("md", s), x + w - pad, fy - theme.gap("md", s))
+
+  -- Between them, with room: the map on the left and the car on the right.
+  local my = ty + theme.gap("xs", s)
+  local mh = fy - theme.gap("lg", s) - my
+  if not roomy or mh < 48 * s then return end
+  -- The lot has no map to show: the car takes the room.
+  local size = (race.track or map) and math.min(mh, (w - 2 * pad) * 0.55) or 0
+  if size > 0 then
+    local before = ui.clip(x + pad, my, w - 2 * pad, mh)
+    minimap.draw(x + pad, my + (mh - size) / 2, size, race.cars, car)
+    ui.unclip(before)
+  end
+  local cx0 = x + pad + (size > 0 and size + theme.gap("lg", s) or 0)
+  local cw = x + w - pad - cx0
+  if cw < 40 * s then return end
+  local nameH = theme.textSize("label", s)
+  local carSize = math.min(cw * 0.9, (mh - nameH - theme.gap("md", s)) * 1.9, 110 * s)
+  local cy = my + (mh - nameH - theme.gap("sm", s)) / 2
+  common.car(car.spec, car.color, cx0 + cw / 2, cy, carSize, 0)
+  kit.text("label", s, car.spec.name, cx0, cy + carSize * 0.32 + theme.gap("sm", s), "text", "center", cw)
+end
+
 function M.pause(menu, fullW, fullH)
   ui.inSafeArea(fullW, fullH, function(w, h)
     local s = ui.scale(w, h)
@@ -53,17 +136,36 @@ function M.pause(menu, fullW, fullH)
     end
     local rows, heading, list = menu.pauseRows()
     local pad = theme.gap("lg", s)
-    local sw = math.min(w - 2 * pad, 300 * s)
-    -- Two columns on a phone when one would run off the screen.
+    local gap = theme.gap("lg", s)
+    kit.scrim()
+    -- The race card on the left and the buttons beside it, or on a tall screen the
+    -- card above them.
+    local tall = h > w
+    local total = math.min(w - 2 * pad, 540 * s)
+    local bw = tall and total or math.max(150 * s, math.min(240 * s, total * 0.38))
     local columns = 1
-    local titleH = theme.textSize("title", s) + theme.gap("lg", s) + 3 * s + pad
-    if titleH + stack(list, rows, 0, 0, sw - 2 * pad, s, 1, true) + 2 * pad > h - 2 * pad then
-      columns, sw = 2, math.min(w - 2 * pad, 460 * s)
+    local buttons = stack(list, rows, 0, 0, bw, s, columns, true)
+    if not tall and buttons > h - 2 * pad then
+      columns, bw = 2, total * 0.5
+      buttons = stack(list, rows, 0, 0, bw, s, columns, true)
     end
-    local inner = stack(list, rows, 0, 0, sw - 2 * pad, s, columns, true)
-    local sh = titleH + inner + pad
-    local ix, iy, iw = kit.sheet((w - sw) / 2, math.max(pad, (h - sh) / 2), sw, sh, s, heading)
-    stack(list, rows, ix, iy, iw, s, columns)
+    local cardW = tall and total or total - bw - gap
+    local cardH = tall and math.min(h - 2 * pad - buttons - gap, 220 * s)
+      or math.min(h - 2 * pad, math.max(buttons, 200 * s))
+    local ox = (w - total) / 2
+    local oy = tall and (h - cardH - gap - buttons) / 2 or (h - cardH) / 2
+    -- In as it opens: the card from the left, quickly.
+    motion.to("pause:in", 0, 0)
+    local come = motion.to("pause:in", 1, 14)
+    love.graphics.push()
+    love.graphics.translate(-(1 - come) * 24 * s, 0)
+    raceCard(heading, ox, oy, cardW, cardH, s, not tall or cardH >= 160 * s)
+    love.graphics.pop()
+    if tall then
+      stack(list, rows, ox, oy + cardH + gap, bw, s, columns)
+    else
+      stack(list, rows, ox + cardW + gap, oy + math.max(0, (cardH - buttons) / 2), bw, s, columns)
+    end
     if ui.consumeBack() then
       if menu.voting then menu.voting = false else rm.setPaused(false) end
     end

@@ -318,3 +318,34 @@ h.describe("modes", function()
     settings.mode = saved
   end)
 end)
+
+-- What the pause screen says of the race, by mode.
+h.describe("pause figures", function()
+  local overlays = require("src.menus.overlays")
+  local function labels(mode, extra, best)
+    local opts = { mode = mode, track = Track.new(catalog.find("mirage").def), laps = 3, opponents = 3, seed = 3,
+      startDelay = 0.01 }
+    for k, v in pairs(extra or {}) do opts[k] = v end
+    local race = Race.new(opts)
+    race:standings()
+    race.player.bestLap = best
+    local out = {}
+    for _, f in ipairs(overlays.pauseFacts(race)) do out[#out + 1] = f[1] end
+    race:destroy()
+    return table.concat(out, " ")
+  end
+
+  h.it("a race: where you are, the lap and the time", function()
+    h.assertEq(labels("race"), "POSITION LAP TIME")
+  end)
+
+  h.it("freestyle: the score and the time; drift attack: the time left", function()
+    h.assertEq(labels("freestyle", { opponents = 0, laps = 9999 }), "SCORE TIME")
+    h.assertEq(labels("drift", { opponents = 0, laps = 9999, clock = 60 }), "SCORE TIME LEFT")
+  end)
+
+  h.it("a trial shows the best lap once there is one", function()
+    h.assertEq(labels("trial", { opponents = 0 }), "TIME")
+    h.assertEq(labels("trial", { opponents = 0 }, 61.2), "TIME BEST LAP")
+  end)
+end)

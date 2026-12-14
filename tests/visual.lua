@@ -838,7 +838,10 @@ SCENES.kit = function()
 end
 
 local waitFrames = 180
-local PAUSED = { pause = true, freepause = true, phonefreepause = true, splitpause = true, phonepause = true }
+-- The pause menu on a city map, whose streets stand in for the lap's outline.
+SCENES.citypause = SCENES.city
+local PAUSED = { pause = true, freepause = true, phonefreepause = true, splitpause = true, phonepause = true,
+  citypause = true }
 local RESULTS = { results = true, phoneresults = true, rankedresults = true, phonerankedresults = true }
 
 function visual.start(args)
