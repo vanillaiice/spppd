@@ -189,6 +189,7 @@ K.KERB_STRIKE_SPEED = 18                   -- m/s where a kerb starts to bite
 K.KERB_STRIKE_FULL = 45                    -- m/s where it bites hardest
 K.KERB_STRIKE_GRIP = 0.3                   -- of that wheel's grip lost at the hardest strike
 K.KERB_STRIKE_FADE = 7                     -- /s, how fast the wheel settles
+K.KERB_STRIKE_TWIST = 6                    -- rad/s² a struck wheel twists the car towards its side
 
 K.ASPHALT_ROLL = 0.014
 
@@ -253,7 +254,7 @@ dynamics.DEFAULT_ASSIST = "arcade"
 local ARCADE = {
   tc = 0.9, abs = 1.0, esc = 0.7, steer = 1.0, caster = 0.85,
   grip = 1.4, tyreC = 1.15, transfer = 0.7, keyRate = 1.9, turn = 8, carry = 0.9,
-  drift = 1, hold = 1, offroad = 0.6, brake = 1.25, shift = 0.5, tow = 0.9,
+  drift = 1, hold = 1, offroad = 0.45, brake = 1.25, shift = 0.5, tow = 0.9,
   slideDrop = 0.03, push = 0.4, brakeCarry = 0, brakeKick = 1, catchRate = 0.7, vector = 0.3, rollRear = 0.2,
   speedGrip = 0.8,
 }
@@ -264,6 +265,8 @@ dynamics.EASY_GRIP = 1.5
 local EASY = {}
 for k, v in pairs(ARCADE) do EASY[k] = v end
 EASY.grip = ARCADE.grip * dynamics.EASY_GRIP
+-- And the grass as forgiving as ARCADE's was before it got stricter.
+EASY.offroad = 0.6
 
 
 -- Grip on the realistic tiers: more than real tyres, less than ARCADE's.
@@ -1122,8 +1125,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
     -- Speed grip leans on the rear (see K.SPEED_GRIP_REAR).
     if i > 2 then tierGrip = assist.grip + (tierGrip - assist.grip) * K.SPEED_GRIP_REAR end
     local grip = w.grip * tierGrip * surface.grip
-    -- Arcade forgives half of what it forgives off the road.
-    if w.bump > 0 then grip = grip * (1 - K.KERB_STRIKE_GRIP * w.bump * (1 - assist.offroad / 2)) end
+    if w.bump > 0 then grip = grip * (1 - K.KERB_STRIKE_GRIP * w.bump) end
     local roll, drag = surface.roll, surface.drag
     if surface.loose then
       if spec.looseGrip then grip = grip * spec.looseGrip end
@@ -1358,6 +1360,12 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local ease = entering and 1 or 1 - math.exp(-dt / K.ESC_LAG)
   c.escMoment = c.escMoment + (escMoment - c.escMoment) * ease
   mzTotal = mzTotal + c.escMoment
+  -- A kerb's ridge snags the wheels that strike it: the car twitches that way,
+  -- after the stability control, so it's felt.
+  for i = 1, 4 do
+    local w = wheels[i]
+    if w.bump > 0 then mzTotal = mzTotal + K.KERB_STRIKE_TWIST * spec.inertia * w.bump * (w.y > 0 and 1 or -1) end
+  end
   -- Steered in a burnout, the car turns on the spot, pivoting on the held tyres
   -- as the spinning ones slide round: RWD most, as its steered fronts still
   -- grip, FWD least, as its steered tyres are the spinning ones. AWD pivots on
