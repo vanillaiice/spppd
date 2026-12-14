@@ -14,7 +14,7 @@ return {
   engine = {
     type = "rotary", cylinders = 2, displacement = 1.3, aspiration = "turbo", turbos = 2,
     sequential = true, turboSize = 0.8, peakTorque = 400, redline = 8500,
-    flywheel = "light",
+    flywheel = "light", crackle = 0.5,
   },
   drivetrain = {
     gears = { 3.48, 2.02, 1.39, 1, 0.75 }, finalDrive = 4.1, diff = "lsd", lsdLock = 0.3,
