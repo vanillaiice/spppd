@@ -116,26 +116,27 @@ deploy-backup:
 # ipa once the tag is pushed.
 site_files := $(name)-$(ver)-win64.zip $(name)-$(ver)-linux.AppImage $(name)-$(ver)-macos.zip $(name)-$(ver)-android.apk $(name)-$(ver).love $(name)-$(ver)-ios-unsigned.ipa
 
+# Where each release file sits: the IPA in dist/ios/, the rest in dist/.
+dist_path = dist/$(if $(filter %.ipa,$1),ios/)$1
+
 release-files:
-	@for f in $(site_files); do \
-	  [ -f dist/$$f ] || { echo "dist/$$f is missing: run make zip win64 linux macos apk, and make ipa once the tag is pushed"; exit 1; }; \
-	done
+	@$(foreach f,$(site_files),[ -f $(call dist_path,$f) ] || { echo "$(call dist_path,$f) is missing: run make zip win64 linux macos apk, and make ipa once the tag is pushed"; exit 1; };)
 
 # The unsigned iPhone IPA, built on a GitHub macOS runner from the pushed tag
-# v$(ver) by the ipa workflow, and fetched into dist/. It goes on the release with
+# v$(ver) by the ipa workflow, and fetched into dist/ios/. It goes on the release with
 # the other files.
 ipa:
 	gh workflow run ipa.yml --ref v$(ver)
 	sleep 8
 	id=$$(gh run list --workflow ipa.yml --branch v$(ver) -L 1 --json databaseId -q '.[0].databaseId') && \
 	  gh run watch $$id --exit-status --interval 30 && \
-	  gh run download $$id -n $(name)-$(ver)-ios-unsigned.ipa -D dist
+	  gh run download $$id -n $(name)-$(ver)-ios-unsigned.ipa -D dist/ios
 
 site-downloads: release-files
 	rm -rf site/public/download
-	cd dist && printf '{"version":"$(ver)","bytes":{' > ../site/src/downloads.json && \
-	  sep=; for f in $(site_files); do printf '%s"%s":%s' "$$sep" "$$f" "$$(stat -c %s $$f)" >> ../site/src/downloads.json; sep=,; done && \
-	  printf '}}\n' >> ../site/src/downloads.json
+	{ printf '{"version":"$(ver)","bytes":{' && \
+	  sep= && $(foreach f,$(site_files),printf '%s"%s":%s' "$$sep" "$f" "$$(stat -c %s $(call dist_path,$f))" && sep=, &&) \
+	  printf '}}\n'; } > site/src/downloads.json
 
 # The browser version, into site/public/play/ for the site's /play/ page.
 web:
