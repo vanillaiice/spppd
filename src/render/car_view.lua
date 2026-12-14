@@ -340,6 +340,9 @@ function view.updateFx(car, dt, alpha)
     for _, tip in ipairs(tips) do popAt(car, fx, tip, big, x, y, ca, sa, vx, vy) end
   end
   local topGear = model.gear == #car.spec.gears
+  -- A wrecked engine is dead: no pops, no bangs, no fire until it's back on the road.
+  local dead = wrecked(car)
+  if dead then fx.crackleTime, fx.blaze, fx.topHeld = nil, nil, 0 end
 
   -- The flashes at the pipes burn out.
   if fx.flashes then
@@ -355,7 +358,7 @@ function view.updateFx(car, dt, alpha)
   fx.popTimer = fx.popTimer - dt
   fx.burstRearm = math.max(0, (fx.burstRearm or 0) - dt)
   if model.gear ~= fx.gear then
-    if model.gear > fx.gear and model.rpm > car.spec.redline * 0.75 and fx.popTimer <= 0 and #tips > 0 then
+    if not dead and model.gear > fx.gear and model.rpm > car.spec.redline * 0.75 and fx.popTimer <= 0 and #tips > 0 then
       -- A crackling engine's upshift bangs, heard as well as seen.
       local crackles = (car.spec.crackle or 0) > 0
       pop(crackles)
@@ -369,7 +372,7 @@ function view.updateFx(car, dt, alpha)
   end
 
   local crackle = car.spec.crackle or 0
-  if crackle > 0 and #tips > 0 then
+  if crackle > 0 and #tips > 0 and not dead then
     local redline = car.spec.redline
     local lifted = (model.throttle or 0) < 0.15 and model.shiftTimer == 0
     if not lifted then
@@ -397,7 +400,7 @@ function view.updateFx(car, dt, alpha)
     fx.topHeld = 0
   end
   if not flatOut or speed < (fx.topSpeed or 0) * 0.9 then fx.topSpeed = nil end
-  if fx.topHeld >= TOP_HOLD and not fx.topSpeed and fx.burstRearm <= 0 and #tips > 0 then
+  if not dead and fx.topHeld >= TOP_HOLD and not fx.topSpeed and fx.burstRearm <= 0 and #tips > 0 then
     pop(true)
     fx.blaze, fx.burstRearm, fx.topSpeed, fx.bang = 0, BLAZE_REARM, speed, true
   end
@@ -430,7 +433,7 @@ function view.updateFx(car, dt, alpha)
     fx.flameTime = math.max(0, fx.flameTime - dt)
     local lx, ly = pipeTip(car, -1)
     local rx, ry = pipeTip(car, 1)
-    fire(fx.flameTime, { { lx, ly }, { rx, ry } })
+    if not dead then fire(fx.flameTime, { { lx, ly }, { rx, ry } }) end
   end
   fx.roar = 0
   if fx.blaze then
