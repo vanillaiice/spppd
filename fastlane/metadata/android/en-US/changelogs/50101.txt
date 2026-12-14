@@ -1,1 +1,1 @@
-5.1.1 beta. On phones the camera stands closer and pulls back less at speed, so cars stay big flat out, and with the dash at the bottom the car sits above it.
+5.1.1 beta. Cars stay bigger on phones, and the car sits above a bottom dash. New: touch pedals (a thumb across both presses gas and brake), light buttons on touch and the D-pad, see-through touch controls; QUICK RACE re-rolls when quit early.

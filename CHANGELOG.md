@@ -10,6 +10,18 @@ A beta, for testing on phones. It races 5.0 online.
 - **The dash at the bottom no longer hides the car.** With touch controls and DASH
   PLACE on BOTTOM, the camera lifts the car so it sits above the dash and the
   slipstream label.
+- **Pedals on touch.** GAS & BRAKE (in CONTROLS) is AUTO GAS or PEDALS, where PEDALS
+  replaces the round GAS and BRAKE buttons: a tall gas pedal on the right edge and
+  a brake beside it. A thumb across the gap presses both at once, and a thumb slides
+  from one to the other without lifting. Steering stays as TOUCH STEERING has it.
+- **Lights on touch and pad.** LOW and HIGH beam buttons sit in the top row, and the
+  D-pad works them on a pad: up for high beams, down for low. Both can be moved, on
+  TOUCH LAYOUT and PAD.
+- **See-through touch controls.** Every touch control is see-through until it's
+  pressed, when it fills with its colour, and the arrows are bare chevrons, so less
+  of the track is covered.
+- QUICK RACE picks a new track and car when it's quit before the end too, not only
+  after a finish.
 
 ## 5.1.0 COYOTE (2026-12-13)
 
