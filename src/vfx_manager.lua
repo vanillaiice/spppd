@@ -314,4 +314,12 @@ function vfx.drawEmissive()
   love.graphics.draw(vfx.fireCore)
 end
 
+-- What gives off heat, for the haze mask: boost air and every kind of fire.
+function vfx.drawHaze()
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.draw(vfx.air)
+  love.graphics.draw(vfx.fire)
+  love.graphics.draw(vfx.pop)
+end
+
 return vfx

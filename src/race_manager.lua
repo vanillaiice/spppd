@@ -1057,6 +1057,8 @@ end
 local BODY_REACH = 20 * M
 local BEAM_REACH = 125 * M
 
+local HAZE_PX = 2.2 -- heat shimmer, in pixels at a 360-unit-high frame
+
 local function inView(car, cam, reach)
   local dx, dy = car.drawX - cam.x, car.drawY - cam.y
   return dx * dx + dy * dy < reach * reach
@@ -1129,7 +1131,13 @@ local function drawView(view, x, y, sw, sh)
     end, cam)
   end)
 
+  post.drawHaze(function()
+    withCamera(sw, sh, function() vfx.drawHaze() end, cam)
+  end)
+
   post.present({
+    haze = HAZE_PX,
+    hazeTime = race.time,
     x = x,
     y = y,
     lights = env.lights,
