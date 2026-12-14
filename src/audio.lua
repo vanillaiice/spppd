@@ -747,21 +747,20 @@ end
 -- a gap of misfires last in seconds, and on the gas, the rpm where it's gone. jitter
 -- is how much a run or a gap varies (0 a steady rhythm), drop the share of pulses
 -- that don't fire at all on a lift.
--- The brap "sounds like rocks in a pot", so it's in takes until one is picked:
+-- The brap "sounds like rocks in a pot", so it's in takes until one is picked. The
+-- first round of takes was too close to hear apart, so these differ in tone too:
 --   old  as it was: misfires near silent, in random runs, a hard knock in each pulse
---   a    a fat buzz: weak misfires rather than none, a steady wobble, the knock gone
---   b    a lope: a slow, regular brap-brap, deeper misfires, a little crack after each
---   c    a's tone with the brap at tick-over only, smooth on a lift and on the gas
+--   a    smooth: no brap at all, short pipes (pipeShift scales them), a clean high buzz all the way up
+--   b    bridge port: a hard, regular brap-brap through 7,500 rpm on the gas, big cracks
+--   c    deep: long pipes and a heavy bass, a slow lope at tick-over only
 local ROTARY_TAKES = {
   old = { brap = { idle = 0.06, overrun = 0.1, gas = 0.1, gasTo = 6000, run = 0.1, gap = 0.055 }, pops = 0.08 },
-  a = { pipes = { 0.6, 0.8, 0.45, 0.3 }, rasp = 0.4, burst = 0.006, noise = 0.25, pops = 0.03,
-    brap = { idle = 0.35, overrun = 0.4, gas = 0.5, gasTo = 4500, run = 0.12, gap = 0.05, crack = 1, jitter = 0.2,
-      drop = 0.08 } },
-  b = { pipes = { 0.55, 0.85, 0.55, 0.35 }, rasp = 0.45, burst = 0.0055, noise = 0.28, pops = 0.04,
-    brap = { idle = 0.2, overrun = 0.25, gas = 0.4, gasTo = 4500, run = 0.14, gap = 0.07, crack = 1.1, jitter = 0.12,
-      drop = 0.1 } },
-  c = { pipes = { 0.6, 0.8, 0.45, 0.3 }, rasp = 0.4, burst = 0.006, noise = 0.25, pops = 0.03,
-    brap = { idle = 0.3, run = 0.13, gap = 0.06, crack = 1, jitter = 0.2, drop = 0.08 } },
+  a = { pipes = { 0.25, 0.55, 0.95, 0.75 }, pipeShift = 1.35, rasp = 0.25, burst = 0.008, noise = 0.15, pops = 0.02 },
+  b = { pipes = { 0.7, 0.95, 0.6, 0.35 }, rasp = 0.75, burst = 0.0045, noise = 0.38, pops = 0.06,
+    brap = { idle = 0.08, overrun = 0.12, gas = 0.15, gasTo = 7500, run = 0.09, gap = 0.07, crack = 1.45, jitter = 0.1,
+      drop = 0.3 } },
+  c = { pipes = { 0.95, 0.8, 0.3, 0.15 }, pipeShift = 0.65, rasp = 0.3, burst = 0.007, noise = 0.2, pops = 0.03,
+    brap = { idle = 0.25, run = 0.2, gap = 0.09, crack = 1.1, jitter = 0.1, drop = 0.08 } },
 }
 audio.ROTARY_TAKES = { "old", "a", "b", "c" }
 audio.rotaryTake = (os.getenv("SPPPD_BRAP") or "a"):lower()
@@ -786,6 +785,7 @@ function audio.rotaryVoice(rotors, take)
     levels = levels,
     pipes = t.pipes or { 0.3, 0.9, 0.8, 0.42 },
     pipeScale = 1.2,
+    pipeShift = t.pipeShift,
     noise = t.noise or 0.35,
     burst = t.burst or 0.0042,
     charge = 0.85,
@@ -1844,7 +1844,7 @@ function audio.engineVoice(build)
   if firing then voice.firing, voice.levels = firing, levels end
   if not race then
     local litres = build.litres * (rotary and 2 or 1)
-    voice.pipeScale = (PIPE_LITRES / litres) ^ PIPE_POWER
+    voice.pipeScale = (PIPE_LITRES / litres) ^ PIPE_POWER * (voice.pipeShift or 1)
   end
   local cam = build.cam == "switch"
   local rpms = {}
