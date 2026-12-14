@@ -37,6 +37,7 @@ local DT = config.PHYSICS_DT
 local SCRAPE_FADE = 12  -- per second, so a car off the wall is silent in 0.08 s
 local LOOK_INTERVAL = 0.5  -- seconds between telling the others about our cheats
 local CRASH_SOUND = 3   -- a wreck is always the biggest crash, however heavy the car
+local BLIP_GAP = 0.25  -- seconds between rev blips, braking down through the gears
 
 local session -- everything that belongs to the current race
 
@@ -914,13 +915,20 @@ local function updateFeel(view, i, dt)
   end
   audio.update(dt, car, rival, nearest and nearest * 12 or 0, i)
   if not view.finishClock and not session.paused then rumble.update(dt, car, i) end
-  -- Downshifts stay silent: a hard stop would rattle through every gear.
+  -- Downshifts are mostly silent: a hard stop would rattle through every gear. An
+  -- engine that blips (the rotary) blips once per downshift off the gas, no closer
+  -- together than BLIP_GAP, so braking through the box is a run of clean bwaps.
   local gear, lastGear = car.model.gear, view.lastGear or 1
+  view.blipWait = math.max(0, (view.blipWait or 0) - dt)
   if gear ~= lastGear then
     view.lastGear = gear
     if gear > lastGear then
       audio.play("shift", audio.SHIFT_LEVEL, audio.variedPitch())
       rumble.shift(i)
+    elseif car.model.throttle < 0.5 and view.blipWait == 0 and car.model.rpm > car.spec.redline * 0.3
+      and not car.wreck then
+      audio.blip(car.spec, car.model.rpm, i)
+      view.blipWait = BLIP_GAP
     end
   end
   -- The bang that lights the top-gear fire: the car's own, a little deeper.

@@ -703,8 +703,8 @@ end
 -- bass heavier as the pipes get bigger. A V8 is the middle of the range, and
 -- comes out as it always has. A race engine ignores all that: dead even firing
 -- through short pipes, so a V6 at 12,000 rpm is a smooth, high wail.
-function audio.voice(cylinders, race, rotary)
-  if rotary then return audio.rotaryVoice(cylinders) end
+function audio.voice(cylinders, race, rotary, take)
+  if rotary then return audio.rotaryVoice(cylinders, take) end
   local rough = race and 0.02 or math.min(1, (cylinders - 3) / 13)
   local firing, levels = V8_FIRING, V8_LEVEL
   if race or cylinders ~= 8 then
@@ -742,13 +742,33 @@ end
 -- port that stays open for about three quarters of it. So the pulses come twice as
 -- often per rotor as a piston's, dead even, and each one is a long burst with a
 -- hard edge: a buzz more than a beat. A street engine's tone with a bridge port's
--- brap: at idle, on a lift, and low down on the gas, gone by mid revs. Picked by ear
--- over brap at idle alone and over brap everywhere but the top.
+-- brap: at idle, on a lift, and low down on the gas, gone by mid revs.
 -- brap: how weak a misfire is (0 silent, 1 none), how long a run of good firings and
--- a gap of misfires last in seconds, and on the gas, the rpm where it's gone.
-local ROTARY_BRAP = { idle = 0.06, overrun = 0.1, gas = 0.1, gasTo = 6000, run = 0.1, gap = 0.055 }
+-- a gap of misfires last in seconds, and on the gas, the rpm where it's gone. jitter
+-- is how much a run or a gap varies (0 a steady rhythm), drop the share of pulses
+-- that don't fire at all on a lift.
+-- The brap "sounds like rocks in a pot", so it's in takes until one is picked. The
+-- first round of takes was too close to hear apart, so these differ in tone too:
+--   old  as it was: misfires near silent, in random runs, a hard knock in each pulse
+--   a    smooth: no brap at all, short pipes (pipeShift scales them), a clean high buzz all the way up
+--   b    bridge port: a hard, regular brap-brap through 7,500 rpm on the gas, big cracks
+--   c    deep: long pipes and a heavy bass, a slow lope at tick-over only
+local ROTARY_TAKES = {
+  old = { brap = { idle = 0.06, overrun = 0.1, gas = 0.1, gasTo = 6000, run = 0.1, gap = 0.055 }, pops = 0.08 },
+  a = { pipes = { 0.25, 0.55, 0.95, 0.75 }, pipeShift = 1.35, rasp = 0.25, burst = 0.008, noise = 0.15, pops = 0.02 },
+  b = { pipes = { 0.7, 0.95, 0.6, 0.35 }, rasp = 0.75, burst = 0.0045, noise = 0.38, pops = 0.06,
+    brap = { idle = 0.08, overrun = 0.12, gas = 0.15, gasTo = 7500, run = 0.09, gap = 0.07, crack = 1.45, jitter = 0.1,
+      drop = 0.3 } },
+  c = { pipes = { 0.95, 0.8, 0.3, 0.15 }, pipeShift = 0.65, rasp = 0.3, burst = 0.007, noise = 0.2, pops = 0.03,
+    brap = { idle = 0.25, run = 0.2, gap = 0.09, crack = 1.1, jitter = 0.1, drop = 0.08 } },
+}
+audio.ROTARY_TAKES = { "old", "a", "b", "c" }
+audio.rotaryTake = (os.getenv("SPPPD_BRAP") or "b"):lower()
+if not ROTARY_TAKES[audio.rotaryTake] then audio.rotaryTake = "b" end
 
-function audio.rotaryVoice(rotors)
+function audio.rotaryVoice(rotors, take)
+  take = take or audio.rotaryTake
+  local t = ROTARY_TAKES[take]
   local firing, levels = {}, {}
   -- Two turns of the shaft, as a piston engine's cycle is, so the loops fit the same.
   for i = 1, rotors * 2 do
@@ -763,18 +783,22 @@ function audio.rotaryVoice(rotors)
     idleAt = 1050,
     firing = firing,
     levels = levels,
-    pipes = { 0.3, 0.9, 0.8, 0.42 },
+    pipes = t.pipes or { 0.3, 0.9, 0.8, 0.42 },
     pipeScale = 1.2,
-    noise = 0.35,
-    burst = 0.0042,
+    pipeShift = t.pipeShift,
+    noise = t.noise or 0.35,
+    burst = t.burst or 0.0042,
     charge = 0.85,
     drive = 0.95,
     gain = 1,
-    rasp = 0.6,
+    rasp = t.rasp or 0.6,
     presence = 1,
     level = 1,
-    brap = ROTARY_BRAP,
-    pops = 0.08,
+    brap = t.brap,
+    pops = t.pops,
+    smoothLift = true,
+    blips = true,
+    take = take,
   }
 end
 
@@ -900,6 +924,43 @@ function audio.startupData()
   end)
 end
 
+-- A rev blip, the throttle stabbed and let go on a downshift: modelled on a
+-- rotary's, measured off a recording. The revs leap up in 50 ms and the note comes
+-- in over 40, holds loud for about 110, steps down to half for 70, and falls to a
+-- low, even buzz that fades. One clean bwap, not loop pieces crossfading. Rendered at the voice's
+-- middle revs: played pitched to where the downshift lands (audio.blip).
+audio.BLIP = { seconds = 0.34, up = 0.05, rise = 0.04, hold = 0.15, fall = 0.07, leap = 1.75, lands = 1.2 }
+function audio.blipData(voice)
+  local b = audio.BLIP
+  local rng = love.math.newRandomGenerator(41)
+  local base = voice.rpms[2]
+  local firing, exhaust = newFiring(voice), newExhaust(voice.pipes, voice, voice.rasp * 1.2)
+  local data = soundData(b.seconds, function(t)
+    -- The revs: up fast, a little more while the throttle's held, then falling
+    -- towards where the gear lands.
+    local k
+    if t < b.up then k = 1 + (b.leap - 1) * math.sin(t / b.up * math.pi / 2)
+    elseif t < b.hold then k = b.leap + 0.05 * (t - b.up) / (b.hold - b.up)
+    else k = b.lands + (b.leap + 0.05 - b.lands) * math.exp(-(t - b.hold) / 0.06) end
+    local lifted = t >= b.hold + b.fall
+    local white = rng:random() * 2 - 1
+    local fired = firing(base * k, function(level) return lifted and level * 0.3 or level end)
+    local engine = math.atan(exhaust(fired, white) * (lifted and 0.8 or 1.6)) * 0.5
+    local gain
+    if t < b.rise then gain = math.sin(t / b.rise * math.pi / 2)
+    elseif t < b.hold then gain = 1
+    elseif t < b.hold + b.fall then gain = 0.55
+    else gain = math.exp(-(t - b.hold - b.fall) / 0.06) end
+    return engine * gain
+  end)
+  local n, peak = data:getSampleCount(), 0
+  for i = 0, n - 1 do peak = math.max(peak, math.abs(data:getSample(i))) end
+  if peak > 0 then
+    for i = 0, n - 1 do data:setSample(i, data:getSample(i) * 0.9 / peak) end
+  end
+  return data
+end
+
 -- One steady speed of an engine, as a loop. Whole engine cycles, so the firing
 -- lines up across the join. mode "overrun" is the throttle shut: weak, uneven
 -- pulses, the burble as the revs fall. Mode "idle" is ticking over: small pulses
@@ -932,8 +993,10 @@ function audio.engineData(voice, rpm, mode)
   -- in seconds so it chops a handful of times a second at any revs. The first good
   -- one after a gap lights what the misfires left, so it cracks.
   local brap = voice.brap
-  local weak = brap and (idle and brap.idle or overrun and brap.overrun
+  local weak = brap and (idle and brap.idle or overrun and (brap.overrun or 1)
     or brap.gas and 1 - (1 - brap.gas) * math.max(0, 1 - rpm / brap.gasTo)) or 1
+  local runJitter, gapJitter = brap and brap.jitter or 0.4, brap and brap.jitter or 0.5
+  local drop = brap and brap.drop or 0.3
   local perSecond = rpm / 120 * pulses
   local run, gap, after = 0, 0, false
   local function chop(level)
@@ -942,9 +1005,9 @@ function audio.engineData(voice, rpm, mode)
       after = gap == 0
       return level * weak
     end
-    if run <= 0 then run = math.max(2, math.floor(perSecond * brap.run * (0.6 + rng:random() * 0.8) + 0.5)) end
+    if run <= 0 then run = math.max(2, math.floor(perSecond * brap.run * (1 + (rng:random() * 2 - 1) * runJitter) + 0.5)) end
     run = run - 1
-    if run == 0 then gap = math.max(1, math.floor(perSecond * brap.gap * (0.5 + rng:random()) + 0.5)) end
+    if run == 0 then gap = math.max(1, math.floor(perSecond * brap.gap * (1 + (rng:random() * 2 - 1) * gapJitter) + 0.5)) end
     local crack = after and (brap.crack or 1.15) or 1
     after = false
     return level * crack * (idle and 0.8 + rng:random() * 0.2 or 1)
@@ -956,6 +1019,9 @@ function audio.engineData(voice, rpm, mode)
   local function strength(level)
     shot = shot + 1
     if limiter then return (shot - 1) % (pulses * 2) < pulses and level or 0 end
+    -- A rotary off the gas, a downshift above all: an even, low buzz. A rotor's long
+    -- bursts, some lost and some popping at random, rattled like rocks in a pot.
+    if overrun and voice.smoothLift then return level * (0.3 + rng:random() * 0.04) end
     if stumble > 0 then
       if stumbled then
         stumbled, level = false, level * LOPE.hit
@@ -970,7 +1036,7 @@ function audio.engineData(voice, rpm, mode)
     elseif not overrun then return level end
     -- Fuel left over lights in the pipe: a pop now and then.
     if voice.pops and rng:random() < voice.pops then return level * 0.7 end
-    return rng:random() < 0.3 and 0 or level * 0.28
+    return rng:random() < drop and 0 or level * 0.28
   end
   -- A shelf from about 300 Hz, after the saturation so it brightens without adding
   -- any fuzz. A phone's speaker starts about there, and without this a phone plays
@@ -1296,6 +1362,7 @@ function audio.jobs()
     add(name .. "_overrun", audio.engineData, voice, voice.rpms[2], "overrun")
     add(name .. "_idle", audio.engineData, voice, voice.idleAt, "idle")
     add(name .. "_limiter", audio.engineData, voice, voice.rpms[#voice.rpms], "limiter")
+    if voice.blips then add(name .. "_blip", audio.blipData, voice) end
   end
   local function addTurbo(count)
     if turbos[count] then return end
@@ -1439,8 +1506,10 @@ function audio.load()
     audio.rivalHorn = audio.horn:clone()
     audio.flame = loop("flame")
     audio.engines, audio.turbos, audio.turboBoosts = {}, {}, {}
+    audio.blips = audio.blips or {}
     audio.eachVoice(function(voice)
       if not audio.engines[voice.key] then audio.engines[voice.key] = engineLoops(voice) end
+      if voice.blips and not audio.blips[voice.key] then audio.blips[voice.key] = shot("engine" .. voice.key .. "_blip") end
     end)
     for _, spec in ipairs(garage) do
       for _, count in ipairs({ spec.turbos, spec.sequential and 1 or nil }) do
@@ -1815,12 +1884,12 @@ local CAM_LEVEL = 1.12  -- the wild cam is louder too
 function audio.engineVoice(build)
   local kind, cylinders, crank = build.kind, build.cylinders, build.crank
   local rotary, race = kind == "rotary", build.race
-  local voice = audio.voice(cylinders, race, rotary)
+  local voice = audio.voice(cylinders, race, rotary, build.take)
   local firing, levels = audio.firingOf(kind, cylinders, crank, build.headers)
   if firing then voice.firing, voice.levels = firing, levels end
   if not race then
     local litres = build.litres * (rotary and 2 or 1)
-    voice.pipeScale = (PIPE_LITRES / litres) ^ PIPE_POWER
+    voice.pipeScale = (PIPE_LITRES / litres) ^ PIPE_POWER * (voice.pipeShift or 1)
   end
   local cam = build.cam == "switch"
   local rpms = {}
@@ -1845,6 +1914,7 @@ function audio.engineVoice(build)
   if note ~= "plain" then key = key .. "_" .. note end
   if lope > 0 then key = key .. string.format("_lope%d", nearest(lope * 100, 1)) end
   if cam then key = key .. "_cam" end
+  if rotary then key = key .. "_" .. voice.take end
   voice.key = key
   return voice
 end
@@ -1868,6 +1938,7 @@ function audio.buildOf(spec)
     cylinders = cylinders, crank = spec.crank or "cross", race = spec.raceExhaust or false,
     litres = spec.displacement or 5, redline = spec.redline or 7000, idle = spec.idleRpm or 900,
     headers = spec.headers, note = spec.note, lope = spec.lope, cam = spec.cam,
+    take = spec.rotary and audio.rotaryTake or nil,
   }
 end
 
@@ -1884,6 +1955,22 @@ function audio.eachVoice(fn)
   end
   for _, spec in ipairs(garage) do
     each(audio.voiceOf(spec))
+    -- Until a brap take is picked, every take is there to switch between.
+    if spec.rotary then
+      for _, take in ipairs(audio.ROTARY_TAKES) do
+        local build = audio.buildOf(spec)
+        build.take = take
+        each(audio.engineVoice(build))
+      end
+    end
+  end
+end
+
+-- Switches the rotary's brap take, on the listen bench.
+function audio.setRotaryTake(take)
+  audio.rotaryTake = take
+  for spec in pairs(voiceBySpec) do
+    if spec.rotary then voiceBySpec[spec] = nil end
   end
 end
 
@@ -1984,6 +2071,22 @@ end
 -- a screen, is a clone of every loop: clones share their samples, so it costs
 -- sources and no memory to speak of.
 local channels = { audio }
+
+-- A downshift off the gas, in a car whose engine blips (the rotary): the rev blip,
+-- pitched to the revs the gear lands at, with the engine's loops ducked under it.
+audio.BLIP_LEVEL = 0.6
+function audio.blip(spec, rpm, who)
+  if not audio.ready or not audio.blips then return end
+  local voice = audio.voiceOf(spec)
+  local source = voice and audio.blips[voice.key]
+  local ch = channels[who or 1]
+  if not source or not ch then return end
+  source:stop()
+  source:setVolume(audio.BLIP_LEVEL * (ch.gain or 1))
+  source:setPitch(math.max(0.6, math.min(1.5, rpm / (voice.rpms[2] * audio.BLIP.lands))))
+  source:play()
+  ch.duck = math.max(ch.duck, 0.8)
+end
 audio.gain = 1
 
 local function fadeCh(ch, source, target, dt, rate)

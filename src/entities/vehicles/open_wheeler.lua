@@ -11,7 +11,7 @@ return {
   tyres = { compound = "slick", peakSlip = 0.13, frontGrip = 1.175, rearGrip = 1.2 },
   engine = {
     type = "v", cylinders = 6, displacement = 1.6, aspiration = "turbo", turboSize = 0, race = true,
-    peakTorque = 470, redline = 12500,
+    peakTorque = 470, redline = 12500, crackle = 0.3,
   },
   drivetrain = {
     gears = { 3.2, 2.5, 2.05, 1.72, 1.48, 1.3, 1.16, 1.05 }, finalDrive = 4.4, diff = "lsd",
