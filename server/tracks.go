@@ -61,7 +61,7 @@ const (
 	trackListMaxAge = 30 * time.Second
 )
 
-var trackThemes = map[string]bool{"meadow": true, "desert": true, "marina": true, "riviera": true, "moor": true, "forest": true}
+var trackThemes = map[string]bool{"meadow": true, "desert": true, "marina": true, "riviera": true, "moor": true, "forest": true, "woods": true}
 
 // Track states. A rejected track is deleted, not kept.
 const (
