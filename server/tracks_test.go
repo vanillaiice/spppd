@@ -80,7 +80,7 @@ func TestTrackLimitsMatchTheGame(t *testing.T) {
 	if !strings.Contains(wire, `local HEADER = "`+trackHeader+`"`) || !strings.Contains(share, `share.PREFIX = "`+trackPrefix+`"`) {
 		t.Error("the header or the code prefix changed in the game")
 	}
-	if !strings.Contains(wire, `local THEMES = { meadow = true, desert = true, marina = true }`) {
+	if !strings.Contains(wire, `local THEMES = { meadow = true, desert = true, marina = true, riviera = true, moor = true, forest = true }`) {
 		t.Error("the game's themes changed")
 	}
 }

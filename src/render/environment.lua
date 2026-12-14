@@ -39,7 +39,8 @@ environment.TIMES = {
 
 -- The look is flat toy-track colour: solid shapes and crisp edges, no photo
 -- texture. `pattern` picks how the ground is painted: 0 mown stripes,
--- 1 wavy dunes, 2 tiled slabs.
+-- 1 wavy dunes, 2 tiled slabs, 3 soft patches, 4 flagstones. `clump` (0 to 1,
+-- 0.34 by default) sets how thinly the scenery stands: lower is denser.
 environment.THEMES = {
   meadow = {
     groundA = { 0.36, 0.78, 0.27 }, groundB = { 0.30, 0.70, 0.24 }, pattern = 0,
@@ -58,6 +59,27 @@ environment.THEMES = {
     road = { 0.28, 0.29, 0.38 },
     gravel = { 0.96, 0.84, 0.48 }, dust = { 0.8, 0.82, 0.86 }, scenery = "containers",
     barrierA = { 0.98, 0.82, 0.12 }, barrierB = { 0.14, 0.15, 0.2 },
+  },
+  -- The Mediterranean coast: sandstone flagstones, umbrella pines, cypresses, oleanders.
+  riviera = {
+    groundA = { 0.94, 0.84, 0.66 }, groundB = { 0.90, 0.70, 0.52 }, pattern = 4,
+    road = { 0.30, 0.31, 0.40 },
+    gravel = { 0.99, 0.90, 0.66 }, dust = { 0.94, 0.84, 0.66 }, scenery = "pines",
+    barrierA = { 0.98, 0.98, 0.96 }, barrierB = { 0.06, 0.52, 0.82 },
+  },
+  -- Open moorland: heather and moss, gorse, boulders and a lone tree here and there.
+  moor = {
+    groundA = { 0.50, 0.68, 0.32 }, groundB = { 0.62, 0.52, 0.60 }, pattern = 3,
+    road = { 0.30, 0.31, 0.40 },
+    gravel = { 0.92, 0.84, 0.62 }, dust = { 0.72, 0.68, 0.56 }, scenery = "heath", clump = 0.4,
+    barrierA = { 0.98, 0.98, 0.96 }, barrierB = { 0.52, 0.22, 0.62 },
+  },
+  -- A mountain pass through pine forest: moss and needle litter, dense conifers.
+  forest = {
+    groundA = { 0.27, 0.52, 0.26 }, groundB = { 0.56, 0.43, 0.25 }, pattern = 3,
+    road = { 0.28, 0.29, 0.36 },
+    gravel = { 0.86, 0.76, 0.54 }, dust = { 0.62, 0.52, 0.36 }, scenery = "conifers", clump = 0.26,
+    barrierA = { 0.98, 0.98, 0.96 }, barrierB = { 0.95, 0.5, 0.08 },
   },
 }
 

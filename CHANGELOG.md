@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **New ground for three tracks.** RIVIERA is now sandstone flagstones under umbrella
+  pines, cypresses and pink oleanders, with white and sea-blue barriers.
+  HIGHLANDS is moorland: moss and heather, gorse, boulders and the odd tree. TOUGE
+  climbs through pine forest. Lap boards carry on as before: the roads haven't changed.
+- **Three new scenery themes for your own tracks:** RIVIERA, MOOR and FOREST, in the
+  editor's SCENERY row. Older games draw them as MEADOW.
+
 ## 5.1.1 COYOTE (2026-12-14)
 
 It races 5.0 online.

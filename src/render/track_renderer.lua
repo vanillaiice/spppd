@@ -101,7 +101,8 @@ local ROAD_SHADER = [[
 ]]
 
 local GROUND_SHADER = [[
-  varying vec2 v_world;
+  // highp: GLES gives a varying mediump, too coarse for stones far from the origin.
+  varying highp vec2 v_world;
   uniform Image noise;
   uniform highp vec3 colorA;
   uniform highp vec3 colorB;
@@ -115,6 +116,8 @@ local GROUND_SHADER = [[
   #endif
 
   #ifdef PIXEL
+  highp float permute(highp float x) { return mod((x * 34.0 + 1.0) * x, 289.0); }
+
   vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {
     float shape = Texel(noise, v_world / 2600.0).r;
     float mix2;
@@ -125,11 +128,39 @@ local GROUND_SHADER = [[
     } else if (pattern < 1.5) {
       float wave = sin((v_world.x * 0.8 + v_world.y * 0.6) / 62.0 + shape * 16.0);
       mix2 = smoothstep(-0.03, 0.03, wave);
-    } else {
+    } else if (pattern < 2.5) {
       vec2 cell = v_world / 192.0;
       mix2 = mod(floor(cell.x) + floor(cell.y), 2.0);
       vec2 joint = fract(cell);
       shade = joint.x < 0.03 || joint.y < 0.03 ? 0.86 : 1.0;
+    } else if (pattern < 3.5) {
+      // Patches: soft-edged islands of one colour in the other, the blobs from
+      // the noise and their edges roughened by a finer layer of it.
+      float rough = Texel(noise, v_world / 1100.0).r - 0.5;
+      mix2 = smoothstep(0.49, 0.51, shape + rough * 0.14);
+      shade = 1.0 + step(0.58, Texel(noise, v_world / 900.0).r) * 0.05;
+    } else {
+      // Flagstones: irregular stones, each its own tone between the two colours.
+      highp vec2 p = v_world / 96.0;
+      highp vec2 g = floor(p);
+      highp vec2 f = p - g;
+      highp float near1 = 8.0, near2 = 8.0;
+      highp float pick = 0.0;
+      for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+          highp vec2 o = vec2(float(x), float(y));
+          // A hash from whole numbers only, which GLES keeps exact where sin() isn't.
+          highp vec2 c = mod(g + o, 289.0);
+          highp float a = permute(permute(c.x) + c.y);
+          highp vec2 h = vec2(a, permute(a + 17.0)) / 289.0;
+          highp vec2 r = o + 0.15 + h * 0.7 - f;
+          highp float dd = dot(r, r);
+          if (dd < near1) { near2 = near1; near1 = dd; pick = h.x; }
+          else if (dd < near2) { near2 = dd; }
+        }
+      }
+      mix2 = floor(pick * 3.0) / 2.0;
+      shade = sqrt(near2) - sqrt(near1) < 0.06 ? 0.86 : 1.0;
     }
     return vec4(mix(colorA, colorB, mix2) * shade, 1.0);
   }
@@ -322,7 +353,7 @@ local function scatter(track, theme, rng, boardList)
     local y = rng:random(b.minY - margin, b.maxY + margin)
     -- Clumps read as woodland; a pure random spread reads as confetti.
     local clump = compat.noise(x / 1400, y / 1400)
-    if clump > 0.34 and outsideRoad(track, x, y, 3 * M) and not boards.near(boardList, x, y, BOARD_CLEARANCE) then
+    if clump > (theme.clump or 0.34) and outsideRoad(track, x, y, 3 * M) and not boards.near(boardList, x, y, BOARD_CLEARANCE) then
       items[#items + 1] = { x = x, y = y, spin = rng:random() * math.pi * 2, s = 0.75 + rng:random() * 0.7 }
     end
   end
@@ -384,6 +415,29 @@ local function buildScenery(track, theme)
     for i, item in ipairs(items) do
       if i % 2 == 0 then add(textures.palm, item, 7 * M, item.spin)
       else add(textures.shrub, item, 3 * M) end
+    end
+  elseif theme.scenery == "pines" then
+    -- Umbrella pines over cypresses and flowering oleanders.
+    for i, item in ipairs(items) do
+      local k = i % 5
+      if k < 2 then add(textures.pine, item, 10 * M)
+      elseif k < 4 then add(textures.cypress, item, 3.6 * M)
+      else add(textures.oleander, item, 3.2 * M) end
+    end
+  elseif theme.scenery == "heath" then
+    -- Mostly low: heather, gorse and boulders, with a tree now and then.
+    for i, item in ipairs(items) do
+      local k = i % 7
+      if k == 0 then add(textures.tree[i % 3 + 1], item, 8 * M)
+      elseif k < 3 then add(textures.heather, item, 3.2 * M)
+      elseif k < 5 then add(textures.gorse, item, 3 * M)
+      else add(textures.rock, item, 2.6 * M) end
+    end
+  elseif theme.scenery == "conifers" then
+    -- Spruces may spin: their rings carry no painted sun.
+    for i, item in ipairs(items) do
+      if i % 4 == 0 then add(textures.tree[i % 3 + 1], item, 8.5 * M)
+      else add(textures.conifer, item, 8 * M, item.spin) end
     end
   end
   local list = {}
