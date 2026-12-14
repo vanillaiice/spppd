@@ -9,6 +9,7 @@
 - **Four new scenery themes for your own tracks:** RIVIERA, MOOR, FOREST and WOODS, in
   the editor's SCENERY row. Older games draw them as MEADOW.
 - **Anti-lag pops are a deep boom**, no longer a glassy crack: 4WD MONSTER and KILLER B.
+- **Heat haze.** The air shimmers over boost and exhaust fire. Off on low effects.
 
 ## 5.1.1 COYOTE (2026-12-14)
 
