@@ -1,8 +1,21 @@
 # Changelog
 
-## 5.1.1 COYOTE (2026-12-14), beta
+## 5.1.1 COYOTE (2026-12-14)
 
-A beta, for testing on phones. It races 5.0 online.
+It races 5.0 online.
+
+- **A new pause screen.** One solid panel over a darker race: the track and mode, the
+  map with everyone on it, your car (both, two at a screen), where you are, the lap
+  and the time, and the buttons beside them. The race no longer shows through.
+- **The touch pause button** is drawn bars on a darker face with a yellow ring, easier
+  to find at a glance.
+- **A wreck goes quiet.** No pops, bangs, fire, blow-off or burble from a wrecked car;
+  the engine drops to tick-over.
+- **APEX sounds like a rotary.** A harder, regular bridge-port brap; an even buzz off
+  the gas instead of a rattle on every lift and downshift; a rev blip on each
+  downshift; and it crackles.
+- **More cars crackle** off the throttle: BUCKAROO, FORMULA KID, WEDGE, OPEN WHEELER
+  and QUAD TURBO. ZAPPER's crackle now plays, through its speakers.
 
 - **Bigger cars on phones.** The camera stands a quarter closer on a phone and pulls
   back less as speed builds and on boost, so a car flat out on boost is about 1.7

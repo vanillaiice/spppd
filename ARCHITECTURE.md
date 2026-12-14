@@ -1438,7 +1438,9 @@ the car's tailpipes (`looks.exhaust`), where boost's air comes from. Into top ge
 or flat out in top gear and no longer gaining, fire follows the pop for 0.7 s, with
 its roar and glow; top speed lights it once, then not again until the foot comes up
 or the speed falls 10%, and never within 4 s. The electric CYBER has no pipes, so
-neither.
+neither. A car with `engine.crackle` also pops and bangs off the throttle from high
+revs. ZAPPER has no pipes either, but its speakers crackle: heard, with nothing drawn.
+A wrecked car makes none of it: no pops, bangs, fire, blow-off or burble.
 
 `rm.drawScene` works out each car's pose for the frame once. A car further from the
 middle of a view than half its diagonal plus 20 m isn't drawn there (plus 125 m for
@@ -1517,6 +1519,12 @@ engine is built (`audio.buildOf(spec)`):
   engine rings lower. Race engines keep their short pipes.
 - **Speeds:** loops at 20%, 45% and 80% of the car's redline, and its idle at its own
   tick-over, so a high-revving engine isn't a lazy one pitched up.
+- **Rotary:** APEX's brap comes in takes (`ROTARY_TAKES`): OLD, A smooth, B bridge
+  port (the default), C deep. `SPPPD_BRAP=<take>` picks one for a game, and R cycles
+  them on `make listen`. Off the gas a rotary fires every pulse low and even
+  (`smoothLift`), and a downshift off the gas plays one rev blip (`audio.blipData`,
+  shaped on a recording: in over 40 ms, held about 110, half for 70, then gone), at
+  most every 0.25 s. D fires one on the bench.
 
 The turbo whistle sits lower for a bigger turbo (`audio.turboSizePitch`).
 
@@ -1541,6 +1549,7 @@ the join, so a fade by power would swell. The motor is half and half.
 | Limiter | Only when `model.limiting` is set |
 | Turbo | The engine's own boost pressure (`engine.pressure`). Whistle pitch follows it. A sequential pair's second turbo has its own `spoolStep` past `SEQUENTIAL_FROM` |
 | Blow-off | One shot when power comes off with pressure over 0.55, which includes every upshift. Race engines skip it |
+| Rev blip | Rotary only: one shot per downshift off the gas, pitched to the revs it lands at, with the exhaust ducked under it. Not in a wreck |
 | Supercharger | Follows revs at once |
 | Motor | CYBER only, a rough whine with a narrowed pitch sweep |
 | Scrub, road, loose, wind | Slip, speed, surface and slipstream. Speed mostly raises their level and how fast their texture goes, and barely their brightness. Road and wind levels come from `speed_cues`, so both are clearly there by 100 km/h |
@@ -1833,8 +1842,11 @@ BACK in its header:
 | `changelog`, `credits` | `screens.lua` | Text on a card; CHANGELOG scrolls by drag, wheel, or up and down |
 | `touchlayout` | `touch_layout.lua` | See Touch, in §13. From pause it draws over the race (`menu.touchEditing`) |
 
-Pause, results and vote-out are sheets drawn by `overlays.lua`, and the track editor's
-dialogs are sheets too.
+Results and vote-out are sheets drawn by `overlays.lua`, and the track editor's
+dialogs are sheets too. Pause is one solid panel over a darkened race: PAUSED with the
+track and mode across the top, the map, car (both, two at a screen) and figures
+(`overlays.pauseFacts`) on the left, and the buttons on the right, or under it all on
+a tall screen. When the rows need two columns, the panel takes the width.
 
 ### HUD
 
