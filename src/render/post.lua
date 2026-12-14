@@ -24,8 +24,26 @@ local COMPOSITE = [[
   uniform float vignette;
   uniform float punch;
   uniform float speedBlur;
+  uniform Image haze;
+  uniform vec2 hazePx;
+  uniform float hazePhase;
+  uniform vec2 hazeWave;
 
   vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {
+    // Heat over boost air and fire: the scene shimmers where the haze mask
+    // is lit. Waves are counted across the frame's height so they keep their
+    // size on any screen; the phase wraps in Lua to stay precise on phones.
+    if (hazePx.y > 0.0) {
+      vec3 hz = Texel(haze, uv).rgb;
+      float h = min(max(max(hz.r, hz.g), hz.b) * 3.0, 1.0);
+      if (h > 0.004) {
+        vec2 p = uv * hazeWave;
+        vec2 wob = vec2(
+          sin(p.y * 1.7 + hazePhase * 3.0 + sin(p.x * 0.9 - hazePhase)),
+          cos(p.x * 1.3 - hazePhase * 4.0 + sin(p.y * 1.1 + hazePhase * 2.0)));
+        uv += wob * hazePx * h;
+      }
+    }
     vec3 c = Texel(tex, uv).rgb;
 
     // Streak the sides of the frame only. The centre column holds your car
@@ -67,8 +85,12 @@ local function createCanvases(w, h)
   post.blurB = love.graphics.newCanvas(math.ceil(w / 4), math.ceil(h / 4))
   post.light:setFilter("linear", "linear")
   post.glow:setFilter("linear", "linear")
+  post.hazeA = love.graphics.newCanvas(math.ceil(w / 4), math.ceil(h / 4))
+  post.hazeB = love.graphics.newCanvas(math.ceil(w / 4), math.ceil(h / 4))
   post.blurA:setFilter("linear", "linear")
   post.blurB:setFilter("linear", "linear")
+  post.hazeA:setFilter("linear", "linear")
+  post.hazeB:setFilter("linear", "linear")
 end
 
 function post.load()
@@ -133,6 +155,32 @@ function post.drawGlow(fn)
   love.graphics.setShader()
 end
 
+-- fn(): draw whatever gives off heat (boost air, fire) into a soft quarter-size
+-- mask; the composite ripples the scene under it. Off on low effects.
+function post.drawHaze(fn)
+  post.hazeOn = post.quality ~= "low"
+  if not post.hazeOn then return end
+  local hw, hh = post.hazeA:getDimensions()
+  love.graphics.setCanvas(post.hazeA)
+  love.graphics.clear(0, 0, 0, 1)
+  love.graphics.push()
+  love.graphics.scale(0.25, 0.25)
+  love.graphics.setBlendMode("add")
+  fn()
+  love.graphics.setBlendMode("alpha")
+  love.graphics.pop()
+
+  love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.setShader(post.blur)
+  love.graphics.setCanvas(post.hazeB)
+  post.blur:send("dir", { 1.5 / hw, 0 })
+  love.graphics.draw(post.hazeA)
+  love.graphics.setCanvas(post.hazeA)
+  post.blur:send("dir", { 0, 1.5 / hh })
+  love.graphics.draw(post.hazeB)
+  love.graphics.setShader()
+end
+
 function post.present(opts)
   love.graphics.setCanvas()
   love.graphics.origin()
@@ -148,6 +196,12 @@ function post.present(opts)
   shader:send("vignette", opts.vignette or 0.45)
   shader:send("punch", opts.punch or 0)
   shader:send("speedBlur", opts.speedBlur or 0)
+  -- hazePx: how far the shimmer moves the picture, in uv; 0 turns it off.
+  local amp = post.hazeOn and (opts.haze or 0) or 0
+  shader:send("haze", post.hazeA)
+  shader:send("hazePx", { amp * post.h / 360 / post.w, amp / 360 })
+  shader:send("hazeWave", { 40 * post.w / post.h, 40 })
+  shader:send("hazePhase", ((opts.hazeTime or 0) * 7) % (2 * math.pi))
   love.graphics.setBlendMode("alpha", "premultiplied")
   love.graphics.draw(post.scene, opts.x or 0, opts.y or 0)
   love.graphics.setBlendMode("alpha")
