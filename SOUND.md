@@ -393,7 +393,10 @@ the deep bass is 3.8 dB lighter than it was. That's the trade made for a phone.
 
 ## What to listen for
 
-`make listen`, or `love . --visual listen`. TAB swaps old and new at any moment, on
+`make listen` starts on BOXER and compares the working copy of `src/audio.lua` with
+the common ancestor of HEAD and master. Use `make listen BASE=<commit>` to pick
+another revision. Both sides use the current vehicle specs and supporting modules.
+TAB swaps old and new at any moment, on
 the same car at the same rpm. `[` and `]` change car.
 
 1. **Speed, slide and boost in a race.** These were picked on the bench, away from a
@@ -455,5 +458,5 @@ road and wind do, at the pitch `audio.update` gives it.
 
 `tests/sound/audio_original.lua` is the module before this pass, byte for byte as it
 was in commit `c88f172`. It's the backup, it's what `old` means in those commands, and
-it's what `make listen` compares with. It lives under `tests/` because `assets/` goes
+it's what `love . --visual listen` compares with. It lives under `tests/` because `assets/` goes
 into every build, and because the originals were always code rather than files.

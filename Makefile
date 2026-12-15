@@ -51,9 +51,14 @@ test-serial:
 test-visual:
 	./bin/hidden-display $(LOVE) . --visual flow
 
-# Old and new sounds side by side, with the engine on a slider.
+# Compare the working tree with the branch point, or use make listen BASE=<ref>.
+BASE ?= $(shell git merge-base master HEAD)
 listen:
-	$(LOVE) . --visual listen
+	@set -eu; \
+	ref=$$(git rev-parse --verify "$(BASE)^{commit}"); \
+	old=$$(mktemp); trap 'rm -f "$$old"' EXIT; \
+	git show "$$ref:src/audio.lua" > "$$old"; \
+	SPPPD_LISTEN_FILE="$$old" SPPPD_LISTEN_REF=$$(git rev-parse --short "$$ref") $(LOVE) . --visual listen
 
 # The car effects on the lot, set off and tuned by hand. See tests/fx_bench.lua.
 fx:

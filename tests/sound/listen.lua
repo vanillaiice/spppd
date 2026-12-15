@@ -1,5 +1,5 @@
 -- A bench for judging the sounds by ear: `love . --visual listen`, or `make listen`.
--- TAB swaps between the sounds before the 2026-11 pass and the current ones while
+-- TAB swaps between the selected baseline and the working copy while
 -- anything is playing. Both sides are the real modules, each running its own
 -- audio.update on the same fake car, so this compares what the game does and not
 -- only the samples. The old side renders on every start, so opening takes a moment.
@@ -50,6 +50,8 @@ end
 
 -- The sounds as they stood, from the untouched copy of the old module. It keeps its
 -- samples in memory: writing them to the cache would clear out the current ones.
+local baseline = os.getenv("SPPPD_LISTEN_FILE")
+local baselineName = os.getenv("SPPPD_LISTEN_REF") or "c88f172"
 local function loadOriginal()
   local real = package.loaded["src.sound_cache"]
   local function nothing() end
@@ -57,9 +59,10 @@ local function loadOriginal()
     open = nothing, finish = nothing,
     get = function(_, render, ...) return render(...) end,
   }
-  local old = require("tests.sound.audio_original")
+  local old = baseline and assert(loadfile(baseline))() or require("tests.sound.audio_original")
   package.loaded["src.sound_cache"] = real
   old.load()
+  old.silence()  -- Initialise the same channel state setCar establishes for NEW.
   return old
 end
 
@@ -255,7 +258,7 @@ function listen.draw()
   love.graphics.push()
   love.graphics.scale(listen.scale)
   local colour = side == "new" and NEW_COLOUR or OLD_COLOUR
-  label(side == "new" and "New sounds" or "Old sounds", 32, 22, colour, TITLE)
+  label(side == "new" and "New - working copy" or "Old - " .. baselineName, 32, 22, colour, TITLE)
   label("Tab swaps old and new at any time", 32, 58, DIM)
   label(spec.name, 32, 88, nil, HEADING)
   label(string.format("%d %s, %d turbo%s%s, %d kg", spec.cylinders, spec.rotary and "rotors" or "cyl", spec.turbos,
@@ -382,10 +385,9 @@ function listen.start()
   love.keyboard.setKeyRepeat(false)
   sides.new, sides.old = audio, loadOriginal()
   assert(audio.ready and sides.old.ready, "the sounds didn't load")
-  -- APEX, while its brap is in takes.
   local first = #garage
   for i, s in ipairs(garage) do
-    if s.id == "apex" then first = i end
+    if s.id == (baseline and "boxer" or "apex") then first = i end
   end
   setCar(first)
   love.update, love.draw = listen.update, listen.draw

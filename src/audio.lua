@@ -79,7 +79,7 @@ local IDLE_LEVEL = 0.3
 -- Two loops at one engine speed share every harmonic, so where they overlap they
 -- can cancel, by up to 10 dB depending on how they happen to line up. Keeping the
 -- overlap narrow means a pull passes through it instead of living in it.
-local BLEND_WIDTH = 1.12   -- either side of the middle of two speeds, as a ratio
+local BLEND_WIDTH = 1.16   -- either side of the middle of two speeds, as a ratio
 -- How strong each kind of engine loop comes out, as its level above 300 Hz: the part
 -- every speaker can play, so every car is as present on a phone. Bass goes on top of
 -- that, which is why the big engines sound bigger on anything with a woofer.
@@ -418,10 +418,13 @@ function audio.motorData()
   local block = dcBlock()
   local base = soundData(seconds + fadeTime, function(_, i)
     local white = rng:random() * 2 - 1
+    -- Rotor ripple adds sidebands to the upper orders. One turn every six
+    -- periods divides both the loop and its crossfade exactly.
+    local ripple = 0.18 * math.sin(i * math.pi * 2 / (period * 6))
     local total = 0
     for k, partial in ipairs(MOTOR_PARTIALS) do
       local hz = RATE / period * partial[1]
-      total = total + (math.sin(i / RATE * math.pi * 2 * hz) * 0.5 + rings[k](white) * 7) * partial[2]
+      total = total + (math.sin(i / RATE * math.pi * 2 * hz + ripple * (partial[1] - 1)) * 0.5 + rings[k](white) * 7) * partial[2]
     end
     return block(math.atan(total * 1.6) * 0.5)
   end)
@@ -985,6 +988,10 @@ function audio.engineData(voice, rpm, mode)
   local height = idle and 0.3 or rpm / voice.rpms[#voice.rpms]
   local pipes = voice.pipes
   local tilted = { pipes[1], pipes[2], pipes[3] * (1 + 0.8 * height), pipes[4] * (1 + height) }
+  -- A second collector resonance gives the paired beats some body between
+  -- the two lowest pipe modes. Let the short pipes take over at high rpm.
+  local collector = voice.collectorHz and resonator(voice.collectorHz * voice.pipeScale, 0.991)
+  local collectorGain = 0.017 * (1 - 0.65 * height)
   local firing, exhaust = newFiring(voice), newExhaust(tilted, voice, voice.rasp * (0.4 + height))
   local drive = (overrun and 0.35) or (limiter and 1) or (idle and 0.3) or (0.3 + rpm / 20000) * voice.drive
   local gain = (overrun and 0.5 or idle and 0.62 or 0.72) * voice.gain
@@ -1063,6 +1070,7 @@ function audio.engineData(voice, rpm, mode)
     local grain = grains[math.floor((t / cycle) % 1 * grainCount) + 1]
     local white = rng:random() * 2 - 1
     local engine = math.atan(exhaust(fired, grain + (white - grain) * fresh, grain) * drive) * gain
+    if collector then engine = engine + collector(engine) * collectorGain end
     bass = bass + (engine - bass) * 0.042
     local upper = engine - bass
     top = top + upper * upper
@@ -1895,6 +1903,11 @@ function audio.engineVoice(build)
     local litres = build.litres * (rotary and 2 or 1)
     voice.pipeScale = (PIPE_LITRES / litres) ^ PIPE_POWER * (voice.pipeShift or 1)
   end
+  if kind == "flat" and cylinders == 4 and build.headers == "unequal" then
+    voice.collectorHz = 174
+  elseif kind == "v" and cylinders == 8 and crank == "cross" then
+    voice.collectorHz = 138
+  end
   local cam = build.cam == "switch"
   local rpms = {}
   for i, share in ipairs(cam and CAM_RPMS or VOICE_RPMS) do rpms[i] = nearest(build.redline * share, 50) end
@@ -2048,7 +2061,9 @@ function audio.engineBlend(rpm, rpms, width)
     local middle = math.sqrt(rpms[i] * rpms[i + 1])
     local from, to = middle / width, middle * width
     if rpm < to or i == last - 1 then
-      local place = math.max(0, math.min(1, (rpm - from) / (to - from)))
+      -- Centre on the geometric mean and ease into both ends of the fade.
+      local place = math.max(0, math.min(1, math.log(math.max(rpm, from) / from) / math.log(to / from)))
+      place = place * place * (3 - 2 * place)
       blend[i], blend[i + 1] = math.cos(place * math.pi / 2), math.sin(place * math.pi / 2)
       return blend
     end
