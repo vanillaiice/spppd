@@ -264,3 +264,13 @@ macos: zip
 	cd dist/macos && zip -q -9 -y -r ../${name}-${ver}-macos.zip SPPPD.app LICENSE.txt
 
 all: clean zip win64 linux macos
+
+.PHONY: garage
+garage:
+	@set -eu; \
+	ref=$$(git rev-parse --verify "$(BASE)^{commit}"); \
+	old=$$(mktemp -d); trap 'rm -f "$$old"/car_*.lua; rmdir "$$old"' EXIT; \
+	for file in car_plans car_sprites car_damage car_view; do \
+	  git show "$$ref:src/render/$$file.lua" > "$$old/$$file.lua"; \
+	done; \
+	SPPPD_GARAGE_DIR="$$old" SPPPD_GARAGE_REF=$$(git rev-parse --short "$$ref") $(LOVE) . --visual garage

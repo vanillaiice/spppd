@@ -171,6 +171,10 @@ function love.load(args)
           require("tests.flow_online").start()
           return
         end
+        if b == "garage" then
+          require("tests.garage_bench").start()
+          return
+        end
         if b == "listen" then
           require("tests.sound.listen").start()
           return

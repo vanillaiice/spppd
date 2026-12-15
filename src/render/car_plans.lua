@@ -974,4 +974,10 @@ plans.zapper = {
   },
 }
 
+for _, plan in pairs(plans) do
+  for _, part in ipairs(plan.parts) do
+    part.glass = part[1] == GLASS or part[1] == SHEEN
+  end
+end
+
 return plans
