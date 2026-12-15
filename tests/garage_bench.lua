@@ -31,10 +31,11 @@ function bench.start()
   local labels = { "BASE   /   " .. os.getenv("SPPPD_GARAGE_REF"), "WORKING TREE" }
   local index, mode, paint, light, angle, zoom = 1, 0, 1, 1, 0, 1
   local font, title = g.newFont(15), g.newFont(24)
-  local car, canvas
+  local car, canvas, dents, damaged
   local function selectCar(i)
     index = (i - 1) % #cars + 1
     local s = cars[index]
+    dents = {}
     car = { spec = s, model = dynamics.new(s), ghostTimer = 0, length = s.length*M, width = s.width*M }
   end
   selectCar(1)
@@ -49,7 +50,8 @@ function bench.start()
     elseif k == "tab" then mode = 0
     elseif k == "p" then paint = paint % #paints + 1
     elseif k == "l" then light = light % #lights + 1
-    elseif k == "r" then angle, zoom, paint, light = 0, 1, 1, 1 end
+    elseif k == "x" then damaged = not damaged
+    elseif k == "r" then angle, zoom, paint, light, damaged = 0, 1, 1, 1, false end
   end
   function love.wheelmoved(_, dy) magnify(dy) end
   function love.mousemoved(_, _, dx)
@@ -86,6 +88,12 @@ function bench.start()
         g.clear(.19,.22,.26)
         g.translate(pw/2,ph/2)
         g.scale(scale)
+        -- The two meshes belong to different sprites, even with identical hits.
+        if damaged and not dents[i] then
+          dents[i] = { dents = {} }
+          require("src.render.car_damage").dent(dents[i].dents, car.spec.length*.46, car.spec.width*.19, .55)
+        end
+        car.fx = damaged and dents[i] or nil
         view.drawShadow(car,0,0,angle,env)
         view.draw(car,0,0,angle)
         g.pop()
@@ -104,16 +112,61 @@ function bench.start()
     end
     if mode == 0 then g.rectangle("fill",pw,56,1,ph) end
     g.setColor(.89,.92,.98)
-    g.printf("Left / Right   Car      Space   A/B      Tab   Split      P   Paint      L   Light      B   Brake",0,h-66,w,"center")
+    g.printf("Left / Right   Car      Space   A/B      Tab   Split      P   Paint      L   Light      B   Brake      X   Dent",0,h-66,w,"center")
     g.printf("A / D or drag   Rotate      Up / Down or wheel   Zoom      R   Reset      Esc   Exit",0,h-40,w,"center")
   end
-  if os.getenv("SPPPD_GARAGE_TEST") then
+  local output = os.getenv("SPPPD_GARAGE_OUTPUT")
+  if output then
+    local sheet = g.newCanvas(1600, 220 * math.ceil(#cars / 4))
+    g.push("all")
+    g.setCanvas(sheet)
+    g.setFont(g.newFont(18))
+    for side, view in ipairs(views) do
+      g.clear(.16, .18, .21)
+      for i, spec in ipairs(cars) do
+        selectCar(i)
+        car.color = spec.color
+        local x = (i-1) % 4 * 400 + 200
+        local y = math.floor((i-1) / 4) * 220 + 96
+        g.push()
+        g.translate(x,y)
+        g.scale(5.4)
+        view.drawShadow(car,0,0,0,lights[1])
+        view.draw(car,0,0,0)
+        g.pop()
+        g.setColor(1,1,1)
+        g.printf(spec.name,x-200,y+81,400,"center")
+      end
+      g.setCanvas()
+      local png = require("src.compat").readback(sheet):encode("png")
+      local name = side == 1 and os.getenv("SPPPD_GARAGE_REF") or "current"
+      local file = assert(io.open(output .. "/" .. name .. ".png", "wb"))
+      assert(file:write(png:getString()))
+      assert(file:close())
+      g.setCanvas(sheet)
+    end
+    g.pop()
+    love.event.quit()
+  elseif os.getenv("SPPPD_GARAGE_TEST") then
     for i = 1,#cars do
       selectCar(i)
+      light, paint = (i-1) % #lights + 1, (i-1) % #paints + 1
       love.keypressed("l")
       love.keypressed("p")
       love.draw()
+      love.keypressed("x")
+      car.model.brake = 1
+      love.wheelmoved(0, 1)
+      angle = i * .2
+      love.draw()
+      assert(dents[1].mesh and dents[2].mesh, "missing damage mesh for " .. car.spec.id)
+      love.keypressed("r")
     end
+    for _, key in ipairs({ "space", "space", "tab" }) do
+      love.keypressed(key)
+      love.draw()
+    end
+    print(("Garage passed for %d cars"):format(#cars))
     love.event.quit()
   end
 end

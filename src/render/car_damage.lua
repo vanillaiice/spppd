@@ -81,7 +81,8 @@ function damage.mesh(sprite, dents, ppm, old)
       -- Crumpled metal wrinkles across the push as well as along it.
       local shake = hash(i, j) * WRINKLE * 2
       dx, dy = dx - dy * shake, dy + dx * shake
-      local shade = 1 - wear * 0.72
+      -- Alternate bright and dark facets along the same stable folds.
+      local shade = 1 - wear * (0.68 - shake * 2.2)
       verts[#verts + 1] = { px + dx * ppm, py + dy * ppm, u, v, shade, shade * 0.97, shade * 0.95, 1 }
     end
   end

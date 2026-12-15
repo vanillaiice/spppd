@@ -38,12 +38,12 @@ function vfx.load(dustColor)
 
   local smoke = newSystem(textures.smoke, 700)
   smoke:setParticleLifetime(0.8, 1.9)
-  smoke:setSizes(0.22, 0.62, 1.15)
+  smoke:setSizes(0.13, 0.46, 0.93, 1.24)
   smoke:setSizeVariation(0.5)
-  smoke:setSpin(-0.6, 0.6)
+  smoke:setSpin(-1.2, 1.2)
   smoke:setRotation(0, math.pi * 2)
   smoke:setLinearDamping(1.6, 2.6)
-  smoke:setColors(0.82, 0.82, 0.84, 0.0, 0.8, 0.8, 0.82, 0.17, 0.7, 0.7, 0.72, 0.09, 0.62, 0.62, 0.64, 0)
+  smoke:setColors(0.82, 0.82, 0.84, 0.0, 0.84, 0.87, 0.92, 0.2, 0.7, 0.7, 0.72, 0.09, 0.62, 0.62, 0.64, 0)
   vfx.smoke = smoke
 
   local dirt = newSystem(textures.smoke, 500)
@@ -57,7 +57,8 @@ function vfx.load(dustColor)
 
   local sparks = newSystem(textures.spark, 400)
   sparks:setParticleLifetime(0.12, 0.42)
-  sparks:setSizes(0.4, 0.22, 0.05)
+  sparks:setRelativeRotation(true)
+  sparks:setSizes(0.48, 0.28, 0.08)
   sparks:setSpeed(140, 520)
   sparks:setSpread(math.pi * 0.7)
   sparks:setLinearDamping(2, 4)
@@ -81,7 +82,7 @@ function vfx.load(dustColor)
   -- own, because the particles pile up under additive blending.
   local flame = newSystem(textures.smoke, 360)
   flame:setParticleLifetime(0.08, 0.22)
-  flame:setSizes(0.08, 0.26, 0.22, 0.05)
+  flame:setSizes(0.09, 0.29, 0.18, 0.035)
   flame:setSizeVariation(0.4)
   flame:setSpin(-3, 3)
   flame:setRotation(0, math.pi * 2)
@@ -93,7 +94,7 @@ function vfx.load(dustColor)
   -- there, so this one is laid over the top with plain blending to stay blue.
   local core = newSystem(textures.smoke, 160)
   core:setParticleLifetime(0.07, 0.14)
-  core:setSizes(0.13, 0.21, 0.07)
+  core:setSizes(0.11, 0.23, 0.04)
   core:setSizeVariation(0.3)
   core:setColors(0.3, 0.55, 1, 0.9, 0.15, 0.35, 1, 0.6, 0.1, 0.2, 0.9, 0)
   vfx.fireCore = core
@@ -106,7 +107,7 @@ function vfx.load(dustColor)
   soot:setSpin(-0.5, 0.5)
   soot:setRotation(0, math.pi * 2)
   soot:setLinearDamping(1.4, 2.4)
-  soot:setColors(0.16, 0.15, 0.15, 0.0, 0.2, 0.19, 0.19, 0.4, 0.3, 0.29, 0.29, 0.22, 0.42, 0.41, 0.41, 0)
+  soot:setColors(0.12, 0.1, 0.09, 0.18, 0.2, 0.19, 0.19, 0.4, 0.3, 0.29, 0.29, 0.22, 0.42, 0.41, 0.41, 0)
   vfx.soot = soot
 
   -- Boost's air out of the tailpipes: the flame's jet with no colour and no glow.

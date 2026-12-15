@@ -274,3 +274,12 @@ garage:
 	  git show "$$ref:src/render/$$file.lua" > "$$old/$$file.lua"; \
 	done; \
 	SPPPD_GARAGE_DIR="$$old" SPPPD_GARAGE_REF=$$(git rev-parse --short "$$ref") $(LOVE) . --visual garage
+
+.PHONY: garage-sheet
+garage-sheet:
+	mkdir -p dist/garage
+	SPPPD_GARAGE_OUTPUT="$(CURDIR)/dist/garage" $(MAKE) garage
+
+.PHONY: test-garage
+test-garage:
+	SPPPD_GARAGE_TEST=1 ./bin/hidden-display $(MAKE) garage

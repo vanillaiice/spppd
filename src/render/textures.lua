@@ -30,6 +30,17 @@ local function soft(size, falloff)
   return data
 end
 
+-- A hot leading edge and a tapering wake, aligned by the particle system.
+local function spark()
+  local data = love.image.newImageData(32, 8)
+  data:mapPixel(function(x, y)
+    local t = x / 31
+    local edge = math.max(0, 1 - math.abs(y - 3.5) / (1 + 3*t))
+    return 1, .6 + .4*t, .35 + .65*t, edge * math.min(t*1.4, (1-t)*6)
+  end)
+  return data
+end
+
 -- Periodic value noise so it tiles across the whole circuit.
 local function tilingNoise(size, baseCells, octaves)
   local data = love.image.newImageData(size, size)
@@ -224,7 +235,7 @@ end
 local LIST = {
   { "blob", plain, function() return soft(64, 2.0) end },
   { "smoke", plain, function() return soft(64, 1.1) end },
-  { "spark", plain, function() return soft(16, 1.5) end },
+  { "spark", plain, spark },
   { "noise", tiled, function() return tilingNoise(256, 8, 4) end },
   { "tree1", smooth, function() return canopy(128, { 0.1, 0.58, 0.3 }) end },
   { "tree2", smooth, function() return canopy(128, { 0.08, 0.5, 0.36 }) end },

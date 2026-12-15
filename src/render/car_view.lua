@@ -701,6 +701,16 @@ local function drawBlaze(car, x, y, angle)
   end
   for _, tip in ipairs(fx.tips) do
     local flicker = 0.6 + 0.4 * love.math.random()
+    if len > 0 then
+      local reach = len * M * (.28 + .14 * flicker)
+      love.graphics.push()
+      love.graphics.translate(x, y)
+      love.graphics.rotate(angle)
+      love.graphics.translate(tip[1], tip[2])
+      love.graphics.setColor(.44, .68, 1, .8 * strength * share)
+      love.graphics.polygon("fill", 0, -1.3, -reach, 0, 0, 1.3)
+      love.graphics.pop()
+    end
     lamp(x, y, angle, tip[1] - len * M * 0.3, tip[2], 1, 0.45, 0.1, flicker * 0.6 * strength * share,
       (2.2 + len * 0.6) * M)
   end
@@ -738,6 +748,10 @@ function view.drawLamps(car, x, y, angle)
   local _, head, tail = sprites.layout(car.spec)
   local tx, ty = -hl * tail[1], hw * tail[2]
   if braking then
+    -- A tight hot centre inside each diffuse red pool.
+    for side = -1, 1, 2 do
+      lamp(x, y, angle, tx, ty * side, 1, .32, .16, .95, .88 * M)
+    end
     lamp(x, y, angle, tx, -ty, 1, 0.08, 0.05, 1, 3.4 * M)
     lamp(x, y, angle, tx, ty, 1, 0.08, 0.05, 1, 3.4 * M)
   elseif car.lowBeam or car.highBeam then

@@ -278,4 +278,7 @@ because the bench executes their Lua code.
 Left and right select a car. Space switches between full-size views and Tab
 restores the pair. Drag or hold A/D to turn, scroll or hold up/down to zoom.
 P cycles paints, L changes the studio tint, shadows and lamps, B holds the
-brakes and R resets the setup. Esc closes the bench.
+brakes, X toggles a dent and R resets the setup. Esc closes the bench.
+
+`make garage-sheet` writes both rosters to `dist/garage/` as `<base commit>.png`
+and `current.png`. Use `make fx` for live particles and backfires.
