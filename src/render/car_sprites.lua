@@ -9,6 +9,15 @@ local soundCache = require("src.sound_cache")
 
 local sprites = {}
 
+sprites.EXHAUST_TIPS = {
+  none = {},
+  center = { 0 },
+  corner = { 0.55 },
+  split = { -0.6, 0.6 },
+  quad = { -0.74, -0.5, 0.5, 0.74 },
+}
+
+
 local RES = 22 -- sprite px per metre of car
 local SHARPNESS = 2 -- canvases hold this many pixels for each sprite px
 
@@ -118,6 +127,12 @@ local function material(kind, hl, hw)
         float shine = band(sky+.31,.32)*.085 + band(sky+.48,.042)*.075;
         return vec4(.87,.95,1.,rim + shine + .11*band(side-.85,.12));
       }
+      if (surface > 2.5) {
+        float lens = fract(abs(p.y)*9.);
+        float facet = smoothstep(.0,.25,lens) * (1.-smoothstep(.84,1.,lens));
+        vec3 base = surface > 3.5 ? vec3(1.,.12,.055) : vec3(.86,.95,1.);
+        return vec4(base*(.55+.45*facet) + .32*band(lens-.34,.19), c.a);
+      }
       float horizon = band(sky+.16,.5)*.24 + band(sky+.38,.043)*.24;
       float glint = band(p.x-.24*p.y-.22,.04)*.11;
       return vec4(c.rgb + vec3(.53,.81,1.)*(horizon+glint),c.a);
@@ -158,10 +173,10 @@ local function partPolygons(part)
 end
 
 local function drawPart(part, hl, hw)
-  if part.glass then material(2, hl, hw) end
+  if part.material then material(part.material, hl, hw) end
   love.graphics.setColor(part[1])
   for _, poly in ipairs(partPolygons(part)) do fillCoords(outlineCoords(poly, hl, hw, 0)) end
-  if part.glass then love.graphics.setShader() end
+  if part.material then love.graphics.setShader() end
   if part.trace then
     love.graphics.setLineWidth(part.width or 0.8)
     for _, flip in ipairs({ 1, -1 }) do
@@ -175,7 +190,16 @@ local function drawPart(part, hl, hw)
   end
 end
 
-local function drawDetails(style, hl, hw, poly)
+local function drawDetails(style, hl, hw, poly, exhaust)
+  for _, share in ipairs(sprites.EXHAUST_TIPS[exhaust or "split"]) do
+    local y = hw * share
+    love.graphics.setColor(.12, .13, .16)
+    love.graphics.rectangle("fill", -hl-2, y-1.5, 3, 3, .5)
+    love.graphics.setColor(.72, .76, .81)
+    love.graphics.rectangle("fill", -hl-1.6, y-1.2, 2, 2.4, .4)
+    love.graphics.setColor(.04, .045, .06)
+    love.graphics.rectangle("fill", -hl-1.6, y-.78, .85, 1.56)
+  end
   material(1, hl, hw)
   love.graphics.setColor(1, 1, 1)
   fillCoords(outlineCoords(poly, hl, hw, 1))
@@ -221,7 +245,7 @@ end
 -- reshaped or resized is drawn again.
 function sprites.fileName(spec)
   local shape = string.format("%s %.4f %.4f", tostring(spec.bodyStyle), spec.length, spec.width)
-  return spec.id .. "-" .. soundCache.key({ shape }):sub(1, 10)
+  return spec.id .. "-" .. soundCache.key({ shape, spec.exhaust or "split" }):sub(1, 10)
 end
 
 -- sharpness: canvas px per sprite px, for drawing a car far bigger than a race
@@ -278,7 +302,7 @@ function sprites.get(spec, sharpness, livery)
     ox = width / 2, oy = height / 2,
     ppm = RES * sharp, -- canvas px per metre of car
     paint = layer("paint", function() drawPlanPaint(poly, hl, hw) end),
-    detail = layer("detail", function() drawDetails(style, hl, hw, poly) end),
+    detail = layer("detail", function() drawDetails(style, hl, hw, poly, spec.exhaust) end),
     shadow = layer("shadow", function()
       for i = 1, 8 do
         love.graphics.setColor(1, 1, 1, 0.13)

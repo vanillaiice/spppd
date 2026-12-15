@@ -974,9 +974,10 @@ plans.zapper = {
   },
 }
 
+local materials = { [GLASS] = 2, [SHEEN] = 2, [LAMP] = 3, [TAIL] = 4 }
 for _, plan in pairs(plans) do
   for _, part in ipairs(plan.parts) do
-    part.glass = part[1] == GLASS or part[1] == SHEEN
+    part.material = materials[part[1]]
   end
 end
 

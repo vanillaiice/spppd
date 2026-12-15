@@ -59,13 +59,7 @@ local AIR_BURST = 8
 local AIR_RATE = 110
 local AIR_JET = 420
 -- Each layout's pipes, as shares of half the car's width across the tail.
-local EXHAUST_TIPS = {
-  none = {},
-  center = { 0 },
-  corner = { 0.55 },
-  split = { -0.6, 0.6 },
-  quad = { -0.74, -0.5, 0.5, 0.74 },
-}
+local EXHAUST_TIPS = sprites.EXHAUST_TIPS
 view.EXHAUST_TIPS = EXHAUST_TIPS
 local TIP_BEHIND = 0.1     -- m past the back bumper the air starts
 -- Share of a burning tyre's slip speed its smoke is thrown back with. The smoke
@@ -511,7 +505,15 @@ local function drawWheel(wheel, steer, shift)
   love.graphics.translate((wheel.x + shift) * M, wheel.y * M)
   if wheel.front then love.graphics.rotate(steer) end
   love.graphics.setColor(0.03, 0.03, 0.035)
-  love.graphics.rectangle("fill", -0.34 * M, -0.13 * M, 0.68 * M, 0.26 * M, 2)
+  love.graphics.rectangle("fill", -0.34 * M, -0.13 * M, 0.68 * M, 0.26 * M, 1)
+  love.graphics.setColor(.17, .18, .2)
+  love.graphics.rectangle("fill", -.28*M, -.095*M, .56*M, .19*M, .6)
+  love.graphics.setColor(.065, .07, .08)
+  for i = -2, 2 do
+    love.graphics.rectangle("fill", (i*.11-.025)*M, -.1*M, .05*M, .2*M)
+  end
+  love.graphics.setColor(.32, .34, .36)
+  love.graphics.rectangle("fill", -.24*M, -.1*M, .48*M, .027*M)
   love.graphics.pop()
 end
 
