@@ -40,7 +40,17 @@ local function surface(car, name)
   for _, wheel in ipairs(car.model.wheels) do wheel.surface = name end
 end
 
+local function shift(audio, car)
+  if audio.shift then audio.shift(car.spec, car.model.rpm)
+  else audio.play("shift", audio.SHIFT_LEVEL or 0.42, 1) end
+end
+
 scenes.list = {
+  { name = "kerb", seconds = 3, drive = function(car)
+    car.model.throttle, car.speed = 0.6, 32
+    revs(car, 0.7)
+    car.model.wheels[1].surface, car.model.wheels[3].surface = "kerb", "kerb"
+  end },
   { name = "idle", seconds = 3, drive = function(car) car.speed = 0 end },
   -- Full throttle from idle to the redline with no gear changes: every rpm once.
   { name = "sweep", seconds = 8, drive = function(car, u)
@@ -88,9 +98,9 @@ scenes.list = {
     revs(car, 0.8)
     car.model.shiftTimer = (t % 1 > 0.5 and t % 1 < 0.61) and 0.05 or 0
   end, events = {
-    { at = 0.5, fire = function(audio) audio.play("shift", audio.SHIFT_LEVEL or 0.42, 1) end, label = "shift" },
-    { at = 1.5, fire = function(audio) audio.play("shift", audio.SHIFT_LEVEL or 0.42, 1) end, label = "shift" },
-    { at = 2.5, fire = function(audio) audio.play("shift", audio.SHIFT_LEVEL or 0.42, 1) end, label = "shift" },
+    { at = 0.5, fire = shift, label = "shift" },
+    { at = 1.5, fire = shift, label = "shift" },
+    { at = 2.5, fire = shift, label = "shift" },
   } },
   -- One of each size of crash over a steady drive, by strength.
   { name = "crashes", seconds = 8, drive = function(car)

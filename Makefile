@@ -56,9 +56,12 @@ BASE ?= $(shell git merge-base master HEAD)
 listen:
 	@set -eu; \
 	ref=$$(git rev-parse --verify "$(BASE)^{commit}"); \
-	old=$$(mktemp); trap 'rm -f "$$old"' EXIT; \
-	git show "$$ref:src/audio.lua" > "$$old"; \
-	SPPPD_LISTEN_FILE="$$old" SPPPD_LISTEN_REF=$$(git rev-parse --short "$$ref") $(LOVE) . --visual listen
+	old=$$(mktemp -d); trap 'rm -f "$$old/audio.lua" "$$old/monster.lua"; rmdir "$$old"' EXIT; \
+	git show "$$ref:src/audio.lua" > "$$old/audio.lua"; \
+	if git cat-file -e "$$ref:src/entities/vehicles/4wd_monster.lua" 2>/dev/null; then \
+	  git show "$$ref:src/entities/vehicles/4wd_monster.lua" > "$$old/monster.lua"; \
+	fi; \
+	SPPPD_LISTEN_DIR="$$old" SPPPD_LISTEN_REF=$$(git rev-parse --short "$$ref") $(LOVE) . --visual listen
 
 # The car effects on the lot, set off and tuned by hand. See tests/fx_bench.lua.
 fx:

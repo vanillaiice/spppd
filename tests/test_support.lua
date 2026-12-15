@@ -394,13 +394,37 @@ h.describe("midnight", function()
 end)
 
 h.describe("audio", function()
+  local garage = require("src.entities.garage")
+  h.it("a passing rival pans, drops in pitch and resets when the nearest car changes", function()
+    local state, car = {}, { curX = 0, curY = 0, curA = 0 }
+    local rival = { curX = 0, curY = 36 }
+    local pan, pitch = audio.rivalMotion(state, 0.1, car, rival, 120)
+    h.assertTrue(pan > 0 and pan < 1 and pitch == 1)
+    local _, approaching = audio.rivalMotion(state, 0.1, car, rival, 36)
+    rival.curY = -36
+    local left, leaving = audio.rivalMotion(state, 0.1, car, rival, 120)
+    h.assertTrue(left < 0 and approaching > 1 and leaving < 1)
+    local _, reset = audio.rivalMotion(state, 0.1, car, {}, 400)
+    h.assertEq(reset, 1)
+  end)
+
+  h.it("4WD MONSTER keeps boost but fires half as often as KILLER B", function()
+    local monster = garage.byId("4wd_monster")
+    h.assertTrue(monster.antilag)
+    h.assertEq(monster.crackle * 2, garage.byId("killer_b").crackle)
+  end)
+
   local function peakOf(data)
     local peak = 0
     for i = 0, data:getSampleCount() - 1 do peak = math.max(peak, math.abs(data:getSample(i))) end
     return peak
   end
 
-  local garage = require("src.entities.garage")
+  h.it("kerb and flame loops leave headroom", function()
+    for _, data in ipairs({ audio.kerbData(), audio.flameData() }) do
+      h.assertBetween(peakOf(data), 0.3, 0.99)
+    end
+  end)
 
   -- The engines the garage uses, one of each.
   local function voices()

@@ -308,10 +308,7 @@ Boost and scrub stopped being sfxr presets: at their settings sfxr's noise is pl
 white, so eightfold oversampling did nothing measurable and took 22% of the first
 launch. They use sfxr's filters directly, for about a fifth of the cost.
 
-### Not done
-
-- The rival isn't panned and has no Doppler.
-- Kerbs have no rumble of their own, only a little of `loose`.
+### Still to check
 - The pause menu still cuts the loops off with `audio.silence`. OpenAL Soft fades a
   stopped source, from memory of its code, so this probably doesn't click. Not tested.
 
@@ -395,7 +392,17 @@ the deep bass is 3.8 dB lighter than it was. That's the trade made for a phone.
 
 `make listen` starts on BOXER and compares the working copy of `src/audio.lua` with
 the common ancestor of HEAD and master. Use `make listen BASE=<commit>` to pick
-another revision. Both sides use the current vehicle specs and supporting modules.
+another revision. Both sides use the current supporting modules and vehicle specs,
+except that OLD reads 4WD MONSTER’s lift-off crackle rate from that revision when available.
+The historical comparison in `make sound-report` still uses the November baseline.
+
+Use A for the engine sweep, W to build pressure and release it, 7 for an upshift,
+D for a downshift blip, L for the limiter and O for lift-off pops. J runs over a
+kerb and Y sends the selected car past on the right. In a single-player race the
+nearest rival pans with its position and changes pitch with closing speed.
+In `make fx`, 4 and 9 trigger a pop and bang, 7 plays a hit with sparks and 1
+starts the top-gear fire. Use `SPPPD_CAR=4wd_monster make fx` for the rally car.
+
 TAB swaps old and new at any moment, on
 the same car at the same rpm. `[` and `]` change car.
 

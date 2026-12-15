@@ -172,12 +172,12 @@ local LOOSE = { lowHz = 560, damping = 1.2, highHz = 60, gain = 2.0,
 local SCRUB = { lowHz = 950, damping = 1.2, highHz = 130, gain = 1.3,
   wander = { { 6, 0.14 }, { 19, 0.06 } }, swell = { { 37, 0.22 }, { 61, 0.14 } } }
 -- The flame cheat's fire: a low ragged roar that flutters as the gas catches.
-local FLAME = { lowHz = 520, damping = 1.0, highHz = 40, gain = 2.6, body = 1.4, bodyHz = 110,
+local FLAME = { lowHz = 520, damping = 1.0, highHz = 40, gain = 0.8, body = 1.4, bodyHz = 110,
   wander = { { 3, 0.15 } }, swell = { { 23, 0.35 }, { 41, 0.25 }, { 67, 0.15 } } }
 -- Boost is a can of gas let go slowly, with pressure behind it. A smooth roll off
 -- the top, so it's never sharp, and a chest under it, so it pushes.
 local BOOST_GAS = { lowHz = 2400, damping = 1.1, highHz = 100, gain = 0.8, body = 1.1, bodyHz = 320,
-  wander = { { 2, 0.03 }, { 5, 0.02 } } }
+  wander = { { 2, 0.05 }, { 5, 0.03 } }, swell = { { 4, 0.07 }, { 11, 0.04 } } }
 -- Past its limit a tyre grabs and lets go hundreds of times a second, so a squeal is
 -- a note, not noise: a sawtooth for each tyre that's gone, a little off the others,
 -- each stroke its own size by up to grit. Low for a tyre: more a rubber howl than a
@@ -475,7 +475,9 @@ MODELLED.whoosh = function()
 end
 
 function audio.flameData()
-  return bandNoise(FLAME, 1.5, 0.25)
+  -- Leave headroom through the crossfade, then round the peaks of the roar.
+  local bed = bandNoise(FLAME, 1.5, 0.25)
+  return soundData(1.5, function(_, i) return 0.69 * math.atan(5.6 * bed:getSample(i)) end)
 end
 
 function audio.hornTuneLength()
@@ -2328,7 +2330,7 @@ local function updateEngineLayers(ch, dt, model, spec, revs, load, dead)
   local loud = audio.loudTurbo(spec)
   local whistle = loud and ch.turbos[loud] or ch.turbos[spec.turbos]
   for key, source in pairs(ch.turbos) do
-    if source ~= whistle and key ~= 1 and type(key) == "string" then fadeCh(ch, source, 0, dt, 10) end
+    if source ~= whistle and not (spec.sequential and key == 1) then fadeCh(ch, source, 0, dt, 10) end
   end
   local lift = audio.boostPitch(spec, ch.boost)
   if whistle then
@@ -2353,18 +2355,41 @@ local function updateEngineLayers(ch, dt, model, spec, revs, load, dead)
   fadeCh(ch, ch.motor, mix.motor, dt, 6)
 end
 
-local function updateRival(dt, rival, rivalDistance)
+-- Distances passed to audio.update are in twelfths of a metre. Filter
+-- network jitter and discard the previous range when the nearest car changes.
+local passing = {}
+function audio.rivalMotion(state, dt, car, rival, distance)
+  local closing, pan = 0, 0
+  if rival and state.car == rival and dt > 0 then
+    closing = math.max(-42, math.min(42, (state.distance - distance) / (12 * dt)))
+  else
+    state.speed = 0
+  end
+  state.car, state.distance = rival, distance
+  state.speed = state.speed + (closing - state.speed) * (1 - math.exp(-dt * 12))
+  if rival and rival.curX and car.curA then
+    local dx, dy = rival.curX - car.curX, rival.curY - car.curY
+    local right = dy * math.cos(car.curA) - dx * math.sin(car.curA)
+    pan = 0.78 * right / math.sqrt(dx * dx + dy * dy + 144)
+  end
+  return pan, 343 / (343 - state.speed)
+end
+
+local function updateRival(dt, car, rival, rivalDistance)
+  local pan, doppler = audio.rivalMotion(passing, dt, car, rival, rivalDistance)
   local near = rival and math.max(0, 1 - rivalDistance / 500) or 0
   local voice = rival and audio.voiceOf(rival.spec)
   local motorLevel = 0
   if rival and not voice then
     motorLevel = near * 0.22
-    audio.rivalMotor:setPitch(audio.motorPitch(math.min(1.1, rival.model.rpm / rival.spec.redline)))
+    place(audio.rivalMotor, pan)
+    audio.rivalMotor:setPitch(doppler * audio.motorPitch(math.min(1.1, rival.model.rpm / rival.spec.redline)))
   end
   fadeTo(audio.rivalMotor, motorLevel, dt, 3)
   local rivalHorn = false
   if rival then
-    audio.rivalHorn:setPitch(audio.hornPitch(rival.spec) * (rival.hornRatio or 1))
+    place(audio.rivalHorn, pan)
+    audio.rivalHorn:setPitch(doppler * audio.hornPitch(rival.spec) * (rival.hornRatio or 1))
     rivalHorn = rival.hornSounding
     if rivalHorn == nil then rivalHorn = rival.horn end
   end
@@ -2373,7 +2398,8 @@ local function updateRival(dt, rival, rivalDistance)
     local level = 0
     if voice and voice.key == key then
       level = near * 0.14
-      engine.rival:setPitch(enginePitch(rival.model.rpm, voice.rpms[2]))
+      place(engine.rival, pan)
+      engine.rival:setPitch(doppler * enginePitch(rival.model.rpm, voice.rpms[2]))
     end
     fadeTo(engine.rival, level, dt, 3)
   end
@@ -2416,7 +2442,9 @@ function audio.update(dt, car, rival, rivalDistance, who)
   ch.kerb:setPitch(0.48 + math.min(1.4, speed / 40))
   fadeCh(ch, ch.kerb, 0.34 * math.sqrt(kerb) * math.min(1, speed / 23), dt, 4)
   ch.wind:setPitch(0.85 + math.min(0.35, speed / 200) + model.slipstream * 0.1)
-  fadeCh(ch, ch.wind, speedCues.wind(speed) + model.slipstream * 0.25, dt, 2)
+  -- Leave room for induction and the gas jet when boost comes in.
+  local air = speedCues.wind(speed) + model.slipstream * 0.25
+  fadeCh(ch, ch.wind, air * (1 - 0.18 * ch.boost), dt, 2)
   local boosting = model.boostState == "active"
   local tank = model.boostTank / spec.boostTime
   ch.boostGas:setPitch(audio.boostGasPitch(tank))
@@ -2441,7 +2469,7 @@ function audio.update(dt, car, rival, rivalDistance, who)
     ch.pops = pops
   end
 
-  if ch == audio then updateRival(dt, rival, rivalDistance) end
+  if ch == audio then updateRival(dt, car, rival, rivalDistance) end
 end
 
 local function eachLoop(fn)
@@ -2452,6 +2480,7 @@ local function eachLoop(fn)
 end
 
 function audio.silence()
+  passing.car = nil
   if not audio.ready then return end
   eachLoop(function(source)
     source:stop()

@@ -4,6 +4,7 @@
 -- tunes the top-gear fire while it burns. F6 writes the tuned numbers out, to be
 -- copied into car_view's BLAZE table.
 local state = require("src.state")
+local audio = require("src.audio")
 local rm = require("src.race_manager")
 local catalog = require("src.tracks.catalog")
 local garage = require("src.entities.garage")
@@ -132,6 +133,7 @@ local function hit()
   if not car then return end
   local x, y = car:toWorld(car.length / 2, car.width / 2)
   car_view.hit(car, x, y, 1.5, true)
+  audio.impact(1.5, car.spec, 1)
 end
 
 local KEYS = {
@@ -147,7 +149,7 @@ local KEYS = {
     local car = player()
     if car then car_view.flames(car, 3) end
   end },
-  { key = "7", label = "Hit sparks", run = hit },
+  { key = "7", label = "Hit and sparks", run = hit },
   { key = "9", label = "Bang", run = function() pop(true) end },
   { key = "8", label = "Time of day", run = function()
     timeIndex = timeIndex % #TIMES + 1

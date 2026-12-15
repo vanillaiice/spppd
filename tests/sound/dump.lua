@@ -86,7 +86,7 @@ local function runScenes(audio, folder, record)
         scene.drive(car, t / scene.seconds, t)
         local event = scene.events and scene.events[fired]
         if event and t >= event.at then
-          event.fire(audio)
+          event.fire(audio, car)
           labels[#labels + 1] = string.format("%.2f=%s", event.at, event.label)
           fired = fired + 1
         end

@@ -26,7 +26,7 @@ local ROW = 22
 
 local sides = {}
 local side = "new"
-local car, spec
+local car, spec, rival, passTime
 local carIndex = 1
 local running = true
 local sweeping
@@ -50,7 +50,9 @@ end
 
 -- The sounds as they stood, from the untouched copy of the old module. It keeps its
 -- samples in memory: writing them to the cache would clear out the current ones.
-local baseline = os.getenv("SPPPD_LISTEN_FILE")
+local baseline = os.getenv("SPPPD_LISTEN_DIR")
+local oldMonster = baseline and loadfile(baseline .. "/monster.lua")
+local oldCrackle = oldMonster and oldMonster().engine.crackle
 local baselineName = os.getenv("SPPPD_LISTEN_REF") or "c88f172"
 local function loadOriginal()
   local real = package.loaded["src.sound_cache"]
@@ -59,7 +61,7 @@ local function loadOriginal()
     open = nothing, finish = nothing,
     get = function(_, render, ...) return render(...) end,
   }
-  local old = baseline and assert(loadfile(baseline))() or require("tests.sound.audio_original")
+  local old = baseline and assert(loadfile(baseline .. "/audio.lua"))() or require("tests.sound.audio_original")
   package.loaded["src.sound_cache"] = real
   old.load()
   old.silence()  -- Initialise the same channel state setCar establishes for NEW.
@@ -72,6 +74,8 @@ local function setCar(index)
   carIndex = (index - 1) % #garage + 1
   spec = garage[carIndex]
   car = scenes.car(spec)
+  car.curX, car.curY, car.curA = 0, 0, 0
+  rival, passTime = nil, nil
   car.fx = { pops = 0 }  -- what src/render/car_view.lua would light
   current().silence()
 end
@@ -137,7 +141,9 @@ local function drive(dt)
   if crackling then
     crackling = crackling + dt
     local left = spec.antilag and 1 or math.max(0, 1 - crackling / 1.3)
-    if love.math.random() < dt * 11 * (spec.antilag and spec.crackle or math.max(0.3, spec.crackle or 0)) * left then popOnce() end
+    local rate = spec.crackle or 0
+    if side == "old" and spec.id == "4wd_monster" then rate = oldCrackle or rate end
+    if love.math.random() < dt * 11 * rate * left then popOnce() end
     if crackling > 1.3 then crackling = nil end
   end
   if sweeping then
@@ -238,7 +244,7 @@ local function drawToggles(x, y)
   local rows = {
     { "W", "Hold: full throttle", held.throttle }, { "H", "Hold: horn", car.horn },
     { "N", "Boost", toggles.boost }, { "K", "Brakes on", toggles.brake }, { "A", "Sweep the revs", sweeping ~= nil },
-    { "E", "Engine on or off", running },
+    { "E", "Engine on or off", running }, { "Y", "Rival passing", rival ~= nil },
   }
   for i, row in ipairs(rows) do keyRow(row[1], row[2], x, y + 4 + i * ROW, row[3] and NEW_COLOUR or INK) end
 end
@@ -266,12 +272,12 @@ function listen.draw()
   label(string.format("%d %s, %d turbo%s%s, %d kg", spec.cylinders, spec.rotary and "rotors" or "cyl", spec.turbos,
     spec.supercharged and ", blown" or "", spec.raceExhaust and ", race" or "", spec.mass), 32, 116, DIM)
   if spec.rotary and side == "new" then
-    label(string.format("[ and ] change car   P pop, O crackle   R brap take %s   D downshift blip", audio.rotaryTake:upper()),
+    label(string.format("[ ] car   P pop   O lift   R take %s   D blip", audio.rotaryTake:upper()),
       32, 138, colour)
   else
-    label("[ and ] change car   P pop, O crackle   D blip", 32, 138, DIM)
+    label("[ ] car   P pop   O lift   D blip", 32, 138, DIM)
   end
-  label("Arrow keys or the mouse move the sliders", 32, 160, DIM)
+  label("Arrows or mouse adjust sliders", 32, 160, DIM)
   label(string.format("%d rpm", car.model.rpm), 32, 194, colour, HEADING)
   drawSliders(colour)
   drawPlaying(32, 424, colour)
@@ -292,7 +298,14 @@ function listen.update(dt)
     s.value = math.min(s.max, s.value + s.max * dt * 0.5)
   end
   drive(dt)
-  if running then current().update(dt, car, nil, 0) end
+  local distance = 0
+  if rival then
+    passTime = passTime + dt
+    rival.curX, rival.curY = (passTime - 2) * 264, 36
+    distance = math.sqrt(rival.curX ^ 2 + rival.curY ^ 2)
+    if passTime >= 4 then rival = nil end
+  end
+  if running then current().update(dt, car, rival, distance) end
 end
 
 local function swapSide()
@@ -309,6 +322,9 @@ function listen.keypressed(key)
   elseif key == "down" then focus = focus % #sliders + 1
   elseif key == "p" then popOnce()
   elseif key == "o" then crackling = 0
+  elseif key == "y" then
+    rival, passTime = scenes.car(spec), 0
+    rival.model.rpm = spec.redline * 0.75
   elseif key == "w" then held.throttle = true
   elseif key == "h" then car.horn = true
   elseif key == "n" then toggles.boost = not toggles.boost
