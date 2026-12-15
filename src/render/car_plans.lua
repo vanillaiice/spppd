@@ -269,6 +269,13 @@ plans.samurai = {
     { TAIL, pair = { -0.985, 0.6, -0.985, 0.88, -1, 0.88, -1, 0.6 } },
     { BLACK, across = { -0.98, 0.36, -1.05, 0.34 } },
     { BLACK, pair = { 0.38, 0.97, 0.38, 1.12, 0.31, 1.12, 0.31, 0.97 } },
+    -- Rack rails with silver clamps and a row of roof lights.
+    { TRIM, trace = { -.83,.64, .23,.64 }, width = 1.8 },
+    { CHROME, trace = { -.69,.59, -.69,.69 }, width = 1.4 },
+    { CHROME, trace = { .06,.59, .06,.69 }, width = 1.4 },
+    { BLACK, across = { .28,.62, .18,.62 } },
+    { AMBER, pair = { .28,.04, .28,.26, .22,.26, .22,.04 } },
+    { LAMP, pair = { .28,.32, .28,.56, .22,.56, .22,.32 } },
   },
 }
 
@@ -309,6 +316,12 @@ plans.big_bull = {
     { BLACK, across = { -0.985, 0.6, -0.95, 0.62 } },
     { TAIL, pair = { -0.99, 0.5, -0.95, 0.84, -0.86, 0.92, -0.9, 0.76, -0.965, 0.5 } },
     { BLACK, pair = { 0.32, 0.92, 0.32, 1.08, 0.26, 1.08, 0.26, 0.92 } },
+    -- Forked running lights and angular reliefs over the front wheels.
+    { LAMP, trace = { .97,.42, .91,.65, .79,.8 }, width = 1.1 },
+    { LAMP, trace = { .91,.65, .84,.61 }, width = .8 },
+    { BLACK, pair = { .68,.72, .57,.88, .39,.86, .51,.76 } },
+    { LIGHT, trace = { .67,.72, .51,.76, .39,.86 }, width = 1 },
+    { TRIM, across = { -.76,.76, -.82,.82 } },
   },
 }
 
@@ -443,6 +456,15 @@ plans.muscle_monster = {
     { BLACK, across = { -0.94, 0.72, -0.96, 0.72 } },
     { TAIL, across = { -0.982, 0.84, -1.0, 0.8 } },
     { BLACK, pair = { 0.3, 0.96, 0.3, 1.08, 0.24, 1.08, 0.24, 0.96 } },
+    -- Blower rising through the stripes and three bars of lamp on each side.
+    { SEAM, across = { .75,.22, .34,.26 }, soft = 1 },
+    { TRIM, across = { .76,.19, .4,.19 }, soft = 1 },
+    { CHROME, across = { .78,.21, .69,.21 }, soft = 1 },
+    { BLACK, across = { .78,.16, .74,.16 } },
+    { LIGHT, trace = { .66,.12, .45,.12 }, width = 1.3 },
+    { TAIL, pair = { -.93,.39, -.93,.49, -1,.49, -1,.39 } },
+    { TAIL, pair = { -.93,.56, -.93,.66, -1,.66, -1,.56 } },
+    { TAIL, pair = { -.93,.73, -.93,.83, -1,.83, -1,.73 } },
   },
 }
 
