@@ -78,6 +78,12 @@ plans.wedge = {
     -- Tail lamps, then the wing over them.
     { TAIL, pair = { -0.985, 0.42, -0.985, 0.8, -1, 0.8, -1, 0.42 } },
     { BLACK, across = { -0.76, 0, -0.86, 0.96, -0.95, 0.96, -0.86, 0 } },
+    -- Black wing tips, exposed grille edges and narrow parking lamps.
+    { TRIM, pair = { -.8,.85, -.8,.96, -.98,.96, -.98,.85 } },
+    { LIGHT, trace = { -.91,0, -.82,.84 }, width = 1.2 },
+    { CHROME, trace = { -.61,.01, -.61,.33 }, width = .45 },
+    { CHROME, trace = { -.69,.01, -.69,.33 }, width = .45 },
+    { LAMP, pair = { .99,.09, .99,.28, .96,.28, .96,.09 } },
   },
 }
 
@@ -416,6 +422,11 @@ plans.apex = {
     { BLACK, across = { -0.978, 0.06, -0.97, 0.3, -0.99, 0.3, -1.0, 0.06 } },
     { TAIL, pair = { -0.99, 0.26, -0.975, 0.5, -0.94, 0.68, -0.88, 0.8, -0.86, 0.74, -0.91, 0.64, -0.94, 0.48, -0.955, 0.26 }, soft = 1 },
     { BLACK, pair = { 0.18, 0.9, 0.18, 1.04, 0.12, 1.04, 0.12, 0.9 }, soft = 1 },
+    -- Double roof bubbles, bridge wing and narrow projector covers.
+    { LIGHT, pair = { -.04,.06, -.04,.45, -.34,.41, -.34,.06 }, soft = 2 },
+    { SEAM, trace = { -.06,.045, -.31,.045 }, width = .55 },
+    { TRIM, trace = { -.89,.02, -.87,.53, -.78,.78 }, width = 1.4 },
+    { LAMP, trace = { .83,.52, .78,.77 }, width = 1.1 },
   },
 }
 
@@ -499,6 +510,11 @@ plans.cyber = {
     { TAIL, pair = { -0.985, 0.42, -0.955, 0.7, -0.9, 0.84, -0.88, 0.78, -0.935, 0.64, -0.96, 0.42 }, soft = 1 },
     { TAIL, across = { -0.988, 0.42, -0.994, 0.42 } },
     { BLACK, pair = { 0.36, 0.94, 0.36, 1.06, 0.3, 1.06, 0.3, 0.94 }, soft = 1 },
+    -- Flush glass rails, uninterrupted LED ribbons and a panoramic roof joint.
+    { CHROME, trace = { -.6,.68, -.27,.81, .22,.8, .47,.66 }, width = .6 },
+    { TRIM, trace = { .02,0, 0,.75 }, width = .85 },
+    { LAMP, trace = { .978,0, .965,.48, .916,.68 }, width = 1 },
+    { TAIL, trace = { -.978,0, -.96,.55, -.9,.74 }, width = 1.2 },
   },
 }
 
@@ -542,6 +558,12 @@ plans.quad_turbo = {
     { SEAM, across = { -0.84, 0.86, -0.85, 0.86 } },
     { TAIL, across = { -0.975, 0.8, -0.99, 0.78 } },
     { BLACK, pair = { 0.22, 0.9, 0.22, 1.04, 0.16, 1.04, 0.16, 0.9 }, soft = 1 },
+    -- Bright intake crescents framing two exposed cylinder banks.
+    { CHROME, trace = { .04,.85, -.19,.94, -.37,.81, -.45,.52 }, width = 1.2 },
+    { TRIM, pair = { -.41,.11, -.41,.35, -.77,.35, -.77,.11 } },
+    { CHROME, trace = { -.43,.2, -.75,.2 }, width = 1.6 },
+    { BLACK, trace = { -.52,.11, -.52,.35 }, width = .9 },
+    { BLACK, trace = { -.65,.11, -.65,.35 }, width = .9 },
   },
 }
 
@@ -885,6 +907,11 @@ plans.screamer = {
     { TAIL, pair = { -0.995, 0.5, -0.985, 0.8, -0.92, 0.95, -0.9, 0.9, -0.955, 0.76, -0.975, 0.5 } },
     { BLACK, across = { -0.985, 0.06, -0.985, 0.2, -1, 0.2, -1, 0.06 } },
     { BLACK, pair = { 0.32, 0.92, 0.32, 1.04, 0.26, 1.04, 0.26, 0.92 }, soft = 1 },
+    -- Cross-braced engine window with bright cam covers.
+    { GLASS, across = { -.33,.39, -.77,.47 } },
+    { TRIM, pair = { -.38,.1, -.38,.29, -.71,.36, -.71,.1 } },
+    { RED, trace = { -.42,.19, -.68,.22 }, width = 1.8 },
+    { CHROME, trace = { -.34,.38, -.55,0, -.76,.43 }, width = .75 },
   },
 }
 
@@ -1032,6 +1059,13 @@ plans.zapper = {
     { TAIL, pair = { -0.976, 0.42, -0.97, 0.56, -0.985, 0.56, -0.99, 0.42 } },
     { TAIL, pair = { -0.962, 0.66, -0.95, 0.78, -0.962, 0.8, -0.976, 0.66 } },
     { BLACK, pair = { 0.44, 0.93, 0.44, 1.05, 0.38, 1.05, 0.38, 0.93 }, soft = 1 },
+    -- Pixel clusters and a two-piece glass sunroof.
+    { BLACK, across = { .97,.78, .91,.8 } },
+    { LAMP, pair = { .97,.47, .97,.6, .91,.6, .91,.47 } },
+    { LAMP, pair = { .97,.65, .97,.77, .91,.77, .91,.65 } },
+    { TRIM, across = { -.26,.66, -.3,.66 } },
+    { TAIL, pair = { -.97,.35, -.97,.48, -.91,.48, -.91,.35 } },
+    { TAIL, pair = { -.97,.54, -.97,.67, -.91,.67, -.91,.54 } },
   },
 }
 
