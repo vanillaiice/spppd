@@ -958,9 +958,9 @@ function audio.blipData(voice)
     local gain
     if t < b.rise then gain = math.sin(t / b.rise * math.pi / 2)
     elseif t < b.hold then gain = 1
-    elseif t < b.hold + b.fall then gain = 0.55
-    else gain = math.exp(-(t - b.hold - b.fall) / 0.06) end
-    return engine * gain
+    elseif t < b.hold + b.fall then gain = 1 - 0.45 * (t - b.hold) / b.fall
+    else gain = 0.55 * math.exp(-(t - b.hold - b.fall) / 0.06) end
+    return engine * gain * math.min(1, (b.seconds - t) / 0.025)
   end)
   local n, peak = data:getSampleCount(), 0
   for i = 0, n - 1 do peak = math.max(peak, math.abs(data:getSample(i))) end
@@ -1031,7 +1031,12 @@ function audio.engineData(voice, rpm, mode)
   local stumbled = false
   local function strength(level)
     shot = shot + 1
-    if limiter then return (shot - 1) % (pulses * 2) < pulses and level or 0 end
+    if limiter then
+      -- The first cylinder after the cut clears the unburnt charge.
+      local beat = (shot - 1) % (pulses * 2)
+      if beat >= pulses then return 0 end
+      return level * (beat == 0 and 1.22 or 0.94)
+    end
     -- A rotary off the gas, a downshift above all: an even, low buzz. A rotor's long
     -- bursts, some lost and some popping at random, rattled like rocks in a pot.
     if overrun and voice.smoothLift then return level * (0.3 + rng:random() * 0.04) end
@@ -1099,6 +1104,7 @@ function MODELLED.shift()
   local exhaust, knock = newExhaust(SHIFT_PIPES, audio.voice(8)), newKnock()
   local block = dcBlock()
   local nextPulse, slow, slower = 1, 0, 0
+  local mesh = resonator(1140, 0.987)
   return soundData(SHIFT_LENGTH, function(t)
     local white = rng:random() * 2 - 1
     local fired = 0
@@ -1111,7 +1117,10 @@ function MODELLED.shift()
     slow = slow + (sound - slow) * 0.03
     slower = slower + (sound - slow - slower) * 0.03
     local mixed = knock(t, white) * 0.8 + math.atan((sound - slow - slower) * 2.4) * 0.75
-    return block(mixed) * math.min(1, (SHIFT_LENGTH - t) / 0.03) * 0.6
+    -- A short dog engagement after the torque cut.
+    local since = t - 0.063
+    local clack = mesh(since > 0 and white * math.exp(-since * 130) or 0)
+    return block(mixed + clack * 0.52) * math.min(1, (SHIFT_LENGTH - t) / 0.03) * 0.6
   end)
 end
 
@@ -1256,12 +1265,12 @@ function audio.backfireData(params, kind, variant)
   -- Every pulse, the ripple once for a pop, and again behind it for a bang.
   local pulses = {}
   local groups = kind == "pop" and 1 or params.antilag and 3 or 2
-  local hit = kind == "pop" and 1.4 or 1.8
+  local hit = kind == "pop" and 1.25 or 1.8
   for g = 1, groups do
     local from = (g - 1) * params.gap * (0.85 + 0.3 * rng:random())
     for _, p in ipairs(params.ripple) do
       local at = from + p[1] * (0.9 + 0.2 * rng:random())
-      pulses[#pulses + 1] = { at, hit * p[2] * (0.85 + 0.3 * rng:random()) * 0.75 ^ (g - 1) }
+      pulses[#pulses + 1] = { at, hit * p[2] * (0.85 + 0.3 * rng:random()) * (als and 0.58 or 0.71) ^ (g - 1) }
     end
   end
   table.sort(pulses, function(a, b) return a[1] < b[1] end)
@@ -1915,6 +1924,7 @@ function audio.engineVoice(build)
   elseif kind == "v" and cylinders == 8 and crank == "cross" then
     voice.collectorHz = 138
   end
+  voice.blips = true
   local cam = build.cam == "switch"
   local rpms = {}
   for i, share in ipairs(cam and CAM_RPMS or VOICE_RPMS) do rpms[i] = nearest(build.redline * share, 50) end
@@ -2098,20 +2108,27 @@ end
 -- sources and no memory to speak of.
 local channels = { audio }
 
--- A downshift off the gas, in a car whose engine blips (the rotary): the rev blip,
+function audio.shift(spec, rpm)
+  local revs = math.min(1, rpm / spec.redline)
+  local pitch = 0.92 + 0.18 * revs + (spec.raceExhaust and 0.08 or 0)
+  audio.play("shift", audio.SHIFT_LEVEL * (0.68 + 0.32 * revs), pitch * audio.variedPitch(0.035))
+end
+
+-- A downshift off the gas: the rev blip,
 -- pitched to the revs the gear lands at, with the engine's loops ducked under it.
 audio.BLIP_LEVEL = 0.6
 function audio.blip(spec, rpm, who)
-  if not audio.ready or not audio.blips then return end
+  if not audio.ready or not audio.blips or spec.cylinders == 0 then return end
   local voice = audio.voiceOf(spec)
   local source = voice and audio.blips[voice.key]
   local ch = channels[who or 1]
   if not source or not ch then return end
   source:stop()
-  source:setVolume(audio.BLIP_LEVEL * (ch.gain or 1))
+  local strength = spec.rotary and 1 or 0.42 + 0.3 * math.min(1, rpm / spec.redline)
+  source:setVolume(audio.BLIP_LEVEL * strength * (ch.gain or 1))
   source:setPitch(math.max(0.6, math.min(1.5, rpm / (voice.rpms[2] * audio.BLIP.lands))))
   source:play()
-  ch.duck = math.max(ch.duck, 0.8)
+  ch.duck = math.max(ch.duck, 0.8 * strength)
 end
 audio.gain = 1
 

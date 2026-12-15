@@ -922,15 +922,13 @@ local function updateFeel(view, i, dt)
   end
   audio.update(dt, car, rival, nearest and nearest * 12 or 0, i)
   if not view.finishClock and not session.paused then rumble.update(dt, car, i) end
-  -- Downshifts are mostly silent: a hard stop would rattle through every gear. An
-  -- engine that blips (the rotary) blips once per downshift off the gas, no closer
-  -- together than BLIP_GAP, so braking through the box is a run of clean bwaps.
+  -- Space out rev blips so a hard stop does not stack every downshift.
   local gear, lastGear = car.model.gear, view.lastGear or 1
   view.blipWait = math.max(0, (view.blipWait or 0) - dt)
   if gear ~= lastGear then
     view.lastGear = gear
     if gear > lastGear then
-      audio.play("shift", audio.SHIFT_LEVEL, audio.variedPitch())
+      audio.shift(car.spec, car.model.rpm)
       rumble.shift(i)
     elseif car.model.throttle < 0.5 and view.blipWait == 0 and car.model.rpm > car.spec.redline * 0.3
       and not car.wreck then

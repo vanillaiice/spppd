@@ -94,6 +94,7 @@ end
 -- As the game calls them, at the game's own levels.
 local function playShift()
   car.model.shiftTimer = SHIFT_TIME
+  if current().shift then return current().shift(spec, car.model.rpm) end
   current().play("shift", current().SHIFT_LEVEL or 0.42, current().variedPitch())
 end
 
@@ -267,7 +268,7 @@ function listen.draw()
     label(string.format("[ and ] change car   P pop, O crackle   R brap take %s   D downshift blip", audio.rotaryTake:upper()),
       32, 138, colour)
   else
-    label("[ and ] change car   P pop, O crackle", 32, 138, DIM)
+    label("[ and ] change car   P pop, O crackle   D blip", 32, 138, DIM)
   end
   label("Arrow keys or the mouse move the sliders", 32, 160, DIM)
   label(string.format("%d rpm", car.model.rpm), 32, 194, colour, HEADING)
@@ -323,9 +324,9 @@ function listen.keypressed(key)
     end
     audio.silence()
     lastPlayed = "Brap take " .. audio.rotaryTake:upper()
-  elseif key == "d" and side == "new" then
+  elseif key == "d" and current().blip then
     -- A downshift's rev blip, as the race plays it, landing at the revs shown.
-    audio.blip(spec, car.model.rpm)
+    current().blip(spec, car.model.rpm)
     lastPlayed = "Downshift blip"
   elseif key == "e" then
     running = not running
