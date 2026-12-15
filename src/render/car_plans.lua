@@ -373,6 +373,12 @@ plans.smiley = {
     { LIGHT, solo = { -0.62, -0.08, -0.62, -0.5, -0.84, -0.5, -0.87, -0.08 }, soft = 2 },
     { TRIM, across = { -0.98, 0.06, -0.975, 0.36, -0.995, 0.36, -1.0, 0.06 } },
     { TAIL, pair = { -0.99, 0.36, -0.97, 0.6, -0.92, 0.78, -0.85, 0.89, -0.83, 0.82, -0.89, 0.7, -0.935, 0.54, -0.95, 0.36 }, soft = 1 },
+    -- Chrome roll hoops, seat harnesses and a grin at the nose.
+    { CHROME, trace = { -.35,.13, -.39,.2, -.39,.48, -.34,.55 }, width = 1.2 },
+    { RED, trace = { -.22,.23, -.08,.29 }, width = .85 },
+    { RED, trace = { -.22,.43, -.08,.38 }, width = .85 },
+    { BLACK, across = { .98,.08, .93,.38, .91,.32, .935,.08 }, soft = 1 },
+    { AMBER, trace = { .92,.52, .88,.66 }, width = .85 },
   },
 }
 
@@ -609,6 +615,11 @@ plans.baja_beast = {
     { SEAM, across = { -0.965, 0.9, -0.975, 0.9 } },
     { TAIL, pair = { -0.985, 0.72, -0.985, 0.92, -1, 0.92, -1, 0.72 } },
     { BLACK, pair = { 0.36, 0.94, 0.36, 1.1, 0.29, 1.1, 0.29, 0.94 } },
+    -- Tubular bed cage with diagonal braces and a pair of dampers.
+    { TRIM, trace = { -.89,.68, -.32,.68, -.28,.47 }, width = 2.3 },
+    { CHROME, trace = { -.9,.64, -.35,.64 }, width = .65 },
+    { TRIM, trace = { -.86,.64, -.56,0, -.31,.64 }, width = 2 },
+    { AMBER, trace = { -.79,.41, -.65,.12 }, width = 1.4 },
   },
 }
 
@@ -685,6 +696,12 @@ plans.open_wheeler = {
     { SEAM, across = { -0.92, 0.48, -0.93, 0.48 } },
     { BLACK, pair = { -0.86, 0.46, -0.86, 0.5, -1, 0.5, -1, 0.46 } },
     { TAIL, across = { -0.83, 0.05, -0.845, 0.05 } },
+    -- Multi-element front wing, carbon floor and polished halo.
+    { TRIM, trace = { .94,.11, .91,.6, .92,.92 }, width = 1.1 },
+    { LIGHT, trace = { .96,.13, .94,.85 }, width = 1 },
+    { BLACK, pair = { -.06,.4, -.1,.46, -.52,.37, -.59,.21 } },
+    { CHROME, trace = { .28,0, .25,.12, .11,.13 }, width = .55 },
+    { TRIM, across = { -.88,.46, -.91,.46 } },
   },
 }
 
@@ -711,6 +728,11 @@ plans.formula_kid = {
     { BLACK, pair = { 0.86, 0.82, 0.86, 0.86, 0.96, 0.86, 0.96, 0.82 } },
     { BLACK, pair = { -0.88, 0.36, -0.88, 0.4, -1, 0.4, -1, 0.36 } },
     { TAIL, across = { -0.85, 0.05, -0.865, 0.05 } },
+    -- White nose flash, wing end fences and exposed rear springs.
+    { STRIPE, across = { .84,.085, .36,.015 } },
+    { STRIPE, pair = { .87,.59, .87,.73, .96,.73, .96,.59 } },
+    { BLACK, trace = { .86,.84, .96,.84 }, width = 1.2 },
+    { AMBER, trace = { -.42,.32, -.47,.46, -.45,.49, -.5,.56 }, width = .9 },
   },
 }
 
@@ -1010,6 +1032,13 @@ plans.buckaroo = {
     { BLACK, across = { -0.97, 0.44, -1.12, 0.44 }, soft = 5 },
     { TRIM, across = { -1.0, 0.2, -1.09, 0.2 }, soft = 3 },
     { BLACK, pair = { 0.42, 0.94, 0.42, 1.1, 0.35, 1.1, 0.35, 0.94 }, soft = 1 },
+    -- Removable roof hinges, hood catches and spare tyre tread.
+    { TRIM, pair = { -.27,.49, -.27,.68, -.35,.68, -.35,.49 } },
+    { CHROME, trace = { -.31,.51, -.31,.66 }, width = .75 },
+    { BLACK, trace = { .79,.65, .87,.65 }, width = 1.8 },
+    { CHROME, trace = { .8,.65, .85,.65 }, width = .6 },
+    { TRIM, trace = { -1.04,.14, -1.105,.19 }, width = 1 },
+    { TRIM, trace = { -1.04,.26, -1.09,.3 }, width = 1 },
   },
 }
 
