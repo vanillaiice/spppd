@@ -31,7 +31,7 @@ local carIndex = 1
 local running = true
 local sweeping
 local held = { throttle = false }
-local toggles = { boost = false, grass = false, wall = false, brake = false, limiter = false }
+local toggles = { boost = false, grass = false, kerb = false, wall = false, brake = false, limiter = false }
 local sliders = {
   { key = "revs", label = "Revs", value = 0, max = 1 },
   { key = "throttle", label = "Throttle", value = 0, max = 1 },
@@ -126,6 +126,7 @@ local SITUATIONS = {
   { key = "v", label = "Hard corner", values = { revs = 0.7, throttle = 1, speed = 30, slide = 0.5 } },
   { key = "f", label = "Full drift", values = { revs = 0.75, throttle = 1, speed = 28, slide = 1 } },
   { key = "g", label = "Off road", values = { revs = 0.7, throttle = 1, speed = 28, slide = 0, grass = true } },
+  { key = "j", label = "Kerb", values = { revs = 0.7, throttle = 1, speed = 32, slide = 0, kerb = true } },
   { key = "b", label = "Along a wall", values = { revs = 0.7, throttle = 1, speed = 35, slide = 0, wall = true } },
   { key = "t", label = "Flat out, boost", values = { revs = 0.9, throttle = 1, speed = 75, slide = 0, boost = true } },
   { key = "l", label = "Limiter", values = { revs = 1, throttle = 1, speed = 0, slide = 0, limiter = true } },
@@ -161,7 +162,7 @@ local function drive(dt)
   car.scraping = toggles.wall and 1 or 0
   for _, wheel in ipairs(model.wheels) do
     wheel.slide = slider("slide").value
-    wheel.surface = toggles.grass and "grass" or "asphalt"
+    wheel.surface = toggles.kerb and "kerb" or toggles.grass and "grass" or "asphalt"
   end
 end
 
@@ -185,7 +186,7 @@ local function playing()
   if module.turbos then add("turbo", module.turbos[spec.turbos]) end
   if module.turbos and spec.sequential then add("small turbo", module.turbos[1]) end
   if module.turboBoosts then add("turbo boost", module.turboBoosts[spec.turbos]) end
-  for _, name in ipairs({ "blower", "motor", "road", "wind", "scrub", "squeal", "grind", "loose", "boostGas", "horn" }) do
+  for _, name in ipairs({ "blower", "motor", "road", "kerb", "wind", "scrub", "squeal", "grind", "loose", "boostGas", "horn" }) do
     add(name, module[name] or (name == "boostGas" and module.nitro))
   end
   return list

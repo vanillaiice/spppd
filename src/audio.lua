@@ -24,7 +24,7 @@ local SCRUB_MAX = 0.2
 local SCRUB_RISE = 0.42    -- volume per unit of slide past the grip limit
 -- A real drift sits at slide 1 for as long as it lasts, so this is what a slide
 -- sounds like for seconds at a time.
-local SQUEAL_MAX = 0.2
+local SQUEAL_MAX = 0.18
 local SQUEAL_FROM, SQUEAL_RISE = 0.55, 0.5
 local GRIND_MAX = 0.32     -- bodywork dragging along a wall at speed
 local GRIND_IN, GRIND_OUT = 14, 6  -- its fade per second
@@ -162,15 +162,15 @@ local NOISE, SQUARE = sfxr.WAVEFORM.NOISE, sfxr.WAVEFORM.SQUARE
 -- all reads as a fault on the line. body lifts everything under bodyHz by that much.
 -- The road's texture is the tread going by, so it speeds up with the car.
 local ROAD = { lowHz = 300, damping = 1.1, highHz = 45, gain = 3.2,
-  swell = { { 21, 0.2 }, { 34, 0.14 } } }
+  wander = { { 4, 0.12 }, { 9, 0.08 } }, swell = { { 21, 0.2 }, { 34, 0.14 } } }
 -- Air in gusts, low, with nothing like a hiss in it.
 local WIND = { lowHz = 620, damping = 0.75, highHz = 170, gain = 1.3,
-  wander = { { 2, 0.24 }, { 5, 0.14 }, { 11, 0.07 } }, swell = { { 3, 0.2 }, { 7, 0.12 } } }
-local LOOSE = { lowHz = 560, damping = 1.2, highHz = 60, gain = 2.2,
-  swell = { { 17, 0.2 }, { 29, 0.16 } } }
+  wander = { { 2, 0.24 }, { 5, 0.14 }, { 11, 0.07 } }, swell = { { 1, 0.11 }, { 3, 0.17 }, { 7, 0.1 } } }
+local LOOSE = { lowHz = 560, damping = 1.2, highHz = 60, gain = 2.0,
+  wander = { { 5, 0.22 }, { 13, 0.12 } }, swell = { { 17, 0.2 }, { 29, 0.16 } } }
 -- Rubber dragging: the tyre's own chatter on top of a dull rub.
 local SCRUB = { lowHz = 950, damping = 1.2, highHz = 130, gain = 1.3,
-  swell = { { 37, 0.22 }, { 61, 0.14 } } }
+  wander = { { 6, 0.14 }, { 19, 0.06 } }, swell = { { 37, 0.22 }, { 61, 0.14 } } }
 -- The flame cheat's fire: a low ragged roar that flutters as the gas catches.
 local FLAME = { lowHz = 520, damping = 1.0, highHz = 40, gain = 2.6, body = 1.4, bodyHz = 110,
   wander = { { 3, 0.15 } }, swell = { { 23, 0.35 }, { 41, 0.25 }, { 67, 0.15 } } }
@@ -183,7 +183,7 @@ local BOOST_GAS = { lowHz = 2400, damping = 1.1, highHz = 100, gain = 0.8, body 
 -- each stroke its own size by up to grit. Low for a tyre: more a rubber howl than a
 -- shriek, so that it can be held through a whole drift.
 local SQUEAL = { hz = { 482, 491, 502 }, lowHz = 1500, damping = 0.9, highHz = 240, grit = 0.4 }
-local SQUEAL_DRIFT = { { 3, 0.012 }, { 7, 0.008 } }
+local SQUEAL_DRIFT = { { 1, 0.016 }, { 3, 0.012 }, { 7, 0.008 } }
 local SQUEAL_CHATTER = { { 41, 0.12 }, { 67, 0.08 } }
 
 -- A frequency f plays at 3528 * f^2 Hz and an envelope stage e lasts 2.27 * e^2
@@ -639,6 +639,18 @@ end
 -- A soft rumble of dirt under the tyres.
 function audio.looseData()
   return bandNoise(LOOSE, 1.2, 0.2)
+end
+
+-- Repeated tyre strikes on a ribbed edge. A short suspension knock
+-- follows the tread. Whole ribs per loop keep the beat across the seam.
+function audio.kerbData()
+  local bed = bandNoise(LOOSE, 1, 0.2)
+  return normalised(soundData(1, function(t, i)
+    local phase = (t * 19) % 1
+    local strike = math.exp(-phase * 9)
+    local rebound = phase > 0.24 and 0.45 * math.exp(-(phase - 0.24) * 6) or 0
+    return bed:getSample(i) * (0.12 + strike + rebound)
+  end), 0.78)
 end
 
 function audio.scrubData()
@@ -1326,6 +1338,8 @@ function audio.crashData(size)
   end
   local low, lower = 0, 0
   local bit = resonator(2300, 0.96)
+  -- A heavier hit folds a panel a moment after the initial impact.
+  local panel = resonator(475 - size * 48, 0.986)
   local block = dcBlock()
   local data = soundData(crash.seconds, function(t)
     local white = rng:random() * 2 - 1
@@ -1341,7 +1355,9 @@ function audio.crashData(size)
       if since > 0 and since < 0.03 then rattle = rattle + white * piece.level * math.exp(-since * 260) end
     end
     local thump = math.sin((crash.thumpHz * t - crash.thumpFall * t * t) * math.pi * 2) * math.exp(-t * crash.thumpDecay)
-    local mixed = thump * crash.thump + white * math.exp(-t * crash.crackDecay) * crash.crack
+    local since = t - 0.025 - size * 0.008
+    local fold = panel(since > 0 and white * math.exp(-since * 43) or 0)
+    local mixed = fold * size * 0.11 + thump * crash.thump + white * math.exp(-t * crash.crackDecay) * crash.crack
       + crunch * crash.crunch + metal * crash.metal * 0.45 + bit(rattle) * 3
     -- atan tops out at 1.57, and soundData clamps at 1.
     return block(math.atan(mixed * crash.drive)) * 0.62 * math.min(1, t / 0.0006) * math.min(1, (crash.seconds - t) / 0.03)
@@ -1413,6 +1429,7 @@ function audio.jobs()
   add("grind", audio.grindData)
   add("road", audio.roadData)
   add("loose", audio.looseData)
+  add("kerb", audio.kerbData)
   add("wind", audio.windData)
   add("boostgas", audio.boostGasData)
   add("horn", audio.hornData)
@@ -1528,6 +1545,7 @@ function audio.load()
     audio.grind = loop("grind")
     audio.road = loop("road")
     audio.loose = loop("loose")
+    audio.kerb = loop("kerb")
     audio.wind = loop("wind")
     audio.boostGas = loop("boostgas")
     audio.horn = loop("horn")
@@ -2137,7 +2155,7 @@ local function fadeCh(ch, source, target, dt, rate)
 end
 
 -- The loops a driver's channel has one of each of. The rival's are the first's alone.
-local LOOP_KEYS = { "scrub", "squeal", "grind", "road", "loose", "wind", "boostGas", "blower", "motor", "horn", "flame" }
+local LOOP_KEYS = { "scrub", "squeal", "grind", "road", "loose", "kerb", "wind", "boostGas", "blower", "motor", "horn", "flame" }
 -- Two at a screen each hear their own car a little to their own side, and a
 -- little quieter, so two engines together aren't louder than one alone was.
 local SPLIT_PAN = 0.5    -- sideways share of a unit distance: about 30 degrees
@@ -2375,11 +2393,11 @@ function audio.update(dt, car, rival, rivalDistance, who)
   updateEngineLayers(ch, dt, model, spec, revs, load, dead)
 
   local speed = car:getSpeed()
-  local slide, offRoad = 0, 0
+  local slide, offRoad, kerb = 0, 0, 0
   for _, w in ipairs(model.wheels) do
     slide = math.max(slide, w.surface == "asphalt" and math.max(w.slide, math.max(0, w.spin) / 14) or 0)
     if w.surface == "grass" or w.surface == "gravel" then offRoad = offRoad + 0.25 end
-    if w.surface == "kerb" or w.surface == "gutter" then offRoad = offRoad + 0.1 end
+    if w.surface == "kerb" or w.surface == "gutter" then kerb = kerb + 0.25 end
   end
 
   local braking = model.brake > 0.05
@@ -2395,6 +2413,8 @@ function audio.update(dt, car, rival, rivalDistance, who)
   ch.loose:setPitch(0.75 + math.min(0.35, speed / 70))
   local looseLevel = audio.looseLevel(offRoad, speed)
   fadeCh(ch, ch.loose, looseLevel, dt, looseLevel * ch.gain > ch.loose:getVolume() and LOOSE_IN or LOOSE_OUT)
+  ch.kerb:setPitch(0.48 + math.min(1.4, speed / 40))
+  fadeCh(ch, ch.kerb, 0.34 * math.sqrt(kerb) * math.min(1, speed / 23), dt, 4)
   ch.wind:setPitch(0.85 + math.min(0.35, speed / 200) + model.slipstream * 0.1)
   fadeCh(ch, ch.wind, speedCues.wind(speed) + model.slipstream * 0.25, dt, 2)
   local boosting = model.boostState == "active"
