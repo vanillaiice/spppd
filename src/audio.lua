@@ -528,13 +528,17 @@ function audio.turboData(turbos, whistle)
   settings.lowHz, settings.highHz = TURBO_AIR.lowHz * size, TURBO_AIR.highHz * size
   local air = bandNoise(settings, TURBO_SECONDS, 0.25)
   local hz, share = TURBO_WHISTLE[1] * size, whistle or TURBO_WHISTLE[2]
-  local cycles, drift = {}, {}
+  local cycles, drift, breath = {}, {}, {}
   for k = 1, turbos do cycles[k] = math.floor(hz * (1 + (k - 1) * 0.012) * TURBO_SECONDS + 0.5) end
   local mixed = soundData(TURBO_SECONDS, function(t, i)
     local total = 0
     for k = 1, turbos do
-      if i % 32 == 0 then drift[k] = wobble(TURBO_DRIFT, t, TURBO_SECONDS, k * 1.7) * 9 end
-      total = total + math.sin(t * math.pi * 2 * cycles[k] / TURBO_SECONDS + drift[k])
+      if i % 32 == 0 then
+        drift[k] = wobble(TURBO_DRIFT, t, TURBO_SECONDS, k * 1.7) * 9
+        -- Each compressor surges at a slightly different rate.
+        breath[k] = 1 + 0.13 * math.sin(2 * math.pi * (3 + k) * t / TURBO_SECONDS + k)
+      end
+      total = total + breath[k] * math.sin(t * math.pi * 2 * cycles[k] / TURBO_SECONDS + drift[k])
     end
     return air:getSample(i) * (1 - share) + total / math.sqrt(turbos) * share * 0.3
   end)
@@ -618,7 +622,9 @@ function audio.blowerData()
   local drift = 0
   return normalised(soundData(BLOWER_SECONDS, function(t, i)
     if i % 32 == 0 then drift = wobble(BLOWER_DRIFT, t, BLOWER_SECONDS, 1.7) * 2 end
-    local phase = t * math.pi * 2 * cycles / BLOWER_SECONDS + drift
+    -- Belt ripple between the teeth, locked to the loop boundary.
+    local belt = 0.08 * math.sin(2 * math.pi * 85 * t / BLOWER_SECONDS)
+    local phase = t * math.pi * 2 * cycles / BLOWER_SECONDS + drift + belt
     local clean = 0
     for _, part in ipairs(BLOWER_PARTS) do clean = clean + math.sin(phase * part[1]) * part[2] end
     local whine = clean * 0.3 * (1 - BLOWER_RING) + ringing:getSample(i) * BLOWER_RING
@@ -1135,7 +1141,7 @@ function MODELLED.blowoff()
   local soft = 0
   return soundData(BLOWOFF_LENGTH, function(t)
     soft = soft + (vent(t, rng:random() * 2 - 1) - soft) * 0.35  -- a breath, not a hiss
-    return soft * 1.5 * math.min(1, (BLOWOFF_LENGTH - t) / 0.1)
+    return soft * (1.36 + 0.55 * math.exp(-t * 26)) * math.min(1, (BLOWOFF_LENGTH - t) / 0.1)
   end)
 end
 
@@ -1159,14 +1165,15 @@ local function seqVent()
     soft = soft + (hissBand - soft) * 0.45
     local hiss = soft * math.min(1, at / 0.006) * math.exp(-at * VENT_HISS_DECAY) * VENT_HISS
     -- The flutter: puffs of low air, quick at first and slowing as the pressure goes.
-    local rate = 22 * math.exp(-at * 1.6) + 7
+    local rate = 25 * math.exp(-at * 2.9) + 6
     phase = phase + rate / RATE
     local cycle = phase % 1
     if cycle < last then cycle = 0 end
     last = cycle
-    local gate = math.exp(-cycle * 9)
-    puffLow = puffLow + 0.05 * puffBand
-    puffBand = puffBand + 0.05 * (white - puffLow - puffBand * 0.9)
+    local gate = (1 - math.exp(-cycle * 70)) * math.exp(-cycle * 7)
+    local puffCut = 0.038 + 0.03 * math.exp(-at * 4)
+    puffLow = puffLow + puffCut * puffBand
+    puffBand = puffBand + puffCut * (white - puffLow - puffBand * 0.9)
     local flutter = puffBand * gate * math.exp(-at * 3.4) * 2.6
     return (hiss + flutter) * 0.5 * math.min(1, at / 0.004, (VENT_SECONDS - at) / 0.1)
   end)
@@ -1748,7 +1755,7 @@ end
 -- The note lifts as pressure builds, but only by half an octave or so. A wider sweep
 -- sounds like something screaming.
 function audio.turboPitch(spool)
-  return 0.72 + spool * 0.38
+  return 0.72 + spool * (0.26 + 0.12 * spool)
 end
 
 -- The small turbo of a sequential pair, dipping as the second one opens.
@@ -2026,10 +2033,10 @@ function audio.engineMix(spec, revs, load, spool, boost, spool2)
   if spec.sequential then
     spool2 = spool2 or 0
     -- The small turbo is heard alone until the second takes over, and under boost.
-    primary = spool ^ 2 * 0.3 * TURBOS[1].level * (1 - spool2) * (1 - boost)
+    primary = spool ^ 2 * 0.3 * TURBOS[1].level * math.sqrt(1 - spool2 * spool2) * (1 - boost)
     spool = spool2
   end
-  local forced = turbo and spool ^ 2 * 0.3 * turbo.level or 0
+  local forced = turbo and spool ^ 1.65 * 0.3 * turbo.level or 0
   local push = (turbo or spec.supercharged) and 1 + ENGINE_BOOST_LIFT * boost or 1
   local loud = audio.whistleGain(spec)
   return {
@@ -2040,7 +2047,7 @@ function audio.engineMix(spec, revs, load, spool, boost, spool2)
     turbo = turbo and math.min(1, (forced + (turbo.boost - forced) * boost) * loud) or 0,
     turboBoost = turbo and math.min(1, turbo.hiss * boost * loud) or 0,
     -- A supercharger is geared to the crank, so it whines the instant the revs rise.
-    blower = spec.supercharged and (0.096 + revs * 0.384) * load + BOOST_BLOWER * boost or 0,
+    blower = spec.supercharged and (0.08 + revs * 0.43) * load + BOOST_BLOWER * boost or 0,
     -- An electric car has no pistons to hear: the motor stands in for them,
     -- and still whines a little under its speakers' engine.
     motor = motor and math.min(1, revs * 3) * (0.1 + load * 0.2) * (electric and 1 or SPEAKER_WHINE)

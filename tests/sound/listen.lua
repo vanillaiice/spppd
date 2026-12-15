@@ -135,7 +135,7 @@ local function drive(dt)
   if crackling then
     crackling = crackling + dt
     local left = spec.antilag and 1 or math.max(0, 1 - crackling / 1.3)
-    if love.math.random() < dt * 11 * math.max(0.3, spec.crackle or 0) * left then popOnce() end
+    if love.math.random() < dt * 11 * (spec.antilag and spec.crackle or math.max(0.3, spec.crackle or 0)) * left then popOnce() end
     if crackling > 1.3 then crackling = nil end
   end
   if sweeping then
