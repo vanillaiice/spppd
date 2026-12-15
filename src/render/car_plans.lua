@@ -119,6 +119,11 @@ plans.rocket = {
     -- Lamps joined across the tail.
     { TAIL, across = { -0.992, 0.1, -0.985, 0.48, -0.945, 0.76, -0.935, 0.7, -0.965, 0.44, -0.97, 0.1 } },
     { BLACK, pair = { 0.3, 0.94, 0.3, 1.05, 0.25, 1.05, 0.25, 0.94 } },
+    -- Scalloped side intakes, paired slats and a split engine grille.
+    { BLACK, pair = { .01,.77, -.32,.93, -.4,.74 }, soft = 1 },
+    { CHROME, trace = { -.12,.79, -.32,.85 }, width = .5 },
+    { BLACK, pair = { -.63,.06, -.63,.38, -.67,.36, -.67,.06 } },
+    { BLACK, pair = { -.71,.06, -.71,.34, -.75,.32, -.75,.06 } },
   },
 }
 
@@ -163,6 +168,11 @@ plans["4wd_monster"] = {
     { BLACK, across = { -0.82, 0.92, -0.92, 0.92 } },
     { TRIM, pair = { -0.8, 0.9, -0.8, 0.98, -0.94, 0.98, -0.94, 0.9 } },
     { BLACK, pair = { 0.3, 0.96, 0.3, 1.08, 0.24, 1.08, 0.24, 0.96 } },
+    -- Wing braces and the polished lips of the bonnet ducts.
+    { TRIM, pair = { -.69,.5, -.69,.58, -.83,.62, -.83,.5 } },
+    { CHROME, trace = { -.84,.9, -.84,.01 }, width = .5 },
+    { CHROME, trace = { .54,.31, .5,.57 }, width = .6 },
+    { TRIM, trace = { .78,.28, .78,0 }, width = .7 },
   },
 }
 
@@ -205,6 +215,10 @@ plans.hot_hatch = {
     { SEAM, trace = { -0.95, 0.1, -0.94, 0.62, -0.86, 0.78 } },
     { TAIL, pair = { -0.985, 0.58, -0.955, 0.82, -0.87, 0.93, -0.9, 0.78, -0.95, 0.56 } },
     { BLACK, pair = { 0.36, 0.95, 0.36, 1.08, 0.3, 1.08, 0.3, 0.95 } },
+    -- Recessed slots in the carbon bonnet and a high brake strip.
+    { BLACK, pair = { .74,.36, .7,.64, .62,.66, .67,.38 } },
+    { CHROME, trace = { .71,.4, .67,.62 }, width = .45 },
+    { TAIL, across = { -.68,.28, -.705,.28 } },
   },
 }
 
@@ -590,6 +604,12 @@ plans.tofu_runner = {
     { TRIM, across = { -0.985, 0.8, -1.0, 0.78 } },
     { TAIL, pair = { -0.985, 0.42, -0.985, 0.78, -1.0, 0.76, -1.0, 0.42 } },
     { BLACK, pair = { 0.3, 0.98, 0.3, 1.1, 0.24, 1.1, 0.24, 0.98 } },
+    -- Vented pop-up lids and a bright edge on the hatch lip.
+    { TRIM, pair = { .84,.4, .84,.76, .63,.76, .63,.4 } },
+    { SEAM, trace = { .71,.44, .71,.72 }, width = 1.1 },
+    { CHROME, trace = { .84,.41, .84,.75 }, width = .5 },
+    { BLACK, across = { -.9,.8, -.95,.8 } },
+    { LIGHT, across = { -.9,.78, -.92,.78 } },
   },
 }
 
@@ -697,6 +717,11 @@ plans.six_shooter = {
     { TAIL, pair = { -0.99, 0.36, -0.975, 0.56, -0.95, 0.7, -0.92, 0.66, -0.945, 0.54, -0.96, 0.36 }, soft = 2 },
     { TAIL, pair = { -0.94, 0.74, -0.9, 0.84, -0.87, 0.82, -0.9, 0.72 }, soft = 2 },
     { BLACK, pair = { 0.11, 0.87, 0.11, 1.0, 0.05, 1.0, 0.05, 0.87 }, soft = 1 },
+    -- Twin heat extractors set into the long bonnet.
+    { BLACK, pair = { .65,.38, .57,.55, .34,.55, .39,.43 } },
+    { TRIM, trace = { .54,.42, .49,.55 }, width = 1.3 },
+    { TRIM, trace = { .46,.43, .41,.55 }, width = 1.3 },
+    { CHROME, trace = { .65,.38, .39,.43 }, width = .5 },
   },
 }
 
@@ -744,6 +769,10 @@ plans.boxer = {
     -- Lamps wrapping the tail corners.
     { TAIL, pair = { -0.985, 0.5, -0.97, 0.76, -0.93, 0.9, -0.9, 0.86, -0.945, 0.74, -0.96, 0.5 }, soft = 1 },
     { BLACK, pair = { 0.3, 0.93, 0.3, 1.05, 0.24, 1.05, 0.24, 0.93 }, soft = 1 },
+    -- Raised intake with a deep mouth and gold wing end plates.
+    { BLACK, across = { .82,.25, .755,.27 } },
+    { LIGHT, trace = { .75,.29, .55,.31, .52,.19 }, width = 1.4 },
+    { AMBER, pair = { -.76,.87, -.76,.94, -.91,.94, -.91,.87 } },
   },
 }
 
@@ -783,6 +812,11 @@ plans.tartan = {
     -- Lamps wrapping the tail corners.
     { TAIL, pair = { -0.992, 0.52, -0.982, 0.84, -0.93, 0.95, -0.92, 0.86, -0.955, 0.52 }, soft = 1 },
     { BLACK, pair = { 0.42, 0.97, 0.42, 1.09, 0.36, 1.09, 0.36, 0.97 }, soft = 1 },
+    -- Checked roof band.
+    { STRIPE, across = { -.22,.55, -.36,.55 } },
+    { BLACK, pair = { -.22,.11, -.22,.33, -.29,.33, -.29,.11 } },
+    { BLACK, pair = { -.29,.33, -.29,.55, -.36,.55, -.36,.33 } },
+    { BLACK, across = { -.29,.11, -.36,.11 } },
   },
 }
 
@@ -875,6 +909,11 @@ plans.killer_b = {
     -- Square lamps at the tail corners.
     { TAIL, pair = { -0.985, 0.54, -0.985, 0.86, -1, 0.86, -1, 0.54 } },
     { BLACK, pair = { 0.38, 0.9, 0.38, 1.02, 0.32, 1.02, 0.32, 0.9 } },
+    -- Rally lamp pods and the opening under the roof scoop.
+    { TRIM, pair = { 1.03,.05, 1.03,.42, .93,.42, .93,.05 }, soft = 2 },
+    { LAMP, pair = { 1.03,.08, 1.03,.22, .95,.22, .95,.08 }, soft = 2 },
+    { AMBER, pair = { 1.03,.25, 1.03,.4, .95,.4, .95,.25 }, soft = 2 },
+    { BLACK, across = { .055,.19, .01,.23 } },
   },
 }
 
