@@ -14,6 +14,13 @@ function cues.pullBack(speed)
   return t * t * (3 - 2 * t)
 end
 
+-- Smoothed tread speed deficit, in m/s. ABS still scrubs rubber without
+-- reaching the slide threshold that produces tyre smoke.
+function cues.brakeScrub(speed, brake, spin)
+  return clamp01((speed - 14) / 16) * clamp01(((brake or 0) - 0.5) * 2)
+    * clamp01((-spin - 0.5) / 3)
+end
+
 -- The camera's shake from the air at speed.
 function cues.buffet(speed)
   return math.max(0, speed - 25) / 65 * 0.035

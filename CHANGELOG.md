@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+- Brake hard at speed and the tyres leave light rubber streaks even in a
+  straight line. Listen for the scrub and watch the camera lean in a little
+  more under braking and pull back under power.
+- In single-player races you can hear the two closest engines on either side
+  and nearby rivals' exhaust crackles and bangs.
+
+- Each wheel can spin or lock on its own. Listen for the revs rising on gravel
+  and dropping as the tyres find grip again.
+- Wheel weight now varies by car. The light single-seaters spin up and brake
+  more quickly, and the big off-road tyres take longer to get rolling.
+- BOXER can shift power between the axles on loose ground and between the
+  rear wheels to help turn out of a corner. Both systems work in SIM too.
+
 ## 5.2.0 COYOTE (2026-12-14)
 
 It races 5.0 online.

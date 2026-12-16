@@ -14,6 +14,7 @@ return {
     peakTorque = 470, redline = 12500, crackle = 0.3,
   },
   drivetrain = {
+    wheelInertia = 0.85,
     gears = { 3.2, 2.5, 2.05, 1.72, 1.48, 1.3, 1.16, 1.05 }, finalDrive = 4.4, diff = "lsd",
     lsdLock = 0.5,
   },

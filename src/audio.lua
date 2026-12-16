@@ -1481,7 +1481,7 @@ local function engineLoops(voice)
   engine.overrun = loop(name .. "_overrun")
   engine.idle = loop(name .. "_idle")
   engine.limiter = loop(name .. "_limiter")
-  engine.rival = engine.speeds[2]:clone()
+  engine.rivals = { engine.speeds[2]:clone(), engine.speeds[2]:clone() }
   return engine
 end
 
@@ -1572,7 +1572,7 @@ function audio.load()
     audio.blower = loop("blower")
     local motor = get("motor")
     audio.motor = looping(motor)
-    audio.rivalMotor = looping(motor)
+    audio.rivalMotors = { looping(motor), looping(motor) }
     audio.shots = {}
     for _, name in ipairs(SHOT_NAMES) do audio.shots[name] = shot(name) end
     audio.shots.startup = shot("startup")
@@ -1644,9 +1644,20 @@ function audio.backfireKey(spec)
   return key or nil
 end
 
+-- Only a mono source can be placed: the rest stay in the middle.
+local function place(source, x)
+  if source:getChannelCount() ~= 1 then return end
+  source:setRelative(true)
+  if x == 0 then
+    source:setPosition(0, 0, 0)
+  else
+    source:setPosition(x, 0, -math.sqrt(1 - x * x))
+  end
+end
+
 -- A car's own pop or bang (kind). The next source in turn, so a run of them
 -- overlaps instead of cutting itself off.
-function audio.backfire(spec, kind, volume, pitch)
+function audio.backfire(spec, kind, volume, pitch, pan)
   if not audio.ready then return end
   local set = audio.backfires[audio.backfireKey(spec)]
   if not set then return end
@@ -1655,6 +1666,7 @@ function audio.backfire(spec, kind, volume, pitch)
   set.turn[kind] = turn
   local s = list[turn]
   s:stop()
+  place(s, pan or 0)
   s:setVolume(math.min(1, (volume or 1) * BACKFIRE[kind].level))
   s:setPitch(pitch or 1)
   s:play()
@@ -2201,17 +2213,6 @@ function audio.channel(who)
   return channels[who or 1] or audio
 end
 
--- Only a mono source can be placed: the rest stay in the middle.
-local function place(source, x)
-  if source:getChannelCount() ~= 1 then return end
-  source:setRelative(true)
-  if x == 0 then
-    source:setPosition(0, 0, 0)
-  else
-    source:setPosition(x, 0, -math.sqrt(1 - x * x))
-  end
-end
-
 -- A board going past, louder and higher the faster, heard from
 -- its side: pan -1 to 1.
 function audio.whoosh(volume, pitch, pan)
@@ -2357,9 +2358,26 @@ end
 
 -- Distances passed to audio.update are in twelfths of a metre. Filter
 -- network jitter and discard the previous range when the nearest car changes.
-local passing = {}
+local passing = { {}, {} }
+
+local function rivalPan(car, rival)
+  if not rival or not rival.curX or not car.curA then return 0 end
+  local dx, dy = rival.curX - car.curX, rival.curY - car.curY
+  local right = dy * math.cos(car.curA) - dx * math.sin(car.curA)
+  return 0.78 * right / math.sqrt(dx * dx + dy * dy + 144)
+end
+
+-- One frame of exhaust events, even for cars outside the two engine slots.
+function audio.rivalEffects(car, rival, distance)
+  local fx = rival.fx
+  if not fx or not (fx.bang or fx.justPopped) or distance >= 360 then return end
+  local kind = (fx.bang or fx.bigPop) and "bang" or "pop"
+  local pitch = fx.bang and 0.85 or audio.variedPitch(0.06)
+  audio.backfire(rival.spec, kind, 0.78 * (1 - distance / 360), pitch, rivalPan(car, rival))
+end
+
 function audio.rivalMotion(state, dt, car, rival, distance)
-  local closing, pan = 0, 0
+  local closing = 0
   if rival and state.car == rival and dt > 0 then
     closing = math.max(-42, math.min(42, (state.distance - distance) / (12 * dt)))
   else
@@ -2367,25 +2385,39 @@ function audio.rivalMotion(state, dt, car, rival, distance)
   end
   state.car, state.distance = rival, distance
   state.speed = state.speed + (closing - state.speed) * (1 - math.exp(-dt * 12))
-  if rival and rival.curX and car.curA then
-    local dx, dy = rival.curX - car.curX, rival.curY - car.curY
-    local right = dy * math.cos(car.curA) - dx * math.sin(car.curA)
-    pan = 0.78 * right / math.sqrt(dx * dx + dy * dy + 144)
-  end
-  return pan, 343 / (343 - state.speed)
+  return rivalPan(car, rival), 343 / (343 - state.speed)
 end
 
-local function updateRival(dt, car, rival, rivalDistance)
-  local pan, doppler = audio.rivalMotion(passing, dt, car, rival, rivalDistance)
-  local near = rival and math.max(0, 1 - rivalDistance / 500) or 0
+function audio.rivalLevel(distance, load, revs)
+  return math.max(0, 1 - distance / 500) * (0.36 + 0.22 * math.min(1, revs)) * load
+end
+
+local function updateRival(slot, dt, car, rival, distance, nearest)
+  local pan, doppler = audio.rivalMotion(passing[slot], dt, car, rival, distance)
   local voice = rival and audio.voiceOf(rival.spec)
-  local motorLevel = 0
-  if rival and not voice then
-    motorLevel = near * 0.22
-    place(audio.rivalMotor, pan)
-    audio.rivalMotor:setPitch(doppler * audio.motorPitch(math.min(1.1, rival.model.rpm / rival.spec.redline)))
+  local motor = audio.rivalMotors[slot]
+  local level = 0
+  if rival then
+    local model = rival.model
+    local revs = math.min(1.1, model.rpm / rival.spec.redline)
+    level = audio.rivalLevel(distance, audio.engineLoad(model.throttle, model.shiftTimer > 0), revs)
+    if not voice then
+      place(motor, pan)
+      motor:setPitch(doppler * audio.motorPitch(revs))
+    end
   end
-  fadeTo(audio.rivalMotor, motorLevel, dt, 3)
+  fadeTo(motor, not voice and level or 0, dt, 5)
+  for key, engine in pairs(audio.engines) do
+    local source = engine.rivals[slot]
+    local active = voice and voice.key == key
+    if active then
+      place(source, pan)
+      source:setPitch(doppler * enginePitch(rival.model.rpm, voice.rpms[2]))
+    end
+    fadeTo(source, active and level or 0, dt, 5)
+  end
+  if not nearest then return end
+  local near = rival and math.max(0, 1 - distance / 500) or 0
   local rivalHorn = false
   if rival then
     place(audio.rivalHorn, pan)
@@ -2394,19 +2426,16 @@ local function updateRival(dt, car, rival, rivalDistance)
     if rivalHorn == nil then rivalHorn = rival.horn end
   end
   fadeTo(audio.rivalHorn, rivalHorn and near * HORN_LEVEL or 0, dt, HORN_FADE)
-  for key, engine in pairs(audio.engines) do
-    local level = 0
-    if voice and voice.key == key then
-      level = near * 0.14
-      place(engine.rival, pan)
-      engine.rival:setPitch(doppler * enginePitch(rival.model.rpm, voice.rpms[2]))
-    end
-    fadeTo(engine.rival, level, dt, 3)
-  end
 end
 
--- who is the driver's seat: 1, or 2 with two at a screen. Only the first hears a rival.
-function audio.update(dt, car, rival, rivalDistance, who)
+-- Keep a passing car on its source when the two swap distance order.
+local function updateRivals(dt, car, rival, distance, second, nextDistance)
+  local first = (rival and passing[2].car == rival or second and passing[1].car == second) and 2 or 1
+  updateRival(first, dt, car, rival, distance, true)
+  updateRival(3 - first, dt, car, second, nextDistance or 0, false)
+end
+
+function audio.update(dt, car, rival, rivalDistance, who, second, nextDistance)
   if not audio.ready or not car then return end
   local ch = channels[who or 1]
   if not ch then return end
@@ -2419,16 +2448,19 @@ function audio.update(dt, car, rival, rivalDistance, who)
   updateEngineLayers(ch, dt, model, spec, revs, load, dead)
 
   local speed = car:getSpeed()
-  local slide, offRoad, kerb = 0, 0, 0
+  local slide, offRoad, kerb, scrub = 0, 0, 0, 0
   for _, w in ipairs(model.wheels) do
-    slide = math.max(slide, w.surface == "asphalt" and math.max(w.slide, math.max(0, w.spin) / 14) or 0)
+    if w.surface == "asphalt" then
+      slide = math.max(slide, w.slide, math.max(0, w.spin) / 14)
+      scrub = math.max(scrub, speedCues.brakeScrub(speed, model.brake, w.spin))
+    end
     if w.surface == "grass" or w.surface == "gravel" then offRoad = offRoad + 0.25 end
     if w.surface == "kerb" or w.surface == "gutter" then kerb = kerb + 0.25 end
   end
 
   local braking = model.brake > 0.05
   ch.scrub:setPitch(0.9 + math.min(0.2, speed / 200))
-  fadeCh(ch, ch.scrub, audio.scrubLevel(slide, braking), dt, 4)
+  fadeCh(ch, ch.scrub, math.max(scrub * 0.2, audio.scrubLevel(slide, braking)), dt, 4)
   ch.squeal:setPitch(0.96 + math.min(0.1, speed / 500) + slide * 0.04)
   fadeCh(ch, ch.squeal, audio.squealLevel(slide, braking), dt, 4)
   ch.grind:setPitch(0.75 + math.min(0.55, speed / 90))
@@ -2469,18 +2501,20 @@ function audio.update(dt, car, rival, rivalDistance, who)
     ch.pops = pops
   end
 
-  if ch == audio then updateRival(dt, car, rival, rivalDistance) end
+  if ch == audio then updateRivals(dt, car, rival, rivalDistance, second, nextDistance) end
 end
 
 local function eachLoop(fn)
-  fn(audio.rivalMotor)
+  for _, motor in ipairs(audio.rivalMotors) do fn(motor) end
   fn(audio.rivalHorn)
-  for _, engine in pairs(audio.engines) do fn(engine.rival) end
+  for _, engine in pairs(audio.engines) do
+    for _, source in ipairs(engine.rivals) do fn(source) end
+  end
   for _, ch in ipairs(channels) do eachChannelLoop(ch, fn) end
 end
 
 function audio.silence()
-  passing.car = nil
+  passing[1].car, passing[2].car = nil, nil
   if not audio.ready then return end
   eachLoop(function(source)
     source:stop()

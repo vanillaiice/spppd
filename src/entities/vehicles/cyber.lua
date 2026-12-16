@@ -12,7 +12,10 @@ return {
   engine = {
     type = "electric", peakTorque = 1510, redline = 16000,
   },
-  drivetrain = { drive = "AWD", awdFront = 0.45, gears = { 1 }, finalDrive = 6.2, diff = "open" },
+  drivetrain = {
+    wheelInertia = 1.7,
+    drive = "AWD", awdFront = 0.45, gears = { 1 }, finalDrive = 6.2, diff = "open",
+  },
   aero = { dragArea = 0.49 },
   brakes = { brakeG = 1.4, handbrake = 0.52 },
   boost = { push = 0.32 },

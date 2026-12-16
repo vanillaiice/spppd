@@ -18,6 +18,7 @@ return {
     antilag = true, flywheel = "light", crackle = 0.5,
   },
   drivetrain = {
+    wheelInertia = 0.98,
     drive = "AWD", awdFront = 0.33, gears = { 2.9, 1.95, 1.45, 1.15, 0.93 }, finalDrive = 4.6,
     diff = "lsd", lsdLock = 0.4,
   },

@@ -17,6 +17,7 @@ return {
     crackle = 0.3, whistle = 0.35, blowoff = "none",
   },
   drivetrain = {
+    wheelInertia = 1.05,
     drive = "FWD", gears = { 3.5, 2.3, 1.6, 1.21, 0.97, 0.8, 0.68 }, finalDrive = 4,
     diff = "lsd", lsdLock = 0.3, shiftTime = 0.06,
   },

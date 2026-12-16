@@ -16,6 +16,7 @@ return {
     race = true, peakTorque = 250, redline = 7200, crackle = 0.2,
   },
   drivetrain = {
+    wheelInertia = 0.52,
     gears = { 3, 2.3, 1.85, 1.55, 1.34, 1.18 }, finalDrive = 3.4, diff = "lsd", lsdLock = 0.45,
   },
   aero = { dragArea = 0.65, liftArea = 0.3 },

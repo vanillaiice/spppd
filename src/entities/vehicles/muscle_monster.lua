@@ -15,6 +15,7 @@ return {
     lope = 0.5, crackle = 0.3,
   },
   drivetrain = {
+    wheelInertia = 1.5,
     gears = { 3.2, 2.1, 1.55, 1.2, 0.95, 0.76 }, finalDrive = 3.1, diff = "lsd", lsdLock = 0.4,
   },
   aero = { dragArea = 0.88 },

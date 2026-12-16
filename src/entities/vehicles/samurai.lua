@@ -13,6 +13,7 @@ return {
     note = "muffled", flywheel = "heavy", lope = 0.15,
   },
   drivetrain = {
+    wheelInertia = 1.65,
     drive = "AWD", awdFront = 0.5, gears = { 3.5, 2.25, 1.65, 1.27, 1, 0.8 }, finalDrive = 3.5,
     diff = "open",
   },

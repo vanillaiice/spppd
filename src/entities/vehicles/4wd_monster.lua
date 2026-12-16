@@ -14,6 +14,7 @@ return {
     antilag = true, whistle = 0.7, crackle = 0.25,
   },
   drivetrain = {
+    wheelInertia = 1.18,
     drive = "AWD", awdFront = 0.42, gears = { 3.3, 2.15, 1.6, 1.25, 1, 0.84 }, finalDrive = 4.1,
     diff = "lsd", lsdLock = 0.35,
   },

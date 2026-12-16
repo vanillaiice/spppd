@@ -58,6 +58,11 @@ return {
   drivetrain = {
     drive = "RWD",          -- RWD, FWD or AWD
     awdFront = 0.4,         -- AWD: share of the drive to the front
+    wheelInertia = 1.2,     -- kg m² per wheel
+    centreTorque = 0,       -- Nm, positive enables active AWD
+    centreMin = 0.05, centreMax = 0.95, centreRate = 2,
+    vectorTorque = 0,       -- Nm, positive fits a rear vectoring unit
+    vectorStrength = 0,     -- 0..1
     gears = { 3.6, 2.3, 1.7, 1.3, 1.03, 0.84 },
     finalDrive = 3.6,
     reverseGear = 3.4,

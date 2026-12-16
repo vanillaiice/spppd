@@ -17,8 +17,11 @@ return {
     headers = "unequal", whistle = 0.6, crackle = 0.2,
   },
   drivetrain = {
+    wheelInertia = 1.2,
     drive = "AWD", awdFront = 0.41, gears = { 3.64, 2.24, 1.6, 1.24, 1, 0.82 }, finalDrive = 3.9,
     diff = "lsd", lsdLock = 0.35,
+    centreTorque = 1200, centreMin = 0.24, centreMax = 0.68, centreRate = 1.6,
+    vectorTorque = 420, vectorStrength = 0.8,
   },
   aero = { dragArea = 0.72, liftArea = 0.26 },
   brakes = { brakeG = 1.35, handbrake = 0.62 },

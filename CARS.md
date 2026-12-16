@@ -136,6 +136,12 @@ Worked out from them:
 | --- | --- | --- | --- |
 | `drive` | `RWD` | RWD, FWD, AWD | Which wheels are driven. |
 | `awdFront` | 0.4 | 0.05-0.95 | AWD only: share of the drive to the front axle. |
+| `wheelInertia` | 1.2 | 0.3-8 | Effective kg·m² per wheel, including its share of rotating hardware. |
+| `centreTorque` | 0 | 0-5000 | Nm available to move between axles. Positive fits an active centre on AWD. Zero keeps the fixed split. |
+| `centreMin`, `centreMax` | 0.05, 0.95 | 0.05-0.95 | Front share limits on active AWD. They must include `awdFront`. |
+| `centreRate` | 2 | 0.1-10 | Maximum change in front share per second on active AWD. |
+| `vectorTorque` | 0 | 0-2000 | Rated Nm transferable between the rear shafts. Positive fits a vectoring unit on AWD with an unlocked rear axle. |
+| `vectorStrength` | 0 | 0-1 | Fraction of that rating enabled. A positive setting requires the unit. Zero turns it off. |
 | `gears` | { 3.6, 2.3, 1.7, 1.3, 1.03, 0.84 } | 0.2-8 each | 1 to 10 ratios, each taller (smaller) than the one before. |
 | `finalDrive` | 3.6 | 1-10 | |
 | `reverseGear` | 3.4 | 0.5-8 | |
@@ -145,12 +151,32 @@ Worked out from them:
 | `wheelRadius` | 0.33 | 0.2-0.7 | m. |
 | `shiftTime` | 0.11 | 0-1 | s with no drive during a shift. |
 
-Diffs:
+Wheel inertia controls how quickly the tyre spins up under power and slows
+under braking. To compare cars at different wheel sizes, divide inertia by
+`wheelRadius²` to get the equivalent moving mass in kg per wheel. A useful
+starting point for this roster is about 3% of chassis mass across all four
+wheels. Larger off-road tyres need more inertia to reach that share because
+their radius is greater. Adjust for the wheels and hardware
+the car carries. Check launches, braking and corner exits in ARCADE and SPORT.
+The same hardware applies to every handling tier.
 
-- **even:** each wheel gets half, whatever its grip. This is how every car drove before diffs existed.
-- **open:** both wheels get only what the lighter one can take, so the inside wheel spins out of tight corners. Traction control brakes the spinning wheel and gives most of the drive back.
-- **lsd:** on the gas, drive moves to the loaded outside wheel (`lsdLock` of it). That's more traction, and the power turns the car in. Off the gas it shares evenly (one-way), so a lift stays calm. On AWD it acts on the rear axle only.
-- **locked:** both wheels turn together. The car resists turning off the power and shoves on with it. Suits trucks.
+The selected diff acts on the driven axle, or the rear axle for AWD. The
+AWD front shafts share torque equally.
+
+- **even** splits torque equally with a speed governor on each spinning output.
+- **open** gives equal torque to independent shafts. A light wheel can spin up
+  to the engine limiter and cost both wheels drive.
+- **lsd** moves torque from the faster shaft to the slower one under power.
+  The difference in the paths through a turn is allowed for. `lsdLock` sets
+  the transfer limit as a fraction of half the axle torque.
+- **locked** holds both wheels at one speed. They scrub in tight turns.
+
+BOXER is the trial car. Its centre can move up to 1200 Nm, from a nominal
+41% front to between 24% and 68%. Its separate rear unit can transfer up to
+80% of 420 Nm. Compare it with the fixed AWD of 4WD MONSTER. In the bench,
+set `centreTorque` to zero for fixed drive and `vectorStrength` to zero for
+no rear intervention. Each works without the other, even in SIM. The tier's
+`vector` setting still controls inside-wheel braking.
 
 ### `aero`
 
@@ -214,7 +240,7 @@ A player's tune is a table of the same sections and fields as a car file, limite
 
 | Section | Fields |
 | --- | --- |
-| `drivetrain` | `gears`, `finalDrive`, `lsdLock` |
+| `drivetrain` | `gears`, `finalDrive`, `lsdLock`, `awdFront` (active centre), `vectorStrength` (rear vectoring unit) |
 | `suspension` | `rollBalance` |
 | `brakes` | `bias` |
 | `aero` | `liftArea`, `front` |
@@ -228,6 +254,17 @@ apply as to a file. Another compound keeps the car's own trim: each grip the fil
 sets moves by the ratio of the two compounds' grips, and the new tyres' off-road
 manners replace the old. No screen offers tuning yet, and a tuned car's stat bars
 are still the stock car's.
+
+The factory file describes stock equipment. Inertia, ratings, centre limits
+and rate belong to the author. Players can move `awdFront` within the fitted
+limits and reduce `vectorStrength` from its installed value to zero. A tune
+cannot fit hardware. Omitting a field restores the equipment default.
+`garage.tuned(id)` returns stock. Neither call writes a car file.
+
+A future setup save should contain a format version, stable car ID, equipment
+IDs and sparse overrides. Resolve equipment first, then validate overrides
+again on load and after any equipment change. Report incompatible fields and
+keep the saved setup intact. There is no inventory or setup save yet.
 
 ## Shaping a car's handling
 
@@ -255,6 +292,12 @@ SPPPD_CAR and SPPPD_TRACK set what it opens with.
   `~`.
 - **TIER:** the handling tier's numbers (`dynamics.ASSISTS`).
 - **CORE and ENGINE CORE:** the model's constants (`dynamics.K` and `engine.K`).
+
+On DRIVETRAIN, the right panel shows the current front share and signed
+rear transfer in Nm (positive adds to the left). Each wheel shows rad/s,
+signed slip as a percentage, commanded drive Nm before traction control,
+and load, forward and lateral contact forces in N. FL, FR, RL and RR are
+in driver order. Positive rotation rolls forward.
 
 A change goes onto the car while it drives. F3 swaps between the car as stored (A)
 and as tuned (B), and each side keeps its own best lap. Only whole laps count for that:

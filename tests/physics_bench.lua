@@ -765,6 +765,21 @@ local function drawInfo()
   text(string.format("spool %.2f  boost %.1f s  %s", spool, m.boostTank, m.boostState or ""), x, y)
   y = y + ROW + 6
 
+  if pages()[pageIndex].name == "DRIVETRAIN" then
+    text(string.format("Front %.1f%%   rear transfer %+.0f Nm", m.frontShare * 100, m.vectorTransfer), x, y, LIT)
+    y = y + ROW
+    text("Wheel    rad/s    slip    drive Nm", x, y, DIM)
+    y = y + ROW
+    for i, label in ipairs({ "FL", "FR", "RL", "RR" }) do
+      local w = m.wheels[i]
+      text(string.format("%s      %+.1f    %+.1f%%    %+.0f", label, w.omega, w.slipRatio * 100, w.driveTorque), x, y)
+      y = y + ROW
+      text(string.format("  Fz %.0f   Fx %+.0f   Fy %+.0f N", w.fz, w.fx, w.fy), x, y, DIM)
+      y = y + ROW
+    end
+    return
+  end
+
   text("LAPS", x, y, LIT)
   local lapNow = race.time - car.lapStart
   text(hud.formatTime(math.max(0, lapNow)), x + 60, y)
@@ -896,6 +911,8 @@ function bench.start()
     { at = 20, run = function() love.graphics.captureScreenshot(smoke .. "-setup.png") end },
     { at = 21, run = function() pageIndex = 5 end },
     { at = 22, run = function() love.graphics.captureScreenshot(smoke .. "-engine.png") end },
+    { at = 22.25, run = function() pageIndex = 6 end },
+    { at = 22.75, run = function() love.graphics.captureScreenshot(smoke .. "-drivetrain.png") end },
     { at = 23, run = function() pageIndex = #pages() - 2 end },
     { at = 24, run = function() love.graphics.captureScreenshot(smoke .. "-tier.png") end },
     { at = 25, run = function() KEYS.f3() pageIndex = #pages() - 1 end },

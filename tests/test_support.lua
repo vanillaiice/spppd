@@ -399,6 +399,44 @@ end)
 
 h.describe("audio", function()
   local garage = require("src.entities.garage")
+  h.it("hard braking needs tread slip and speed to scrub rubber", function()
+    local cues = require("src.speed_cues")
+    h.assertEq(cues.brakeScrub(48, 1, 0), 0)
+    h.assertEq(cues.brakeScrub(48, 1, 4), 0)
+    h.assertEq(cues.brakeScrub(48, 0.3, -3), 0)
+    h.assertEq(cues.brakeScrub(10, 1, -3), 0)
+    h.assertBetween(cues.brakeScrub(48, 1, -1.6), 0.3, 0.4)
+    h.assertEq(cues.brakeScrub(48, 1, -40), 1)
+  end)
+
+  h.it("a nearby engine carries under power and fades on lift and with distance", function()
+    local loud = audio.rivalLevel(36, audio.engineLoad(1, false), 0.9)
+    h.assertBetween(loud, 0.48, 0.55)
+    h.assertTrue(audio.rivalLevel(36, audio.engineLoad(0, false), 0.9) < loud / 2)
+    h.assertTrue(audio.rivalLevel(300, 1, 0.9) < loud / 2)
+    h.assertEq(audio.rivalLevel(501, 1, 1), 0)
+  end)
+
+  h.it("rival crackles follow the exhaust event and pan to the car", function()
+    local listener = { curX = 0, curY = 0, curA = 0 }
+    local rival = { curX = 0, curY = -36, fx = { justPopped = true } }
+    local saved, heard = audio.backfire, {}
+    audio.backfire = function(_, kind, volume, _, pan)
+      heard[#heard + 1] = { kind = kind, volume = volume, pan = pan }
+    end
+    audio.rivalEffects(listener, rival, 36)
+    rival.fx.bang = true
+    audio.rivalEffects(listener, rival, 180)
+    audio.rivalEffects(listener, rival, 361)
+    rival.fx = { pops = 1 }
+    audio.rivalEffects(listener, rival, 36)
+    audio.backfire = saved
+    h.assertEq(#heard, 2)
+    h.assertEq(heard[1].kind, "pop")
+    h.assertEq(heard[2].kind, "bang")
+    h.assertTrue(heard[1].pan < 0 and heard[1].volume > heard[2].volume)
+  end)
+
   h.it("a passing rival pans, drops in pitch and resets when the nearest car changes", function()
     local state, car = {}, { curX = 0, curY = 0, curA = 0 }
     local rival = { curX = 0, curY = 36 }

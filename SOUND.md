@@ -217,7 +217,7 @@ moment. `--sounds new` prints its times separately.
 | `turbo1,2,4` | `turboData` | On power, by car | Loop, pitch and volume from pressure |
 | `blower` | `blowerData` | Supercharged cars | Loop, pitch and volume from revs |
 | `motor` | `motorData` | CYBER, and a rival CYBER | Loop, pitch from revs |
-| `scrub` | `bandNoise` | Past the grip limit, off the brakes | Loop, volume from slide, pitch from speed |
+| `scrub` | `bandNoise` | Sliding off the brakes or slipping under heavy braking at speed | Loop, volume from slide, pitch from speed |
 | `squeal` | `squealData` | Well past the limit, off the brakes | Loop, volume from slide, pitch from speed and slide |
 | `grind` | `grindData` | Touching a barrier or car | Loop, volume from contact and speed |
 | `road` | `bandNoise` | Moving | Loop, pitch and volume from speed |
@@ -399,7 +399,9 @@ The historical comparison in `make sound-report` still uses the November baselin
 Use A for the engine sweep, W to build pressure and release it, 7 for an upshift,
 D for a downshift blip, L for the limiter and O for lift-off pops. J runs over a
 kerb and Y sends the selected car past on the right. In a single-player race the
-nearest rival pans with its position and changes pitch with closing speed.
+two nearest engines pan with their positions and change pitch with closing
+speed. Throttle and revs raise their level, which falls to zero at about 42 m.
+Pops and bangs follow the exhaust events of every rival within 30 m.
 In `make fx`, 4 and 9 trigger a pop and bang, 7 plays a hit with sparks and 1
 starts the top-gear fire. Use `SPPPD_CAR=4wd_monster make fx` for the rally car.
 

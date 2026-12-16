@@ -115,6 +115,8 @@ src/
   settings.lua      settings.lua and records.lua in the save folder
 
   sim/dynamics.lua        Four-wheel vehicle model in SI units (pure)
+  sim/wheels.lua          Shaft speeds, differentials, braking and combined tyre slip
+  sim/awd.lua             Active centre coupling and powered rear vectoring
   sim/track.lua           Track geometry, racing line, barriers (pure)
   sim/race.lua            Grid, lights, laps, standings, finishing
   sim/slipstream.lua      Wake detection between cars
@@ -386,10 +388,9 @@ revs, filtered accelerations, boost state, and per-wheel loads and slips.
 2. Pedals, including the shift into reverse.
 3. Slip angle `beta` and its rate.
 4. Stability control and drift moments.
-5. Vertical load on each wheel.
-6. Gearbox and drive force, then each driven wheel's share of it from the diff.
-7. For each wheel: grip, tyre forces, brakes, ABS, traction control, a locked diff's
-   pull, friction circle, a rear tyre breaking away or biting again, rolling resistance.
+5. Vertical loads and all four contact velocities, lateral demands and grip limits.
+6. Gearbox and engine, then centre and axle torque allocation.
+7. Brake and assist torques, wheel integration, combined contact forces and rolling resistance.
 8. Aero drag, then the arcade push terms: carry, tow, launch and boost.
 9. Filter `ax`, `ay` for the next step's weight transfer.
 
@@ -415,7 +416,7 @@ Set in `dynamics.ASSISTS`. `steer` and `caster` are real effects. Everything fro
 | `catchRate` (how fast a countersteered hold lets go) | 0.7 | 1 | 1 | 1 |
 | `drift` (handbrake starts a held drift) | 1 | 0 | 0 | 0 |
 | `hold` (the gas holds a let-go handbrake slide) | 1 | 0 | 0.75 | 0 |
-| `offroad` (loose-surface penalty forgiven) | 0.6 | 0 | 0.14 | 0 |
+| `offroad` (loose-surface penalty forgiven) | 0.45 | 0 | 0.14 | 0 |
 | `brake`, `shift` multipliers | 1.25, 0.5 | 1, 1 | 1, 1 | 1, 1 |
 | `tow` (slipstream pull, m/s²) | 0.9 | 0 | 0 | 0 |
 | `slideDrop` (grip a broken-away rear tyre loses) | 0.03 | 0.04 | 0.05 | 0.06 |
@@ -522,40 +523,43 @@ and `frontPeakSlip`/`rearPeakSlip`, which default to the car's `grip` and `peakS
 jitter at low speed. Past the peak a tyre keeps `sin(C × π/2)` of its grip: about 0.85
 at the realistic `C` and 0.97 on ARCADE, which is much of why ARCADE slides are easy.
 
-**Breaking away:** a rear tyre pushed past twice its peak slip angle, or 20% past its
-friction circle, breaks away. It then slides on `1 - slideDrop` of its grip until its
-slip is back under 1.2 × the peak with nothing over the circle, easing between the two
-at 14/s. The two thresholds stop it flickering. The fronts already lose grip past the
-peak, and losing more there would only make the car plough. A handbrake or a drift
-sets the tail's grip itself, so neither breaks away, and a steady corner at the limit
-never gets that far.
+**Longitudinal slip.** `sim/wheels.lua` keeps four signed angular speeds
+on the car. The first contact after a spawn, teleport or bench rebuild seeds
+each from its local forward velocity. Positive rotation rolls forwards.
 
-Longitudinal demand then goes through these stages in order:
+```
+tread = radius × omega
+slipRatio = (tread − vx) / max(3 m/s, |vx|, |tread|)
+I × Δomega / dt = driveTorque + tcTorque + brakeTorque − radius × Fx
+```
 
-1. Drive share by layout. AWD splits by `awdFront`. Then the diff shares each
-   driven axle's drive between its wheels (see Powertrain).
-2. Braking by `brakeBias`, plus handbrake force on the rears. On a tier with `vector`
-   each wheel's brake is shared towards the inside of the corner, by up to `vector` at
-   1 g, so braking into a turn tightens the line as a real car's brake vectoring does.
-3. ABS: limits the brake force so spare friction remains for steering. A wheel locked
-   by the handbrake is exempt.
-4. Traction control: limits drive to the spare friction.
-5. A locked diff drives the slower wheel along and holds the faster one back, equally
-   hard: a couple of `15 × mean load × (half the speed difference) / vx`, up to 60% of
-   the lighter wheel's grip. It fights the turn while both wheels bite and shoves the
-   outside wheel round once the inside one lifts, but can't push the car along. It
-   fades out in a drift or a kick, where the tyres are sliding anyway.
-6. **Downshift bite** (below) makes each driven wheel slide back against the road: its
-   force is blended towards `maxForce` against a slip of `0.25 × engineBite × vx`
-   along and the tyre's own slip across, by the bite's share.
-7. **Handbrake lock:** on a tier without `drift`, a rear wheel under the handbrake
-   slides, its whole `maxForce` against its own sliding direction, so a locked rear
-   loses its side grip and swings the tail out.
-8. **Friction circle:** if `sqrt(Fx² + Fy²) > maxForce`, both axes scale down, so a
-   spinning or locked tyre loses side grip too.
+The signed brake torque opposes rotation and can hold zero. Service brakes,
+handbrake, engine drag and shift bite convert N to Nm at the wheel radius.
+Rolling resistance and loose-surface drag act separately on the chassis once,
+outside the friction budget. Stopping impulses are bounded near rest.
 
-`w.slide` (0 to 1) and `w.spin` report how far past the limit a tyre is. They're used
-for sound, smoke and the HUD, and have no effect on forces.
+The rising part of the curve uses `2z − z²`, with `z` the absolute slip speed
+divided by 9% of local road speed (floor 3 m/s). The smaller quadratic root
+solves for slip at the end of the step including tyre reaction. This prevents
+a stiff tyre from alternating between spin and lock at low speed. Past the
+peak the force eases towards 86% of the longitudinal limit. Lateral demand
+reduces that limit. The remaining circle bounds lateral force, which fades
+with measured slip. A locked wheel slides against the path of the patch.
+The locked differential solves the two reactions together at a common speed
+with a bounded iteration. Engine, gearbox and assists advance once per tick.
+
+TC and ABS use the current force budget and measured slip with a low-speed
+fade and gradual recovery. TC trims drive downstream of the differential.
+Brake vectoring moves service pressure towards the inside of the turn.
+A rear tyre breaks away above twice the peak angle or about 16% longitudinal
+slip, then recovers below 1.2 times peak angle and 9% slip. `slideDrop`
+controls the grip loss. Handbrake and drift keep their own grip rules.
+
+`w.spin` is smoothed excess tread speed in m/s, positive for wheelspin and
+negative for lockup in either travel direction. `w.slide` and the car's mean
+`slip` run from 0 to 1 for sound, smoke and HUD. None drives engine speed.
+Burnouts retain an explicit arcade clutch and line lock to hold spinning tyres
+on the spot, with a crawl for AWD. Remote cars still infer smoke from pedals.
 
 ### Vertical load
 
@@ -604,14 +608,32 @@ same state, so the whistle follows the pressure that pulls.
   up the revs the boost has come, for the sound.
 - **Engine braking:** `spec.engineBrake` N × rpm/redline, faded in by 8 m/s. 900 N
   for 2 litres, × (litres / 2)^0.3, a rotary's litres doubled, a race engine's halved.
-- **Diffs:** `even` gives each wheel half, as before there were diffs. `open` gives
-  both wheels what the lighter one can take (85% of its grip), and traction control
-  gives the rest back. `lsd` shares `0.5 × (1 - lsdLock) + lsdLock × wheel load / axle
-  load` on the gas only, so a lift stays calm; on AWD it's on the rear axle only.
-  `locked` shares by load all the time, and pulls (see Tyres).
+- **Diffs.** The transmission feeds wheel torque through the selected ratio,
+  final drive and efficiency. Both even and open split torque equally. Even
+  governs overspeed on each output. Open lets a light wheel run up the revs.
+  A one-way LSD resists relative rotation beyond the difference in path speeds,
+  limited by `lsdLock` and the torque to reach synchronism. A locked axle
+  enforces equal speed and generates scrub through its contacts. AWD applies
+  the selected diff at the rear.
+- **AWD.** Fixed drive uses `awdFront`. The optional centre in `sim/awd.lua`
+  responds to axle slip and spare longitudinal grip within front share, rate
+  and torque limits. Rear vectoring tracks steering yaw capped by available
+  grip over speed, with a 0.025 rad/s deadband. Positive transfer drives the
+  left rear harder, adding clockwise yaw through the contact patch. The unit
+  respects donor torque, receiving grip and transfer rate. Saturation, slides,
+  ESC, shifts, lift, braking, handbrake, burnout, reverse and very low speed
+  suppress it. Safety cuts take priority over actuator slew.
+- **Power.** The nominal centre ratio weights the axle mean speeds to give
+  the input shaft speed. The LSD transfers only towards the slower shaft.
+  When active redistribution would cost extra power at the current speeds,
+  the allocator reduces all outputs proportionally. The four commands sum
+  to `outputTorque` and their shaft power stays within `inputTorque` times
+  the input speed. This is a per-step power budget without full engine inertia.
 - **Revs:** follow `max(wheel-coupled rpm, clutch-slip target)` with a rate of 14/s.
   The clutch target holds a launching engine near 48% of redline. A motor has no
-  clutch and its torque is read directly from wheel speed.
+  clutch and its torque is read directly from wheel speed. The engine target
+  is bounded at the limiter. Automatic shift decisions use road speed so
+  a spinning wheel cannot force an upshift.
 - **Automatic gearbox:** up at 96.5% of redline with a 0.45 s lockout. Down as soon as
   the lower gear would sit under `redline × (0.62 + 0.18 × throttle)`, with a 0.3 s
   lockout. No drive during a shift (`shiftTime × assist.shift`).
@@ -619,8 +641,8 @@ same state, so the whistle follows the pressure that pulls.
   touch always forces the automatic.
 - **Downshift bite:** on a tier with `downshift`, a manual downshift with the throttle
   under 0.1 above 8 m/s sets `c.engineBite` to the jump in revs
-  over 15% of redline (at most 1). Once the shift is done the driven wheels slide (see
-  Tyres, stage 6), fading over 0.35 s and stopping on the gas. Traction control doesn't
+  over 15% of redline (at most 1). Once the shift is done braking torque drags the driven
+  wheels into slip, fading over 0.35 s and stopping on the gas. Traction control doesn't
   trim it, so the driven tyres lose their side grip and a rear-drive tail steps out.
 - **Engine braking:** a small negative drive force with the throttle closed.
 - **Reverse:** hold the brake for 0.25 s below 0.8 m/s. The brake pedal then acts as a
@@ -634,7 +656,7 @@ by ear: rising at 3/s, falling at 1.5/s.
 
 When the lights go out, `dynamics.launch` scores the revs. Inside 62 to 82% of redline
 scores 1, falling to 0 over a further 15% of redline. The score gives up to
-7.5 m/s² of extra push, fading over 1.2 s and scaled by throttle. It's applied to the
+7.8 m/s² of extra push, fading over 1.2 s and scaled by throttle. It's applied to the
 chassis, not the tyres, so wheelspin can't eat it.
 
 ### Boost
@@ -734,8 +756,7 @@ A drift can also start from the driver's hands, as on a mountain road
 - **Lift** (0.6): the throttle from 0.9 or more to 0.1 or less within 0.15 s, steering
   past 0.4, while cornering at 70% of the car's grip.
 - **Clutch kick** (1 on RWD, the rear's share on AWD, none on FWD): `shiftDown` with the
-  throttle at 0.8 or more and the steering past 0.3. It also spins the rear tyres up for
-  the smoke and the sound.
+  throttle at 0.8 or more and the steering past 0.3. Smoke and sound follow measured spin.
 - **Brake tap** (1.4 × the tier's `brakeKick`: ARCADE 1, SPORT 0.6): the brake
   past 0.3 for under 0.4 s and back under 0.1, steering past 0.5. Checked before the AI
   and AUTO GAS return early, so it works with AUTO GAS; input marked `ai` still never
@@ -763,7 +784,7 @@ weighed by `weightFront`. CARS.md describes every field; `_template.lua` lists t
 all. `engine.build` works out the engine's curve, lag, tick-over, engine braking and
 the sound's fields (`cylinders`, `turbos`, `supercharged`, `rotary`, `raceExhaust`).
 A tune (`schema.TUNABLE`: gears, final drive, LSD lock, roll balance, brake bias,
-downforce, tyre compound, turbo size) goes through the same build:
+downforce, tyre compound, turbo size and fitted AWD adjustments) goes through the same build.
 `schema.define(data, tune)` applies it to the file and checks it like one, so derived
 numbers follow. `garage.tuned(id, tune)` returns that spec, or the stock one with no
 tune. Caches keyed by spec (`cornerGrip`, voices) treat a tuned car as its own; car
@@ -813,6 +834,9 @@ Measuring the garage takes about half a second with the JIT off, as on a phone, 
 the numbers ship in `src/sim/car_stats_data.lua`, written by `make car-stats`. A
 test measures every car again and fails when the file no longer matches, so after
 changing a car or the SPORT tier, run `make car-stats`.
+
+Run `luajit tests/handling_report.lua` for the reproducible free-body
+comparisons in [the handling report](tests/handling.md).
 
 ### Slipstream
 
@@ -1557,7 +1581,7 @@ the join, so a fade by power would swell. The motor is half and half.
 
 ### The live mix
 
-`audio.update` runs each frame for the player's car and the nearest rival:
+`audio.update` runs each frame for the player's car and the two nearest running rivals.
 
 | Layer | Follows |
 | --- | --- |
@@ -1576,11 +1600,14 @@ the join, so a fade by power would swell. The motor is half and half.
 | Grind | `car.scraping` and speed |
 | Boost | Sounds like what feeds the engine, through `audio.boost`, which swells in, sighs out over about 0.3 s, and sags as the tank empties. An NA car plays the gas. A supercharger or motor gets louder and climbs. A turbo car has its loop driven to full pressure, plus `turboboost<n>` above the exhaust, the exhaust ducked 18% and a blow-off when the bottle shuts off, except on a race engine |
 | Horn | Pitch from car mass, so heavy cars are lower |
-| Rival | One engine loop, motor or horn, within about 42 m |
+| Rival | Two engine or motor loops within about 42 m, plus the nearest horn |
 
-Sound isn't positional, apart from the whoosh's pan. The rival only changes volume
-with distance. Only one car's
-engine loops play, so the number of voices costs memory but nothing per frame.
+The two nearest rivals keep their audio sources as they trade places. Each
+pans by bearing and shifts pitch with closing speed. The race manager also
+routes exhaust events from every running rival within 30 m to the shared
+backfire pool. Each shot sets its own pan, including centred player shots.
+Straight-line braking marks and scrub share `speed_cues.brakeScrub`, driven
+by speed, pedal pressure and each tyre's smoothed tread speed deficit.
 
 **Two at a screen** each have a channel: every loop above but the rival's. The first
 channel is the `audio` module itself, so one driver alone sounds exactly as before.

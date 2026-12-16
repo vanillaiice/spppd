@@ -202,6 +202,7 @@ function Car:teleport(x, y, angle, ghostTime)
   self.prevX, self.prevY, self.prevA = x, y, angle
   self.curX, self.curY, self.curA = x, y, angle
   self.model.ax, self.model.ay = 0, 0
+  dynamics.resetWheels(self.model)
   self.model.steer = 0
   self.model.drift = 0
   self.model.hold, self.model.holdArmed, self.model.holdTime = 0, false, 0

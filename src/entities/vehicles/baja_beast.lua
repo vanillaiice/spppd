@@ -15,6 +15,7 @@ return {
     lope = 0.6, flywheel = "heavy", crackle = 0.2,
   },
   drivetrain = {
+    wheelInertia = 3.6,
     drive = "AWD", awdFront = 0.48, gears = { 4.7, 3.1, 2.1, 1.7, 1.3, 1, 0.84, 0.67 },
     finalDrive = 3.7, diff = "locked", wheelRadius = 0.44,
   },

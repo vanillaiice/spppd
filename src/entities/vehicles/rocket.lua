@@ -15,6 +15,7 @@ return {
     note = "howl", flywheel = "light", whistle = 0.3, blowoff = "none", crackle = 0.3,
   },
   drivetrain = {
+    wheelInertia = 1.1,
     gears = { 3.5, 2.3, 1.72, 1.33, 1.07, 0.88 }, finalDrive = 3.45, diff = "lsd",
     lsdLock = 0.3,
   },

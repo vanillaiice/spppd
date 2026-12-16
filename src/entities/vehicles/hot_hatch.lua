@@ -14,6 +14,7 @@ return {
     cam = "switch", flywheel = "light",
   },
   drivetrain = {
+    wheelInertia = 0.95,
     drive = "FWD", gears = { 3.5, 2.2, 1.65, 1.28, 1.08, 0.92 }, finalDrive = 4.4, diff = "lsd",
     lsdLock = 0.25,
   },

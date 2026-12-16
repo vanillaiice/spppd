@@ -122,6 +122,13 @@ local SECTIONS = {
   { name = "drivetrain", fields = {
     { "drive", default = "RWD", oneOf = schema.DRIVES },
     { "awdFront", default = 0.4, min = 0.05, max = 0.95 },         -- AWD: share of the drive to the front
+    { "wheelInertia", default = 1.2, min = 0.3, max = 8 },        -- kg m² per wheel
+    { "centreTorque", default = 0, min = 0, max = 5000 },          -- Nm, zero for a fixed split
+    { "centreMin", default = 0.05, min = 0.05, max = 0.95 },
+    { "centreMax", default = 0.95, min = 0.05, max = 0.95 },
+    { "centreRate", default = 2, min = 0.1, max = 10 },            -- front share per second
+    { "vectorTorque", default = 0, min = 0, max = 2000 },          -- Nm of rear transfer
+    { "vectorStrength", default = 0, min = 0, max = 1 },
     { "gears", default = { 3.6, 2.3, 1.7, 1.3, 1.03, 0.84 }, list = true, min = 0.2, max = 8 },
     { "finalDrive", default = 3.6, min = 1, max = 10 },
     { "reverseGear", default = 3.4, min = 0.5, max = 8 },
@@ -257,6 +264,22 @@ function schema.check(data)
   end
 
   -- Fields that only make sense together.
+  if #errors == 0 and data.drivetrain then
+    local d = data.drivetrain
+    if (d.centreTorque or 0) > 0 then
+      if d.drive ~= "AWD" then bad("drivetrain.centreTorque", "needs AWD") end
+      local front = d.awdFront or 0.4
+      if front < (d.centreMin or 0.05) or front > (d.centreMax or 0.95) then
+        bad("drivetrain.awdFront", "must lie between centreMin and centreMax")
+      end
+    end
+    if (d.vectorTorque or 0) > 0 and (d.drive ~= "AWD" or d.diff == "locked") then
+      bad("drivetrain.vectorTorque", "needs AWD with independent rear shafts")
+    end
+    if (d.vectorStrength or 0) > 0 and (d.vectorTorque or 0) == 0 then
+      bad("drivetrain.vectorStrength", "needs a rear vectoring unit")
+    end
+  end
   if #errors == 0 and data.engine then
     local e = data.engine
     local kind, aspiration = e.type or "v", e.aspiration or "na"
@@ -329,7 +352,7 @@ end
 -- from those fields follows, the engine's curve and lag included. Swapping
 -- the tyre compound keeps the car's own trim: its grips scale with the compounds'.
 schema.TUNABLE = {
-  drivetrain = { "gears", "finalDrive", "lsdLock" },
+  drivetrain = { "gears", "finalDrive", "lsdLock", "awdFront", "vectorStrength" },
   suspension = { "rollBalance" },
   brakes = { "bias" },
   aero = { "liftArea", "front" },
@@ -347,6 +370,8 @@ end
 local function applyTune(data, tune)
   local errors = {}
   if type(tune) ~= "table" then return nil, { "a tune must be a table" } end
+  -- Stock equipment is resolved before any player field can change the spec.
+  local fitted = data.drivetrain or {}
   local out = shallow(data)
   for section, fields in pairs(tune) do
     local allowed = schema.TUNABLE[section]
@@ -355,6 +380,13 @@ local function applyTune(data, tune)
     else
       local can = {}
       for _, k in ipairs(allowed) do can[k] = true end
+      if section == "drivetrain" then
+        can.awdFront = (fitted.centreTorque or 0) > 0
+        can.vectorStrength = (fitted.vectorTorque or 0) > 0
+        if type(fields.vectorStrength) == "number" and fields.vectorStrength > (fitted.vectorStrength or 0) then
+          errors[#errors + 1] = "tune.drivetrain.vectorStrength exceeds the fitted setting"
+        end
+      end
       local merged = shallow(data[section])
       for k, v in pairs(fields) do
         if can[k] then merged[k] = v else errors[#errors + 1] = "tune." .. section .. "." .. tostring(k) .. " can't be tuned" end
@@ -391,7 +423,11 @@ function schema.define(data, tune)
       error("car " .. show(who) .. ": " .. table.concat(problems, "; "), 2)
     end
     local spec = schema.define(tuned)
-    spec.tune = tune
+    spec.tune = {}
+    for section, fields in pairs(tune) do
+      spec.tune[section] = {}
+      for k, value in pairs(fields) do spec.tune[section][k] = copy(value) end
+    end
     return spec
   end
   local errors = schema.check(data)

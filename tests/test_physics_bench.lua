@@ -59,11 +59,17 @@ h.describe("physics bench", function()
       edited.brakes.bias = 0.6
       edited.drivetrain = edited.drivetrain or {}
       edited.drivetrain.finalDrive = 3.9
+      edited.drivetrain.wheelInertia = 1.5
+      if spec.id == "boxer" then
+        edited.drivetrain.centreTorque = 1100
+        edited.drivetrain.vectorStrength = 0.6
+      end
       local out, why = carfile.patch(read(spec.id), stored, edited)
       h.assertTrue(out ~= nil, spec.id .. ": " .. tostring(why))
       local data = (loadstring or load)(out)()
       h.assertEq(data.chassis.mass, edited.chassis.mass, spec.id)
       h.assertEq(data.steering.lock, 37, spec.id)
+      h.assertTrue(carfile.same(data.drivetrain, edited.drivetrain), spec.id .. " drivetrain")
       -- What wasn't touched stays as it was.
       h.assertTrue(carfile.same(data.looks, stored.looks), spec.id .. " looks")
     end

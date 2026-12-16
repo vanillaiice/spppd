@@ -15,6 +15,7 @@ return {
     crackle = 0.6, whistle = 0.3, blowoff = "none", flywheel = "heavy",
   },
   drivetrain = {
+    wheelInertia = 1.85,
     drive = "AWD", awdFront = 0.45, gears = { 3.6, 2.3, 1.7, 1.3, 1.03, 0.82 },
     finalDrive = 3.4, diff = "lsd", lsdLock = 0.3,
   },

@@ -3,6 +3,7 @@ local config = require("src.config")
 local sprites = require("src.render.car_sprites")
 local textures = require("src.render.textures")
 local vfx = require("src.vfx_manager")
+local speedCues = require("src.speed_cues")
 local skids = require("src.skid_manager")
 local damage = require("src.render.car_damage")
 local dynamics = require("src.sim.dynamics")
@@ -298,7 +299,12 @@ local function wheelFx(car, wheel, trail, speed)
     -- 700 particles.
     if burning then vfx.tyreSmoke(x, y, sx, sy, 0.5) end
   else
-    skids.lift(trail)
+    local scrub = surface == "asphalt" and speedCues.brakeScrub(speed, car.model.brake, wheel.spin) or 0
+    if scrub > 0 then
+      skids.add(trail, x, y, nx, ny, scrub * 0.33, 0.03, 0.03, 0.035)
+    else
+      skids.lift(trail)
+    end
   end
 end
 
@@ -307,6 +313,8 @@ end
 -- starts a metre or two inside the body.
 function view.updateFx(car, dt, alpha)
   local fx = fxOf(car)
+  local previousPops = fx.pops
+  fx.bang = false
   fx.clock = fx.clock + dt
   local speed = car:getSpeed()
   local model = car.model
@@ -403,6 +411,7 @@ function view.updateFx(car, dt, alpha)
     pop(true)
     fx.blaze, fx.burstRearm, fx.topSpeed, fx.bang = 0, BLAZE_REARM, speed, true
   end
+  fx.justPopped = fx.pops ~= previousPops
 
   -- A jet of fire out of each of points (in the car's frame), strongest at first
   -- and dying off at the end, crackling as it goes.

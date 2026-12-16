@@ -17,6 +17,7 @@ return {
     flywheel = "light", crackle = 0.5,
   },
   drivetrain = {
+    wheelInertia = 1,
     gears = { 3.48, 2.02, 1.39, 1, 0.75 }, finalDrive = 4.1, diff = "lsd", lsdLock = 0.3,
   },
   aero = { dragArea = 0.66, liftArea = 0.26 },

@@ -33,6 +33,7 @@ local function fakeSource(data, record)
   function source.setPitch(_, p) source.pitch = p end
   function source.getPitch() return source.pitch end
   function source.setPosition(_, x, y) source.x, source.y = x, y end
+  function source.getChannelCount() return data:getChannelCount() end
   function source.setRelative() end
   function source.setAttenuationDistances() end
   function source.setRolloff() end

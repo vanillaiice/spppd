@@ -7,34 +7,8 @@ local engine = require("src.sim.engine")
 local DT = config.PHYSICS_DT
 local G = config.GRAVITY
 
--- Simple free-body integrator so the tyre model can be tested alone.
-local function sim(spec, assist)
-  return {
-    c = dynamics.new(spec, assist), vx = 0, vy = 0, r = 0, x = 0, y = 0, a = 0,
-    step = function(self, input)
-      local fx, fy, mz = dynamics.step(self.c, input, self.vx, self.vy, self.r, DT)
-      local ax, ay = fx / spec.mass, fy / spec.mass
-      -- velocity is held in the rotating body frame
-      self.vx = self.vx + (ax + self.r * self.vy) * DT
-      self.vy = self.vy + (ay - self.r * self.vx) * DT
-      self.r = self.r + mz / spec.inertia * DT
-      self.a = self.a + self.r * DT
-      local ca, sa = math.cos(self.a), math.sin(self.a)
-      self.x = self.x + (self.vx * ca - self.vy * sa) * DT
-      self.y = self.y + (self.vx * sa + self.vy * ca) * DT
-    end,
-  }
-end
-
-local function input(t)
-  t = t or {}
-  return {
-    throttle = t.throttle or 0, brake = t.brake or 0, steer = t.steer or 0,
-    handbrake = t.handbrake or false, boost = t.boost or false,
-    keyboard = t.keyboard or false, rev = t.rev,
-    ai = t.ai, autoGas = t.autoGas, manual = t.manual, shiftUp = t.shiftUp, shiftDown = t.shiftDown,
-  }
-end
+local body = require("tests.free_body")
+local sim, input = body.sim, body.input
 
 local function surface(s, name)
   for _, w in ipairs(s.c.wheels) do w.surface = name end
@@ -1592,6 +1566,21 @@ h.describe("fast arcade corners", function()
     h.assertBetween(s.c.rollOff, 0.4, 0.7, "partial return")
     for _ = 1, 0.5 / DT do s:step(coast) end
     h.assertTrue(s.c.rollOff > 0.95, "ready for the next lift")
+  end)
+
+  h.it("reward easing off for a tighter line and staying on the gas for exit speed", function()
+    for _, spec in ipairs(garage) do
+      local function exit(throttle)
+        local s = approach(spec, 35)
+        local drive = input({ throttle = throttle, steer = 1 })
+        for _ = 1, 2 / DT do s:step(drive) end
+        return math.deg(s.a + math.atan2(s.vy, s.vx)), speedOf(s)
+      end
+      local wide, fast = exit(1)
+      local tight, slow = exit(0.2)
+      h.assertTrue(tight > wide + 0.5, spec.name .. " throttle changes the line")
+      h.assertTrue(fast > slow + 2, spec.name .. " full throttle earns exit speed")
+    end
   end)
 
   h.it("powered AWD has steering range before front scrub", function()

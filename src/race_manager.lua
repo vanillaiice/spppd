@@ -711,7 +711,7 @@ local function syncView(view, blend)
   -- in under braking, and boost throws it back further.
   local model = car.model
   local surge = math.max(-1, math.min(1, model.ax / 10))
-  targetZoom = targetZoom * (1 - surge * 0.05)
+  targetZoom = targetZoom * (1 - surge * (0.05 + speedFade * 0.025))
   if model.boostState == "active" then targetZoom = targetZoom * (phone and PHONE_BOOST or 0.86) end
   cam.zoom = cam.zoom + (targetZoom - cam.zoom) * blend * 1.1
 
@@ -904,21 +904,27 @@ local function updateOnline(dt)
   end
 end
 
--- What one driver hears and feels. Alone, the nearest rival's engine joins in;
+-- What one driver hears and feels. Alone, the two nearest engines join in;
 -- two at a screen each hear their own car, panned to their own half.
 local function updateFeel(view, i, dt)
   local race = session.race
   local car = view.car
-  local rival, nearest
+  local rival, nearest, second, nextDistance
   if not session.split then
     for _, other in ipairs(race.cars) do
-      if other ~= car then
-        local d = math.sqrt((other.curX - car.curX) ^ 2 + (other.curY - car.curY) ^ 2) / M
-        if not nearest or d < nearest then rival, nearest = other, d end
+      if other ~= car and not other.wreck and not other.remoteWreck then
+        local d = math.sqrt((other.curX - car.curX) ^ 2 + (other.curY - car.curY) ^ 2)
+        audio.rivalEffects(car, other, d)
+        if not nearest or d < nearest then
+          second, nextDistance = rival, nearest
+          rival, nearest = other, d
+        elseif not nextDistance or d < nextDistance then
+          second, nextDistance = other, d
+        end
       end
     end
   end
-  audio.update(dt, car, rival, nearest and nearest * 12 or 0, i)
+  audio.update(dt, car, rival, nearest or 0, i, second, nextDistance or 0)
   if not view.finishClock and not session.paused then rumble.update(dt, car, i) end
   -- Space out rev blips so a hard stop does not stack every downshift.
   local gear, lastGear = car.model.gear, view.lastGear or 1

@@ -14,6 +14,7 @@ return {
     note = "howl", flywheel = "light", crackle = 0.2,
   },
   drivetrain = {
+    wheelInertia = 1.22,
     gears = { 3.5, 2.3, 1.72, 1.33, 1.07, 0.88 }, finalDrive = 3.5, diff = "lsd", lsdLock = 0.3,
   },
   aero = { dragArea = 0.76, liftArea = 0.3 },

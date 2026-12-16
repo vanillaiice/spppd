@@ -7,7 +7,10 @@
 local config = require("src.config")
 local engine = require("src.sim.engine")
 
+local rotation = require("src.sim.wheels")
+
 local dynamics = {}
+dynamics.resetWheels = rotation.reset
 
 local G = config.GRAVITY
 local abs, sqrt, atan, atan2, sin, cos, tan, min, max =
@@ -80,7 +83,7 @@ K.HOLD_CATCH, K.HOLD_CATCH_DAMP = 0.7, 1.6
 K.HOLD_STEER = 0.15            -- steering past this counts as into or out of the slide
 K.HOLD_FADE = 2.5              -- a hold is at full strength until it's down to 1/2.5
 K.LAUNCH_FADE = 0.15        -- share of redline over which a launch goes from full to none
-K.LAUNCH_PUSH = 7.5           -- extra pull from a perfect launch (m/s^2), fading away
+K.LAUNCH_PUSH = 7.8           -- extra pull from a perfect launch (m/s^2), fading away
 K.LAUNCH_TIME = 1.2
 K.BOOST_MIN_TANK = 0.25     -- seconds of boost needed to light it again
 -- Boost takes the car where its nose points: the way it's travelling is swung
@@ -119,21 +122,13 @@ K.BURNOUT_LAUNCH_TIME = 0.8  -- seconds the tyres smoke on and the box stays dow
 -- held at the peak until its slip comes back under the peak. The tier's `slideDrop`
 -- is how much less. Entering and leaving at different points stops it flickering.
 K.BREAK_ENTER, K.BREAK_EXIT = 2, 1.2      -- slip angle against the peak
-K.BREAK_OVER = 0.2                         -- or demand this far past the friction circle
+K.BREAK_OVER = 0.2                         -- or this much excess longitudinal slide
 K.BREAK_RATE = 14                          -- how fast it breaks or bites again (per s)
 -- Corner entry: the arcade turn help never asks for more yaw than the front
 -- tyres can carry, from the load and grip they have now. A
 -- corner taken too fast pushes wide; braking loads the fronts and brings the
 -- nose back in. `push` is how much of that limit a tier applies.
 K.PUSH_SLACK = 1.1                         -- the front limit, with this much to spare
--- Differentials. A limited-slip diff sends drive to the loaded outside wheel
--- (`lsdLock` of it), which turns the car in on the power. An open one can only
--- give each wheel what the lighter one takes, unless traction control brakes
--- the spinning wheel. A locked one turns both wheels together, which resists
--- turning while both bite, and shoves the outside wheel round once the inside lifts.
-K.OPEN_SPIN = 0.85                         -- share of its grip a spinning wheel pushes with
-K.LOCKED_STIFF = 15                        -- longitudinal stiffness per unit slip, in multiples of the load
-K.engineBraking = engine.braking                     -- here: `step` is at the upvalue limit
 -- A held drift runs wider on a car with more power for its weight.
 K.DRIFT_POWER_REF = 200                -- W/kg at which the angle is the car's own
 K.DRIFT_POWER_SPREAD = 0.12            -- +/- share of the angle power can add
@@ -161,7 +156,6 @@ K.KICK_FEINT, K.KICK_LIFT, K.KICK_CLUTCH = 1.6, 0.6, 1  -- past 1 a kick lasts l
 K.KICK_TIME = 0.3                          -- s a kick of 1 lasts
 K.KICK_CUT = 0.45                          -- share of rear grip a full kick takes
 K.KICK_DRIFT = 0.3                         -- a kick past this takes the car into a drift
-K.CLUTCH_SPIN = 25                         -- m/s of wheelspin a clutch kick shows
 -- A brake tap (tiers with `brakeKick`): the brake on and off again quickly
 -- while steering hard. Unlike the others it's a pedal pressed on purpose, so it
 -- works with AUTO GAS too.
@@ -174,7 +168,6 @@ K.KICK_TAP = 1.4
 -- grip for a moment, and on rear drive the tail steps out.
 K.BITE_JUMP = 0.15                         -- share of redline the revs jump for a full bite
 K.BITE_G = 1                               -- how fully a full bite takes the driven tyres over
-K.BITE_SLIP = 0.25                         -- how much slower than the road a full bite turns them
 K.BITE_TIME = 0.35                         -- s the clutch takes to let it go
 -- Gutters: a concrete channel on the inside of a tight corner. The road-side
 -- wall holds a wheel dropped into it from sliding back out, whatever weight is
@@ -358,24 +351,14 @@ function dynamics.new(spec, assist)
     w.peakSlip = (w.front and spec.frontPeakSlip or spec.rearPeakSlip) or spec.peakSlip or 0.15
     w.tyreB = shape / w.peakSlip
     w.surface = "asphalt"
-    w.bump = 0      -- 0..1 how hard this wheel just struck a kerb
-    w.broken = 0    -- 0..1 how far this tyre has broken away
-    w.share = 0.5   -- of its axle's drive
     w.fz = spec.mass * G / 4
     w.alpha = 0
-    w.slide = 0     -- 0..1 how far past the limit this tyre is
-    w.spin = 0      -- longitudinal slip speed, m/s (+ wheelspin, - lockup)
-    w.fx = 0
-    w.fy = 0
     w.vx = 0
     w.vy = 0
   end
 
-  local driven = 0
-  for _, w in ipairs(c.wheels) do
-    if w.driven then driven = driven + 1 end
-  end
-  c.drivenCount = driven
+  c.drivenCount = spec.drive == "AWD" and 4 or 2
+  rotation.reset(c)
 
   -- Handy derived numbers for the HUD and the AI.
   c.maxPower = dynamics.peakPower(spec)
@@ -660,7 +643,6 @@ function K.updateEntries(c, input, speed, dt)
     local rear = spec.drive == "RWD" and 1 or spec.drive == "AWD" and 1 - spec.awdFront or 0
     if rear > 0 then
       K.kick(c, K.KICK_CLUTCH * rear)
-      for i = 3, 4 do c.wheels[i].spin = K.CLUTCH_SPIN end
     end
   end
 end
@@ -775,16 +757,14 @@ local function updateGearbox(c, input, wheelSpeed, dt)
     return
   end
 
-  local function rpmIn(gear)
-    return abs(wheelSpeed) / spec.wheelRadius * spec.gears[gear] * spec.finalDrive * RPM_PER_RADS
-  end
+  local rpm = abs(wheelSpeed) / spec.wheelRadius * spec.finalDrive * RPM_PER_RADS
 
   if input.manual then
     if input.shiftUp and c.gear < #spec.gears and c.shiftTimer == 0 then
       c.gear = c.gear + 1
       c.shiftTimer = shiftTime
     elseif input.shiftDown and c.gear > 1 and c.shiftTimer == 0 then
-      local jump = (rpmIn(c.gear - 1) - rpmIn(c.gear)) / spec.redline
+      local jump = (rpm * spec.gears[c.gear - 1] - rpm * spec.gears[c.gear]) / spec.redline
       if c.assist.downshift > 0 and input.throttle < 0.1 and wheelSpeed > 8 then
         c.engineBite = min(1, jump / K.BITE_JUMP) * c.assist.downshift
       end
@@ -796,7 +776,7 @@ local function updateGearbox(c, input, wheelSpeed, dt)
 
   if c.shiftCooldown > 0 then return end
   local upAt = spec.redline * 0.965
-  if c.gear < #spec.gears and rpmIn(c.gear) > upAt then
+  if c.gear < #spec.gears and rpm * spec.gears[c.gear] > upAt then
     c.gear = c.gear + 1
     c.shiftTimer = shiftTime
     c.shiftCooldown = 0.45
@@ -804,7 +784,7 @@ local function updateGearbox(c, input, wheelSpeed, dt)
     -- Drop a gear as soon as the lower one sits below the upshift point,
     -- with more eagerness under load so the car pulls out of corners.
     local downAt = spec.redline * (0.62 + 0.18 * c.throttle)
-    if rpmIn(c.gear - 1) < downAt then
+    if rpm * spec.gears[c.gear - 1] < downAt then
       c.gear = c.gear - 1
       c.shiftTimer = shiftTime * 0.7
       c.shiftCooldown = 0.3
@@ -812,53 +792,26 @@ local function updateGearbox(c, input, wheelSpeed, dt)
   end
 end
 
--- Returns the total drive force at the wheels (N), signed for direction. rev is
--- the throttle on a free-spinning engine: at the lights, or in a burnout.
-local function driveForce(c, pedal, wheelSpeed, dt, rev)
-  local spec = c.spec
-  local ratio = c.reverse and spec.reverseGear or spec.gears[c.gear]
-  ratio = ratio * spec.finalDrive
-
-  local wheelOmega = abs(wheelSpeed) / spec.wheelRadius
-  local coupled = wheelOmega * ratio * RPM_PER_RADS
-  local torque = engine.run(c, pedal, coupled, dt, rev)
-  if c.shiftTimer > 0 then return 0 end
-  if c.reverse and abs(wheelSpeed) > K.REVERSE_TOP_SPEED then torque = 0 end
-
-  local force = torque * ratio * spec.drivelineEfficiency / spec.wheelRadius
-  return c.reverse and -force or force
-end
-
--- Diffs -----------------------------------------------------------------
-
--- Each driven wheel's share of its axle's drive (w.share, the pair summing to
--- 1), and for an open diff the most it can take (w.cap, N), from the loads and
--- last step's side forces.
-function K.splitDrive(c, assist)
-  local spec = c.spec
-  local diff = spec.diff
-  local lock = diff == "lsd" and spec.lsdLock or diff == "locked" and 1 or 0
-  local wheels = c.wheels
-  for axle = 1, 3, 2 do
-    local l, r = wheels[axle], wheels[axle + 1]
-    -- Four-wheel drive keeps its clever diff at the back; the front shares evenly.
-    if axle == 1 and spec.drive == "AWD" then
-      l.share, r.share, l.cap, r.cap = 0.5, 0.5, nil, nil
-    elseif l.driven then
-      local load = l.fz + r.fz
-      l.share = 0.5 * (1 - lock) + lock * l.fz / load
-      r.share = 1 - l.share
-      l.cap, r.cap = nil, nil
-      if diff == "open" then
-        -- The lighter wheel sets what both get: once it spins it pushes with
-        -- what it slides on, and the other gets the same. Traction control
-        -- brakes the spinning wheel to give the other more.
-        local function most(w) return w.maxForce or w.grip * c.gripNow * w.fz end
-        local weak = min(most(l), most(r)) * K.OPEN_SPIN
-        l.cap, r.cap = weak, weak
-      end
-    end
+-- Engine Nm through the selected ratio. Old force-based braking demands are
+-- converted once at the wheel radius. The automatic shifts on road speed.
+function K.drive(c, input, pedal, vx, dt)
+  updateGearbox(c, input, vx, dt)
+  local s = c.spec
+  local ratio = (c.reverse and s.reverseGear or s.gears[c.gear]) * s.finalDrive
+  local shaft = rotation.shaft(c)
+  local coupled = abs(shaft) * ratio * RPM_PER_RADS
+  local rev = c.rev or (c.burnout > 0 and c.burnout or nil)
+  -- A moving spawn or a burnout release can exceed the limiter in first.
+  -- Use the uncapped speed for the cut and bound the engine target.
+  local cut = s.redline * engine.K.CUT_RPM
+  local torque = engine.run(c, pedal, min(coupled, cut), dt, rev)
+  if c.shiftTimer > 0 or rev then return 0 end
+  if c.reverse and abs(vx) > K.REVERSE_TOP_SPEED then return 0 end
+  if abs(pedal) < 0.02 and not c.reverse then
+    return -engine.braking(c, vx) * s.wheelRadius * (shaft < 0 and -1 or 1)
   end
+  if coupled > cut then return 0 end
+  return torque * ratio * s.drivelineEfficiency * (c.reverse and -1 or 1)
 end
 
 -- Main step -------------------------------------------------------------
@@ -1076,46 +1029,8 @@ function dynamics.step(c, input, vx, vy, r, dt)
   wheels[3].fz = max(120, staticR + longShift + latR)
   wheels[4].fz = max(120, staticR + longShift - latR)
 
-  -- Drive and brake demands ---------------------------------------------
-  local drivenSpeed, drivenN = 0, 0
-  for i = 1, 4 do
-    local w = wheels[i]
-    if w.driven then
-      drivenSpeed = drivenSpeed + vx + max(0, w.spin)
-      drivenN = drivenN + 1
-    end
-  end
-  drivenSpeed = drivenSpeed / drivenN
-  -- In a burnout the engine is let loose on tyres that are just spinning, so
-  -- the gearbox goes by the car's speed instead, and stays down in first.
-  -- Going off the line out of one, too: the smoke isn't speed to shift up on.
-  if burnout > 0 or c.burnLaunch > 0 then drivenSpeed = vx end
-
-  updateGearbox(c, input, drivenSpeed, dt)
-  local totalDrive = driveForce(c, pedal, drivenSpeed, dt, c.rev or (burnout > 0 and burnout or nil))
-
-  -- Without a throttle the engine holds the car back a little.
-  if abs(pedal) < 0.02 and c.shiftTimer == 0 and not c.reverse then
-    totalDrive = -K.engineBraking(c, vx)
-    if vx < 0 then totalDrive = -totalDrive end
-  end
-
-  local frontShare, rearShare = 0, 0
-  if spec.drive == "FWD" then frontShare = 0.5
-  elseif spec.drive == "RWD" then rearShare = 0.5
-  else
-    frontShare = spec.awdFront / 2
-    rearShare = (1 - spec.awdFront) / 2
-  end
-
   local brakeForce = brakeInput * spec.brakeForce * assist.brake
   local massPerWheel = spec.mass / 4
-  -- A downshift's bite, once the clutch is back in and while the gas stays off.
-  local bite = 0
-  if c.engineBite > 0 and c.shiftTimer == 0 then
-    c.engineBite = max(0, c.engineBite - dt / K.BITE_TIME)
-    if abs(pedal) < 0.02 and vx > 3 then bite = K.BITE_G * c.engineBite end
-  end
   -- Keep breakaway intact. Once the handbrake is off, let the rear
   -- tyres bend the path as well as the hold spring turning the nose.
   local rearCut = K.DRIFT_REAR_CUT
@@ -1127,12 +1042,8 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local nominalLoad = spec.mass * G / 4
 
   local fxTotal, fyTotal, mzTotal = 0, 0, 0
-  local slipSum, tcHit, absHit, scrub = 0, 0, 0, 0
-  local accSum = 0
-  -- Off the power every diff shares evenly: a limited-slip one only locks on
-  -- the gas (one-way), which keeps a lift through a corner calm.
-  local diff = spec.diff ~= "even" and (totalDrive > 0 or spec.diff == "locked") and spec.diff
-  if diff then K.splitDrive(c, assist) end
+  local slipSum, scrub = 0, 0
+  c.tcActive, c.absActive = 0, 0
 
   for i = 1, 4 do
     local w = wheels[i]
@@ -1188,15 +1099,20 @@ function dynamics.step(c, input, vx, vy, r, dt)
     local stopY = abs(tvy) * massPerWheel / dt
     if fy > stopY then fy = stopY elseif fy < -stopY then fy = -stopY end
 
-    -- Longitudinal demand
-    local fx = totalDrive * (w.front and frontShare or rearShare)
-    if diff and w.driven then
-      fx = fx * 2 * w.share
-      if w.cap and abs(fx) > w.cap then
-        local capped = fx > 0 and w.cap or -w.cap
-        fx = capped + (fx - capped) * assist.tc
-      end
-    end
+    rotation.contact(w, spec.wheelRadius, maxForce, fy)
+    w.roll, w.drag = roll, drag
+  end
+
+  local torque = K.drive(c, input, pedal, vx, dt)
+  rotation.allocate(c, torque, vx, r, dt)
+  local bite = 0
+  if c.engineBite > 0 and c.shiftTimer == 0 then
+    c.engineBite = max(0, c.engineBite - dt / K.BITE_TIME)
+    if abs(pedal) < 0.02 and vx > 3 then bite = K.BITE_G * c.engineBite end
+  end
+
+  for i = 1, 4 do
+    local w = wheels[i]
     local braking = brakeForce * (w.front and spec.brakeBias or (1 - spec.brakeBias)) / 2
     -- Brake vectoring: the inside wheels brake harder in a corner, so braking
     -- turns the nose in rather than out, as the outside wheels' load would.
@@ -1204,95 +1120,26 @@ function dynamics.step(c, input, vx, vy, r, dt)
       local inside = w.y * c.ay > 0 and 1 or -1
       braking = braking * (1 + inside * assist.vector * min(1, abs(c.ay) / G))
     end
-    if spinning then
-      -- Its push and the held tyres' brakes cancel out. AWD has no tyre left to
-      -- hold, so it crawls along at a pace its brakes can manage.
-      fx, braking = 0, 0
-      if c.drivenCount == 4 and not c.rev then
-        fx = massPerWheel * max(-K.CREEP_PUSH, min(K.CREEP_PUSH, (K.CREEP_SPEED * burnout - vx) * 2))
-      end
-    end
     if c.handbrakeHold > 0 and not w.front then
       braking = braking + spec.handbrakeForce / 2 * (1 - drift * 0.85) * c.handbrakeHold
     end
 
-    local brakeF = 0
-    if braking > 0 then
-      local stop = abs(tvx) * massPerWheel / dt
-      brakeF = min(braking, stop)
-      if abs(tvx) < 0.05 and braking > 1 then brakeF = 0 end
-      if tvx > 0 then brakeF = -brakeF end
-    end
+    rotation.prepare(c, w, braking, bite, dt, K.BURNOUT_SPIN)
+  end
 
-    -- ABS keeps enough circle spare to steer; a locked wheel has none.
-    local lockedRear = c.handbrakeHold > 0 and not w.front and drift == 0
-    if brakeF ~= 0 and assist.abs > 0 and not lockedRear then
-      local spare = sqrt(max(maxForce * maxForce - fy * fy * 0.75, (maxForce * 0.5) ^ 2))
-      if abs(brakeF) > spare then
-        absHit = 1
-        brakeF = brakeF * (spare / abs(brakeF)) * assist.abs + brakeF * (1 - assist.abs)
+  rotation.integrate(c, dt)
+  for i = 1, 4 do
+    local w = wheels[i]
+    local tvx, alpha = w.vx, w.alpha
+    local wvx, wvy = vx - r * w.y, vy + r * w.x
+    local fx, fy, over = rotation.forces(w, spec.wheelRadius, dt)
+    -- Line lock cancels the burning tyres' thrust. AWD can still creep.
+    if burnout > 0 and w.driven then
+      fx = 0
+      if c.drivenCount == 4 and not c.rev then
+        fx = massPerWheel * max(-K.CREEP_PUSH, min(K.CREEP_PUSH, (K.CREEP_SPEED * burnout - vx) * 2))
       end
     end
-
-    -- Traction control trims drive to what the tyre can use.
-    if fx ~= 0 and assist.tc > 0 and not spinning then
-      local spare = sqrt(max(maxForce * maxForce - fy * fy, (maxForce * 0.2) ^ 2))
-      if abs(fx) > spare then
-        tcHit = 1
-        local capped = fx > 0 and spare or -spare
-        fx = fx + (capped - fx) * assist.tc
-      end
-    end
-    -- Traction control doesn't hold the engine back, so it can't save a bite.
-    fx = fx + brakeF
-    -- A locked axle turns both its wheels at one speed, so in a turn the inside
-    -- one is driven along and the outside one held back. Nothing turns the axle
-    -- but the engine, so the two pull equally hard against each other: a couple
-    -- that fights the turn. Each pulling by its own load, the heavier one won
-    -- and could push the car along for free.
-    if diff == "locked" and w.driven and vx > 1 then
-      local other = wheels[i % 2 == 1 and i + 1 or i - 1]
-      local apart = (r * other.y - r * w.y) / 2  -- how much faster this wheel runs
-      local load = (w.fz + other.fz) / 2
-      local most = maxForce * 0.6 * min(1, other.fz / w.fz)  -- the lighter wheel sets it
-      -- Sliding, both wheels slip far more than their paths differ by.
-      local gripping = 1 - max(drift, held, min(1, c.kick))
-      fx = fx + max(-most, min(most, -K.LOCKED_STIFF * load * apart / max(vx, 5))) * gripping
-    end
-
-    -- A downshift's bite turns the driven wheels slower than the road for a
-    -- moment, so they slide: all their grip goes against the way they slide,
-    -- mostly backwards, and little is left to hold the car sideways.
-    if bite > 0 and w.driven and abs(tvx) > 1 then
-      local slipX = K.BITE_SLIP * c.engineBite * abs(tvx)
-      local slideSpeed = sqrt(slipX * slipX + tvy * tvy)
-      local lx = tvx > 0 and -maxForce * slipX / slideSpeed or maxForce * slipX / slideSpeed
-      local ly = -maxForce * tvy / slideSpeed
-      local share = min(1, bite) * 2 * (w.front and frontShare or rearShare)
-      fx, fy = fx + (lx - fx) * share, fy + (ly - fy) * share
-    end
-
-    -- A wheel the handbrake has locked slides: all its grip goes against the
-    -- way it's sliding, so little is left to hold the tail sideways.
-    if lockedRear then
-      local slideSpeed = sqrt(tvx * tvx + tvy * tvy)
-      if slideSpeed > 0.5 then
-        local share = min(1, c.handbrakeHold)
-        local lx, ly = -maxForce * tvx / slideSpeed, -maxForce * tvy / slideSpeed
-        fx, fy = fx + (lx - fx) * share, fy + (ly - fy) * share
-      end
-    end
-
-    -- Friction circle: anything past the limit scales both axes down, so a
-    -- spinning or locked tyre loses its side grip, as on a real car.
-    local demand = sqrt(fx * fx + fy * fy)
-    local over = 0
-    if demand > maxForce then
-      local scale = maxForce / demand
-      over = 1 / scale - 1
-      fx, fy = fx * scale, fy * scale
-    end
-    w.fx, w.fy = fx, fy
 
     local peak = w.peakSlip
     -- Past the limit a rear tyre breaks away; back under the peak it bites
@@ -1305,32 +1152,19 @@ function dynamics.step(c, input, vx, vy, r, dt)
       w.breakTarget = target
       w.broken = w.broken + (target - w.broken) * (1 - math.exp(-dt * K.BREAK_RATE))
     end
-    w.maxForce = maxForce
     w.slide = min(1, max(over * 1.5, (abs(alpha) - peak) / peak) )
     if w.slide < 0 then w.slide = 0 end
     if speed < 1.5 and over == 0 then w.slide = 0 end
 
-    -- Longitudinal slip speed is only for the tach, smoke and sound.
-    local slipTarget = 0
-    if over > 0 then
-      if fx * tvx >= 0 and w.driven and abs(fx) > 1 then
-        slipTarget = min(35, over * 16)
-      elseif fx * tvx < 0 then
-        slipTarget = -abs(tvx)
-      end
+    -- Chassis resistance is outside the tyre budget. A brake and rolling
+    -- drag together cannot take the car through zero in one step.
+    local rollForce = (w.roll + w.drag * abs(tvx)) * w.fz
+    local stop = abs(tvx) * massPerWheel / dt
+    local rollX = min(rollForce, stop) * (tvx > 0 and -1 or 1)
+    if w.brakeDemand > 0 and burnout == 0 then
+      if tvx >= 0 then fx = max(fx, -stop - rollX)
+      else fx = min(fx, stop - rollX) end
     end
-    if spinning then
-      slipTarget = K.BURNOUT_SPIN * burnout
-    elseif w.driven and c.burnLaunch > 0 then
-      -- Launched out of a burnout, the tyres smoke on and hook up.
-      slipTarget = max(slipTarget, K.BURNOUT_SPIN * 0.7 * c.burnLaunch / K.BURNOUT_LAUNCH_TIME)
-    end
-    w.spin = w.spin + (slipTarget - w.spin) * (1 - math.exp(-dt * 16))
-
-    -- Rolling resistance and loose-surface drag
-    local rollForce = (roll + drag * abs(tvx)) * w.fz
-    rollForce = min(rollForce, abs(tvx) * massPerWheel / dt)
-    local rollX = tvx > 0 and -rollForce or rollForce
 
     local tfx, tfy = fx + rollX, fy
     local bfx, bfy = tfx, tfy
@@ -1364,7 +1198,6 @@ function dynamics.step(c, input, vx, vy, r, dt)
       scrub = scrub + max(0, -(sideX * wvx + sideY * wvy))
     end
     slipSum = slipSum + w.slide
-    accSum = accSum + 1
   end
 
   -- Aero drag acts through the centre of the car
@@ -1426,9 +1259,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
     end
   end
 
-  c.slip = slipSum / accSum
-  c.tcActive = tcHit
-  c.absActive = absHit
+  c.slip = slipSum / 4
 
   -- Filtered accelerations drive next step's weight transfer.
   local k = 1 - math.exp(-dt / K.LOAD_LAG)
