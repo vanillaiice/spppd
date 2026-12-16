@@ -20,6 +20,9 @@ local BLACK = { 0.045, 0.045, 0.055, 1 }
 local TRIM = { 0.13, 0.13, 0.15, 1 }
 local LAMP = { 0.93, 0.95, 0.9, 1 }
 local TAIL = { 0.62, 0.05, 0.06, 1 }
+-- Faceted lenses use the same outlines as the original flat lamps.
+local FRONT_LENS = { 0.86, 0.95, 1, 1 }
+local REAR_LENS = { 1, 0.12, 0.055, 1 }
 local AMBER = { 0.95, 0.56, 0.1, 1 }
 local SEAM = { 0, 0, 0, 0.32 }
 local SHADE = { 0, 0, 0, 0.16 }
@@ -78,12 +81,7 @@ plans.wedge = {
     -- Tail lamps, then the wing over them.
     { TAIL, pair = { -0.985, 0.42, -0.985, 0.8, -1, 0.8, -1, 0.42 } },
     { BLACK, across = { -0.76, 0, -0.86, 0.96, -0.95, 0.96, -0.86, 0 } },
-    -- Black wing tips, exposed grille edges and narrow parking lamps.
-    { TRIM, pair = { -.8,.85, -.8,.96, -.98,.96, -.98,.85 } },
-    { LIGHT, trace = { -.91,0, -.82,.84 }, width = 1.2 },
-    { CHROME, trace = { -.61,.01, -.61,.33 }, width = .45 },
-    { CHROME, trace = { -.69,.01, -.69,.33 }, width = .45 },
-    { LAMP, pair = { .99,.09, .99,.28, .96,.28, .96,.09 } },
+    { FRONT_LENS, pair = { .99,.09, .99,.28, .96,.28, .96,.09 } },
   },
 }
 
@@ -106,7 +104,7 @@ plans.rocket = {
     { DIP, across = { 0.92, 0.38, 0.34, 0.6, 0.34, 0.1 } },
     -- Round lamps standing on the wing tips, leaning back along them.
     { TRIM, pair = { 0.92, 0.62, 0.84, 0.84, 0.7, 0.8, 0.77, 0.56 }, soft = 3 },
-    { LAMP, pair = { 0.9, 0.63, 0.83, 0.8, 0.72, 0.77, 0.78, 0.59 }, soft = 3 },
+    { FRONT_LENS, pair = { 0.9, 0.63, 0.83, 0.8, 0.72, 0.77, 0.78, 0.59 }, soft = 3 },
     { BLACK, pair = { 0.995, 0.08, 0.99, 0.36, 0.97, 0.36, 0.975, 0.08 } },
     -- Curved screen, then the side glass round a long oval roof.
     { GLASS, across = { 0.31, 0.14, 0.29, 0.5, 0.24, 0.68, 0, 0.56, 0.03, 0.14 } },
@@ -123,13 +121,8 @@ plans.rocket = {
     { BLACK, across = { -0.81, 0.1, -0.81, 0.74, -0.83, 0.76, -0.835, 0.1 } },
     { LIGHT, across = { -0.84, 0.1, -0.84, 0.74, -0.93, 0.66, -0.955, 0.1 } },
     -- Lamps joined across the tail.
-    { TAIL, across = { -0.992, 0.1, -0.985, 0.48, -0.945, 0.76, -0.935, 0.7, -0.965, 0.44, -0.97, 0.1 } },
+    { REAR_LENS, across = { -0.992, 0.1, -0.985, 0.48, -0.945, 0.76, -0.935, 0.7, -0.965, 0.44, -0.97, 0.1 } },
     { BLACK, pair = { 0.3, 0.94, 0.3, 1.05, 0.25, 1.05, 0.25, 0.94 } },
-    -- Scalloped side intakes, paired slats and a split engine grille.
-    { BLACK, pair = { .01,.77, -.32,.93, -.4,.74 }, soft = 1 },
-    { CHROME, trace = { -.12,.79, -.32,.85 }, width = .5 },
-    { BLACK, pair = { -.63,.06, -.63,.38, -.67,.36, -.67,.06 } },
-    { BLACK, pair = { -.71,.06, -.71,.34, -.75,.32, -.75,.06 } },
   },
 }
 
@@ -152,7 +145,7 @@ plans["4wd_monster"] = {
     { SEAM, across = { 0.87, 0.34, 0.84, 0.32 } },
     { BLACK, pair = { 0.6, 0.3, 0.56, 0.58, 0.5, 0.58, 0.54, 0.3 } },
     -- Swept lamps and the mouth below the bumper.
-    { LAMP, pair = { 0.975, 0.5, 0.96, 0.82, 0.84, 0.92, 0.84, 0.72, 0.93, 0.62 } },
+    { FRONT_LENS, pair = { 0.975, 0.5, 0.96, 0.82, 0.84, 0.92, 0.84, 0.72, 0.93, 0.62 } },
     { BLACK, across = { 0.995, 0.4, 0.97, 0.36 } },
     -- Saloon glass: screen, two side windows each side, rear screen.
     { GLASS, across = { 0.4, 0.14, 0.37, 0.7, 0.12, 0.58, 0.15, 0.14 } },
@@ -168,17 +161,12 @@ plans["4wd_monster"] = {
     { BLACK, pair = { -0.355, 0.2, -0.355, 0.24, -0.41, 0.24, -0.41, 0.2 } },
     { BLACK, pair = { -0.355, 0.34, -0.355, 0.38, -0.41, 0.38, -0.41, 0.34 } },
     { BLACK, pair = { -0.355, 0.48, -0.355, 0.52, -0.41, 0.52, -0.41, 0.48 } },
-    { TAIL, pair = { -0.975, 0.5, -0.975, 0.86, -1, 0.86, -1, 0.5 } },
+    { REAR_LENS, pair = { -0.975, 0.5, -0.975, 0.86, -1, 0.86, -1, 0.5 } },
     -- The wing, with end plates, and its shadow on the boot lid.
     { SHADE, across = { -0.74, 0.3, -0.74, 0.92, -0.84, 0.92, -0.84, 0.3 } },
     { BLACK, across = { -0.82, 0.92, -0.92, 0.92 } },
     { TRIM, pair = { -0.8, 0.9, -0.8, 0.98, -0.94, 0.98, -0.94, 0.9 } },
     { BLACK, pair = { 0.3, 0.96, 0.3, 1.08, 0.24, 1.08, 0.24, 0.96 } },
-    -- Wing braces and the polished lips of the bonnet ducts.
-    { TRIM, pair = { -.69,.5, -.69,.58, -.83,.62, -.83,.5 } },
-    { CHROME, trace = { -.84,.9, -.84,.01 }, width = .5 },
-    { CHROME, trace = { .54,.31, .5,.57 }, width = .6 },
-    { TRIM, trace = { .78,.28, .78,0 }, width = .7 },
   },
 }
 
@@ -195,16 +183,18 @@ plans.hot_hatch = {
   parts = {
     { SHADE, pair = { 0.34, 0.86, -0.7, 0.88, -0.84, 0.86, -0.88, 0.96, -0.66, 1, -0.2, 0.99, 0.2, 0.98, 0.34, 0.97 } },
     -- The carbon bonnet, inside its shut lines, with the weave in diagonal bands.
-    { CARBON, across = { 0.955, 0.04, 0.94, 0.5, 0.86, 0.72, 0.64, 0.79, 0.515, 0.76, 0.52, 0.04 }, soft = 1 },
+    { CARBON, across = { 0.96, 0.04, 0.96, 0.37, 0.9, 0.66, 0.8, 0.78, 0.64, 0.79,
+      0.41, 0.74, 0.45, 0.14 } },
     { WEAVE, pair = { 0.9, 0.06, 0.92, 0.2, 0.64, 0.72, 0.58, 0.72 } },
-    { WEAVE, pair = { 0.76, 0.06, 0.8, 0.14, 0.56, 0.6, 0.535, 0.5 } },
-    { WEAVE, pair = { 0.64, 0.06, 0.68, 0.12, 0.55, 0.3, 0.53, 0.22 } },
+    { WEAVE, pair = { 0.76, 0.06, 0.8, 0.14, 0.5, 0.73, 0.45, 0.72 } },
+    { WEAVE, pair = { 0.64, 0.06, 0.68, 0.12, 0.43, 0.57, 0.44, 0.42 } },
+    { WEAVE, pair = { 0.52, 0.06, 0.56, 0.12, 0.45, 0.31, 0.45, 0.18 } },
     -- Two pressed lines.
     { SEAM, trace = { 0.9, 0.54, 0.42, 0.72 } },
     { SEAM, trace = { 0.86, 0.26, 0.46, 0.34 } },
     { LIGHT, solo = { 0.78, -0.08, 0.78, -0.4, 0.46, -0.52, 0.46, -0.14 } },
     -- Slanted lamps, the slot of a grille and a small red badge.
-    { LAMP, pair = { 0.97, 0.32, 0.93, 0.68, 0.8, 0.84, 0.84, 0.58 }, soft = 1 },
+    { FRONT_LENS, pair = { 0.97, 0.32, 0.93, 0.68, 0.8, 0.84, 0.84, 0.58 }, soft = 1 },
     { BLACK, across = { 0.99, 0.26, 0.955, 0.24 } },
     { TAIL, across = { 0.975, 0.05, 0.95, 0.05 } },
     -- The cabin runs almost to the tail.
@@ -219,12 +209,10 @@ plans.hot_hatch = {
     { BLACK, across = { -0.665, 0.6, -0.7, 0.6 } },
     { GLASS, across = { -0.72, 0.56, -0.91, 0.5 } },
     { SEAM, trace = { -0.95, 0.1, -0.94, 0.62, -0.86, 0.78 } },
-    { TAIL, pair = { -0.985, 0.58, -0.955, 0.82, -0.87, 0.93, -0.9, 0.78, -0.95, 0.56 } },
+    { REAR_LENS, pair = { -0.985, 0.58, -0.955, 0.82, -0.87, 0.93, -0.9, 0.78, -0.95, 0.56 } },
     { BLACK, pair = { 0.36, 0.95, 0.36, 1.08, 0.3, 1.08, 0.3, 0.95 } },
-    -- Recessed slots in the carbon bonnet and a high brake strip.
-    { BLACK, pair = { .74,.36, .7,.64, .62,.66, .67,.38 } },
-    { CHROME, trace = { .71,.4, .67,.62 }, width = .45 },
-    { TAIL, across = { -.68,.28, -.705,.28 } },
+    -- High brake light in the hatch spoiler.
+    { REAR_LENS, across = { -.68,.28, -.705,.28 } },
   },
 }
 
@@ -249,7 +237,7 @@ plans.samurai = {
     { LIGHT, solo = { 0.86, -0.1, 0.86, -0.52, 0.52, -0.54, 0.52, -0.12 } },
     -- Grille and lamps across the nose, with a steel bar in front.
     { BLACK, across = { 0.995, 0.42, 0.955, 0.42 } },
-    { LAMP, pair = { 0.99, 0.48, 0.99, 0.74, 0.955, 0.74, 0.955, 0.48 } },
+    { FRONT_LENS, pair = { 0.99, 0.48, 0.99, 0.74, 0.955, 0.74, 0.955, 0.48 } },
     { AMBER, pair = { 0.99, 0.77, 0.98, 0.87, 0.955, 0.86, 0.955, 0.77 } },
     { TRIM, across = { 1.03, 0.1, 1.03, 0.8, 1.0, 0.84, 1.0, 0.1 } },
     -- The screen stands up, so it shows as a short band.
@@ -272,16 +260,9 @@ plans.samurai = {
     -- Snorkel up the right-hand pillar.
     { BLACK, solo = { 0.46, 0.86, 0.46, 0.93, 0.3, 0.88, 0.22, 0.86, 0.22, 0.79, 0.32, 0.81 } },
     -- Tail lamps and the spare on the back door.
-    { TAIL, pair = { -0.985, 0.6, -0.985, 0.88, -1, 0.88, -1, 0.6 } },
+    { REAR_LENS, pair = { -0.985, 0.6, -0.985, 0.88, -1, 0.88, -1, 0.6 } },
     { BLACK, across = { -0.98, 0.36, -1.05, 0.34 } },
     { BLACK, pair = { 0.38, 0.97, 0.38, 1.12, 0.31, 1.12, 0.31, 0.97 } },
-    -- Rack rails with silver clamps and a row of roof lights.
-    { TRIM, trace = { -.83,.64, .23,.64 }, width = 1.8 },
-    { CHROME, trace = { -.69,.59, -.69,.69 }, width = 1.4 },
-    { CHROME, trace = { .06,.59, .06,.69 }, width = 1.4 },
-    { BLACK, across = { .28,.62, .18,.62 } },
-    { AMBER, pair = { .28,.04, .28,.26, .22,.26, .22,.04 } },
-    { LAMP, pair = { .28,.32, .28,.56, .22,.56, .22,.32 } },
   },
 }
 
@@ -320,14 +301,8 @@ plans.big_bull = {
     -- Crease over the hips, the tail lamps and the bar between them.
     { SEAM, trace = { -0.3, 0.82, -0.7, 0.86, -0.9, 0.6 } },
     { BLACK, across = { -0.985, 0.6, -0.95, 0.62 } },
-    { TAIL, pair = { -0.99, 0.5, -0.95, 0.84, -0.86, 0.92, -0.9, 0.76, -0.965, 0.5 } },
+    { REAR_LENS, pair = { -0.99, 0.5, -0.95, 0.84, -0.86, 0.92, -0.9, 0.76, -0.965, 0.5 } },
     { BLACK, pair = { 0.32, 0.92, 0.32, 1.08, 0.26, 1.08, 0.26, 0.92 } },
-    -- Forked running lights and angular reliefs over the front wheels.
-    { LAMP, trace = { .97,.42, .91,.65, .79,.8 }, width = 1.1 },
-    { LAMP, trace = { .91,.65, .84,.61 }, width = .8 },
-    { BLACK, pair = { .68,.72, .57,.88, .39,.86, .51,.76 } },
-    { LIGHT, trace = { .67,.72, .51,.76, .39,.86 }, width = 1 },
-    { TRIM, across = { -.76,.76, -.82,.82 } },
   },
 }
 
@@ -373,12 +348,6 @@ plans.smiley = {
     { LIGHT, solo = { -0.62, -0.08, -0.62, -0.5, -0.84, -0.5, -0.87, -0.08 }, soft = 2 },
     { TRIM, across = { -0.98, 0.06, -0.975, 0.36, -0.995, 0.36, -1.0, 0.06 } },
     { TAIL, pair = { -0.99, 0.36, -0.97, 0.6, -0.92, 0.78, -0.85, 0.89, -0.83, 0.82, -0.89, 0.7, -0.935, 0.54, -0.95, 0.36 }, soft = 1 },
-    -- Chrome roll hoops, seat harnesses and a grin at the nose.
-    { CHROME, trace = { -.35,.13, -.39,.2, -.39,.48, -.34,.55 }, width = 1.2 },
-    { RED, trace = { -.22,.23, -.08,.29 }, width = .85 },
-    { RED, trace = { -.22,.43, -.08,.38 }, width = .85 },
-    { BLACK, across = { .98,.08, .93,.38, .91,.32, .935,.08 }, soft = 1 },
-    { AMBER, trace = { .92,.52, .88,.66 }, width = .85 },
   },
 }
 
@@ -426,13 +395,8 @@ plans.apex = {
     { SEAM, trace = { -0.79, 0, -0.79, 0.72, -0.73, 0.86 }, width = 0.6 },
     -- A dark band across the tail, the lamps at its ends.
     { BLACK, across = { -0.978, 0.06, -0.97, 0.3, -0.99, 0.3, -1.0, 0.06 } },
-    { TAIL, pair = { -0.99, 0.26, -0.975, 0.5, -0.94, 0.68, -0.88, 0.8, -0.86, 0.74, -0.91, 0.64, -0.94, 0.48, -0.955, 0.26 }, soft = 1 },
+    { REAR_LENS, pair = { -0.99, 0.26, -0.975, 0.5, -0.94, 0.68, -0.88, 0.8, -0.86, 0.74, -0.91, 0.64, -0.94, 0.48, -0.955, 0.26 }, soft = 1 },
     { BLACK, pair = { 0.18, 0.9, 0.18, 1.04, 0.12, 1.04, 0.12, 0.9 }, soft = 1 },
-    -- Double roof bubbles, bridge wing and narrow projector covers.
-    { LIGHT, pair = { -.04,.06, -.04,.45, -.34,.41, -.34,.06 }, soft = 2 },
-    { SEAM, trace = { -.06,.045, -.31,.045 }, width = .55 },
-    { TRIM, trace = { -.89,.02, -.87,.53, -.78,.78 }, width = 1.4 },
-    { LAMP, trace = { .83,.52, .78,.77 }, width = 1.1 },
   },
 }
 
@@ -473,15 +437,6 @@ plans.muscle_monster = {
     { BLACK, across = { -0.94, 0.72, -0.96, 0.72 } },
     { TAIL, across = { -0.982, 0.84, -1.0, 0.8 } },
     { BLACK, pair = { 0.3, 0.96, 0.3, 1.08, 0.24, 1.08, 0.24, 0.96 } },
-    -- Blower rising through the stripes and three bars of lamp on each side.
-    { SEAM, across = { .75,.22, .34,.26 }, soft = 1 },
-    { TRIM, across = { .76,.19, .4,.19 }, soft = 1 },
-    { CHROME, across = { .78,.21, .69,.21 }, soft = 1 },
-    { BLACK, across = { .78,.16, .74,.16 } },
-    { LIGHT, trace = { .66,.12, .45,.12 }, width = 1.3 },
-    { TAIL, pair = { -.93,.39, -.93,.49, -1,.49, -1,.39 } },
-    { TAIL, pair = { -.93,.56, -.93,.66, -1,.66, -1,.56 } },
-    { TAIL, pair = { -.93,.73, -.93,.83, -1,.83, -1,.73 } },
   },
 }
 
@@ -502,7 +457,7 @@ plans.cyber = {
     { SEAM, trace = { 0.95, 0.5, 0.7, 0.62, 0.42, 0.72 } },
     { LIGHT, solo = { 0.86, -0.06, 0.86, -0.4, 0.46, -0.5, 0.44, -0.1 }, soft = 2 },
     -- Slim lamps on the corners, and only a slot of intake under the nose.
-    { LAMP, pair = { 0.965, 0.6, 0.93, 0.76, 0.84, 0.86, 0.86, 0.78, 0.92, 0.66 }, soft = 1 },
+    { FRONT_LENS, pair = { 0.965, 0.6, 0.93, 0.76, 0.84, 0.86, 0.86, 0.78, 0.92, 0.66 }, soft = 1 },
     { BLACK, across = { 0.998, 0.24, 0.99, 0.28, 0.98, 0.06 }, soft = 1 },
     -- One glass canopy, with the side glass round it and the B pillar.
     { GLASS, across = { 0.44, 0.1, 0.41, 0.62, 0.26, 0.72, -0.3, 0.7, -0.6, 0.58, -0.76, 0.36, -0.78, 0.1 }, soft = 1 },
@@ -513,12 +468,9 @@ plans.cyber = {
     -- A ducktail lip, then lamps wrapped round the tail.
     { SEAM, trace = { -0.82, 0, -0.82, 0.5, -0.9, 0.72 } },
     { LIGHT, across = { -0.83, 0.06, -0.83, 0.5, -0.88, 0.5, -0.88, 0.06 } },
-    { TAIL, pair = { -0.985, 0.42, -0.955, 0.7, -0.9, 0.84, -0.88, 0.78, -0.935, 0.64, -0.96, 0.42 }, soft = 1 },
-    { TAIL, across = { -0.988, 0.42, -0.994, 0.42 } },
+    { REAR_LENS, pair = { -0.985, 0.42, -0.955, 0.7, -0.9, 0.84, -0.88, 0.78, -0.935, 0.64, -0.96, 0.42 }, soft = 1 },
+    { REAR_LENS, across = { -0.988, 0.42, -0.994, 0.42 } },
     { BLACK, pair = { 0.36, 0.94, 0.36, 1.06, 0.3, 1.06, 0.3, 0.94 }, soft = 1 },
-    -- Flush glass rails, uninterrupted LED ribbons and a panoramic roof joint.
-    { CHROME, trace = { -.6,.68, -.27,.81, .22,.8, .47,.66 }, width = .6 },
-    { TRIM, trace = { .02,0, 0,.75 }, width = .85 },
     { LAMP, trace = { .978,0, .965,.48, .916,.68 }, width = 1 },
     { TAIL, trace = { -.978,0, -.96,.55, -.9,.74 }, width = 1.2 },
   },
@@ -544,8 +496,8 @@ plans.quad_turbo = {
     { SHADE, across = { 0.96, 0.14, 0.94, 0.3, 0.6, 0.24, 0.6, 0.06 }, soft = 1 },
     { CHROME, across = { 1.0, 0.1, 0.995, 0.17, 0.975, 0.17, 0.97, 0.08 }, soft = 1 },
     -- Four lamps a side, two by two.
-    { LAMP, pair = { 0.955, 0.46, 0.94, 0.58, 0.9, 0.58, 0.915, 0.46 }, soft = 1 },
-    { LAMP, pair = { 0.93, 0.62, 0.9, 0.74, 0.86, 0.72, 0.89, 0.6 }, soft = 1 },
+    { FRONT_LENS, pair = { 0.955, 0.46, 0.94, 0.58, 0.9, 0.58, 0.915, 0.46 }, soft = 1 },
+    { FRONT_LENS, pair = { 0.93, 0.62, 0.9, 0.74, 0.86, 0.72, 0.89, 0.6 }, soft = 1 },
     -- A small canopy: screen, side glass, a slot of rear window.
     { GLASS, across = { 0.4, 0.08, 0.38, 0.46, 0.28, 0.64, 0.08, 0.6, 0.1, 0.08 }, soft = 1 },
     { SHEEN, solo = { 0.34, 0.42, 0.35, 0.18, 0.16, 0.12, 0.15, 0.34 } },
@@ -562,14 +514,8 @@ plans.quad_turbo = {
     { SHADE, across = { -0.72, 0.06, -0.72, 0.84, -0.8, 0.84, -0.8, 0.06 } },
     { TRIM, across = { -0.8, 0.86, -0.9, 0.86 } },
     { SEAM, across = { -0.84, 0.86, -0.85, 0.86 } },
-    { TAIL, across = { -0.975, 0.8, -0.99, 0.78 } },
+    { REAR_LENS, across = { -0.975, 0.8, -0.99, 0.78 } },
     { BLACK, pair = { 0.22, 0.9, 0.22, 1.04, 0.16, 1.04, 0.16, 0.9 }, soft = 1 },
-    -- Bright intake crescents framing two exposed cylinder banks.
-    { CHROME, trace = { .04,.85, -.19,.94, -.37,.81, -.45,.52 }, width = 1.2 },
-    { TRIM, pair = { -.41,.11, -.41,.35, -.77,.35, -.77,.11 } },
-    { CHROME, trace = { -.43,.2, -.75,.2 }, width = 1.6 },
-    { BLACK, trace = { -.52,.11, -.52,.35 }, width = .9 },
-    { BLACK, trace = { -.65,.11, -.65,.35 }, width = .9 },
   },
 }
 
@@ -596,7 +542,7 @@ plans.baja_beast = {
     { BLACK, across = { 1.0, 0.76, 0.975, 0.76 } },
     { AMBER, across = { 0.995, 0.04, 0.98, 0.04 } },
     { AMBER, pair = { 0.995, 0.18, 0.995, 0.26, 0.98, 0.26, 0.98, 0.18 } },
-    { LAMP, pair = { 0.998, 0.6, 0.995, 0.8, 0.975, 0.84, 0.975, 0.6 } },
+    { FRONT_LENS, pair = { 0.998, 0.6, 0.995, 0.8, 0.975, 0.84, 0.975, 0.6 } },
     -- An upright screen, two doors of side glass and a flat roof.
     { GLASS, across = { 0.47, 0.12, 0.46, 0.8, 0.36, 0.76, 0.37, 0.12 } },
     { SHEEN, solo = { 0.45, 0.62, 0.45, 0.2, 0.38, 0.16, 0.38, 0.52 } },
@@ -613,13 +559,8 @@ plans.baja_beast = {
     { TRIM, pair = { -0.31, 0.24, -0.31, 0.32, -0.93, 0.32, -0.93, 0.24 } },
     { TRIM, pair = { -0.31, 0.5, -0.31, 0.58, -0.93, 0.58, -0.93, 0.5 } },
     { SEAM, across = { -0.965, 0.9, -0.975, 0.9 } },
-    { TAIL, pair = { -0.985, 0.72, -0.985, 0.92, -1, 0.92, -1, 0.72 } },
+    { REAR_LENS, pair = { -0.985, 0.72, -0.985, 0.92, -1, 0.92, -1, 0.72 } },
     { BLACK, pair = { 0.36, 0.94, 0.36, 1.1, 0.29, 1.1, 0.29, 0.94 } },
-    -- Tubular bed cage with diagonal braces and a pair of dampers.
-    { TRIM, trace = { -.89,.68, -.32,.68, -.28,.47 }, width = 2.3 },
-    { CHROME, trace = { -.9,.64, -.35,.64 }, width = .65 },
-    { TRIM, trace = { -.86,.64, -.56,0, -.31,.64 }, width = 2 },
-    { AMBER, trace = { -.79,.41, -.65,.12 }, width = 1.4 },
   },
 }
 
@@ -643,6 +584,7 @@ plans.tofu_runner = {
     { LIGHT, solo = { 0.9, -0.06, 0.9, -0.42, 0.4, -0.5, 0.4, -0.1 } },
     { TRIM, pair = { 0.86, 0.42, 0.86, 0.72, 0.7, 0.74, 0.7, 0.42 } },
     { SEAM, trace = { 0.86, 0.42, 0.86, 0.72, 0.7, 0.74, 0.7, 0.42, 0.86, 0.42 }, width = 0.7 },
+    { CHROME, trace = { 0.84, 0.42, 0.84, 0.72 }, width = 0.5 },
     -- Thin black bumpers, with the indicators at the nose corners.
     { TRIM, across = { 1.0, 0.72, 0.985, 0.76 } },
     { AMBER, pair = { 0.985, 0.74, 0.965, 0.88, 0.945, 0.86, 0.965, 0.72 } },
@@ -657,14 +599,8 @@ plans.tofu_runner = {
     { GLASS, across = { -0.46, 0.1, -0.46, 0.6, -0.84, 0.54, -0.86, 0.1 } },
     { BLACK, across = { -0.88, 0.58, -0.9, 0.58 } },
     { TRIM, across = { -0.985, 0.8, -1.0, 0.78 } },
-    { TAIL, pair = { -0.985, 0.42, -0.985, 0.78, -1.0, 0.76, -1.0, 0.42 } },
+    { REAR_LENS, pair = { -0.985, 0.42, -0.985, 0.78, -1.0, 0.76, -1.0, 0.42 } },
     { BLACK, pair = { 0.3, 0.98, 0.3, 1.1, 0.24, 1.1, 0.24, 0.98 } },
-    -- Vented pop-up lids and a bright edge on the hatch lip.
-    { TRIM, pair = { .84,.4, .84,.76, .63,.76, .63,.4 } },
-    { SEAM, trace = { .71,.44, .71,.72 }, width = 1.1 },
-    { CHROME, trace = { .84,.41, .84,.75 }, width = .5 },
-    { BLACK, across = { -.9,.8, -.95,.8 } },
-    { LIGHT, across = { -.9,.78, -.92,.78 } },
   },
 }
 
@@ -696,12 +632,6 @@ plans.open_wheeler = {
     { SEAM, across = { -0.92, 0.48, -0.93, 0.48 } },
     { BLACK, pair = { -0.86, 0.46, -0.86, 0.5, -1, 0.5, -1, 0.46 } },
     { TAIL, across = { -0.83, 0.05, -0.845, 0.05 } },
-    -- Multi-element front wing, carbon floor and polished halo.
-    { TRIM, trace = { .94,.11, .91,.6, .92,.92 }, width = 1.1 },
-    { LIGHT, trace = { .96,.13, .94,.85 }, width = 1 },
-    { BLACK, pair = { -.06,.4, -.1,.46, -.52,.37, -.59,.21 } },
-    { CHROME, trace = { .28,0, .25,.12, .11,.13 }, width = .55 },
-    { TRIM, across = { -.88,.46, -.91,.46 } },
   },
 }
 
@@ -728,11 +658,6 @@ plans.formula_kid = {
     { BLACK, pair = { 0.86, 0.82, 0.86, 0.86, 0.96, 0.86, 0.96, 0.82 } },
     { BLACK, pair = { -0.88, 0.36, -0.88, 0.4, -1, 0.4, -1, 0.36 } },
     { TAIL, across = { -0.85, 0.05, -0.865, 0.05 } },
-    -- White nose flash, wing end fences and exposed rear springs.
-    { STRIPE, across = { .84,.085, .36,.015 } },
-    { STRIPE, pair = { .87,.59, .87,.73, .96,.73, .96,.59 } },
-    { BLACK, trace = { .86,.84, .96,.84 }, width = 1.2 },
-    { AMBER, trace = { -.42,.32, -.47,.46, -.45,.49, -.5,.56 }, width = .9 },
   },
 }
 
@@ -759,7 +684,7 @@ plans.six_shooter = {
     -- Long teardrop lamps along the tops of the wings, the mouth a sliver under
     -- the tip of the nose.
     { TRIM, pair = { 0.97, 0.46, 0.945, 0.64, 0.84, 0.81, 0.64, 0.87, 0.62, 0.77, 0.8, 0.6, 0.9, 0.5 }, soft = 2 },
-    { LAMP, pair = { 0.958, 0.48, 0.935, 0.63, 0.84, 0.78, 0.67, 0.84, 0.66, 0.78, 0.81, 0.62, 0.9, 0.52 }, soft = 2 },
+    { FRONT_LENS, pair = { 0.958, 0.48, 0.935, 0.63, 0.84, 0.78, 0.67, 0.84, 0.66, 0.78, 0.81, 0.62, 0.9, 0.52 }, soft = 2 },
     { TRIM, pair = { 0.9, 0.6, 0.87, 0.68, 0.84, 0.66 }, soft = 1 },
     { TRIM, pair = { 0.8, 0.72, 0.76, 0.79, 0.73, 0.76 }, soft = 1 },
     { BLACK, across = { 1.0, 0.24, 0.994, 0.3, 0.98, 0.26, 0.98, 0.06 }, soft = 1 },
@@ -780,14 +705,9 @@ plans.six_shooter = {
     { SEAM, trace = { -0.76, 0, -0.76, 0.76, -0.7, 0.88 }, width = 0.7 },
     -- A dark tail band with round lamps wrapping the corners.
     { BLACK, across = { -0.98, 0.06, -0.975, 0.34, -0.992, 0.34, -1.0, 0.06 } },
-    { TAIL, pair = { -0.99, 0.36, -0.975, 0.56, -0.95, 0.7, -0.92, 0.66, -0.945, 0.54, -0.96, 0.36 }, soft = 2 },
-    { TAIL, pair = { -0.94, 0.74, -0.9, 0.84, -0.87, 0.82, -0.9, 0.72 }, soft = 2 },
+    { REAR_LENS, pair = { -0.99, 0.36, -0.975, 0.56, -0.95, 0.7, -0.92, 0.66, -0.945, 0.54, -0.96, 0.36 }, soft = 2 },
+    { REAR_LENS, pair = { -0.94, 0.74, -0.9, 0.84, -0.87, 0.82, -0.9, 0.72 }, soft = 2 },
     { BLACK, pair = { 0.11, 0.87, 0.11, 1.0, 0.05, 1.0, 0.05, 0.87 }, soft = 1 },
-    -- Twin heat extractors set into the long bonnet.
-    { BLACK, pair = { .65,.38, .57,.55, .34,.55, .39,.43 } },
-    { TRIM, trace = { .54,.42, .49,.55 }, width = 1.3 },
-    { TRIM, trace = { .46,.43, .41,.55 }, width = 1.3 },
-    { CHROME, trace = { .65,.38, .39,.43 }, width = .5 },
   },
 }
 
@@ -813,7 +733,7 @@ plans.boxer = {
     { BLACK, across = { 0.835, 0.27, 0.81, 0.27 }, soft = 1 },
     -- Lamps swept back like hawk's eyes, the mouth a sliver under the nose.
     { TRIM, pair = { 0.985, 0.46, 0.96, 0.74, 0.86, 0.9, 0.8, 0.84, 0.9, 0.62 }, soft = 1 },
-    { LAMP, pair = { 0.975, 0.48, 0.95, 0.72, 0.86, 0.86, 0.83, 0.82, 0.91, 0.64 }, soft = 1 },
+    { FRONT_LENS, pair = { 0.975, 0.48, 0.95, 0.72, 0.86, 0.86, 0.83, 0.82, 0.91, 0.64 }, soft = 1 },
     { BLACK, across = { 0.998, 0.36, 0.982, 0.34 }, soft = 1 },
     -- Saloon glass: screen, two windows a side, rear screen.
     { GLASS, across = { 0.38, 0.12, 0.35, 0.68, 0.1, 0.6, 0.13, 0.12 }, soft = 1 },
@@ -833,12 +753,8 @@ plans.boxer = {
     { SEAM, trace = { -0.78, 0, -0.78, 0.88 }, width = 0.8 },
     { TRIM, pair = { -0.76, 0.88, -0.76, 0.95, -0.92, 0.95, -0.92, 0.88 } },
     -- Lamps wrapping the tail corners.
-    { TAIL, pair = { -0.985, 0.5, -0.97, 0.76, -0.93, 0.9, -0.9, 0.86, -0.945, 0.74, -0.96, 0.5 }, soft = 1 },
+    { REAR_LENS, pair = { -0.985, 0.5, -0.97, 0.76, -0.93, 0.9, -0.9, 0.86, -0.945, 0.74, -0.96, 0.5 }, soft = 1 },
     { BLACK, pair = { 0.3, 0.93, 0.3, 1.05, 0.24, 1.05, 0.24, 0.93 }, soft = 1 },
-    -- Raised intake with a deep mouth and gold wing end plates.
-    { BLACK, across = { .82,.25, .755,.27 } },
-    { LIGHT, trace = { .75,.29, .55,.31, .52,.19 }, width = 1.4 },
-    { AMBER, pair = { -.76,.87, -.76,.94, -.91,.94, -.91,.87 } },
   },
 }
 
@@ -860,7 +776,7 @@ plans.tartan = {
     -- Slim lamps across the nose, the grille between them, and the red line
     -- running through it from lamp to lamp.
     { TRIM, pair = { 0.99, 0.46, 0.985, 0.8, 0.95, 0.86, 0.93, 0.8, 0.955, 0.46 }, soft = 1 },
-    { LAMP, pair = { 0.985, 0.5, 0.978, 0.78, 0.95, 0.82, 0.94, 0.78, 0.958, 0.5 }, soft = 1 },
+    { FRONT_LENS, pair = { 0.985, 0.5, 0.978, 0.78, 0.95, 0.82, 0.94, 0.78, 0.958, 0.5 }, soft = 1 },
     { BLACK, across = { 0.998, 0.46, 0.97, 0.46 } },
     { TAIL, across = { 0.976, 0.5, 0.966, 0.5 } },
     -- Screen, two windows a side, the thick back pillar, a roof spoiler and the
@@ -876,13 +792,8 @@ plans.tartan = {
     { BLACK, across = { -0.66, 0.66, -0.71, 0.66 } },
     { GLASS, across = { -0.72, 0.1, -0.72, 0.6, -0.9, 0.54, -0.91, 0.1 }, soft = 1 },
     -- Lamps wrapping the tail corners.
-    { TAIL, pair = { -0.992, 0.52, -0.982, 0.84, -0.93, 0.95, -0.92, 0.86, -0.955, 0.52 }, soft = 1 },
+    { REAR_LENS, pair = { -0.992, 0.52, -0.982, 0.84, -0.93, 0.95, -0.92, 0.86, -0.955, 0.52 }, soft = 1 },
     { BLACK, pair = { 0.42, 0.97, 0.42, 1.09, 0.36, 1.09, 0.36, 0.97 }, soft = 1 },
-    -- Checked roof band.
-    { STRIPE, across = { -.22,.55, -.36,.55 } },
-    { BLACK, pair = { -.22,.11, -.22,.33, -.29,.33, -.29,.11 } },
-    { BLACK, pair = { -.29,.33, -.29,.55, -.36,.55, -.36,.33 } },
-    { BLACK, across = { -.29,.11, -.36,.11 } },
   },
 }
 
@@ -906,7 +817,7 @@ plans.screamer = {
     { SEAM, trace = { 0.96, 0.22, 0.46, 0.3 } },
     { BLACK, across = { 0.8, 0.26, 0.76, 0.3, 0.68, 0.3, 0.7, 0.22 } },
     { TRIM, pair = { 0.985, 0.5, 0.95, 0.72, 0.84, 0.9, 0.8, 0.84, 0.9, 0.62 } },
-    { LAMP, pair = { 0.975, 0.52, 0.94, 0.7, 0.85, 0.86, 0.83, 0.83, 0.91, 0.64 } },
+    { FRONT_LENS, pair = { 0.975, 0.52, 0.94, 0.7, 0.85, 0.86, 0.83, 0.83, 0.91, 0.64 } },
     { BLACK, across = { 0.998, 0.4, 0.985, 0.4 } },
     -- The cabin sits forward: screen, a short roof, side glass, and a slot of
     -- rear window before the engine.
@@ -926,14 +837,9 @@ plans.screamer = {
     { SEAM, trace = { -0.7, 0, -0.7, 0.7, -0.96, 0.8 } },
     { SEAM, across = { -0.88, 0.06, -0.88, 0.84, -0.92, 0.84, -0.92, 0.06 } },
     { LIGHT, across = { -0.885, 0.06, -0.885, 0.82, -0.915, 0.82, -0.915, 0.06 } },
-    { TAIL, pair = { -0.995, 0.5, -0.985, 0.8, -0.92, 0.95, -0.9, 0.9, -0.955, 0.76, -0.975, 0.5 } },
+    { REAR_LENS, pair = { -0.995, 0.5, -0.985, 0.8, -0.92, 0.95, -0.9, 0.9, -0.955, 0.76, -0.975, 0.5 } },
     { BLACK, across = { -0.985, 0.06, -0.985, 0.2, -1, 0.2, -1, 0.06 } },
     { BLACK, pair = { 0.32, 0.92, 0.32, 1.04, 0.26, 1.04, 0.26, 0.92 }, soft = 1 },
-    -- Cross-braced engine window with bright cam covers.
-    { GLASS, across = { -.33,.39, -.77,.47 } },
-    { TRIM, pair = { -.38,.1, -.38,.29, -.71,.36, -.71,.1 } },
-    { RED, trace = { -.42,.19, -.68,.22 }, width = 1.8 },
-    { CHROME, trace = { -.34,.38, -.55,0, -.76,.43 }, width = .75 },
   },
 }
 
@@ -980,11 +886,6 @@ plans.killer_b = {
     -- Square lamps at the tail corners.
     { TAIL, pair = { -0.985, 0.54, -0.985, 0.86, -1, 0.86, -1, 0.54 } },
     { BLACK, pair = { 0.38, 0.9, 0.38, 1.02, 0.32, 1.02, 0.32, 0.9 } },
-    -- Rally lamp pods and the opening under the roof scoop.
-    { TRIM, pair = { 1.03,.05, 1.03,.42, .93,.42, .93,.05 }, soft = 2 },
-    { LAMP, pair = { 1.03,.08, 1.03,.22, .95,.22, .95,.08 }, soft = 2 },
-    { AMBER, pair = { 1.03,.25, 1.03,.4, .95,.4, .95,.25 }, soft = 2 },
-    { BLACK, across = { .055,.19, .01,.23 } },
   },
 }
 
@@ -1014,7 +915,7 @@ plans.buckaroo = {
     -- The grille across the nose, a round lamp ringed at each end.
     { BLACK, across = { 0.998, 0.6, 0.99, 0.74, 0.972, 0.74, 0.975, 0.6 }, soft = 1 },
     { TRIM, pair = { 1.0, 0.54, 0.996, 0.84, 0.95, 0.84, 0.955, 0.54 }, soft = 4 },
-    { LAMP, pair = { 0.995, 0.58, 0.992, 0.8, 0.958, 0.8, 0.962, 0.58 }, soft = 4 },
+    { FRONT_LENS, pair = { 0.995, 0.58, 0.992, 0.8, 0.958, 0.8, 0.962, 0.58 }, soft = 4 },
     { TRIM, across = { 0.994, 0.12, 0.982, 0.12 } },
     -- An upright screen, then the hardtop, its edges rounded, with a door's
     -- glass and a long window behind it each side.
@@ -1028,17 +929,10 @@ plans.buckaroo = {
     { GLASS, pair = { 0.4, 0.86, 0.34, 0.8, 0.02, 0.8, 0.02, 0.87 }, soft = 1 },
     { GLASS, pair = { -0.02, 0.87, -0.02, 0.8, -0.78, 0.8, -0.82, 0.86 }, soft = 1 },
     -- Lamps up the tail corners and the round spare on the back door.
-    { TAIL, pair = { -0.975, 0.6, -0.97, 0.84, -0.99, 0.84, -0.995, 0.6 }, soft = 1 },
+    { REAR_LENS, pair = { -0.975, 0.6, -0.97, 0.84, -0.99, 0.84, -0.995, 0.6 }, soft = 1 },
     { BLACK, across = { -0.97, 0.44, -1.12, 0.44 }, soft = 5 },
     { TRIM, across = { -1.0, 0.2, -1.09, 0.2 }, soft = 3 },
     { BLACK, pair = { 0.42, 0.94, 0.42, 1.1, 0.35, 1.1, 0.35, 0.94 }, soft = 1 },
-    -- Removable roof hinges, hood catches and spare tyre tread.
-    { TRIM, pair = { -.27,.49, -.27,.68, -.35,.68, -.35,.49 } },
-    { CHROME, trace = { -.31,.51, -.31,.66 }, width = .75 },
-    { BLACK, trace = { .79,.65, .87,.65 }, width = 1.8 },
-    { CHROME, trace = { .8,.65, .85,.65 }, width = .6 },
-    { TRIM, trace = { -1.04,.14, -1.105,.19 }, width = 1 },
-    { TRIM, trace = { -1.04,.26, -1.09,.3 }, width = 1 },
   },
 }
 
@@ -1088,20 +982,12 @@ plans.zapper = {
     { TAIL, pair = { -0.976, 0.42, -0.97, 0.56, -0.985, 0.56, -0.99, 0.42 } },
     { TAIL, pair = { -0.962, 0.66, -0.95, 0.78, -0.962, 0.8, -0.976, 0.66 } },
     { BLACK, pair = { 0.44, 0.93, 0.44, 1.05, 0.38, 1.05, 0.38, 0.93 }, soft = 1 },
-    -- Pixel clusters and a two-piece glass sunroof.
-    { BLACK, across = { .97,.78, .91,.8 } },
-    { LAMP, pair = { .97,.47, .97,.6, .91,.6, .91,.47 } },
-    { LAMP, pair = { .97,.65, .97,.77, .91,.77, .91,.65 } },
-    { TRIM, across = { -.26,.66, -.3,.66 } },
-    { TAIL, pair = { -.97,.35, -.97,.48, -.91,.48, -.91,.35 } },
-    { TAIL, pair = { -.97,.54, -.97,.67, -.91,.67, -.91,.54 } },
   },
 }
 
-local materials = { [GLASS] = 2, [SHEEN] = 2, [LAMP] = 3, [TAIL] = 4 }
 for _, plan in pairs(plans) do
   for _, part in ipairs(plan.parts) do
-    part.material = materials[part[1]]
+    part.lens = part[1] == FRONT_LENS or part[1] == REAR_LENS
   end
 end
 

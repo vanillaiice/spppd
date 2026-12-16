@@ -103,52 +103,9 @@ local function fillCoords(coords)
   for _, t in ipairs(love.math.triangulate(coords)) do love.graphics.polygon("fill", t) end
 end
 
--- Bake the light into the two existing layers. Neutral highlights sit above
--- the tint so even black paint catches the sky. No shader runs during a race.
-local finish
-local function material(kind, hl, hw)
-  finish = finish or love.graphics.newShader([[
-    uniform vec2 halfSize;
-    uniform float surface;
-    uniform vec2 centre;
-    float band(float d, float w) { return 1.0 - smoothstep(0.0, w, abs(d)); }
-    vec4 effect(vec4 c, Image tex, vec2 uv, vec2 screen) {
-      vec2 p = (screen - centre) / halfSize;
-      float arch = cos(9.0*p.x);
-      float side = abs(p.y) + .036*arch;
-      float sky = p.y + .34*p.x + .08*p.x*p.x;
-      if (surface < .5) {
-        float shade = .98 - .12*p.y - .23*smoothstep(.62,1.0,side)
-                    - .13*smoothstep(.76,1.0,abs(p.x)) + .045*arch*side;
-        return vec4(c.rgb * shade, c.a);
-      }
-      if (surface < 1.5) {
-        float rim = band(side-.77,.055) * (.13-.10*p.y);
-        float shine = band(sky+.31,.32)*.085 + band(sky+.48,.042)*.075;
-        return vec4(.87,.95,1.,rim + shine + .11*band(side-.85,.12));
-      }
-      if (surface > 2.5) {
-        float lens = fract(abs(p.y)*9.);
-        float facet = smoothstep(.0,.25,lens) * (1.-smoothstep(.84,1.,lens));
-        vec3 base = surface > 3.5 ? vec3(1.,.12,.055) : vec3(.86,.95,1.);
-        return vec4(base*(.55+.45*facet) + .32*band(lens-.34,.19), c.a);
-      }
-      float horizon = band(sky+.16,.5)*.24 + band(sky+.38,.043)*.24;
-      float glint = band(p.x-.24*p.y-.22,.04)*.11;
-      return vec4(c.rgb + vec3(.53,.81,1.)*(horizon+glint),c.a);
-    }
-  ]])
-  local x, y = love.graphics.transformPoint(0, 0)
-  local w, h = love.graphics.transformPoint(hl, hw)
-  finish:send("centre", { x, y })
-  finish:send("halfSize", { w-x, h-y })
-  finish:send("surface", kind)
-  love.graphics.setShader(finish)
-end
-
+-- The edge falls away evenly all round, nose and flanks alike.
 local function drawPlanPaint(poly, hl, hw)
-  material(0, hl, hw)
-  love.graphics.setColor(0.49, 0.49, 0.52)
+  love.graphics.setColor(0.62, 0.62, 0.64)
   fillCoords(outlineCoords(poly, hl, hw, 0))
   love.graphics.setColor(0.84, 0.84, 0.86)
   fillCoords(outlineCoords(poly, hl, hw, 0.9))
@@ -172,11 +129,29 @@ local function partPolygons(part)
   return {}
 end
 
+-- Bake the lens facets once, aligned to the car's centre line.
+local lensShader
 local function drawPart(part, hl, hw)
-  if part.material then material(part.material, hl, hw) end
+  if part.lens then
+    lensShader = lensShader or love.graphics.newShader([[
+      uniform float centre;
+      uniform float radius;
+      vec4 effect(vec4 c, Image tex, vec2 uv, vec2 screen) {
+        float lens = fract(abs(screen.y - centre) * 9.0 / radius);
+        float facet = smoothstep(0.0, 0.25, lens) * (1.0 - smoothstep(0.84, 1.0, lens));
+        float glint = 1.0 - smoothstep(0.0, 0.19, abs(lens - 0.34));
+        return vec4(c.rgb * (0.55 + 0.45 * facet) + 0.32 * glint, c.a);
+      }
+    ]])
+    local _, y = love.graphics.transformPoint(0, 0)
+    local _, edge = love.graphics.transformPoint(0, hw)
+    lensShader:send("centre", y)
+    lensShader:send("radius", edge - y)
+    love.graphics.setShader(lensShader)
+  end
   love.graphics.setColor(part[1])
   for _, poly in ipairs(partPolygons(part)) do fillCoords(outlineCoords(poly, hl, hw, 0)) end
-  if part.material then love.graphics.setShader() end
+  if part.lens then love.graphics.setShader() end
   if part.trace then
     love.graphics.setLineWidth(part.width or 0.8)
     for _, flip in ipairs({ 1, -1 }) do
@@ -190,7 +165,7 @@ local function drawPart(part, hl, hw)
   end
 end
 
-local function drawDetails(style, hl, hw, poly, exhaust)
+local function drawDetails(style, hl, hw, exhaust)
   for _, share in ipairs(sprites.EXHAUST_TIPS[exhaust or "split"]) do
     local y = hw * share
     love.graphics.setColor(.12, .13, .16)
@@ -200,10 +175,6 @@ local function drawDetails(style, hl, hw, poly, exhaust)
     love.graphics.setColor(.04, .045, .06)
     love.graphics.rectangle("fill", -hl-1.6, y-.78, .85, 1.56)
   end
-  material(1, hl, hw)
-  love.graphics.setColor(1, 1, 1)
-  fillCoords(outlineCoords(poly, hl, hw, 1))
-  love.graphics.setShader()
   for _, part in ipairs(style.parts) do drawPart(part, hl, hw) end
 end
 
@@ -302,7 +273,7 @@ function sprites.get(spec, sharpness, livery)
     ox = width / 2, oy = height / 2,
     ppm = RES * sharp, -- canvas px per metre of car
     paint = layer("paint", function() drawPlanPaint(poly, hl, hw) end),
-    detail = layer("detail", function() drawDetails(style, hl, hw, poly, spec.exhaust) end),
+    detail = layer("detail", function() drawDetails(style, hl, hw, spec.exhaust) end),
     shadow = layer("shadow", function()
       for i = 1, 8 do
         love.graphics.setColor(1, 1, 1, 0.13)

@@ -505,15 +505,7 @@ local function drawWheel(wheel, steer, shift)
   love.graphics.translate((wheel.x + shift) * M, wheel.y * M)
   if wheel.front then love.graphics.rotate(steer) end
   love.graphics.setColor(0.03, 0.03, 0.035)
-  love.graphics.rectangle("fill", -0.34 * M, -0.13 * M, 0.68 * M, 0.26 * M, 1)
-  love.graphics.setColor(.17, .18, .2)
-  love.graphics.rectangle("fill", -.28*M, -.095*M, .56*M, .19*M, .6)
-  love.graphics.setColor(.065, .07, .08)
-  for i = -2, 2 do
-    love.graphics.rectangle("fill", (i*.11-.025)*M, -.1*M, .05*M, .2*M)
-  end
-  love.graphics.setColor(.32, .34, .36)
-  love.graphics.rectangle("fill", -.24*M, -.1*M, .48*M, .027*M)
+  love.graphics.rectangle("fill", -0.34 * M, -0.13 * M, 0.68 * M, 0.26 * M, 2)
   love.graphics.pop()
 end
 
