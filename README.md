@@ -352,6 +352,7 @@ without showing in its stats. See `ARCHITECTURE.md`.
     make deploy-site          # the website, deployed to spppd.xyz
     make itch                 # the release builds, and the browser demo, to itch.io
 
+[PHYSICS.md](docs/PHYSICS.md) walks through the engine, tyres and handling with a runnable braking experiment.
 `ARCHITECTURE.md` explains how the game works, `SOUND.md` how it's meant to sound,
 `CARS.md` how to make a car, `ROADMAP.md` what's next,
 [DEVELOPING.md](DEVELOPING.md) every target and dev tool, and
