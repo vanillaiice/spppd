@@ -172,36 +172,35 @@ RACE or ELIMINATION (MODE on HOST A ROOM); quick match and ranked are RACE.
 
 | Car | Engine | Drive | Power | Weight | 0-100 km/h | 0-200 km/h | Top speed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HOT HATCH | 4-cyl, two cams | FWD | 239 kW (321 hp) | 1180 kg | 3.9 s | 12.8 s | 270 km/h |
-| TARTAN | Turbo 4-cyl | FWD | 221 kW (296 hp) | 1350 kg | 4.1 s | 15.0 s | 277 km/h |
-| 4WD MONSTER | Turbo 4-cyl | AWD | 311 kW (417 hp) | 1450 kg | 2.9 s | 10.8 s | 258 km/h |
-| BOXER | Turbo 4-cyl | AWD | 290 kW (389 hp) | 1500 kg | 3.2 s | 12.1 s | 270 km/h |
-| ROCKET | Twin-turbo 6-cyl | RWD | 360 kW (482 hp) | 1350 kg | 2.6 s | 8.6 s | 323 km/h |
-| SIX SHOOTER | Turbo 6-cyl | RWD | 393 kW (528 hp) | 1510 kg | 3.1 s | 9.2 s | 338 km/h |
-| MUSCLE MONSTER | Supercharged 8-cyl | RWD | 601 kW (806 hp) | 1980 kg | 3.0 s | 8.2 s | 340 km/h |
-| SCREAMER | 8-cyl, mid-engined | RWD | 457 kW (613 hp) | 1560 kg | 2.6 s | 8.1 s | 336 km/h |
-| SAMURAI | 8-cyl | AWD | 349 kW (469 hp) | 1950 kg | 3.5 s | 13.5 s | 273 km/h |
-| BIG BULL | Twin-turbo 8-cyl | AWD | 453 kW (607 hp) | 2250 kg | 3.2 s | 11.6 s | 302 km/h |
-| CYBER | Tri-motor electric | AWD | 774 kW (1038 hp) | 2160 kg | 2.4 s | 6.4 s | 328 km/h |
-| ZAPPER | Dual-motor electric, fake 4-cyl | AWD | 460 kW (617 hp) | 2100 kg | 2.8 s | 10.1 s | 275 km/h |
-| WEDGE | 12-cyl, mid-engined | RWD | 435 kW (584 hp) | 1520 kg | 2.7 s | 8.4 s | 331 km/h |
-| QUAD TURBO | Quad-turbo 16-cyl | AWD | 683 kW (916 hp) | 1950 kg | 2.2 s | 6.5 s | 381 km/h |
-| BAJA BEAST | Supercharged 8-cyl | AWD | 466 kW (625 hp) | 2900 kg | 3.9 s | 15.0 s | 276 km/h |
-| BUCKAROO | Twin-turbo 6-cyl | AWD | 288 kW (387 hp) | 1950 kg | 4.1 s | 17.8 s | 245 km/h |
-| OPEN WHEELER | Turbo 6-cyl | RWD | 502 kW (673 hp) | 920 kg | 2.8 s | 6.0 s | 338 km/h |
-| FORMULA KID | Turbo 4-cyl | RWD | 154 kW (206 hp) | 640 kg | 3.0 s | 11.4 s | 228 km/h |
-| SMILEY | 4-cyl | RWD | 150 kW (201 hp) | 960 kg | 4.1 s | 16.9 s | 252 km/h |
-| TOFU RUNNER | 4-cyl | RWD | 175 kW (235 hp) | 1040 kg | 4.0 s | 15.5 s | 259 km/h |
-| APEX | Twin-turbo rotary | RWD | 290 kW (389 hp) | 1280 kg | 3.2 s | 11.0 s | 301 km/h |
-| KILLER B | Twincharged 4-cyl, mid-engined | AWD | 323 kW (433 hp) | 1050 kg | 2.3 s | 7.9 s | 249 km/h |
+| HOT HATCH | 4-cyl, two cams | FWD | 239 kW (321 hp) | 1180 kg | 4.0 s | 13.2 s | 268 km/h |
+| TARTAN | Turbo 4-cyl | FWD | 221 kW (296 hp) | 1350 kg | 4.2 s | 15.6 s | 276 km/h |
+| 4WD MONSTER | Turbo 4-cyl | AWD | 311 kW (417 hp) | 1450 kg | 3.0 s | 11.2 s | 257 km/h |
+| BOXER | Turbo 4-cyl | AWD | 290 kW (389 hp) | 1500 kg | 3.3 s | 12.5 s | 269 km/h |
+| ROCKET | Twin-turbo 6-cyl | RWD | 360 kW (482 hp) | 1350 kg | 2.7 s | 9.0 s | 322 km/h |
+| SIX SHOOTER | Turbo 6-cyl | RWD | 393 kW (528 hp) | 1510 kg | 3.2 s | 9.6 s | 337 km/h |
+| MUSCLE MONSTER | Supercharged 8-cyl | RWD | 601 kW (806 hp) | 1980 kg | 3.2 s | 8.6 s | 338 km/h |
+| SCREAMER | 8-cyl, mid-engined | RWD | 457 kW (613 hp) | 1560 kg | 2.8 s | 8.5 s | 339 km/h |
+| SAMURAI | 8-cyl | AWD | 349 kW (469 hp) | 1950 kg | 3.6 s | 14.0 s | 272 km/h |
+| BIG BULL | Twin-turbo 8-cyl | AWD | 453 kW (607 hp) | 2250 kg | 3.3 s | 12.0 s | 301 km/h |
+| CYBER | Tri-motor electric | AWD | 774 kW (1038 hp) | 2160 kg | 2.5 s | 6.7 s | 327 km/h |
+| ZAPPER | Dual-motor electric, fake 4-cyl | AWD | 460 kW (617 hp) | 2100 kg | 2.9 s | 10.4 s | 275 km/h |
+| WEDGE | 12-cyl, mid-engined | RWD | 435 kW (584 hp) | 1520 kg | 2.8 s | 8.7 s | 329 km/h |
+| QUAD TURBO | Quad-turbo 16-cyl | AWD | 683 kW (916 hp) | 1950 kg | 2.2 s | 6.7 s | 380 km/h |
+| BAJA BEAST | Supercharged 8-cyl | AWD | 466 kW (625 hp) | 2900 kg | 4.0 s | 15.5 s | 274 km/h |
+| BUCKAROO | Twin-turbo 6-cyl | AWD | 288 kW (387 hp) | 1950 kg | 4.2 s | 18.5 s | 245 km/h |
+| OPEN WHEELER | Turbo 6-cyl | RWD | 502 kW (673 hp) | 920 kg | 2.9 s | 6.3 s | 336 km/h |
+| FORMULA KID | Turbo 4-cyl | RWD | 154 kW (206 hp) | 640 kg | 3.1 s | 12.0 s | 226 km/h |
+| SMILEY | 4-cyl | RWD | 150 kW (201 hp) | 960 kg | 4.2 s | 17.6 s | 252 km/h |
+| TOFU RUNNER | 4-cyl | RWD | 175 kW (235 hp) | 1040 kg | 4.1 s | 16.2 s | 257 km/h |
+| APEX | Twin-turbo rotary | RWD | 290 kW (389 hp) | 1280 kg | 3.3 s | 11.4 s | 301 km/h |
+| KILLER B | Twincharged 4-cyl, mid-engined | AWD | 323 kW (433 hp) | 1050 kg | 2.4 s | 8.2 s | 248 km/h |
 
-The times and speeds come from the game's own physics on Arcade handling: full throttle
-from a standstill, without boost. A good launch at the lights takes about half a second
-off. Sport handling has less grip, so most cars are slower off the line there.
-Up to 100 km/h every car is limited by its tyres, not its engine, so all-wheel drive and
-weight over the driven wheels count most. Power shows after that: OPEN WHEELER trails
-QUAD TURBO and CYBER to 100 km/h, but with the best power to weight here it's the quickest
-to 200.
+These are full-throttle runs from rest on Arcade handling, without boost or
+a launch at the lights. The race setup bars use Sport handling, which has less
+grip. On Arcade, QUAD TURBO reaches 100 km/h first in 2.2 s. OPEN WHEELER
+takes 2.9 s to reach 100 but beats both QUAD TURBO and CYBER to 200 km/h
+by 0.4 s. It has the highest power-to-weight ratio in the garage.
+
 Raw numbers aren't the whole story: corners decide most laps, and TOFU RUNNER and 4WD
 MONSTER corner harder than MUSCLE MONSTER or BIG BULL. SMILEY gives TOFU RUNNER the
 straights and takes them back in the corners.

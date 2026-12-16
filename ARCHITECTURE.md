@@ -795,30 +795,37 @@ saves from before 5.0 held a position, which `settings.load` maps through the ol
 
 | # | Car | Body | Drive | Diff | kg | kW | N·m | Curve | Gears | Gearing limit km/h | Engine sound | Boost g |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | HOT HATCH | hot_hatch | FWD | lsd | 1380 | 239 | 400 | turbo | 6 | 266 | 4, 1 turbo | 0.37 |
-| 2 | 4WD MONSTER | 4wd_monster | AWD | lsd | 1540 | 311 | 520 | turbo | 6 | 253 | 4, 1 turbo | 0.39 |
-| 3 | ROCKET | rocket | RWD | lsd | 1500 | 360 | 540 | turbo | 6 | 320 | 6, 2 turbos | 0.46 |
-| 4 | MUSCLE MONSTER | muscle_monster | RWD | lsd | 1980 | 601 | 1100 | supercharged | 6 | 338 | 8, supercharged | 0.45 |
-| 5 | SAMURAI | samurai | AWD | open | 1950 | 349 | 660 | piston | 6 | 275 | 8 | 0.31 |
-| 6 | BIG BULL | big_bull | AWD | lsd | 2250 | 453 | 780 | turbo | 6 | 303 | 8, 2 turbos | 0.31 |
-| 7 | CYBER | cyber | AWD | open | 2160 | 774 | 1510 | motor | 1 | 321 | Electric | 0.32 |
-| 8 | WEDGE | wedge | RWD | lsd | 1520 | 435 | 600 | piston | 6 | 343 | 12 | 0.52 |
-| 9 | QUAD TURBO | quad_turbo | AWD | lsd | 1950 | 683 | 1250 | turbo | 7 | 374 | 16, 4 turbos | 0.45 |
-| 10 | BAJA BEAST | baja_beast | AWD | locked | 2900 | 466 | 880 | supercharged | 8 | 415 | 8, supercharged | 0.34 |
-| 11 | OPEN WHEELER | open_wheeler | RWD | lsd | 920 | 502 | 470 | turbo | 8 | 337 | 6 race, 1 turbo | 0.6 |
-| 12 | FORMULA KID | formula_kid | RWD | lsd | 640 | 154 | 250 | turbo | 6 | 223 | 4 race, 1 turbo | 0.65 |
-| 13 | SMILEY | smiley | RWD | lsd | 960 | 150 | 234 | piston | 6 | 278 | 4 | 0.43 |
-| 14 | TOFU RUNNER | tofu_runner | RWD | lsd | 1040 | 175 | 250 | piston | 6 | 311 | 4 | 0.4 |
-| 15 | APEX | apex | RWD | lsd | 1280 | 290 | 400 | turbo | 5 | 344 | 2 rotors, 2 sequential turbos | 0.51 |
+| 1 | HOT HATCH | hot_hatch | FWD | lsd | 1180 | 239 | 304 | cam | 6 | 264 | 4 | 0.37 |
+| 2 | TARTAN | tartan | FWD | lsd | 1350 | 221 | 380 | turbo | 7 | 311 | 4, 1 turbo | 0.38 |
+| 3 | 4WD MONSTER | 4wd_monster | AWD | lsd | 1450 | 311 | 520 | turbo | 6 | 253 | 4, 1 turbo | 0.39 |
+| 4 | BOXER | boxer | AWD | lsd | 1500 | 290 | 500 | turbo | 6 | 265 | 4, 1 turbo | 0.4 |
+| 5 | ROCKET | rocket | RWD | lsd | 1350 | 360 | 540 | turbo | 6 | 320 | 6, 2 turbos | 0.46 |
+| 6 | SIX SHOOTER | six_shooter | RWD | lsd | 1510 | 393 | 640 | turbo | 6 | 347 | 6, 1 turbo | 0.48 |
+| 7 | MUSCLE MONSTER | muscle_monster | RWD | lsd | 1980 | 601 | 1100 | supercharged | 6 | 338 | 8, supercharged | 0.45 |
+| 8 | SCREAMER | screamer | RWD | lsd | 1560 | 457 | 623 | piston | 8 | 413 | 8 | 0.5 |
+| 9 | SAMURAI | samurai | AWD | open | 1950 | 349 | 660 | piston | 6 | 275 | 8 | 0.31 |
+| 10 | BIG BULL | big_bull | AWD | lsd | 2250 | 453 | 780 | turbo | 6 | 303 | 8, 2 turbos | 0.31 |
+| 11 | CYBER | cyber | AWD | open | 2160 | 774 | 1510 | motor | 1 | 321 | Electric | 0.32 |
+| 12 | ZAPPER | zapper | AWD | lsd | 2100 | 460 | 770 | piston | 8 | 270 | Electric, simulated 4 | 0.36 |
+| 13 | WEDGE | wedge | RWD | lsd | 1520 | 435 | 600 | piston | 6 | 343 | 12 | 0.52 |
+| 14 | QUAD TURBO | quad_turbo | AWD | lsd | 1950 | 683 | 1250 | turbo | 7 | 374 | 16, 4 turbos | 0.45 |
+| 15 | BAJA BEAST | baja_beast | AWD | locked | 2900 | 466 | 880 | supercharged | 8 | 415 | 8, supercharged | 0.34 |
+| 16 | BUCKAROO | buckaroo | AWD | locked | 1950 | 288 | 563 | turbo | 7 | 311 | 6, 2 turbos | 0.36 |
+| 17 | OPEN WHEELER | open_wheeler | RWD | lsd | 920 | 502 | 470 | turbo | 8 | 337 | 6 race, 1 turbo | 0.6 |
+| 18 | FORMULA KID | formula_kid | RWD | lsd | 640 | 154 | 250 | turbo | 6 | 223 | 4 race, 1 turbo | 0.65 |
+| 19 | SMILEY | smiley | RWD | lsd | 960 | 150 | 234 | piston | 6 | 278 | 4 | 0.43 |
+| 20 | TOFU RUNNER | tofu_runner | RWD | lsd | 1040 | 175 | 250 | piston | 6 | 311 | 4 | 0.4 |
+| 21 | APEX | apex | RWD | lsd | 1280 | 290 | 400 | turbo | 5 | 344 | 2 rotors, 2 sequential turbos | 0.51 |
+| 22 | KILLER B | killer_b | AWD | lsd | 1050 | 323 | 450 | twincharged | 5 | 244 | 4, twincharged | 0.5 |
 
-Balance by car: ROCKET, WEDGE, QUAD TURBO, OPEN WHEELER and MUSCLE MONSTER have wider
-rear tyres than front (2-6% more grip); OPEN WHEELER (0.4) and QUAD TURBO (0.4) put
-less of their downforce on the front than their weight, and ROCKET much less (0.3).
-WEDGE, QUAD TURBO and OPEN WHEELER are `mid`; ROCKET is `rear`. Turbo cars spool in
-0.1 s (OPEN WHEELER) to 0.35 s (QUAD TURBO).
+MUSCLE MONSTER has about 6% more grip at the rear than at the front, while
+HOT HATCH has about 2% more at the front. SCREAMER, WEDGE, QUAD TURBO,
+OPEN WHEELER and KILLER B are `mid`. ROCKET is `rear`. Turbo spool times
+range from 0.1 s (OPEN WHEELER) to 0.35 s (SIX SHOOTER and QUAD TURBO).
 
-"Gearing limit" is redline in top gear. Drag stops most cars before that, and BAJA
-BEAST well before it. A `rotary` car's `cylinders` are its rotors, and `sequential`
+The gearing limit is the speed at redline in top gear with zero tyre slip.
+The [Arcade measurements](README.md#cars) include tyre slip and drag, so
+the measured top speed can differ from this figure. A `rotary` car's `cylinders` are its rotors, and `sequential`
 turbos are heard one alone, then both.
 
 ### Car stats
@@ -1571,8 +1578,7 @@ engine is built (`audio.buildOf(spec)`):
 The turbo whistle sits lower for a bigger turbo (`audio.turboSizePitch`).
 
 Each distinct voice renders **six loops**: three steady speeds, one throttle-closed
-overrun, one rev limiter and one idle. The garage's fourteen engines make thirteen
-voices (HOT HATCH and 4WD MONSTER share one), 78 engine loops. Every loop is a whole
+overrun, one rev limiter and one idle. Cars that share a voice reuse its loops. Every loop is a whole
 number of engine cycles and crossfaded, so it joins cleanly.
 
 `crossfade` takes how much of a sound is unrelated noise. Noise adds by power, so a
