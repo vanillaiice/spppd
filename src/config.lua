@@ -45,7 +45,9 @@ local config = {
 
   -- Track layout (metres)
   KERB_WIDTH = 1.6,
-  RUNOFF_WIDTH = 12,
+  RUNOFF_WIDTH = 12,     -- out past the outside of a bend, for running wide
+  RUNOFF_STRAIGHT = 7,   -- beside a straight: room to go two wide onto the grass
+  RUNOFF_INSIDE = 4,     -- in past the inside of a bend: a dive, not a shortcut
   BARRIER_THICKNESS = 0.9,
   SAMPLE_SPACING = 2.5,
 

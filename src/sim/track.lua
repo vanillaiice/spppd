@@ -541,18 +541,61 @@ local function removeLoops(pts)
   return pts
 end
 
+-- How far out the fence wants to be on one side, sample by sample. Close on the
+-- inside of a bend, so cutting across the grass doesn't pay but a dive up the
+-- inside with two wheels off still fits; widest on the outside of a bend and on
+-- past its exit, where cars run wide; in between beside the straights.
+local R_BEND = 150 * M            -- tighter than this is a bend worth cutting
+local INSIDE_REACH = 8            -- samples either side of the bend held in close
+local EXIT_BEFORE, EXIT_AFTER = 8, 20  -- samples of the outside kept wide
+local TAPER = 0.1                 -- the steepest the fence's distance changes along it
+
+local function fenceWants(samples, side, runoff)
+  local n = #samples
+  local sign = side == "l" and -1 or 1
+  local inside = min(runoff, config.RUNOFF_INSIDE * M)
+  local straight = min(runoff, config.RUNOFF_STRAIGHT * M)
+  local wants = {}
+  for i = 1, n do wants[i] = straight end
+  for i = 1, n do
+    local k = samples[i].k * sign
+    if k < -1 / R_BEND then
+      for off = -EXIT_BEFORE, EXIT_AFTER do
+        local j = wrap(i + off, n)
+        wants[j] = max(wants[j], runoff)
+      end
+    end
+  end
+  -- The inside wins where an S-bend makes a side both.
+  for i = 1, n do
+    if samples[i].k * sign > 1 / R_BEND then
+      for off = -INSIDE_REACH, INSIDE_REACH do wants[wrap(i + off, n)] = -1 end
+    end
+  end
+  for i = 1, n do if wants[i] < 0 then wants[i] = inside end end
+  -- Taper every change, a metre in or out for every ten along, from the close
+  -- side, so the fence eases between them instead of stepping.
+  local ramp = SPACING * TAPER
+  for _ = 1, 2 do
+    for i = 1, n do wants[i] = min(wants[i], wants[wrap(i - 1, n)] + ramp) end
+    for i = n, 1, -1 do wants[i] = min(wants[i], wants[wrap(i + 1, n)] + ramp) end
+  end
+  return wants
+end
+
 local function buildBarrierSide(samples, edges, side, runoff)
   local n = #samples
   local offsets = {}
   local sign = side == "l" and -1 or 1
   local exKey, eyKey = side .. "x", side .. "y"
   local minimum = 2.2 * M
+  local wants = fenceWants(samples, side, runoff)
 
   for i = 1, n do
     local s = samples[i]
     local ex, ey = s[exKey], s[eyKey]
     local dx, dy = s.nx * sign, s.ny * sign
-    local want = runoff
+    local want = wants[i]
     -- On the inside of a corner an offset curve folds over itself.
     local inward = s.k * sign
     if inward > 1e-5 then want = min(want, 0.7 / inward) end
