@@ -35,7 +35,7 @@ local LIT = { 1, 0.62, 0.2 }
 local GOOD = { 0.35, 0.9, 0.55 }
 local BAD = { 1, 0.4, 0.35 }
 local BAR = { 0.22, 0.25, 0.3 }
-local TIERS = { "easy", "arcade", "sport", "full", "sim" }
+local TIERS = { "arcade", "sport", "full", "sim" }
 local INPUTS = { "pad", "keys", "buttons" }
 local INPUT_NAMES = { pad = "PAD (analogue)", keys = "KEYS", buttons = "TOUCH BUTTONS" }
 local SPEEDS = { 1, 2, 4, 8 }

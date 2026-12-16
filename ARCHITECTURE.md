@@ -400,7 +400,7 @@ Set in `dynamics.ASSISTS`. `steer` and `caster` are real effects. Everything fro
 
 | | ARCADE | FULL | SPORT | SIM |
 | --- | --- | --- | --- | --- |
-| Selectable | Yes, default (EASY is this with 1.5× `grip`) | No | Yes | Yes |
+| Selectable | Yes, default | No | Yes | Yes |
 | `tc`, `abs`, `esc` | 0.9, 1, 0.7 | 1, 1, 1.6 | 0.8, 1, 0.55 | 0, 0, 0 |
 | `steer`, `caster` | 1, 0.85 | 1, 0.85 | 0.9, 0.75 | 0, 0.35 |
 | `grip` | 1.4 | 1.15 | 1.15 | 1.15 |
@@ -438,13 +438,9 @@ faster than their brakes planned for.
 ARCADE's `tc` is 0.9 rather than 1, so a strong rear-drive car can steer a little on
 the throttle.
 
-EASY is ARCADE with `grip` times `dynamics.EASY_GRIP` (1.5, so 2.1) and nothing else
-changed. It's a hand against the computer: AI cars drive ARCADE beside it, and online it
-isn't offered and a saved EASY drives ARCADE (`rm.start`, and the hello packet says
-`arcade`).
-
-FULL exists for the AI and the demo race. AI cars use ARCADE when the player is on EASY
-or ARCADE and FULL otherwise, because arcade grip is much higher and the grid wouldn't
+Old EASY and FULL player settings migrate to ARCADE for both local drivers.
+FULL exists for the AI and the demo race. AI cars use ARCADE when the player is
+on ARCADE and FULL otherwise, because arcade grip is much higher and the grid wouldn't
 match. Online,
 each driver uses their own tier and gearbox: another driver's car runs no tyre model on
 this screen (see Remote cars), so their handling changes nothing for anyone else, and
@@ -463,7 +459,7 @@ ARCADE on themselves.
 
 On a loose surface grip is multiplied by `spec.looseGrip`, then pulled back towards
 full grip by the tier's `offroad`. The rolling and drag penalties are scaled by
-`(1 - offroad) * spec.looseDrag`. ARCADE forgives 0.45, EASY 0.6.
+`(1 - offroad) * spec.looseDrag`. ARCADE forgives 0.45.
 
 A kerb is raised and ridged. A wheel running onto one above 18 m/s strikes it, up to
 full at 45 m/s: that wheel loses up to 30% of its grip and the car is twisted towards
@@ -494,6 +490,12 @@ So with assists on, full input is the angle that holds the front tyres near peak
 grip, and on SIM it's full lock. Keyboard steering is all-or-nothing, so it winds on at
 `7 × keyRate / (1 + speed/22)` units/s and releases at 9. Analogue input passes
 straight through.
+
+For a player driving AWD on ARCADE, `awdSteer` progressively reduces the angle
+under power between 20 and 40 m/s. At full gas and 40 m/s the multiplier is
+`0.34 + 0.48 × abs(steerInput)`. This spreads out the response at small inputs
+and keeps the fronts closer to peak grip at full input. It fades out with a
+slide and is bypassed on the handbrake.
 
 The steering target adds a caster term that pulls the wheels towards the direction of
 travel at the front axle, which is what catches a slide. Then the wheel moves at a
@@ -576,9 +578,10 @@ on purpose: with the throttle under 0.2 it moves that share of the sideways tran
 from `rollBalance` to the rear, so a lift or a brake tap swings the tail as a
 tail-happy setup would. It comes in at 15/s and goes back out at 1/s once the gas is
 down, so a tapped-in slide stays loose long enough to catch on the throttle. It fades
-out by `HOLD_ARM_BETA` of slip, is off in a drift and for 1 s after one (its own spring
-holds that), and is never applied for the AI, nor in `cornerGrip`, which the AI plans
-its corners from.
+out by `HOLD_ARM_BETA` of slip, and stays off through the drift. During the second
+after a drift, ARCADE restores this response gradually over the last two thirds
+(`rollReturn`). Other tiers wait the full second. The AI and its `cornerGrip`
+measurement skip this effect.
 
 `ax` and `ay` are the previous step's accelerations, low-pass filtered at 70 ms, which
 stands in for suspension. Each wheel keeps at least 120 N.
@@ -706,7 +709,14 @@ other side. The spring aims for `angle × (0.5 + 0.5 × throttle)` rad, trimmed 
 half with countersteer, so the gas sets the angle. It is at full strength until `c.hold`
 is down to 0.4, then fades, and aims for straight once the drift is no longer held. While it's up, the slip limit
 stays at 40°, the turn help and caster stand back, and a SPORT car's rear tyres lose up
-to 45% of their grip (ARCADE's `c.drift` waits for the hold, so it keeps its full cut).
+to 45% of their grip.
+
+ARCADE allows 120 ms to unwind inward steering after release (`holdGrace`).
+Lifting or boosting still ends the hold. Over the first 150 ms of hold, the
+rear grip cut on firm surfaces eases from 60% toward 40% at speed. The
+reduction (`holdSupport`) rises smoothly between 30 and 45 m/s and fades
+with the hold. This lets the rear tyres turn the path while the spring sets
+the slide angle. Loose surfaces keep the original cut.
 
 `angle` is 0.7 rad × the car's `driftAngle` × up to 12%
 more or less for its power against its weight (200 W/kg is the car's own angle, twice
@@ -726,7 +736,7 @@ A drift can also start from the driver's hands, as on a mountain road
 - **Clutch kick** (1 on RWD, the rear's share on AWD, none on FWD): `shiftDown` with the
   throttle at 0.8 or more and the steering past 0.3. It also spins the rear tyres up for
   the smoke and the sound.
-- **Brake tap** (1.4 × the tier's `brakeKick`: ARCADE and EASY 1, SPORT 0.6): the brake
+- **Brake tap** (1.4 × the tier's `brakeKick`: ARCADE 1, SPORT 0.6): the brake
   past 0.3 for under 0.4 s and back under 0.1, steering past 0.5. Checked before the AI
   and AUTO GAS return early, so it works with AUTO GAS; input marked `ai` still never
   taps.
@@ -2807,7 +2817,7 @@ Laps section. Caddy passes `/api/laps*` to it, with bodies capped at 64 KB:
 - `POST /api/laps`: one lap, from the game (`src/laps.lua`).
 
 The game sends a lap when it's a new best, under CLEAN rules, by a signed-in driver
-with SEND MY LAPS on (PROFILE), on a built-in track, and not on EASY. There's no
+with SEND MY LAPS on (PROFILE), on a built-in track. There's no
 cookie over HTTP, so the lap is signed with the device key over
 `lap|AT|sha256(track|hash|car|handling|gearbox|ms|ghost)`, with `AT` the time it was
 sent, which has to be within 10 minutes of the relay's. A copied request can only send

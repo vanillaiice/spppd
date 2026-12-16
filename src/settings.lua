@@ -125,8 +125,10 @@ function settings.load()
       if type(settings[k]) == type(v) then settings[k] = v end
     end
   end
-  -- FULL was replaced by ARCADE as the easiest handling tier.
-  if settings.assists == "full" then settings.assists = "arcade" end
+  -- Both local drivers can have a retired handling tier in an older save.
+  for _, key in ipairs({ "assists", "assists2" }) do
+    if settings[key] == "full" or settings[key] == "easy" then settings[key] = "arcade" end
+  end
   -- MIRAGE replaced LUSAIL. Best laps stay under the old name: it was another road.
   if settings.track == "lusail" then settings.track = "mirage" end
   records = loadTable(RECORDS) or {}

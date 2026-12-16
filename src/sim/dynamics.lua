@@ -234,7 +234,12 @@ dynamics.SURFACES = {
 --   speedGrip grip added with speed, as downforce would (see K.SPEED_GRIP_FROM)
 --   catchRate how fast a countersteered hold lets go, against the rest: stickier
 --             tyres catch harder, so need a gentler hand
+--   holdGrace   seconds to unwind steering after a drift entry
+--   holdSupport rear grip restored in a fast, settled slide
+--   awdSteer    share of progressive steering on powered AWD entries
+--   rollReturn  fraction of the post-drift wait spent easing roll bias back in
 local NEUTRAL = {
+  holdGrace = 0, holdSupport = 0, awdSteer = 0, rollReturn = 0,
   grip = 1, tyreC = TYRE_C, transfer = 1, keyRate = 1, turn = 0, carry = 0,
   drift = 0, hold = 0, offroad = 0, brake = 1, shift = 1, tow = 0,
   slideDrop = 0, push = 0, downshift = 0, brakeKick = 0, vector = 0, rollRear = 0, speedGrip = 0,
@@ -256,24 +261,13 @@ local ARCADE = {
   grip = 1.4, tyreC = 1.15, transfer = 0.7, keyRate = 1.9, turn = 8, carry = 0.9,
   drift = 1, hold = 1, offroad = 0.45, brake = 1.25, shift = 0.5, tow = 0.9,
   slideDrop = 0.03, push = 0.4, brakeCarry = 0, brakeKick = 1, catchRate = 0.7, vector = 0.3, rollRear = 0.2,
-  speedGrip = 0.8,
+  speedGrip = 0.8, holdGrace = 0.12, holdSupport = 0.2, awdSteer = 1, rollReturn = 2 / 3,
 }
-
--- EASY is ARCADE with half as much grip again, on every car. The AI drives ARCADE
--- beside it, and online it is ARCADE, so it never races anyone else.
-dynamics.EASY_GRIP = 1.5
-local EASY = {}
-for k, v in pairs(ARCADE) do EASY[k] = v end
-EASY.grip = ARCADE.grip * dynamics.EASY_GRIP
--- And the grass as forgiving as ARCADE's was before it got stricter.
-EASY.offroad = 0.6
-
 
 -- Grip on the realistic tiers: more than real tyres, less than ARCADE's.
 local REAL_GRIP = 1.15
 
 dynamics.ASSISTS = {
-  easy = tier(EASY),
   arcade = tier(ARCADE),
   -- The others get a share of ARCADE's tyres and corner help. FULL is what
   -- the AI drives in SPORT and SIM races, so all three share one grip; its
@@ -331,6 +325,7 @@ function dynamics.new(spec, assist)
     escActive = 0,
     drift = 0,      -- 0..1 how far into a handbrake drift the car is
     hold = 0,       -- 0..1 how much of a let-go drift the gas is still holding
+    holdTime = 0,
     holdArmed = false,  -- the handbrake has made a slide worth holding
     burnout = 0,    -- 0..1 throttle spinning the tyres with the brake held
     burnTime = 0,   -- s the burnout has gone on
@@ -503,12 +498,14 @@ local function holdingDrift(c, input, vx)
     return false
   end
   local steer = c.steerInput
+  if c.holdTime < c.assist.holdGrace then return true end
   return not (c.beta * steer < 0 and abs(steer) > K.HOLD_STEER)
 end
 
 local function updateHold(c, input, vx, dt)
   local strength = c.assist.hold
   if strength == 0 then return end
+  if input.handbrake or c.kick > K.KICK_DRIFT or c.hold == 0 then c.holdTime = 0 end
   if input.handbrake then
     c.hold = 0
     c.holdArmed = vx > K.DRIFT_MIN_SPEED and abs(c.beta) > K.HOLD_ARM_BETA
@@ -523,6 +520,7 @@ local function updateHold(c, input, vx, dt)
   end
   if c.holdArmed then c.hold, c.holdArmed = 1, false end
   if c.hold == 0 then return end
+  c.holdTime = c.holdTime + dt
   local rate = countersteering(c) and K.HOLD_CATCH * (c.assist.catchRate or 1) or K.HOLD_END
   if holdingDrift(c, input, vx) then rate = 1 / ((c.spec.driftHold or 2) * strength) end
   c.hold = max(0, c.hold - rate * dt)
@@ -579,6 +577,12 @@ local function updateSteering(c, input, vx, vy, r, dt)
   local travel = 0
   if speed > 2 then
     travel = atan2(vy + r * c.a, max(abs(vx), 2)) * (vx >= 0 and 1 or -1)
+  end
+  -- On fast AWD entries full lock can scrub the fronts past peak even
+  -- with the rears planted. Give the stick more room before saturation.
+  if assist.awdSteer > 0 and spec.drive == "AWD" and not input.ai and not input.handbrake then
+    local blend = assist.awdSteer * input.throttle * max(0, min(1, (vx - 20) / 20)) * (1 - loose)
+    maxAngle = maxAngle * (1 - blend * (0.66 - 0.48 * abs(steerInput)))
   end
   local target = steerInput * maxAngle + travel * assist.caster * (1 - loose * 0.6)
   target = max(-lock, min(lock, target))
@@ -1044,7 +1048,11 @@ function dynamics.step(c, input, vx, vy, r, dt)
   -- has its own spring) and for a moment after one; and the AI never means to
   -- swing it.
   c.rollWait = max(drift, held) > 0 and K.ROLL_WAIT or max(0, (c.rollWait or 0) - dt)
-  local off = (input.ai or c.rollWait > 0) and 0 or max(0, 1 - c.throttle / K.ROLL_GAS)
+  -- Feed load transfer back in progressively for the next bend.
+  local ready = c.rollWait > 0 and 0 or 1
+  local ramp = K.ROLL_WAIT * assist.rollReturn
+  if ramp > 0 then ready = max(0, 1 - c.rollWait / ramp) end
+  local off = input.ai and 0 or ready * max(0, 1 - c.throttle / K.ROLL_GAS)
     * max(0, 1 - (c.slideAngle or 0) / K.HOLD_ARM_BETA)
   local was = c.rollOff or 0
   c.rollOff = was + (off - was) * min(1, dt * (off > was and K.ROLL_EASE or K.ROLL_BACK))
@@ -1108,6 +1116,14 @@ function dynamics.step(c, input, vx, vy, r, dt)
     c.engineBite = max(0, c.engineBite - dt / K.BITE_TIME)
     if abs(pedal) < 0.02 and vx > 3 then bite = K.BITE_G * c.engineBite end
   end
+  -- Keep breakaway intact. Once the handbrake is off, let the rear
+  -- tyres bend the path as well as the hold spring turning the nose.
+  local rearCut = K.DRIFT_REAR_CUT
+  if assist.holdSupport > 0 and held > 0 then
+    local fast = max(0, min(1, (speed - 30) / 15))
+    local settled = min(1, c.holdTime / 0.15)
+    rearCut = rearCut - assist.holdSupport * fast * fast * (3 - 2 * fast) * settled * held
+  end
   local nominalLoad = spec.mass * G / 4
 
   local fxTotal, fyTotal, mzTotal = 0, 0, 0
@@ -1139,7 +1155,8 @@ function dynamics.step(c, input, vx, vy, r, dt)
     -- A drifting tail keeps enough grip to hold the angle, not to stop it.
     -- A kick loosens it for a moment, where no drift already has.
     if not w.front then
-      grip = grip * (1 - max(max(drift, held) * K.DRIFT_REAR_CUT, min(1, c.kick) * K.KICK_CUT))
+      local cut = surface.loose and K.DRIFT_REAR_CUT or rearCut
+      grip = grip * (1 - max(max(drift, held) * cut, min(1, c.kick) * K.KICK_CUT))
     end
 
     local loadRatio = w.fz / nominalLoad

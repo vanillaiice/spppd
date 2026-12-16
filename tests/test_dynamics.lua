@@ -930,51 +930,6 @@ h.describe("burnouts", function()
   end)
 end)
 
-h.describe("easy handling", function()
-  local function peakG(spec, assist)
-    local s = sim(spec, assist)
-    s.vx = 30
-    local peak = 0
-    for i = 1, 6 / DT do
-      s:step(input({ steer = 1, throttle = speedOf(s) < 30 and 0.5 or 0 }))
-      if i > 2 / DT then peak = math.max(peak, math.abs(s.c.ay)) end
-    end
-    return peak / G
-  end
-
-  h.it("is ARCADE with more grip, kinder grass and nothing else", function()
-    local easy, arcade = dynamics.ASSISTS.easy, dynamics.ASSISTS.arcade
-    for k, v in pairs(arcade) do
-      if k == "grip" then
-        h.assertNear(easy.grip, v * dynamics.EASY_GRIP, 1e-9)
-      elseif k == "offroad" then
-        h.assertTrue(easy.offroad > v, "forgives more of the grass")
-      else
-        h.assertEq(easy[k], v, k)
-      end
-    end
-  end)
-
-  h.it("corners harder than ARCADE on every car", function()
-    for _, spec in ipairs(garage) do
-      local easy, arcade = peakG(spec, "easy"), peakG(spec, "arcade")
-      h.assertTrue(easy > arcade * 1.15, string.format("%s easy %.2f g, arcade %.2f g", spec.name, easy, arcade))
-    end
-  end)
-
-  h.it("still drifts on a handbrake flick", function()
-    local s = sim(garage[1], "easy")
-    s.vx = 30
-    local slide = 0
-    for _ = 1, 0.45 / DT do
-      s:step(input({ steer = 1, handbrake = true, keyboard = true }))
-      slide = math.max(slide, math.abs(s.c.beta))
-    end
-    -- About 20 degrees; a car that only corners hard stays under 12.
-    h.assertTrue(math.deg(slide) > 18, string.format("slid %.0f deg", math.deg(slide)))
-  end)
-end)
-
 -- What each part of the handling added with diffs, per-axle tyres and turbos
 -- is for.
 h.describe("car character", function()
@@ -1575,5 +1530,79 @@ h.describe("engine character", function()
     h.assertEq(garage.byId("apex").blowoff, "flutter", "a sequential pair chops the air")
     h.assertEq(garage.byId("open_wheeler").blowoff, "none", "a race wastegate just opens")
     h.assertEq(garage.byId("six_shooter").blowoff, "valve")
+  end)
+end)
+
+h.describe("fast arcade corners", function()
+  -- Accelerate through the automatic gears so spool and shifts match a run-up.
+  local function approach(spec, speed)
+    local s = sim(spec, "arcade")
+    local gas = input({ throttle = 1 })
+    for _ = 1, 30 / DT do
+      s:step(gas)
+      if s.vx >= speed then return s end
+    end
+    error(spec.name .. " did not reach entry speed")
+  end
+
+  local function corner(spec, speed, steer, tap, unwind)
+    local s = approach(spec, speed)
+    local gas = input({ throttle = 1, steer = steer })
+    local peak = 0
+    for tick = 1, 2 / DT do
+      gas.handbrake = tick <= tap
+      if tap > 0 and tick > tap + unwind then gas.steer = 0 end
+      s:step(gas)
+      for i = 1, 2 do
+        local w = s.c.wheels[i]
+        peak = math.max(peak, math.abs(w.alpha) / w.peakSlip)
+      end
+    end
+    return s, math.deg(s.a + math.atan2(s.vy, s.vx)), peak
+  end
+
+  h.it("a fast held slide bends the path and keeps exit speed", function()
+    for _, id in ipairs({ "tofu_runner", "4wd_monster" }) do
+      local spec = garage.byId(id)
+      for _, sign in ipairs({ -1, 1 }) do
+        local s, path = corner(spec, 45, sign * 0.75, 48, 0)
+        h.assertBetween(path * sign, 47, 52, id .. " travel")
+        h.assertTrue(s.c.hold > 0.2 and math.abs(s.c.beta) > math.rad(25), id .. " still sliding")
+        h.assertTrue(speedOf(s) > (id == "tofu_runner" and 40.3 or 42.6), id .. " speed")
+      end
+    end
+  end)
+
+  h.it("allows a late unwind and preserves slower entries", function()
+    local spec = garage.byId("tofu_runner")
+    local delayed = corner(spec, 45, 0.75, 48, 12)
+    h.assertTrue(delayed.c.hold > 0.55, "late unwind")
+    local slow, path = corner(spec, 30, 0.75, 48, 0)
+    h.assertBetween(path, 51, 55, "slow path")
+    h.assertTrue(slow.c.hold > 0.55, "slow hold")
+  end)
+
+  h.it("eases the lift response back in after a catch", function()
+    local s = sim(garage.byId("tofu_runner"), "arcade")
+    s.vx, s.c.rollWait = 30, 1
+    local coast = input()
+    for _ = 1, 0.25 / DT do s:step(coast) end
+    h.assertEq(s.c.rollOff, 0, "still settling")
+    for _ = 1, 0.5 / DT do s:step(coast) end
+    h.assertBetween(s.c.rollOff, 0.4, 0.7, "partial return")
+    for _ = 1, 0.5 / DT do s:step(coast) end
+    h.assertTrue(s.c.rollOff > 0.95, "ready for the next lift")
+  end)
+
+  h.it("powered AWD has steering range before front scrub", function()
+    for _, spec in ipairs(garage) do
+      if spec.drive == "AWD" then
+        local _, shallow = corner(spec, 45, 0.35, 0, 0)
+        local s, full, peak = corner(spec, 45, 1, 0, 0)
+        h.assertTrue(full > shallow + 6 and full > 45, spec.name .. " steering range")
+        h.assertTrue(peak < 1, spec.name .. " front slip " .. peak)
+        h.assertEq(s.c.hold, 0, spec.name .. " plain turn")
+      end
+    end
   end)
 end)

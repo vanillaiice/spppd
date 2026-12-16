@@ -71,13 +71,17 @@ h.describe("settings", function()
     settings.save()
   end)
 
-  h.it("moves a saved FULL handling tier to ARCADE", function()
-    settings.assists = "full"
-    settings.save()
-    settings.assists = "sim"
-    settings.load()
-    h.assertEq(settings.assists, "arcade")
-    settings.assists = "sport"
+  h.it("moves retired handling tiers to ARCADE for both drivers", function()
+    local first, second = settings.assists, settings.assists2
+    for _, old in ipairs({ "easy", "full" }) do
+      settings.assists, settings.assists2 = old, old
+      settings.save()
+      settings.assists, settings.assists2 = "sim", "sport"
+      settings.load()
+      h.assertEq(settings.assists, "arcade")
+      h.assertEq(settings.assists2, "arcade")
+    end
+    settings.assists, settings.assists2 = first, second
     settings.save()
   end)
 

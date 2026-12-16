@@ -29,9 +29,6 @@ local AI_COLORS = {
   { 0.08, 0.36, 0.72 }, { 0.86, 0.46, 0.07 }, { 0.07, 0.52, 0.34 },
   { 0.46, 0.14, 0.62 }, { 0.82, 0.82, 0.86 },
 }
--- Arcade tyres grip harder, so a grid only matches the player's car on them.
--- EASY is the player's advantage: the AI drives ARCADE beside it.
-local AI_ASSIST = { easy = "arcade", arcade = "arcade" }
 local WRONG_WAY_TIME = 1.2
 local SHORTCUT_JUMP = 45 * M
 local FINISH_GRACE = 25
@@ -95,7 +92,7 @@ function Race.new(opts)
   self.gone = {}
   -- Online too, each driver brings their own: another driver's car is placed from
   -- what their game sends, so their tyres never run here.
-  local handling = opts.assist or dynamics.DEFAULT_ASSIST
+  local handling = dynamics.ASSISTS[opts.assist] and opts.assist or dynamics.DEFAULT_ASSIST
   self.handling = handling
   -- A second driver at the same screen. Local only: never online.
   local second = not online and opts.player2 or nil
@@ -190,7 +187,8 @@ function Race:spawnOpponents(opts, playerSlot)
     local car = Car.new(spec, x, y, angle, {
       name = AI_NAMES[(i - 1) % #AI_NAMES + 1],
       color = AI_COLORS[(i - 1) % #AI_COLORS + 1],
-      assist = AI_ASSIST[self.handling] or "full",
+      -- Match the extra grip of an ARCADE player.
+      assist = self.handling == "arcade" and "arcade" or "full",
     })
     -- Better starters are further up the grid.
     local skill = diff.skill + diff.spread * (grid <= playerSlot / 2 and 1 or -1)

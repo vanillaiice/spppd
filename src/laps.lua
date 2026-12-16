@@ -16,7 +16,6 @@ local ghostCode = require("src.ghost_code")
 local laps = {}
 
 laps.BOARD_ROWS = 20
--- EASY is a hand, so its laps stay off the boards.
 laps.HANDLINGS = { arcade = true, sport = true, sim = true }
 
 -- What the relay needs to know of this version, for server/lapdata.json: the
@@ -65,7 +64,7 @@ function laps.refusal(lap)
   if lap.mode ~= "trial" then return "not a time trial" end
   if lap.rules ~= "clean" then return "only CLEAN laps go on the boards" end
   if not lap.entry or not lap.entry.builtin then return "only the built-in tracks have boards" end
-  if not laps.HANDLINGS[lap.handling] then return "EASY laps stay off the boards" end
+  if not laps.HANDLINGS[lap.handling] then return "Unsupported handling for lap boards" end
   if lap.tuned then return "tuned cars stay off the boards" end
   if not account.driver() then return "no driver" end
   if not settings.sendLaps then return "sending laps is off" end
