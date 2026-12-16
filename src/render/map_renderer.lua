@@ -309,6 +309,8 @@ end
 
 -- Loading -------------------------------------------------------------------------
 
+local water = require("src.render.water")
+
 local function buildChunks(built, env)
   local def, cell = built.def, built.cell
   local chunks = {}
@@ -317,6 +319,7 @@ local function buildChunks(built, env)
   for _, road in ipairs(built.roads) do roadsAt[road.cy * def.w + road.cx] = road end
   for ky = 0, ch - 1 do
     for kx = 0, cw - 1 do
+      local hasWater = false
       local ground, layers, shadows, roofs = {}, { ink = {}, tar = {}, paint = {} }, {}, {}
       for cy = ky * CHUNK, min(def.h, (ky + 1) * CHUNK) - 1 do
         for cx = kx * CHUNK, min(def.w, (kx + 1) * CHUNK) - 1 do
@@ -324,6 +327,9 @@ local function buildChunks(built, env)
           groundCell(ground, kind, cx, cy, cell)
           if kind == map.ROAD then
             roadCell(layers, roadsAt[cy * def.w + cx], cell)
+          elseif map.WATER[kind] then
+            hasWater = true
+            water.cell(ground, map, def, cx, cy, map.WATER[kind])
           elseif kind == map.BUILDING then
             rect(ground, cx * cell, cy * cell, cell, cell, COLORS.lot)
             buildingCell(shadows, roofs, def, cx, cy, cell, env)
@@ -342,7 +348,7 @@ local function buildChunks(built, env)
       chunks[#chunks + 1] = {
         x0 = kx * CHUNK * cell, y0 = ky * CHUNK * cell,
         x1 = (kx + 1) * CHUNK * cell, y1 = (ky + 1) * CHUNK * cell,
-        ground = mesh(ground), shadows = mesh(shadows), roofs = mesh(roofs),
+        hasWater = hasWater, ground = mesh(ground), shadows = mesh(shadows), roofs = mesh(roofs),
       }
     end
   end
@@ -403,7 +409,11 @@ function mr.load(built, timeName)
   function self:drawGround()
     love.graphics.setColor(1, 1, 1)
     love.graphics.draw(self.outside)
-    visible(function(c) if c.ground then love.graphics.draw(c.ground) end end)
+    visible(function(c)
+      if c.hasWater then water.begin() end
+      if c.ground then love.graphics.draw(c.ground) end
+      if c.hasWater then love.graphics.setShader() end
+    end)
     visible(function(c) if c.shadows then love.graphics.draw(c.shadows) end end)
     visible(function(c) if c.roofs then love.graphics.draw(c.roofs) end end)
     if self.fence then love.graphics.draw(self.fence) end

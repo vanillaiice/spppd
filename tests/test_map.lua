@@ -30,6 +30,36 @@ local function fromRows(rows, sx, sy, heading)
 end
 
 h.describe("city maps", function()
+  h.it("water brushes save, merge as solid banks and undo covered props", function()
+    local doc = model.newMap()
+    h.assertTrue(model.addProp(doc, "tree", 50, 50))
+    model.checkpoint(doc)
+    for x, kind in ipairs({ map.LAKE, map.QUAY, map.COAST }) do
+      h.assertTrue(model.paint(doc, x, 1, kind))
+    end
+    h.assertEq(#doc.def.props, 0)
+    h.assertTrue(not model.addProp(doc, "tree", 50, 50))
+    local back = assert(map.parse(map.encode(doc.def)))
+    for x, kind in ipairs({ map.LAKE, map.QUAY, map.COAST }) do
+      h.assertEq(map.at(back, x, 1), kind)
+    end
+    h.assertTrue(model.undo(doc))
+    h.assertEq(#doc.def.props, 1)
+    h.assertTrue(model.redo(doc))
+    h.assertEq(map.at(doc.def, 1, 1), map.LAKE)
+    local def = fromRows({ "####", "LQC.", "....", "...." })
+    local blocks = map.blocks(def)
+    h.assertEq(#blocks, 1)
+    h.assertEq(blocks[1].w, 3)
+    local vertices = {}
+    require("src.render.water").cell(vertices, map, def, 1, 1, "quay")
+    h.assertTrue(#vertices > 0)
+    for _, v in ipairs(vertices) do
+      h.assertBetween(v[1], map.CELL * M, 2 * map.CELL * M)
+      h.assertBetween(v[2], map.CELL * M, 2 * map.CELL * M)
+    end
+  end)
+
   h.it("roads join up into the shape their neighbours make", function()
     local want = {
       [0] = "none", [1] = "deadend", [2] = "deadend", [4] = "deadend", [8] = "deadend",

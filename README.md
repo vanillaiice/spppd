@@ -262,6 +262,15 @@ Open it from the main menu, on a desktop. Click to add a node, drag to move it, 
 click to delete it, and select one to change its width. Press **T** to drive the track
 at any time. Kerbs, barriers and the racing line are worked out for you.
 
+Choose **LAKE**, **QUAY** or **COAST** under SCENERY for lakeside parkland,
+working docks or a seaside town. The shoreline begins at the grid where space
+allows and returns throughout the lap. Set effects to LOW for still water.
+
+In MAP mode, paint those same shores with **0**, **-** or **=**, respectively.
+Adjoining water cells join up. Cars stop at the bank. Painting over props removes
+them, and **Ctrl+Z** restores them. Maps with water need a game version that
+supports the water brushes.
+
 To share a track, EXPORT saves it as a `.spppd` file and opens the folder it's in, so
 you can send the file. COPY CODE puts the same track on the clipboard instead, as one
 line starting `SPPPD-TRACK:`. To open one, drop a track file on the editor, or use

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- BOAT runs past a regatta course, little islands and campsites. HARBOUR
+  winds between dock cranes, freight yards and warehouses. RIVIERA follows
+  the sea past rocky headlands, beach umbrellas and pool terraces.
+  Waves move on high effects. Low effects keep the water still.
+- Pick LAKE, QUAY or COAST under
+  SCENERY for a circuit, or paint water on a city map with 0, - or =.
+  Water blocks cars and clears props in painted cells. Undo restores them.
+  Older games cannot open maps containing water.
+
 - Brake hard at speed and the tyres leave light rubber streaks even in a
   straight line. Listen for the scrub and watch the camera lean in a little
   more under braking and pull back under power.

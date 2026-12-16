@@ -16,6 +16,49 @@ h.describe("version", function()
 end)
 
 h.describe("environment", function()
+  h.it("waterfronts stay outside the barriers and leave ordinary themes alone", function()
+    local water = require("src.render.water")
+    for _, id in ipairs({ "boat", "harbour", "riviera" }) do
+      local track = Track.new(catalog.find(id).def)
+      local vertices = water.circuitGeometry(track)
+      h.assertTrue(vertices and #vertices > 0, id)
+      local _, _, _, grid = track:gridSlot(6)
+      local atGrid, atLine = false, false
+      local waves, shores = {}, {}
+      for k = 1, #vertices, 3 do
+        local v = vertices[k]
+        local i, _, _, off, side = track:locate(v[1], v[2])
+        local quarter = math.floor((i - 1) * 4 / track.count)
+        shores[side] = true
+        if v[3] ~= 0 or v[4] ~= 0 then waves[quarter] = true end
+        atGrid = atGrid or i == grid
+        atLine = atLine or i == 1
+        h.assertTrue(off > track.samples[i]["barrier" .. side], id .. " water inside fence")
+      end
+      h.assertTrue(shores.l and shores.r, id .. " needs scenery on both sides")
+      for q = 0, 3 do h.assertTrue(waves[q], id .. " missing waves in quarter " .. q) end
+      h.assertTrue(atGrid and atLine, id .. " shoreline must cover the grid and start line")
+      track.theme = "meadow"
+      h.assertEq(water.circuitGeometry(track), nil)
+    end
+  end)
+
+  h.it("water follows the outer bank of a circuit drawn either way", function()
+    local model = require("src.editor_model")
+    local def = model.definition(model.new())
+    def.theme = "lake"
+    for _, side in ipairs({ "l", "r" }) do
+      local track = Track.new(def)
+      local vertices = require("src.render.water").circuitGeometry(track)
+      h.assertTrue(vertices and #vertices > 0)
+      local _, _, _, _, bank = track:locate(vertices[1][1], vertices[1][2])
+      h.assertEq(bank, side)
+      local reversed = {}
+      for i = #def.nodes, 1, -1 do reversed[#reversed + 1] = def.nodes[i] end
+      def.nodes, def.startPoint = reversed, nil
+    end
+  end)
+
   h.it("every theme gives the shaders what they need", function()
     local environment = require("src.render.environment")
     for name, theme in pairs(environment.THEMES) do

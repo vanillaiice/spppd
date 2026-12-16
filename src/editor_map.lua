@@ -26,6 +26,9 @@ E.BRUSHES = {
   { id = "containers", label = "BOXES", prop = "containers" },
   { id = "tree", label = "TREE", prop = "tree" },
   { id = "start", label = "START" },
+  { id = "lake", label = "LAKE", cell = map.LAKE },
+  { id = "quay", label = "QUAY", cell = map.QUAY },
+  { id = "coast", label = "COAST", cell = map.COAST },
 }
 local BY_ID = {}
 for _, b in ipairs(E.BRUSHES) do BY_ID[b.id] = b end
@@ -67,6 +70,7 @@ function E.mousepressed(doc, wx, wy, button, changed, say)
     if model.paint(doc, cx, cy, stroke) then changed() end
     return true
   elseif brush.prop then
+    if map.onWater(def, wx, wy) then say("Props need dry land") return true end
     local i = props.near(def.props, wx, wy, PROP_REACH)
     if i then
       model.turnProp(doc, i)
@@ -97,7 +101,7 @@ function E.painting()
 end
 
 function E.keypressed(key)
-  local n = tonumber(key)
+  local n = ({ ["0"] = 10, ["-"] = 11, ["="] = 12 })[key] or tonumber(key)
   if n and E.BRUSHES[n] then
     E.brush = E.BRUSHES[n].id
     return true
@@ -111,6 +115,9 @@ local FILL = {
   [map.ROAD] = { 0.44, 0.46, 0.52 },
   [map.BUILDING] = { 0.66, 0.52, 0.44 },
   [map.PARK] = { 0.3, 0.62, 0.28 },
+  [map.LAKE] = { 0.13, 0.56, 0.62 },
+  [map.QUAY] = { 0.14, 0.3, 0.42 },
+  [map.COAST] = { 0.04, 0.7, 0.86 },
   [map.PLAZA] = { 0.78, 0.74, 0.66 },
 }
 local ASPHALT = { 0.16, 0.17, 0.22 }

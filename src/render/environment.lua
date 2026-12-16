@@ -90,6 +90,28 @@ environment.THEMES = {
   },
 }
 
+-- Water districts keep their original gravel and tree sets. Use a quieter
+-- verge around the lake so the regatta flags and reeds stand out.
+local function variant(name, changes)
+  for k, v in pairs(environment.THEMES[name]) do
+    if changes[k] == nil then changes[k] = v end
+  end
+  return changes
+end
+
+environment.THEMES.lake = variant("meadow", {
+  groundA = { 0.42, 0.72, 0.32 }, groundB = { 0.36, 0.67, 0.31 },
+  barrierA = { 1, 0.94, 0.76 }, barrierB = { 0.03, 0.39, 0.36 },
+  road = { 0.29, 0.33, 0.36 },
+})
+environment.THEMES.quay = variant("marina", {
+  groundA = { 0.57, 0.64, 0.71 }, groundB = { 0.52, 0.58, 0.65 },
+  road = { 0.24, 0.27, 0.34 }, centerPaint = { 1, 0.76, 0.18 },
+})
+environment.THEMES.coast = variant("riviera", {
+  road = { 0.36, 0.35, 0.39 },
+})
+
 function environment.time(name)
   return environment.TIMES[name] or environment.TIMES.day
 end

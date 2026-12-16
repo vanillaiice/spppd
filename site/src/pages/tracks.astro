@@ -242,6 +242,15 @@ import Page from '../layouts/Page.astro';
     stroke: var(--sand);
   }
 
+  :global(.track[data-theme='lake'] polygon) {
+    stroke: #70d7b6;
+  }
+
+  :global(.track[data-theme='coast'] polygon) {
+    stroke: #39dad7;
+  }
+
+  :global(.track[data-theme='quay'] polygon),
   :global(.track[data-theme='marina'] polygon) {
     stroke: #6cc6ff;
   }

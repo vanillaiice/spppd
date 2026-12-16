@@ -1,4 +1,4 @@
--- City maps: a grid of 40 m cells, each road, building, park or plaza. Road
+-- City maps: a grid of 40 m cells, each road, building, park, plaza or water. Road
 -- cells join up by themselves: each one's shape (dead end, straight, corner, T
 -- or crossing) comes from which of its four neighbours are road too, so a map
 -- is painted, never pieced together, and nothing has to close into a lap.
@@ -23,6 +23,9 @@ map.MAX_TITLE = 24
 
 map.ROAD, map.BUILDING, map.PARK, map.PLAZA = "#", "B", ".", "="
 local KINDS = { ["#"] = "road", B = "building", ["."] = "park", ["="] = "plaza" }
+map.LAKE, map.QUAY, map.COAST = "L", "Q", "C"
+map.WATER = { L = "lake", Q = "quay", C = "coast" }
+for cell, name in pairs(map.WATER) do KINDS[cell] = name end
 map.KINDS = KINDS
 
 -- Neighbour bits, for a road cell's shape.
@@ -120,6 +123,10 @@ function map.resize(def, w, h)
   def.props = kept
   local s = def.start
   s.cx, s.cy = min(s.cx, w - 1), min(s.cy, h - 1)
+end
+
+function map.onWater(def, x, y)
+  return map.WATER[map.at(def, floor(x / map.CELL), floor(y / map.CELL))] ~= nil
 end
 
 -- Problems that stop a map being driven, or nil. The start must be on a road.
@@ -237,15 +244,19 @@ local function hash(a, b, c)
 end
 map.hash = hash
 
--- Buildings merged into as few rectangles as it takes, for the physics: in cells.
+local function solid(cell)
+  return cell == map.BUILDING or map.WATER[cell] ~= nil
+end
+
+-- Buildings and water merged into as few rectangles as it takes, for the physics: in cells.
 function map.blocks(def)
   local done, out = {}, {}
   for cy = 0, def.h - 1 do
     for cx = 0, def.w - 1 do
       local i = index(def, cx, cy)
-      if def.cells[i] == map.BUILDING and not done[i] then
+      if solid(def.cells[i]) and not done[i] then
         local w = 1
-        while cx + w < def.w and def.cells[index(def, cx + w, cy)] == map.BUILDING
+        while cx + w < def.w and solid(def.cells[index(def, cx + w, cy)])
           and not done[index(def, cx + w, cy)] do
           w = w + 1
         end
@@ -254,7 +265,7 @@ function map.blocks(def)
           local full = true
           for k = 0, w - 1 do
             local j = index(def, cx + k, cy + h)
-            if def.cells[j] ~= map.BUILDING or done[j] then full = false break end
+            if not solid(def.cells[j]) or done[j] then full = false break end
           end
           if not full then break end
           h = h + 1
@@ -345,7 +356,11 @@ function map.build(def)
       end
     end
   end
-  self.props = props.layout(def.props, M)
+  local dry = {}
+  for _, p in ipairs(def.props) do
+    if not map.onWater(def, p.x, p.y) then dry[#dry + 1] = p end
+  end
+  self.props = props.layout(dry, M)
   -- A placed tree is a park tree like any other.
   for _, t in ipairs(self.props.trees) do self.trees[#self.trees + 1] = { x = t.x, y = t.y, s = 1 } end
   return self

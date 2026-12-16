@@ -281,7 +281,8 @@ tracks["mirage"] = {
 -- Round the boating lake: a long curve along the water and a hairpin infield.
 tracks["boat"] = {
   title = "BOAT",
-  theme = "meadow",
+  theme = "lake",
+  hashTheme = "meadow",
   nodes = {
     {x = -974.6, y = -1200.0, wl = 42.0, wr = 42.0},
     {x = -938.6, y = -1200.0, wl = 42.0, wr = 42.0},
@@ -1113,7 +1114,8 @@ tracks["highlands"] = {
 -- at the end of the pier.
 tracks["harbour"] = {
   title = "HARBOUR",
-  theme = "marina",
+  theme = "quay",
+  hashTheme = "marina",
   runoff = 7,
   nodes = {
     {x = -713.1, y = -1300.0, wl = 36.0, wr = 36.0},
@@ -1884,7 +1886,7 @@ tracks["temple"] = {
 -- curve along the sea and chicanes by the pool.
 tracks["riviera"] = {
   title = "RIVIERA",
-  theme = "riviera",
+  theme = "coast",
   hashTheme = "marina",
   runoff = 6,
   nodes = {

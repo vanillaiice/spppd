@@ -908,7 +908,7 @@ function editor.draw(sw, sh)
   if ui.editing and overlay ~= "send" then
     ui.text("NAME: " .. ui.editing.value .. "_", 0, 24 * s, 8 * s, colors.paint, "center", sw + w)
   elseif doc.map then
-    ui.text("Click or drag paints. Click a prop to turn it. Right click removes one, or drags. 1-9 brushes.",
+    ui.text("Drag to paint. Click props to turn. Right click removes or pans. 1-9 brushes, 0 - = water.",
       w + 8 * s, math.min(sh, barTop) - 23 * s, 5 * s, colors.muted)
   else
     ui.text("Click adds. Drag moves. Right click deletes. Wheel zooms.",

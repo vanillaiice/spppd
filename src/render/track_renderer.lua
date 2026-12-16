@@ -6,6 +6,7 @@ local environment = require("src.render.environment")
 local lot = require("src.sim.lot")
 local boards = require("src.render.boards")
 local compat = require("src.compat")
+local water = require("src.render.water")
 local trackStore = require("src.sim.track_store")
 
 local renderer = {}
@@ -35,11 +36,13 @@ local ROAD_ATTRIBUTES = {
   { "KerbFlags", 4, 2 },
 }
 
+local CENTER_PAINT = { 0.98, 0.98, 0.95 }
 local ROAD_SHADER = [[
   varying vec2 v_edge;
   varying float v_s;
   varying vec2 v_kerb;
   uniform highp vec3 roadColor;
+  uniform highp vec3 centerPaint;
   uniform highp float trackLength;
 
   #ifdef VERTEX
@@ -83,7 +86,7 @@ local ROAD_SHADER = [[
     vec3 c = roadColor * (1.0 + band * 0.1);
 
     float dash = mod(v_s, 12.0 * M) < 5.0 * M ? 1.0 : 0.0;
-    if (abs(dL - dR) < 10.0) c = mix(c, PAINT, dash * 0.8);
+    if (abs(dL - dR) < 10.0) c = mix(c, centerPaint, dash * 0.8);
     if (d > 5.0 && d < 15.0) c = PAINT;
 
     // Start line chequers
@@ -397,12 +400,13 @@ function renderer.placeScenery(track)
 end
 trackStore.prepare = renderer.placeScenery
 
-local function buildScenery(track, theme)
+local function buildScenery(track, theme, submerged)
   local placed = renderer.placeScenery(track)
   local items = placed.items
   local batches = {}
   -- Canopies have the sun painted on, so only palms may spin.
   local function add(image, item, size, angle)
+    if submerged and submerged(item) then return end
     batches[image] = batches[image] or love.graphics.newSpriteBatch(image, 3000, "static")
     local w, h = image:getDimensions()
     local scale = size * item.s / w
@@ -442,7 +446,9 @@ local function buildScenery(track, theme)
   end
   local list = {}
   for i, box in ipairs(placed.boxes) do
-    list[i] = { x = box.x, y = box.y, h = box.h, color = BOX_COLORS[box.color] }
+    if not submerged or not submerged(box) then
+      list[#list + 1] = { x = box.x, y = box.y, h = box.h, color = BOX_COLORS[box.color] }
+    end
   end
   return batches, list
 end
@@ -583,7 +589,9 @@ function renderer.load(track, timeName, trackName)
   local boardList = renderer.boardSpots(track)
   self.boardList = boardList
   self.boards = boards.build(boardList, trackName, track.title, self.env, addRect, rectMesh)
-  self.batches, self.boxes = buildScenery(track, self.theme)
+  local submerged
+  self.water, submerged = water.circuit(track)
+  self.batches, self.boxes = buildScenery(track, self.theme, submerged)
   self.gridBoxes = buildGridBoxes(track)
   self.boxMesh = buildBoxes(self.boxes, self.env)
   self.standMesh = buildStand(grandstandSpot(track), self.env)
@@ -785,6 +793,10 @@ end
 function renderer:drawGround()
   drawGroundPlane(self)
 
+  if self.water then
+    love.graphics.setColor(1, 1, 1)
+    water.draw(self.water, viewSize())
+  end
   if self.gravel then
     love.graphics.setShader(self.gravelShader)
     love.graphics.setColor(1, 1, 1)
@@ -794,6 +806,7 @@ function renderer:drawGround()
 
   local road = self.roadShader
   road:send("roadColor", self.theme.road)
+  road:send("centerPaint", self.theme.centerPaint or CENTER_PAINT)
   road:send("trackLength", self.track.length)
   love.graphics.setShader(road)
   love.graphics.setColor(1, 1, 1)

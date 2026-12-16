@@ -9,7 +9,7 @@ local model = {}
 
 model.MIN_WIDTH = 18
 model.MAX_WIDTH = 140
-model.THEMES = { "meadow", "desert", "marina", "riviera", "moor", "forest", "woods" }
+model.THEMES = { "meadow", "desert", "marina", "riviera", "moor", "forest", "woods", "lake", "quay", "coast" }
 local MAX_UNDO = 100
 
 local function copyNodes(nodes)
@@ -210,7 +210,15 @@ end
 -- Paints one cell. The caller checkpoints once for a whole stroke.
 function model.paint(doc, cx, cy, kind)
   local changed = map.set(doc.def, cx, cy, kind)
-  if changed then doc.dirty = true end
+  if changed then
+    doc.dirty = true
+    if map.WATER[kind] then
+      for i = #doc.def.props, 1, -1 do
+        local p = doc.def.props[i]
+        if map.onWater(doc.def, p.x, p.y) then table.remove(doc.def.props, i) end
+      end
+    end
+  end
   return changed
 end
 
@@ -233,6 +241,7 @@ function model.addProp(doc, kind, x, y)
   local list = doc.def.props
   if #list >= props.MAX then return false end
   local def = doc.def
+  if map.onWater(def, x, y) then return false end
   if x < 0 or y < 0 or x > def.w * map.CELL or y > def.h * map.CELL then return false end
   model.checkpoint(doc)
   list[#list + 1] = { kind = kind, x = math.floor(x * 10 + 0.5) / 10, y = math.floor(y * 10 + 0.5) / 10, rot = 0 }

@@ -143,6 +143,8 @@ src/
   maps/map.lua            City maps: the grid, its text, and building it (pure)
   maps/catalog.lua        Built-in maps (maps/builtin/*.map) and saved ones
   render/map_renderer.lua A city map to meshes, in chunks
+  render/water.lua        Shoreline geometry, visibility and wave animation
+  render/waterfront.lua   Waterfront landmarks for circuits and city maps
   editor_map.lua          The editor's MAP mode: brushes and the painted grid
   render/car_view.lua     Draws cars, spawns tyre smoke, marks, pops and exhaust fire
   render/speed_lines.lua  Streaks of air past the car at speed
