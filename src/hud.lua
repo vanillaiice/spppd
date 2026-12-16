@@ -383,16 +383,15 @@ end
 -- Five pods of red lights, one on with each beep; lights out, and GO. The
 -- state is the race's own (Race:startLights), the same the gantry shows.
 local LIGHTS_GONE = 0.9   -- seconds after lights out before the panel is gone
-local POP = 0.14          -- a light swells this long as it comes on
+local POP = 0.14          -- a light flares this long as it comes on
 
 local function lamp(x, y, r, on, pop)
   if on then
-    local k = 1 + 0.3 * pop
     love.graphics.setBlendMode("add")
     love.graphics.setColor(1, 0.12, 0.06, 0.08 + 0.18 * pop)
-    love.graphics.circle("fill", x, y, r * 1.75 * k)
+    love.graphics.circle("fill", x, y, r * 1.75)
     love.graphics.setColor(1, 0.16, 0.08, 0.22)
-    love.graphics.circle("fill", x, y, r * 1.25 * k)
+    love.graphics.circle("fill", x, y, r * 1.25)
     love.graphics.setBlendMode("alpha")
     love.graphics.setColor(colors.kerb)
     love.graphics.circle("fill", x, y, r)
@@ -431,15 +430,12 @@ local function drawStartLights(race, sw, sh, s, y)
     for row = 0, 1 do lamp(cx + pod / 2, top + 12 * s + row * 16 * s, r, on, pop) end
   end
   if out then
-    -- GO, big, in the middle of the road; it swells and fades.
-    -- One size, so the pixel font stays solid; the swell is a scale.
+    -- GO in the middle of the road, fading. A green badge: the font's G and O
+    -- are thin rings this big.
     local k = math.min(1, out / LIGHTS_GONE)
     local c, fade = colors.sectorGreen, 1 - k * k
-    local cy = top + h + 22 * s
     love.graphics.push()
-    love.graphics.translate(sw / 2, cy)
-    love.graphics.scale(1 + 0.35 * (1 - k) ^ 3)
-    -- A green badge: the font's G and O are thin rings this big.
+    love.graphics.translate(sw / 2, top + h + 22 * s)
     love.graphics.setColor(c[1], c[2], c[3], fade)
     love.graphics.rectangle("fill", -30 * s, -14 * s, 60 * s, 28 * s, 4 * s)
     ui.text("GO", -sw / 2, -8 * s, 16 * s, { 0.04, 0.06, 0.05, fade }, "center", sw)

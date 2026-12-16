@@ -13,8 +13,9 @@ local pi = math.pi
 local intro = {}
 intro.__index = intro
 
--- Seconds each shot lasts: the gantry, along the grid, then down to the driver.
-local SHOTS = { 2.0, 2.3, 2.1 }
+-- Seconds each shot lasts: the whole track, along the grid, then the driver.
+-- No shot turns: each is a plain move or zoom out.
+local SHOTS = { 2.4, 2.3, 1.9 }
 local CUT = 0.16  -- the dip to black at a cut
 
 local function ease(t) return t * t * (3 - 2 * t) end
@@ -43,6 +44,11 @@ function intro.new(race, scene, opts)
   local start = scene.start or { x = race.player.curX, y = race.player.curY, angle = race.player.curA }
   local self = setmetatable({ t = 0, shot = 1, race = race, start = start }, intro)
   self.grid = gridOrder(race, start)
+  -- The track's bounds, north up as the map has it, for the overview.
+  local tb = race.track.bounds
+  local margin = 25 * M
+  self.bounds = { x = (tb.minX + tb.maxX) / 2, y = (tb.minY + tb.maxY) / 2,
+    w = tb.maxX - tb.minX + margin * 2, h = tb.maxY - tb.minY + margin * 2 }
   local entry = opts.entry
   self.title = entry and entry.name and entry.name:upper() or "THE GRID"
   local laps = race.kind.laps and race.laps < 999 and (race.laps .. (race.laps == 1 and " LAP" or " LAPS"))
@@ -84,36 +90,33 @@ local function alongGrid(grid, u)
 end
 
 -- The camera this view sees now. chase is the view's own camera, kept up to date
--- behind its car all along, so the last shot comes down into it. base is the
--- zoom the chase camera starts from.
-function intro:camera(chase, car, base)
+-- behind its car all along, so the last shot zooms out into it. base is the
+-- zoom the chase camera starts from; sw, sh the view's size.
+function intro:camera(chase, car, base, sw, sh)
   local shot, p = self:where()
   local cam = { shakeX = 0, shakeY = 0, lookX = 0, lookY = 0 }
   local st = self.start
   if shot == 1 then
-    -- Under the gantry, looking back down the grid at the cars' noses, then
-    -- drifting back over the front rows.
-    local k = ease(p)
-    local x, y = alongGrid(self.grid, lerp(1, 0.55, k))
-    local into = lerp(0.85, 0.1, k)
-    cam.x, cam.y = lerp(x, st.x, into), lerp(y, st.y, into)
-    cam.rot = -st.angle + pi / 2 + lerp(0.28, -0.06, k)
-    cam.zoom = base * lerp(2.5, 2.05, k)
+    -- The whole track from above, easing out a little; the bars cover some.
+    local b = self.bounds
+    local fit = math.min(sw / b.w, sh * 0.74 / b.h)
+    cam.x, cam.y, cam.rot = b.x, b.y, 0
+    cam.zoom = fit * lerp(1.12, 1, ease(p))
   elseif shot == 2 then
     -- From the side, back of the grid to the front.
     local k = ease(p)
-    local x, y, a = alongGrid(self.grid, lerp(0, 1, k))
+    local x, y = alongGrid(self.grid, k)
+    local a = st.angle
     local side = 5 * M
     cam.x, cam.y = x - math.sin(a) * side, y + math.cos(a) * side
-    cam.rot = -a + lerp(0.12, -0.12, k)
-    cam.zoom = base * lerp(2.6, 2.25, k)
+    cam.rot = -a
+    cam.zoom = base * lerp(2.6, 2.3, k)
   else
-    -- Down onto the driver, swinging round behind into the chase camera.
+    -- Close on the driver, zooming out into the chase camera.
     local k = ease(p)
-    local from = chase.rot + 1.1
     cam.x = lerp(car.curX, chase.x, k)
     cam.y = lerp(car.curY, chase.y, k)
-    cam.rot = lerpAngle(from, chase.rot, k)
+    cam.rot = chase.rot
     cam.zoom = lerp(base * 3.1, chase.zoom, k)
   end
   return cam

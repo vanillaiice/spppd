@@ -1142,7 +1142,7 @@ end
 local function drawView(view, x, y, sw, sh)
   local race, env, scene = session.race, session.env, session.scene
   local car, cam = view.car, view.cam
-  if session.intro then cam = session.intro:camera(cam, car, baseZoom(love.graphics.getDimensions())) end
+  if session.intro then cam = session.intro:camera(cam, car, baseZoom(love.graphics.getDimensions()), sw, sh) end
   local reach = viewReach(cam, sw, sh)
   local boosting = car.model.boostState == "active"
 

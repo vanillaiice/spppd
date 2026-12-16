@@ -662,7 +662,7 @@ h.describe("race", function()
     h.assertEq(cuts, 2, "two cuts")
     h.assertTrue(shots[3] and not shots[4], "three shots")
     local chase = { x = 10, y = 20, rot = 0.5, zoom = 1.3 }
-    local cam = look:camera(chase, race.player, 1)
+    local cam = look:camera(chase, race.player, 1, 1280, 720)
     h.assertTrue(math.abs(cam.x - 10) < 1e-6 and math.abs(cam.rot - 0.5) < 1e-6 and math.abs(cam.zoom - 1.3) < 1e-6,
       "ends on the chase camera")
     local skipped = intro.new(race, { start = look.start }, {})
