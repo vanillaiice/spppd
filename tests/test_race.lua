@@ -231,6 +231,24 @@ h.describe("race", function()
       settings.touch, settings.touchSteer = "auto", "buttons"
     end)
 
+    h.it("draws its rivals' names by seed on " .. entry.name, function()
+      local track = Track.new(entry.def)
+      local function field(seed)
+        local race = Race.new({ mode = "race", track = track, laps = 1, opponents = 5,
+          spec = garage[3], seed = seed })
+        local names, seen = {}, {}
+        for i = 2, #race.cars do
+          local name = race.cars[i].name
+          h.assertTrue(not seen[name], name .. " is on the grid twice")
+          seen[name], names[#names + 1] = true, name
+        end
+        race:destroy()
+        return table.concat(names, " ")
+      end
+      h.assertEq(field(7), field(7))
+      h.assertTrue(field(7) ~= field(8), "the same field twice")
+    end)
+
     h.it("a manual car shifts for itself after the flag on " .. entry.name, function()
       local track = Track.new(entry.def)
       local race = Race.new({ mode = "race", track = track, laps = 1, opponents = 0,

@@ -24,7 +24,18 @@ Race.DIFFICULTY = {
   ace    = { skill = 0.985, spread = 0.015 },
 }
 
-local AI_NAMES = { "VEGA", "KOSTA", "TANAKA", "OKAFOR", "LINDQVIST" }
+-- Each race draws its rivals from these. Nine letters at most, so a name fits
+-- wherever the standings put it.
+local AI_NAMES = {
+  "VEGA", "KOSTA", "TANAKA", "OKAFOR", "LINDQVIST",
+  "MORETTI", "DUBOIS", "SANTOS", "NOVAK", "HAUGEN",
+  "IBARRA", "MBEKI", "PETROV", "SATO", "KELLER",
+  "ROSSI", "AMARI", "BRANDT", "CASTILLO", "DIALLO",
+  "ERIKSEN", "FARAH", "GALLO", "HADDAD", "IVANOVA",
+  "JANSEN", "KAPOOR", "LAURENT", "MURPHY", "NAKAMURA",
+  "ORTEGA", "PARK", "QUINTERO", "REYES", "SILVA",
+  "TAKEDA", "UMAROV", "VARGA", "WALKER", "ZHANG",
+}
 local AI_COLORS = {
   { 0.08, 0.36, 0.72 }, { 0.86, 0.46, 0.07 }, { 0.07, 0.52, 0.34 },
   { 0.46, 0.14, 0.62 }, { 0.82, 0.82, 0.86 },
@@ -180,12 +191,19 @@ end
 
 function Race:spawnOpponents(opts, playerSlot)
   local diff = Race.DIFFICULTY[opts.difficulty or "pro"] or Race.DIFFICULTY.pro
+  -- Their own generator, so who turns up doesn't change how a seeded race runs.
+  local draw = love.math.newRandomGenerator(self.seed)
+  local names = {}
+  for i, name in ipairs(AI_NAMES) do names[i] = name end
   for i = 1, opts.opponents or 0 do
+    -- One step of a shuffle: nobody is on the grid twice.
+    local pick = draw:random(i, #names)
+    names[i], names[pick] = names[pick], names[i]
     local spec = garage[(i + (self.seed % #garage)) % #garage + 1]
     local grid = playerSlot - i
     local x, y, angle, index = self.track:gridSlot(grid)
     local car = Car.new(spec, x, y, angle, {
-      name = AI_NAMES[(i - 1) % #AI_NAMES + 1],
+      name = names[i],
       color = AI_COLORS[(i - 1) % #AI_COLORS + 1],
       -- Match the extra grip of an ARCADE player.
       assist = self.handling == "arcade" and "arcade" or "full",

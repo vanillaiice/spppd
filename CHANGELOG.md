@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Offline rivals are drawn from 40 names, so each race brings a different
+  field.
+
 - A race against rivals opens with a look over the field: along the grid,
   then out from your car. Any key, button or tap skips it;
   RESTART and RACE AGAIN go straight to the lights.
