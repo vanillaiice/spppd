@@ -24,7 +24,8 @@ local function race(opts)
   rm.start({
     mode = opts.mode or "race", entry = opts.track and catalog.find(opts.track), spec = opts.spec or garage[3],
     laps = 3, opponents = opts.opponents or 5, difficulty = opts.difficulty or "pro", time = opts.time or "day",
-    startDelay = 0.2, seed = opts.seed or 3, assist = opts.assist or "sport", clock = opts.clock,
+    startDelay = opts.startDelay or 0.2, seed = opts.seed or 3, assist = opts.assist or "sport", clock = opts.clock,
+    intro = opts.intro,
   })
   state.screen = "race"
 end
@@ -365,6 +366,12 @@ local SCENES = {
       brakes = function() return 1 end,
       update = function(_, c) c.input.throttle, c.input.brake, c.input.steer = 1, 1, steer end,
     }
+  end,
+  -- The look over the field, then the lights: pick the moment with the frame
+  -- count (30 a second; the lights begin near 192). SPPPD_TRACK and SPPPD_TIME.
+  intro = function()
+    race({ track = os.getenv("SPPPD_TRACK") or "mirage", time = os.getenv("SPPPD_TIME") or "day",
+      intro = true, startDelay = require("src.config").START_DELAY })
   end,
   start = function()
     race({ track = "mirage", time = "day" })
@@ -843,6 +850,7 @@ end
 local waitFrames = 180
 -- The pause menu on a city map, whose streets stand in for the lap's outline.
 SCENES.citypause = SCENES.city
+SCENES.phoneintro = function() phone() SCENES.intro() end
 local PAUSED = { pause = true, freepause = true, phonefreepause = true, splitpause = true, phonepause = true,
   citypause = true }
 local RESULTS = { results = true, phoneresults = true, rankedresults = true, phonerankedresults = true }

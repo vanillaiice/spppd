@@ -288,7 +288,11 @@ function love.keypressed(key, scancode, isRepeat)
   ui.keypressed(key)
   if not isRepeat then input.press(key) end
   -- Only in a race: a phone's on-screen keyboard presses keys in the menus.
-  if state.screen == "race" then touch.active = false end
+  if state.screen == "race" then
+    touch.active = false
+    -- Any key but pause cuts the look over the field short.
+    if key ~= input.keyFor("pause") and key ~= input.fixedKeyFor("pause") then rm.skipIntro() end
+  end
 end
 
 function love.keyreleased(key)
@@ -329,6 +333,7 @@ end
 
 function love.touchpressed(id, x, y)
   touch.active = true
+  if state.screen == "race" then rm.skipIntro() end
   if drivingByTouch() then touch.pressed(id, safeTouch(x, y)) end
 end
 
@@ -343,6 +348,7 @@ end
 function love.mousepressed(x, y, button, istouch)
   ui.mousepressed(x, y, button, istouch)
   if state.screen == "editor" then editor.mousepressed(x, y, button) end
+  if state.screen == "race" and not istouch then rm.skipIntro() end
   if button == 1 and not istouch and drivingByTouch() then
     touch.pressed("mouse", safeTouch(x, y))
   end
@@ -370,6 +376,7 @@ function love.gamepadpressed(joystick, button)
   if state.screen == "menu" and menu.takeButton(button, joystick) then return end
   input.gamepadPress(joystick, button)
   ui.gamepadpressed(button)
+  if state.screen == "race" and button ~= input.buttonFor("pause") then rm.skipIntro() end
 end
 
 function love.gamepadreleased(joystick, button)

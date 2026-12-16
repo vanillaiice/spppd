@@ -836,8 +836,16 @@ function renderer:drawGround()
   love.graphics.draw(self.standMesh)
 end
 
+-- How bright the gantry's lamp i is, 0 to 1, from Race:startLights: lit ones
+-- full, and all of them fading fast once they're out.
+local OUT_FADE = 0.12
+local function lampLevel(i, lit, out)
+  if out then return math.max(0, 1 - out / OUT_FADE) end
+  return i <= lit and 1 or 0
+end
+
 -- The start gantry passes over the top of the cars.
-function renderer:drawOverhead(lightsOn, lightsOut)
+function renderer:drawOverhead(lit, out)
   local st = self.start
   local env = self.env
   love.graphics.push()
@@ -858,20 +866,21 @@ function renderer:drawOverhead(lightsOn, lightsOut)
     local y = (i - 3) * M * 1.1
     love.graphics.setColor(0.03, 0.03, 0.04)
     love.graphics.rectangle("fill", -M * 0.45, y - M * 0.45, M * 0.9, M * 0.9, 2)
-    local on = lightsOn and lightsOn >= i and not lightsOut
-    if on then love.graphics.setColor(1, 0.1, 0.08) else love.graphics.setColor(0.24, 0.05, 0.05) end
+    local k = lampLevel(i, lit or 0, out)
+    love.graphics.setColor(0.24 + 0.76 * k, 0.05 + 0.05 * k, 0.05 + 0.03 * k)
     love.graphics.circle("fill", 0, y, M * 0.3)
   end
   love.graphics.pop()
 end
 
-function renderer:drawGlow(lightsOn, lightsOut)
-  if not lightsOn or lightsOut then return end
+function renderer:drawGlow(lit, out)
   local st = self.start
   local ca, sa = math.cos(st.angle), math.sin(st.angle)
-  for i = 1, lightsOn do
+  for i = 1, 5 do
+    local k = lampLevel(i, lit or 0, out)
+    if k <= 0 then break end
     local y = (i - 3) * M * 1.1
-    love.graphics.setColor(1, 0.12, 0.06, 1)
+    love.graphics.setColor(1, 0.12, 0.06, k)
     local size = M * 3 / textures.blob:getWidth()
     love.graphics.draw(textures.blob, st.x - sa * y, st.y + ca * y, 0, size, size, 32, 32)
   end

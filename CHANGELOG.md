@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- A race against rivals opens with a look over the field: the start gantry,
+  along the grid, then down onto your car. Any key, button or tap skips it;
+  RESTART and RACE AGAIN go straight to the lights.
+
+- The start lights are redrawn: five pods that light one by one, then lights
+  out and GO. The gantry over the road shows the same lights, and two at one
+  screen share one set over the seam.
+
 - BOAT runs past a regatta course, little islands and campsites. HARBOUR
   winds between dock cranes, freight yards and warehouses. RIVIERA follows
   the sea past rocky headlands, beach umbrellas and pool terraces.

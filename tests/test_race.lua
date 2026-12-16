@@ -9,7 +9,6 @@ local config = require("src.config")
 local touch = require("src.touch")
 local input = require("src.input")
 local settings = require("src.settings")
-local hud = require("src.hud")
 
 local DT = config.PHYSICS_DT
 local M = config.METER
@@ -611,16 +610,64 @@ h.describe("race", function()
     for _ = 1, 240 do race:step(DT) end
     h.assertEq(race.phase, "countdown", "held")
     h.assertTrue(race.holding, "and saying so")
-    h.assertEq(hud.lightsOn(race), 0, "with the lights dark")
+    h.assertEq((race:startLights()), 0, "with the lights dark")
     clock.left = race.startDelay + 1
     race:step(DT)
-    h.assertEq(hud.lightsOn(race), 0, "still dark before the lights begin")
+    h.assertEq((race:startLights()), 0, "still dark before the lights begin")
     clock.left = race.startDelay / 2
     race:step(DT)
-    h.assertEq(hud.lightsOn(race), 3, "a late game joins part way through the lights")
+    h.assertEq((race:startLights()), 3, "a late game joins part way through the lights")
     clock.left = 0
     race:step(DT)
     h.assertEq(race.phase, "racing", "lights out on the shared clock")
+    race:destroy()
+  end)
+
+  h.it("the lights wait while the field is looked over, then run and go out", function()
+    local track = Track.new(catalog.builtin()[1].def)
+    local race = Race.new({ mode = "race", track = track, laps = 1, opponents = 3, spec = garage[3], seed = 7,
+      startDelay = 1.2 })
+    race.held = true
+    run(race, 3)
+    h.assertEq(race.phase, "countdown", "held")
+    h.assertEq((race:startLights()), 0, "dark while held")
+    race.held = false
+    run(race, 0.2 * 2 + DT)
+    h.assertEq((race:startLights()), 2, "one light a sixth of the delay")
+    run(race, 0.2 * 3)
+    h.assertEq((race:startLights()), 5, "all five stand lit")
+    run(race, 0.2 + DT)
+    local lit, out = race:startLights()
+    h.assertEq(race.phase, "racing", "lights out")
+    h.assertEq(lit, 0, "none lit")
+    h.assertTrue(out and out >= 0 and out < 0.1, "and how long since")
+    race:destroy()
+  end)
+
+  h.it("the look over the field is three shots that land on the chase camera", function()
+    local intro = require("src.race_intro")
+    local track = Track.new(catalog.builtin()[1].def)
+    local race = Race.new({ mode = "race", track = track, laps = 3, opponents = 3, spec = garage[3], seed = 7 })
+    h.assertTrue(intro.wanted(race, { intro = true }), "a race with rivals")
+    h.assertTrue(not intro.wanted(race, {}), "not unless asked: a restart goes straight to the lights")
+    h.assertTrue(not intro.wanted(race, { intro = true, online = {} }), "never online")
+    local look = intro.new(race, { start = { x = race.player.curX, y = race.player.curY, angle = race.player.curA } },
+      { entry = { name = "mirage" } })
+    h.assertEq(look.title, "MIRAGE")
+    local cuts, shots = 0, {}
+    while not look:done() do
+      if look:update(1 / 30) then cuts = cuts + 1 end
+      shots[look:where()] = true
+    end
+    h.assertEq(cuts, 2, "two cuts")
+    h.assertTrue(shots[3] and not shots[4], "three shots")
+    local chase = { x = 10, y = 20, rot = 0.5, zoom = 1.3 }
+    local cam = look:camera(chase, race.player, 1)
+    h.assertTrue(math.abs(cam.x - 10) < 1e-6 and math.abs(cam.rot - 0.5) < 1e-6 and math.abs(cam.zoom - 1.3) < 1e-6,
+      "ends on the chase camera")
+    local skipped = intro.new(race, { start = look.start }, {})
+    skipped:skip()
+    h.assertTrue(skipped:done(), "skips")
     race:destroy()
   end)
 

@@ -380,36 +380,75 @@ local function drawSlipstream(car, sw, sh, s, left)
   ui.text("SLIPSTREAM", x + 4 * s, y + 2 * s, 5 * s, { c[1], c[2], c[3], alpha })
 end
 
--- Five red lights, then lights out.
-local function drawStartLights(race, sw, sh, s)
-  if race.phase ~= "countdown" and not (race.time < 1.2 and race.phase == "racing") then return end
-  local on = hud.lightsOn(race)
-  local r, gap = 7 * s, 18 * s
-  local total = gap * 5
-  local x = (sw - total) / 2
-  local y = math.max(sh * 0.2, hud.topClear(sw, sh, s) + 12 * s)
-  ui.panel(x, y - 12 * s, total, 24 * s, 0.9)
-  for i = 1, 5 do
-    local cx = x + gap * (i - 0.5)
-    if race.phase == "racing" then
-      love.graphics.setColor(colors.sectorGreen)
-    elseif i <= on then
-      love.graphics.setColor(colors.kerb)
-    else
-      love.graphics.setColor(0.2, 0.05, 0.06)
-    end
-    love.graphics.circle("fill", cx, y, r)
-  end
-  if race.phase == "countdown" then
-    ui.panel((sw - 200 * s) / 2, y + 15 * s, 200 * s, 12 * s, 0.8)
-    ui.text(race.holding and "WAITING FOR THE OTHER DRIVERS" or "HOLD THE REVS ON THE WHITE BAR",
-      0, y + 18 * s, 6 * s, colors.paint, "center", sw)
+-- Five pods of red lights, one on with each beep; lights out, and GO. The
+-- state is the race's own (Race:startLights), the same the gantry shows.
+local LIGHTS_GONE = 0.9   -- seconds after lights out before the panel is gone
+local POP = 0.14          -- a light swells this long as it comes on
+
+local function lamp(x, y, r, on, pop)
+  if on then
+    local k = 1 + 0.3 * pop
+    love.graphics.setBlendMode("add")
+    love.graphics.setColor(1, 0.12, 0.06, 0.08 + 0.18 * pop)
+    love.graphics.circle("fill", x, y, r * 1.75 * k)
+    love.graphics.setColor(1, 0.16, 0.08, 0.22)
+    love.graphics.circle("fill", x, y, r * 1.25 * k)
+    love.graphics.setBlendMode("alpha")
+    love.graphics.setColor(colors.kerb)
+    love.graphics.circle("fill", x, y, r)
+    love.graphics.setColor(1, 0.72, 0.62, 0.85)
+    love.graphics.circle("fill", x - r * 0.28, y - r * 0.3, r * 0.32)
+  else
+    love.graphics.setColor(0.17, 0.04, 0.05)
+    love.graphics.circle("fill", x, y, r)
+    love.graphics.setColor(0.3, 0.08, 0.09)
+    love.graphics.setLineWidth(math.max(1, r * 0.18))
+    love.graphics.circle("line", x, y, r)
   end
 end
 
-function hud.lightsOn(race)
-  if race.phase ~= "countdown" then return 0 end
-  return math.max(0, math.min(5, math.floor(race.timer / (race.startDelay / 6))))
+local function drawStartLights(race, sw, sh, s, y)
+  if race.held then return end
+  local lit, out = race:startLights()
+  if out and out > LIGHTS_GONE then return end
+  local pod, gap, r = 20 * s, 7 * s, 6 * s
+  local w = pod * 5 + gap * 4 + 10 * s
+  local h = 40 * s
+  local x = (sw - w) / 2
+  y = y or math.max(sh * 0.18, hud.topClear(sw, sh, s) + 6 * s)
+  -- In from above as the lights begin, away once they're out.
+  local shown = out and 1 - math.max(0, out - 0.35) / (LIGHTS_GONE - 0.35)
+    or math.min(1, (race.timer + (race.holding and 1 or 0)) / 0.2)
+  local top = y - (1 - shown) * 18 * s
+  ui.panel(x, top, w, h, 0.92 * shown)
+  local step = race.startDelay / 6
+  for i = 1, 5 do
+    local cx = x + 5 * s + (pod + gap) * (i - 1)
+    love.graphics.setColor(0.05, 0.05, 0.06, shown)
+    love.graphics.rectangle("fill", cx, top + 4 * s, pod, h - 8 * s, 3 * s)
+    local on = not out and i <= lit
+    local pop = on and math.max(0, 1 - (race.timer - i * step) / POP) or 0
+    for row = 0, 1 do lamp(cx + pod / 2, top + 12 * s + row * 16 * s, r, on, pop) end
+  end
+  if out then
+    -- GO, big, in the middle of the road; it swells and fades.
+    -- One size, so the pixel font stays solid; the swell is a scale.
+    local k = math.min(1, out / LIGHTS_GONE)
+    local c, fade = colors.sectorGreen, 1 - k * k
+    local cy = top + h + 22 * s
+    love.graphics.push()
+    love.graphics.translate(sw / 2, cy)
+    love.graphics.scale(1 + 0.35 * (1 - k) ^ 3)
+    -- A green badge: the font's G and O are thin rings this big.
+    love.graphics.setColor(c[1], c[2], c[3], fade)
+    love.graphics.rectangle("fill", -30 * s, -14 * s, 60 * s, 28 * s, 4 * s)
+    ui.text("GO", -sw / 2, -8 * s, 16 * s, { 0.04, 0.06, 0.05, fade }, "center", sw)
+    love.graphics.pop()
+  else
+    ui.panel((sw - 200 * s) / 2, top + h + 3 * s, 200 * s, 12 * s, 0.8 * shown)
+    ui.text(race.holding and "WAITING FOR THE OTHER DRIVERS" or "HOLD THE REVS ON THE WHITE BAR",
+      0, top + h + 6 * s, 6 * s, colors.paint, "center", sw)
+  end
 end
 
 -- A number of degrees, with a small ring for the sign: the font has no °.
@@ -735,7 +774,6 @@ function hud.drawView(sw, sh, race, ctx, view, fullW, fullH)
   drawDash(car, sw, sh, s, left)
   drawSlipstream(car, sw, sh, s, left)
   drawPaceNote(view, sw, sh, s)
-  drawStartLights(race, sw, sh, s)
   drawToast(view, sw, sh, s)
   drawWrongWay(car, sw, sh, s)
 end
@@ -764,6 +802,9 @@ function hud.drawShared(sw, sh, race, ctx)
     ui.panel(x, y, size + 8 * s, size + 8 * s, 0.55)
     minimap.draw(x + 4 * s, y + 4 * s, size, race.cars, race.players)
   end
+
+  -- One set of lights for both, over the seam, under the tower.
+  drawStartLights(race, sw, sh, s, sh * 0.32)
 
   if settings.showFps then
     ui.text(love.timer.getFPS() .. " FPS", mid - 32 * s, sh - 10 * s, 5 * s, colors.muted, "center", 64 * s)

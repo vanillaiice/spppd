@@ -29,6 +29,7 @@ local rumble = require("src.rumble")
 local cheats = require("src.cheats")
 local garage = require("src.entities.garage")
 local modes = require("src.modes")
+local intro = require("src.race_intro")
 
 local rm = {}
 
@@ -265,6 +266,11 @@ function rm.start(opts)
   input.clear()
   touch.reset()
   rm.syncCamera(1)
+  -- A look over the field first, with the lights held till it's done.
+  if intro.wanted(race, opts) then
+    session.intro = intro.new(race, scene, opts)
+    race.held = true
+  end
   -- The only switch: rm.stop leaves it alone, so a restart doesn't cut the song.
   radio.tune(race.kind.radio and not opts.demo)
 end
@@ -328,8 +334,26 @@ function rm.isOnline()
   return session and session.opts.online ~= nil
 end
 
+-- RESTART and RACE AGAIN go straight to the lights.
 function rm.restart()
-  if session then rm.start(session.opts) end
+  if not session then return end
+  session.opts.intro = nil
+  rm.start(session.opts)
+end
+
+local function endIntro()
+  session.intro = nil
+  session.race.held = false
+end
+
+-- Any key, button or tap during the look over the field cuts to the lights.
+function rm.skipIntro()
+  if not session or not session.intro or session.paused then return end
+  endIntro()
+end
+
+function rm.inIntro()
+  return session ~= nil and session.intro ~= nil
 end
 
 -- A car changes model where it stands. What the drawing kept of the old one goes.
@@ -690,6 +714,11 @@ local function carDropCap(sh, zoom)
   return math.max(sh * 0.05, dashY - sh / 2 - CAR_HALF * zoom - 18 * s)
 end
 
+-- The zoom a camera is measured from: the window's size, and a half's for two.
+local function baseZoom(fullW, fullH)
+  return math.min(fullW / 1280, fullH / 720) * (session.split and SPLIT_ZOOM or 1)
+end
+
 local function syncView(view, blend)
   local cam = view.cam
   local car = view.car
@@ -700,7 +729,7 @@ local function syncView(view, blend)
   local facing = a + beta * 0.55
   local fullW, fullH = love.graphics.getDimensions()
   local _, _, sw, sh = viewRect(view.index, fullW, fullH)
-  local base = math.min(fullW / 1280, fullH / 720) * (session.split and SPLIT_ZOOM or 1)
+  local base = baseZoom(fullW, fullH)
   local framing = ZOOM[settings.zoom] or ZOOM.near
   local speedFade = speedCues.pullBack(speed)
   local phone = ui.mobile and not session.split
@@ -959,13 +988,13 @@ function rm.update(dt)
 
   session.accumulator = math.min(session.accumulator + dt, DT * config.MAX_STEPS_PER_FRAME)
   while session.accumulator >= DT do
-    local lightsBefore = hud.lightsOn(race)
+    local lightsBefore = race:startLights()
     race:step(DT)
     session.accumulator = session.accumulator - DT
     processImpacts()
     recordGhost()
     if not session.demo then
-      local lightsAfter = hud.lightsOn(race)
+      local lightsAfter = race:startLights()
       if lightsAfter > lightsBefore then audio.play("beep", 0.6) end
       if race.justStarted then
         race.justStarted = false
@@ -985,6 +1014,12 @@ function rm.update(dt)
     if not session then return end
   end
   session.alpha = session.accumulator / DT
+
+  if session.intro then
+    -- A soft whoosh with each cut.
+    if session.intro:update(dt) and not session.demo then audio.whoosh(0.3, 0.8, 0) end
+    if session.intro:done() then endIntro() end
+  end
 
   if session.opts.online then updateOnline(dt) end
 
@@ -1049,10 +1084,9 @@ local function drawGhost(env)
   car_view.draw(session.ghostCar or race.player, x, y, angle, 0.35)
 end
 
+-- The gantry's lights: how many are lit, and how long since they went out.
 local function lightsState()
-  local race = session.race
-  if race.phase == "countdown" then return hud.lightsOn(race), false end
-  return nil, true
+  return session.race:startLights()
 end
 
 -- How far from the middle of a view, in world px, anything can be and still
@@ -1108,6 +1142,7 @@ end
 local function drawView(view, x, y, sw, sh)
   local race, env, scene = session.race, session.env, session.scene
   local car, cam = view.car, view.cam
+  if session.intro then cam = session.intro:camera(cam, car, baseZoom(love.graphics.getDimensions())) end
   local reach = viewReach(cam, sw, sh)
   local boosting = car.model.boostState == "active"
 
@@ -1194,6 +1229,10 @@ function rm.draw(sw, sh)
   if not session then return end
   rm.drawScene(sw, sh)
   if session.demo then return end
+  if session.intro then
+    session.intro:draw(sw, sh, touch.shown())
+    return
+  end
   if not session.split then
     -- Inside the safe area, so a camera notch doesn't cover the HUD or a button.
     ui.inSafeArea(sw, sh, function(w, h) hud.draw(w, h, session.race, session, session.views[1]) end)

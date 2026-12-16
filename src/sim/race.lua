@@ -535,9 +535,22 @@ Race.FINISH_GRACE = FINISH_GRACE
 Race.CRASH_SPEED = CRASH_SPEED
 Race.WRECK_TIME = WRECK_TIME
 
+-- The five start lights, the one place their state is worked out: how many are
+-- lit (0 to 5), and how long ago, in seconds, they went out (nil until then).
+-- One comes on each sixth of the delay; the last sixth all five stand lit.
+function Race:startLights()
+  if self.phase == "countdown" then
+    return math.max(0, math.min(5, floor(self.timer / (self.startDelay / 6)))), nil
+  end
+  return 0, self.time
+end
+
 function Race:step(dt)
   if self.phase == "countdown" then
-    if self.startIn then
+    if self.held then
+      -- A look over the field first (src/race_intro.lua): the lights wait.
+      self.timer = 0
+    elseif self.startIn then
       -- The lights follow the shared clock. A game that loaded late joins in
       -- part way through them, and nobody's lights start until everyone's ready.
       local left = self.startIn()

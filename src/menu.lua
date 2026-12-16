@@ -314,6 +314,8 @@ function menu.startRace(extra)
     clock = kind.clock and settings.driftClock or nil,
     livery = livery,
     ghost = kind.records and not extra.fromEditor and menu.chosenGhost(entry) or nil,
+    -- A look over the field before the lights (src/race_intro.lua).
+    intro = not extra.online and not extra.fromEditor,
   })
   state.screen = "race"
 end
