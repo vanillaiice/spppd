@@ -1594,4 +1594,30 @@ h.describe("fast arcade corners", function()
       end
     end
   end)
+
+  -- A hard stop from 40 m/s, untouched wheel: how far the nose turns.
+  local function stopTurn(spec, assist, brake, travel, ai)
+    local s = sim(spec, assist)
+    s.vx, s.c.travel = 40, travel
+    for _ = 1, 6 / DT do
+      if math.sqrt(s.vx ^ 2 + s.vy ^ 2) < 1 then break end
+      s:step(input({ brake = brake, ai = ai }))
+    end
+    return math.deg(s.a)
+  end
+
+  h.it("a hard stop pulls a little to one side, more without ABS", function()
+    local spec = garage.byId("wedge")
+    local left, right = stopTurn(spec, "arcade", 1, 0), stopTurn(spec, "arcade", 1, 37)
+    h.assertTrue(left * right < 0, "stops pull both ways")
+    h.assertBetween(math.abs(left), 0.5, 3, "arcade pull")
+    h.assertBetween(math.abs(stopTurn(spec, "sport", 1, 0)), 1.5, 5, "sport pull")
+    -- Near the limit SIM's pull can be caught; stamped on, the rears lock and swap ends.
+    h.assertBetween(math.abs(stopTurn(spec, "sim", 0.7, 0)), 2, 10, "sim threshold pull")
+    h.assertTrue(math.abs(stopTurn(garage.byId("smiley"), "sim", 1, 0)) > 90, "sim locked rears spin")
+    h.assertEq(stopTurn(spec, "arcade", 1, 0, true), 0, "the AI stops straight")
+    h.assertEq(stopTurn(spec, "full", 1, 0), 0, "full stops straight")
+    -- The same stop pulls the same way every time.
+    h.assertEq(stopTurn(spec, "arcade", 1, 0), left, "repeatable")
+  end)
 end)

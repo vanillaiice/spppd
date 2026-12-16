@@ -183,6 +183,9 @@ K.KERB_STRIKE_FULL = 45                    -- m/s where it bites hardest
 K.KERB_STRIKE_GRIP = 0.3                   -- of that wheel's grip lost at the hardest strike
 K.KERB_STRIKE_FADE = 7                     -- /s, how fast the wheel settles
 K.KERB_STRIKE_TWIST = 6                    -- rad/s² a struck wheel twists the car towards its side
+K.BRAKE_PULL_FROM = 0.3                    -- brake pedal past which a stop picks its pull
+K.BRAKE_PULL_WANDER = 0.35                 -- rad/m the pull wanders as the car travels
+K.BRAKE_PULL_CORNER = 0.4                  -- g of cornering that fades the pull out
 
 K.ASPHALT_ROLL = 0.014
 
@@ -231,8 +234,12 @@ dynamics.SURFACES = {
 --   holdSupport rear grip restored in a fast, settled slide
 --   awdSteer    share of progressive steering on powered AWD entries
 --   rollReturn  fraction of the post-drift wait spent easing roll bias back in
+--   brakePull share of the braking force pulling one side harder, as uneven
+--             brakes and road camber do, so a hard stop needs a little steering.
+--             Without ABS the locked rears can't hold it and the car swaps ends.
+--             (never for the AI)
 local NEUTRAL = {
-  holdGrace = 0, holdSupport = 0, awdSteer = 0, rollReturn = 0,
+  holdGrace = 0, holdSupport = 0, awdSteer = 0, rollReturn = 0, brakePull = 0,
   grip = 1, tyreC = TYRE_C, transfer = 1, keyRate = 1, turn = 0, carry = 0,
   drift = 0, hold = 0, offroad = 0, brake = 1, shift = 1, tow = 0,
   slideDrop = 0, push = 0, downshift = 0, brakeKick = 0, vector = 0, rollRear = 0, speedGrip = 0,
@@ -255,6 +262,7 @@ local ARCADE = {
   drift = 1, hold = 1, offroad = 0.45, brake = 1.25, shift = 0.5, tow = 0.9,
   slideDrop = 0.03, push = 0.4, brakeCarry = 0, brakeKick = 1, catchRate = 0.7, vector = 0.3, rollRear = 0.2,
   speedGrip = 0.8, holdGrace = 0.12, holdSupport = 0.2, awdSteer = 1, rollReturn = 2 / 3,
+  brakePull = 0.12,
 }
 
 -- Grip on the realistic tiers: more than real tyres, less than ARCADE's.
@@ -270,9 +278,9 @@ dynamics.ASSISTS = {
     grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0 }),
   sport = tier({ tc = 0.8, abs = 1.0, esc = 0.55, steer = 0.9, caster = 0.75, offroad = 0.14, hold = 0.75,
     slideDrop = 0.05, downshift = 1,
-    grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0, brakeKick = 0.6, vector = 0.3, rollRear = 0.15 }),
+    grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0, brakeKick = 0.6, vector = 0.3, rollRear = 0.15, brakePull = 0.15 }),
   sim   = tier({ tc = 0.0, abs = 0.0, esc = 0.0, steer = 0.0, caster = 0.35, slideDrop = 0.06, downshift = 1,
-    grip = REAL_GRIP, carry = 0.3, brakeCarry = 0 }),
+    grip = REAL_GRIP, carry = 0.3, brakeCarry = 0, brakePull = 0.1 }),
 }
 
 
@@ -304,6 +312,8 @@ function dynamics.new(spec, assist)
     handbrake = false,
     handbrakeHold = 0,  -- 0..1 how hard the handbrake is still biting
     escMoment = 0,
+    travel = 0,         -- m driven, which picks each hard stop's pull
+    pull = 0,           -- -1..1 which way and how hard this stop pulls
     rev = nil,          -- 0..1 throttle at the start lights; nil once racing
     launch = 0,         -- 0..1 how good the launch was
     launchTimer = 0,
@@ -832,6 +842,28 @@ function K.kerbStrikes(c, speed, dt)
   end
 end
 
+-- No two brakes or patches of road are quite alike, so a hard stop pulls to
+-- one side. Each stop picks its side and strength from the distance driven,
+-- so it's the same on every replay, and it wanders a little through the stop.
+function K.brakePull(c, input, brakeInput, speed, dt)
+  c.travel = c.travel + speed * dt
+  -- The AI's lines are its own; it doesn't fight the wheel.
+  local amount = input.ai and 0 or c.assist.brakePull
+  if amount == 0 or brakeInput < K.BRAKE_PULL_FROM or speed < 2 then
+    if brakeInput < K.BRAKE_PULL_FROM then c.pull = 0 end
+    return 0
+  end
+  if c.pull == 0 then
+    local hash = math.sin(c.travel * 12.9898 + 4.1414) * 43758.5453
+    hash = hash - math.floor(hash)
+    c.pull = (hash < 0.5 and -1 or 1) * (0.5 + abs(hash - 0.5))
+  end
+  local wander = 0.7 + 0.5 * sin(c.travel * K.BRAKE_PULL_WANDER)
+  -- Cornering, the weight on the outside wheels has the say; it's a straight-line thing.
+  local fade = min(1, speed / 8) * max(0, 1 - abs(c.ay) / (K.BRAKE_PULL_CORNER * G))
+  return c.pull * wander * fade * amount * brakeInput * c.spec.mass * G * c.spec.track / 2
+end
+
 function dynamics.step(c, input, vx, vy, r, dt)
   local spec = c.spec
   local assist = c.assist
@@ -1216,6 +1248,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
     local w = wheels[i]
     if w.bump > 0 then mzTotal = mzTotal + K.KERB_STRIKE_TWIST * spec.inertia * w.bump * (w.y > 0 and 1 or -1) end
   end
+  mzTotal = mzTotal + K.brakePull(c, input, brakeInput, speed, dt)
   -- Steered in a burnout, the car turns on the spot, pivoting on the held tyres
   -- as the spinning ones slide round: RWD most, as its steered fronts still
   -- grip, FWD least, as its steered tyres are the spinning ones. AWD pivots on
