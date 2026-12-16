@@ -644,7 +644,7 @@ h.describe("race", function()
     race:destroy()
   end)
 
-  h.it("the look over the field is three shots that land on the chase camera", function()
+  h.it("the look over the field is two shots that land on the chase camera", function()
     local intro = require("src.race_intro")
     local track = Track.new(catalog.builtin()[1].def)
     local race = Race.new({ mode = "race", track = track, laps = 3, opponents = 3, spec = garage[3], seed = 7 })
@@ -659,10 +659,10 @@ h.describe("race", function()
       if look:update(1 / 30) then cuts = cuts + 1 end
       shots[look:where()] = true
     end
-    h.assertEq(cuts, 2, "two cuts")
-    h.assertTrue(shots[3] and not shots[4], "three shots")
+    h.assertEq(cuts, 1, "one cut")
+    h.assertTrue(shots[2] and not shots[3], "two shots")
     local chase = { x = 10, y = 20, rot = 0.5, zoom = 1.3 }
-    local cam = look:camera(chase, race.player, 1, 1280, 720)
+    local cam = look:camera(chase, race.player, 1)
     h.assertTrue(math.abs(cam.x - 10) < 1e-6 and math.abs(cam.rot - 0.5) < 1e-6 and math.abs(cam.zoom - 1.3) < 1e-6,
       "ends on the chase camera")
     local skipped = intro.new(race, { start = look.start }, {})

@@ -1,4 +1,4 @@
--- A look over the field before the lights: three shots, each a slow move, then
+-- A look over the field before the lights: two shots, each a slow move, then
 -- the camera settles behind the driver and the lights begin. Only an offline
 -- start with rivals on the grid gets one; RESTART and RACE AGAIN go straight to
 -- the lights. Any key, button or tap skips it. The race holds its lights
@@ -8,19 +8,17 @@ local colors = require("src.colors")
 local config = require("src.config")
 
 local M = config.METER
-local pi = math.pi
 
 local intro = {}
 intro.__index = intro
 
--- Seconds each shot lasts: the whole track, along the grid, then the driver.
--- No shot turns: each is a plain move or zoom out.
-local SHOTS = { 2.4, 2.3, 1.9 }
+-- Seconds each shot lasts: along the grid, then the driver. No shot turns:
+-- one is a straight pan, the other a plain zoom out.
+local SHOTS = { 2.6, 1.9 }
 local CUT = 0.16  -- the dip to black at a cut
 
 local function ease(t) return t * t * (3 - 2 * t) end
 local function lerp(a, b, t) return a + (b - a) * t end
-local function lerpAngle(a, b, t) return a + ((b - a + pi) % (pi * 2) - pi) * t end
 
 -- Whether a start gets a look over the field.
 function intro.wanted(race, opts)
@@ -28,27 +26,18 @@ function intro.wanted(race, opts)
     and #race.cars > #race.players
 end
 
--- The cars back to front, as the grid has them.
-local function gridOrder(race, start)
-  local ca, sa = math.cos(start.angle), math.sin(start.angle)
-  local list = {}
-  for _, car in ipairs(race.cars) do
-    list[#list + 1] = { car = car, d = (car.curX - start.x) * ca + (car.curY - start.y) * sa }
-  end
-  table.sort(list, function(a, b) return a.d < b.d end)
-  for i, e in ipairs(list) do list[i] = e.car end
-  return list
-end
-
 function intro.new(race, scene, opts)
   local start = scene.start or { x = race.player.curX, y = race.player.curY, angle = race.player.curA }
   local self = setmetatable({ t = 0, shot = 1, race = race, start = start }, intro)
-  self.grid = gridOrder(race, start)
-  -- The track's bounds, north up as the map has it, for the overview.
-  local tb = race.track.bounds
-  local margin = 25 * M
-  self.bounds = { x = (tb.minX + tb.maxX) / 2, y = (tb.minY + tb.maxY) / 2,
-    w = tb.maxX - tb.minX + margin * 2, h = tb.maxY - tb.minY + margin * 2 }
+  -- How far behind the start line the back and the front of the grid are. The
+  -- pan runs straight along the line between, down the middle of the road: the
+  -- cars are staggered side to side, and following them would weave.
+  local ca, sa = math.cos(start.angle), math.sin(start.angle)
+  self.back, self.front = math.huge, -math.huge
+  for _, car in ipairs(race.cars) do
+    local d = (car.curX - start.x) * ca + (car.curY - start.y) * sa
+    self.back, self.front = math.min(self.back, d), math.max(self.front, d)
+  end
   local entry = opts.entry
   self.title = entry and entry.name and entry.name:upper() or "THE GRID"
   local laps = race.kind.laps and race.laps < 999 and (race.laps .. (race.laps == 1 and " LAP" or " LAPS"))
@@ -79,36 +68,19 @@ function intro:update(dt)
   return cut and not self:done()
 end
 
--- A point along the grid, u from 0 (the back) to 1 (the front), and the way the
--- cars there face.
-local function alongGrid(grid, u)
-  local f = 1 + u * (#grid - 1)
-  local i = math.min(#grid - 1, math.max(1, math.floor(f)))
-  if #grid == 1 then return grid[1].curX, grid[1].curY, grid[1].curA end
-  local a, b, k = grid[i], grid[i + 1], f - i
-  return lerp(a.curX, b.curX, k), lerp(a.curY, b.curY, k), lerpAngle(a.curA, b.curA, k)
-end
-
 -- The camera this view sees now. chase is the view's own camera, kept up to date
 -- behind its car all along, so the last shot zooms out into it. base is the
--- zoom the chase camera starts from; sw, sh the view's size.
-function intro:camera(chase, car, base, sw, sh)
+-- zoom the chase camera starts from.
+function intro:camera(chase, car, base)
   local shot, p = self:where()
   local cam = { shakeX = 0, shakeY = 0, lookX = 0, lookY = 0 }
   local st = self.start
   if shot == 1 then
-    -- The whole track from above, easing out a little; the bars cover some.
-    local b = self.bounds
-    local fit = math.min(sw / b.w, sh * 0.74 / b.h)
-    cam.x, cam.y, cam.rot = b.x, b.y, 0
-    cam.zoom = fit * lerp(1.12, 1, ease(p))
-  elseif shot == 2 then
-    -- From the side, back of the grid to the front.
+    -- From the side, back of the grid to the front, in a straight line.
     local k = ease(p)
-    local x, y = alongGrid(self.grid, k)
     local a = st.angle
-    local side = 5 * M
-    cam.x, cam.y = x - math.sin(a) * side, y + math.cos(a) * side
+    local d = lerp(self.back, self.front, k)
+    cam.x, cam.y = st.x + math.cos(a) * d, st.y + math.sin(a) * d
     cam.rot = -a
     cam.zoom = base * lerp(2.6, 2.3, k)
   else
@@ -125,8 +97,7 @@ end
 local function caption(self)
   local race = self.race
   local shot = self:where()
-  if shot == 1 then return self.title, self.sub end
-  if shot == 2 then return #race.cars .. " CARS ON THE GRID", "" end
+  if shot == 1 then return self.title, self.sub .. "  ·  " .. #race.cars .. " CARS" end
   local car = race.player
   return "P" .. (car.place or #race.cars) .. "  " .. (car.spec.name or ""):upper(), "GET READY"
 end

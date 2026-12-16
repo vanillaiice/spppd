@@ -578,9 +578,7 @@ function renderer.load(track, timeName, trackName)
   self.barrierShadowR = barrierMesh(track.barrierR, dark, config.BARRIER_THICKNESS * M / 2 + 1, shift)
 
   local b = track.bounds
-  -- Far enough that race_intro.lua's overview of the whole track never sees
-  -- past it, even on a wide phone. The ground is drawn by world position.
-  local pad = 1000 * M
+  local pad = 220 * M
   self.ground = love.graphics.newMesh({
     { b.minX - pad, b.minY - pad, 0, 0 },
     { b.maxX + pad, b.minY - pad, 1, 0 },

@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- A race against rivals opens with a look over the field: the whole track,
-  along the grid, then out from your car. Any key, button or tap skips it;
+- A race against rivals opens with a look over the field: along the grid,
+  then out from your car. Any key, button or tap skips it;
   RESTART and RACE AGAIN go straight to the lights.
 
 - The start lights are redrawn: five pods that light one by one, then lights
