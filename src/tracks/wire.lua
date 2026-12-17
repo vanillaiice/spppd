@@ -65,6 +65,11 @@ function wire.encode(def, shapeOnly)
   if def.startPoint then
     lines[#lines + 1] = string.format("start %.2f %.2f %.4f", def.startPoint.x, def.startPoint.y, def.startPoint.angle or 0)
   end
+  -- The grandstand is scenery: left out of the fingerprint, so placing or moving
+  -- it doesn't make the track a different one. Older games skip the line.
+  if def.stand and not shapeOnly then
+    lines[#lines + 1] = string.format("stand %.2f %.2f %s", def.stand.x, def.stand.y, def.stand.side == "l" and "l" or "r")
+  end
   for _, n in ipairs(def.nodes or {}) do
     lines[#lines + 1] = string.format("node %.2f %.2f %.2f %.2f", n.x, n.y, n.wl, n.wr)
   end
@@ -125,6 +130,11 @@ function wire.decode(text)
       local v = numbers(rest)
       if not v or #v ~= 3 then return nil, "bad start" end
       def.startPoint = { x = v[1], y = v[2], angle = v[3] }
+    elseif key == "stand" then
+      local coords, side = rest:match("^(.-)%s+([lr])$")
+      local v = coords and numbers(coords)
+      if not v or #v ~= 2 then return nil, "bad stand" end
+      def.stand = { x = v[1], y = v[2], side = side }
     elseif key == "node" then
       local v = numbers(rest)
       if not v or #v ~= 4 then return nil, "bad node" end

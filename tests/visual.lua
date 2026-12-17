@@ -474,9 +474,10 @@ local SCENES = {
     require("src.editor_map").select(os.getenv("SPPPD_BRUSH") or "road")
     state.screen = "editor"
   end,
+  -- SPPPD_TRACK picks the track (HIGHLANDS).
   editor = function()
     local em = require("src.editor_model")
-    local doc = em.fromEntry(catalog.find("highlands"))
+    local doc = em.fromEntry(catalog.find(os.getenv("SPPPD_TRACK") or "highlands"))
     require("src.editor").open(doc)
     state.screen = "editor"
   end,

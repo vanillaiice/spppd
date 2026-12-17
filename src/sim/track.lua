@@ -14,6 +14,7 @@ Track.__index = Track
 local M = config.METER
 local SPACING = config.SAMPLE_SPACING * M
 local KERB_WIDTH = config.KERB_WIDTH * M
+local GUTTER_WIDTH = config.GUTTER_WIDTH * M
 
 local sqrt, abs, min, max, floor = math.sqrt, math.abs, math.min, math.max, math.floor
 
@@ -541,6 +542,9 @@ local function removeLoops(pts)
   return pts
 end
 
+-- The fence runs at one distance from the road's edge, all the way round,
+-- coming in only where it would fold over itself on the inside of a tight
+-- bend or meet another stretch of the track.
 local function buildBarrierSide(samples, edges, side, runoff)
   local n = #samples
   local offsets = {}
@@ -683,7 +687,8 @@ function Track.new(def)
   assignKerbs(samples)
   if def.gutters then assignGutters(samples) end
   assignGravel(samples)
-  local runoff = (def.runoff or config.RUNOFF_WIDTH) * M
+  -- A track may ask for less run-off than the standard, never more.
+  local runoff = min(def.runoff or config.RUNOFF_WIDTH, config.RUNOFF_WIDTH) * M
   local edges = edgeGrid(samples)
   self.barrierL = buildBarrierSide(samples, edges, "l", runoff)
   self.barrierR = buildBarrierSide(samples, edges, "r", runoff)
@@ -700,7 +705,39 @@ function Track.new(def)
 
   self.grid = {}
   for i = 1, self.count do bucketAdd(self.grid, samples[i].x, samples[i].y, i) end
+  if def.stand then self.stand = self:placeStand(def.stand.x * scale, def.stand.y * scale, def.stand.side) end
   return self
+end
+
+-- The grandstand, set in the editor: a point on the road and a side ("l" or "r",
+-- as you drive). It lines up with the road at the sample nearest the point and
+-- stands behind the fence, clear of it anywhere along its length.
+Track.STAND_LENGTH, Track.STAND_DEPTH = 62 * M, 8 * M
+local STAND_GAP = 1 * M -- grass between the back of the fence and the stand
+
+function Track:placeStand(x, y, side)
+  local samples, n = self.samples, self.count
+  local at = self:nearest(x, y)
+  local s = samples[at]
+  local sign = side == "l" and -1 or 1
+  local key = side == "l" and "barrierl" or "barrierr"
+  local half = Track.STAND_LENGTH / 2
+  local reach = 0
+  local span = math.ceil(half / SPACING) + 2
+  for k = -span, span do
+    local q = samples[wrap(at + k, n)]
+    local d = q[key] + q.w / 2
+    local fx, fy = q.x + q.nx * sign * d - s.x, q.y + q.ny * sign * d - s.y
+    if abs(fx * s.tx + fy * s.ty) <= half + STAND_GAP then
+      reach = max(reach, (fx * s.nx + fy * s.ny) * sign)
+    end
+  end
+  local depth = reach + config.BARRIER_THICKNESS * M / 2 + STAND_GAP + Track.STAND_DEPTH / 2
+  return {
+    x = s.x + s.nx * sign * depth, y = s.y + s.ny * sign * depth,
+    angle = math.atan2(s.ty, s.tx), side = side == "l" and "l" or "r", sample = at,
+    len = Track.STAND_LENGTH, depth = Track.STAND_DEPTH,
+  }
 end
 
 -- The sample nearest a point, as a look at every sample would find it, ties going
@@ -800,7 +837,7 @@ function Track:surfaceAt(x, y, hint, window)
   if off <= 0 then return "asphalt", i end
   local s = self.samples[i]
   local gutter = (side == "l" and s.gutterL or s.gutterR) or 0
-  if off <= KERB_WIDTH and gutter > 0 then
+  if off <= GUTTER_WIDTH and gutter > 0 then
     -- As long as the wall is firm.
     local push = side == "l" and -gutter or gutter
     return "gutter", i, s.nx * push, s.ny * push

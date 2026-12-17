@@ -13,6 +13,9 @@ local renderer = {}
 
 local M = config.METER
 local KERB = config.KERB_WIDTH * M
+local GUTTER = config.GUTTER_WIDTH * M
+-- The road mesh reaches this far past each edge, for kerbs and gutters both.
+local STRIP = math.max(KERB, GUTTER)
 local INK = { 0.15, 0.15, 0.22 }  -- outline colour for anything solid
 local STUD_SPACING = 15  -- metres along the road
 local STUD_SIZE = 3      -- metres across, with the soft edge of its glow
@@ -67,13 +70,13 @@ local ROAD_SHADER = [[
       float kerb = dL < dR ? v_kerb.x : v_kerb.y;
       if (kerb > 1.5) {
         // A gutter: a concrete channel, darker down its middle, in cast lengths.
-        float across = -d / ]] .. string.format("%.1f", KERB) .. [[;
+        float across = -d / ]] .. string.format("%.1f", GUTTER) .. [[;
         float trough = 1.0 - abs(across - 0.5) * 2.0;
         vec3 concrete = mix(vec3(0.66, 0.66, 0.63), vec3(0.34, 0.35, 0.36), smoothstep(0.2, 0.75, trough));
         float joint = mod(v_s, 3.0 * M) < 0.12 * M ? 0.8 : 1.0;
         return vec4(concrete * joint, 1.0);
       }
-      if (kerb > 0.5) {
+      if (kerb > 0.5 && -d < ]] .. string.format("%.1f", KERB) .. [[) {
         float block = mod(v_s, 4.0 * M) < 2.0 * M ? 1.0 : 0.0;
         return vec4(mix(vec3(0.95, 0.12, 0.16), PAINT, block), 1.0);
       }
@@ -204,10 +207,10 @@ local function buildRoad(track)
     local function add(x, y, dL, dR)
       verts[#verts + 1] = { x, y, along, 0, dL, dR, kl, kr }
     end
-    add(s.lx - ex * KERB, s.ly - ey * KERB, -KERB, w + KERB)
+    add(s.lx - ex * STRIP, s.ly - ey * STRIP, -STRIP, w + STRIP)
     add(s.lx, s.ly, 0, w)
     add(s.rx, s.ry, w, 0)
-    add(s.rx + ex * KERB, s.ry + ey * KERB, w + KERB, -KERB)
+    add(s.rx + ex * STRIP, s.ry + ey * STRIP, w + STRIP, -STRIP)
   end
   for i = 1, n do column(samples[i], samples[i].s) end
   column(samples[1], track.length)
@@ -341,6 +344,16 @@ end
 
 -- Trees and containers stand this far clear of a sponsor board, so the board shows.
 local BOARD_CLEARANCE = 6.5 * M
+-- And this far clear of the grandstand, a tree's crown reaching about that far.
+local STAND_CLEARANCE = 5 * M
+
+local function nearStand(track, x, y, pad)
+  local st = track.stand
+  if not st then return false end
+  local ca, sa = math.cos(st.angle), math.sin(st.angle)
+  local dx, dy = x - st.x, y - st.y
+  return math.abs(dx * ca + dy * sa) < st.len / 2 + pad and math.abs(-dx * sa + dy * ca) < st.depth / 2 + pad
+end
 
 local function scatter(track, theme, rng, boardList)
   local b = track.bounds
@@ -356,7 +369,8 @@ local function scatter(track, theme, rng, boardList)
     local y = rng:random(b.minY - margin, b.maxY + margin)
     -- Clumps read as woodland; a pure random spread reads as confetti.
     local clump = compat.noise(x / 1400, y / 1400)
-    if clump > (theme.clump or 0.34) and outsideRoad(track, x, y, 3 * M) and not boards.near(boardList, x, y, BOARD_CLEARANCE) then
+    if clump > (theme.clump or 0.34) and outsideRoad(track, x, y, 3 * M) and not boards.near(boardList, x, y, BOARD_CLEARANCE)
+      and not nearStand(track, x, y, STAND_CLEARANCE) then
       items[#items + 1] = { x = x, y = y, spin = rng:random() * math.pi * 2, s = 0.75 + rng:random() * 0.7 }
     end
   end
@@ -453,25 +467,10 @@ local function buildScenery(track, theme, submerged)
   return batches, list
 end
 
-local function grandstandSpot(track)
-  -- The longest straight on the start side gets the crowd.
-  local s = track.samples[(track.count - 8) % track.count + 1]
-  local side = s.barrierr >= s.barrierl and "r" or "l"
-  local sign = side == "r" and 1 or -1
-  local depth = s["barrier" .. side] + s.w / 2 + 3.5 * M
-  return {
-    x = s.x + s.nx * sign * depth,
-    y = s.y + s.ny * sign * depth,
-    angle = math.atan2(s.ty, s.tx),
-  }
-end
-
-local STAND_W, STAND_H = 62 * M, 8 * M
-
 -- Every sponsor board on the track, numbered; see src/render/boards.lua.
 function renderer.boardSpots(track)
-  local st = grandstandSpot(track)
-  return boards.place(track, { { x = st.x, y = st.y, angle = st.angle, len = STAND_W, depth = STAND_H } })
+  local st = track.stand
+  return boards.place(track, st and { { x = st.x, y = st.y, angle = st.angle, len = st.len, depth = st.depth } } or {})
 end
 
 local function buildGridBoxes(track)
@@ -505,7 +504,7 @@ local function buildStand(st, env)
   local CROWD = { { 0.98, 0.25, 0.25 }, { 0.2, 0.55, 0.98 }, { 0.99, 0.85, 0.2 }, { 0.98, 0.98, 0.98 }, { 0.98, 0.45, 0.75 } }
   local rects = {}
   local frame = { st.x, st.y, st.angle }
-  local w, h = STAND_W, STAND_H
+  local w, h = st.len, st.depth
   addRect(rects, -w / 2 + 12, -h / 2 + 12, w, h, { 0, 0, 0 }, env.shadowAlpha, frame)
   addRect(rects, -w / 2, -h / 2, w, h, { 0.32, 0.36, 0.5 }, 1, frame)
   local rng = love.math.newRandomGenerator(5)
@@ -594,7 +593,7 @@ function renderer.load(track, timeName, trackName)
   self.batches, self.boxes = buildScenery(track, self.theme, submerged)
   self.gridBoxes = buildGridBoxes(track)
   self.boxMesh = buildBoxes(self.boxes, self.env)
-  self.standMesh = buildStand(grandstandSpot(track), self.env)
+  self.standMesh = track.stand and buildStand(track.stand, self.env) or nil
 
   -- Floodlights around the lap for night racing.
   self.floods = {}
@@ -833,7 +832,7 @@ function renderer:drawGround()
   love.graphics.setColor(1, 1, 1)
   for _, batch in pairs(self.batches) do love.graphics.draw(batch) end
   if self.boxMesh then love.graphics.draw(self.boxMesh) end
-  love.graphics.draw(self.standMesh)
+  if self.standMesh then love.graphics.draw(self.standMesh) end
 end
 
 -- How bright the gantry's lamp i is, 0 to 1, from Race:startLights: lit ones

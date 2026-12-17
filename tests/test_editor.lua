@@ -11,6 +11,31 @@ h.describe("editor", function()
     h.assertEq(#issues, 0, table.concat(issues, ";"))
   end)
 
+  h.it("puts the stand beside a node, across the road, then away, behind the fence", function()
+    local doc = model.new("a")
+    h.assertEq(model.build(doc).stand, nil, "a new track has no stand")
+    h.assertEq(model.setStand(doc, 3), "r")
+    local track = model.build(doc)
+    local st = track.stand
+    h.assertTrue(st ~= nil, "built with a stand")
+    -- Wholly off the road and behind the fence: its near edge past the fence.
+    local s = track.samples[st.sample]
+    local out = (st.x - s.x) * s.nx + (st.y - s.y) * s.ny
+    h.assertTrue(out - st.depth / 2 > s.w / 2 + s.barrierr, "the stand is inside the fence")
+    h.assertEq(model.setStand(doc, 3), "l")
+    st = model.build(doc).stand
+    h.assertTrue((st.x - s.x) * s.nx + (st.y - s.y) * s.ny < 0, "it didn't cross the road")
+    h.assertEq(model.setStand(doc, 3), nil)
+    h.assertEq(model.build(doc).stand, nil)
+    h.assertTrue(model.undo(doc))
+    h.assertEq(doc.stand.side, "l", "undo brings it back")
+    -- It goes with its node, and swaps sides when the track turns round.
+    model.moveNode(doc, 3, doc.nodes[3].x + 50, doc.nodes[3].y)
+    h.assertEq(doc.stand.x, doc.nodes[3].x)
+    model.reverse(doc)
+    h.assertEq(doc.stand.side, "r")
+  end)
+
   h.it("undo and redo walk the history", function()
     local doc = model.new("a")
     local original = #doc.nodes

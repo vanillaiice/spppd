@@ -873,7 +873,8 @@ AI, rendering and race rules all share. It has no LÖVE dependency.
 -- Spline: a centre line with a width on each side
 { title, theme, scale, runoff, gutters,
   nodes = { {x, y, wl, wr}, ... },
-  startPoint = {x, y, angle} }
+  startPoint = {x, y, angle},
+  stand = {x, y, side} }  -- optional grandstand, side "l" or "r" as you drive
 
 -- Boundary: two hand-drawn edges (no built-in track since BOAT was redrawn)
 { left = segments, right = segments, startPoint = ... }
@@ -925,13 +926,25 @@ AI, rendering and race rules all share. It has no LÖVE dependency.
 
 ### Barriers
 
-For each sample, the barrier wants to sit `runoff` metres from the edge (12 m by
-default). That's reduced in three ways:
+For each sample, the barrier wants to sit `runoff` metres from the edge, 4 m by
+default and never more (a track may ask for less). One distance all the way round
+keeps the fence true to the road. 4 m leaves room for two wheels off but not
+to cut a corner across the grass. That's reduced in three ways:
 
 - On the inside of a corner it can't exceed `0.7 / curvature`, or the offset folds.
 - A ray cast finds any other stretch of road nearby, and the barrier takes 46% of that
   gap, so neighbouring roads each get their own wall.
 - It never goes below 2.2 m.
+
+### Grandstand
+
+A track has a grandstand only if its definition has a `stand`, set in the editor
+(STAND on a selected node: right, then left, then none). It lines up with the road
+at the sample nearest the point, and stands behind the furthest the fence comes
+anywhere along its 62 m, past the fence's thickness and a metre of grass
+(`Track:placeStand`). The stand is left out of the fingerprint, so placing it
+doesn't make a different track. Older games skip the `stand` line in a track
+code.
 
 Offsets are then eroded over ±7 samples and smoothed eight times, so a barrier pulls
 in ahead of a squeeze and stays a flowing line. `removeLoops` cuts any self-crossing

@@ -274,6 +274,7 @@ tracks["mirage"] = {
     {x = -363.9, y = 720.0, wl = 46.0, wr = 46.0},
   },
   startPoint = {x = 800.0, y = 720.0, angle = 3.142},
+  stand = {x = 880.2, y = 720.0, side = "r"},
 }
 
 -- Corners joined by straights and circular arcs, resampled every 9 m, so the
@@ -635,6 +636,7 @@ tracks["boat"] = {
     {x = -1010.6, y = -1200.0, wl = 42.0, wr = 42.0},
   },
   startPoint = {x = -964.0, y = -1200.0, angle = 0.000},
+  stand = {x = -1044.6, y = -1200.0, side = "r"},
 }
 
 -- Corners joined by straights and circular arcs, resampled every 9 m, so the
@@ -1106,6 +1108,7 @@ tracks["highlands"] = {
     {x = -1655.5, y = -1780.0, wl = 42.0, wr = 42.0},
   },
   startPoint = {x = -1610.0, y = -1780.0, angle = 0.000},
+  stand = {x = -1689.5, y = -1780.0, side = "r"},
 }
 
 -- Corners joined by straights and circular arcs, resampled every 9 m, so the
@@ -1460,6 +1463,7 @@ tracks["harbour"] = {
     {x = -749.0, y = -1300.0, wl = 36.0, wr = 36.0},
   },
   startPoint = {x = -720.0, y = -1300.0, angle = 0.000},
+  stand = {x = -803.1, y = -1300.0, side = "r"},
 }
 
 tracks["speedway"] = {
@@ -1621,6 +1625,7 @@ tracks["speedway"] = {
     {x = -1017.6, y = 234.5, wl = 56.0, wr = 56.0},
   },
   startPoint = {x = 0.0, y = 590.0, angle = 0.0},
+  stand = {x = -78.6, y = 594.1, side = "r"},
 }
 
 tracks["temple"] = {
@@ -1878,6 +1883,7 @@ tracks["temple"] = {
     {x = -1161.7, y = 789.1, wl = 40.0, wr = 40.0},
   },
   startPoint = {x = -300.0, y = 820.0, angle = 0.0},
+  stand = {x = -382.0, y = 820.0, side = "r"},
 }
 
 -- Corners joined by straights and circular arcs, resampled every 9 m, so the
@@ -2302,6 +2308,7 @@ tracks["riviera"] = {
     {x = -678.0, y = -1708.0, wl = 34.0, wr = 34.0},
   },
   startPoint = {x = -642.0, y = -1708.0, angle = 0.000},
+  stand = {x = -722.1, y = -1708.0, side = "r"},
 }
 
 tracks["ardennes"] = {
@@ -2600,6 +2607,7 @@ tracks["ardennes"] = {
     {x = -1742.9, y = -434.1, wl = 42.0, wr = 42.0},
   },
   startPoint = {x = -1300.0, y = -520.0, angle = 0.2},
+  stand = {x = -1374.9, y = -542.5, side = "r"},
 }
 
 -- Corners joined by straights and circular arcs, resampled every 9 m, so the
@@ -2936,6 +2944,7 @@ tracks["touge"] = {
     {x = 243.4, y = 828.0, wl = 32.0, wr = 32.0},
   },
   startPoint = {x = 280.0, y = 828.0, angle = 0.000},
+  stand = {x = 199.4, y = 828.0, side = "r"},
 }
 
 tracks["oasis"] = {
@@ -3213,6 +3222,7 @@ tracks["oasis"] = {
     {x = -1381.8, y = 700.0, wl = 46.0, wr = 46.0},
   },
   startPoint = {x = -400.0, y = 760.0, angle = 0.0},
+  stand = {x = -480.6, y = 760.0, side = "r"},
 }
 
 -- Corners joined by straights and circular arcs, resampled every 9 m, so the
@@ -4034,6 +4044,7 @@ tracks["marathon"] = {
     {x = -4356.9, y = -3660.0, wl = 44.0, wr = 44.0},
   },
   startPoint = {x = -4328.0, y = -3660.0, angle = 0.000},
+  stand = {x = -4410.9, y = -3660.0, side = "r"},
 }
 
 return tracks
