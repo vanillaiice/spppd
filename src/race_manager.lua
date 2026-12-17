@@ -16,6 +16,7 @@ local post = require("src.render.post")
 local environment = require("src.render.environment")
 local track_renderer = require("src.render.track_renderer")
 local car_view = require("src.render.car_view")
+local wreckage = require("src.render.wreckage")
 local sprites = require("src.render.car_sprites")
 local hud = require("src.hud")
 local ui = require("src.ui")
@@ -198,6 +199,7 @@ function rm.start(opts)
     onLap = function(car, time, clean) rm.onLap(car, time, clean) end,
     onCrash = function(car, hit) rm.onCrash(car, hit) end,
     onRecover = function(car) rm.onRecover(car) end,
+    onStagger = function(car, hit) rm.onStagger(car, hit) end,
     onSpoil = function(car, reason) rm.onSpoil(car, reason) end,
     onKnockOut = function(car) rm.onKnockOut(car) end,
   })
@@ -208,6 +210,10 @@ function rm.start(opts)
   if track then minimap.load(track) elseif cityMap then minimap.loadMap(cityMap) end
 
   vfx.load(scene.theme.dust)
+  wreckage.clear(track)
+  wreckage.onBounce = function(bit, speed)
+    if bit.loud and speed > 2 and not session.demo then audio.knock(math.min(150, speed * 18)) end
+  end
   vfx.density = settings.quality == "low" and 0.5 or 1
   skids.load()
 
@@ -547,6 +553,14 @@ function rm.onKnockOut(car)
   end
 end
 
+-- A hard knock short of a wreck: a corner comes off and the camera jolts.
+function rm.onStagger(car, hit)
+  car_view.stagger(car, hit)
+  local view = viewOf(car)
+  if not view or session.demo then return end
+  view.cam.trauma = math.min(1, view.cam.trauma + 0.5)
+end
+
 function rm.onRecover(car)
   if not viewOf(car) or session.demo then return end
   audio.play("select", 0.5)
@@ -576,6 +590,7 @@ local function handleControls(view)
   end
   if hands:consume("respawn") and race.phase == "racing" and not car.finished and not car.wreck then
     race:respawn(car)
+    car_view.mend(car)
     audio.play("select", 0.5)
   end
   if hands:consume("radio") then radio.skip() end
@@ -1034,6 +1049,7 @@ function rm.update(dt)
   end
   for _, car in ipairs(race.cars) do car_view.updateFx(car, dt, session.alpha) end
   vfx.update(dt)
+  wreckage.update(dt)
 
   local song = radio.update()
   if song then rm.setToast("ON AIR  " .. song, colors.marshal, 3) end
@@ -1121,10 +1137,13 @@ local function drawWorld(sw, sh, cam)
     for _, car in ipairs(race.cars) do
       if inView(car, cam, reach) then car_view.drawShadow(car, car.drawX, car.drawY, car.drawA, env) end
     end
+    wreckage.drawShadows(env)
+    wreckage.draw(false)
     vfx.drawUnder()
     for _, car in ipairs(race.cars) do
       if inView(car, cam, reach) then car_view.draw(car, car.drawX, car.drawY, car.drawA) end
     end
+    wreckage.draw(true)
     vfx.draw()
     vfx.drawEmissive()
     love.graphics.setBlendMode("add")

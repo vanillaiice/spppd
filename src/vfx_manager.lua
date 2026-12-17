@@ -17,7 +17,7 @@ local function newSystem(image, buffer)
   return ps
 end
 
-local SYSTEMS = { "smoke", "dirt", "sparks", "pop", "fire", "fireCore", "soot", "air" }
+local SYSTEMS = { "smoke", "dirt", "sparks", "pop", "fire", "fireCore", "soot", "steam", "air" }
 
 -- Dust takes the colour of the ground it's thrown from.
 local function setDust(dirt, dust)
@@ -110,6 +110,18 @@ function vfx.load(dustColor)
   soot:setColors(0.12, 0.1, 0.09, 0.18, 0.2, 0.19, 0.19, 0.4, 0.3, 0.29, 0.29, 0.22, 0.42, 0.41, 0.41, 0)
   vfx.soot = soot
 
+  -- A wreck's broken engine and radiator: pale grey steam, which shows what's
+  -- happened without hiding the car under a dark column.
+  local steam = newSystem(textures.smoke, 320)
+  steam:setParticleLifetime(0.7, 1.5)
+  steam:setSizes(0.2, 0.55, 0.95)
+  steam:setSizeVariation(0.5)
+  steam:setSpin(-0.6, 0.6)
+  steam:setRotation(0, math.pi * 2)
+  steam:setLinearDamping(1.6, 2.6)
+  steam:setColors(0.9, 0.9, 0.9, 0.0, 0.84, 0.84, 0.86, 0.2, 0.76, 0.76, 0.78, 0.1, 0.7, 0.7, 0.72, 0)
+  vfx.steam = steam
+
   -- Boost's air out of the tailpipes: the flame's jet with no colour and no glow.
   -- It keeps nearly all the car's speed, so it stays a short tongue at the pipe
   -- instead of a trail left on the road, and blooms as it goes. Faint on its own,
@@ -190,6 +202,13 @@ function vfx.smokeBurst(x, y, vx, vy, count)
   aim(vfx.soot, x, y, vx, vy, 0.8)
   vfx.soot:setSpread(math.pi * 2)
   vfx.soot:emit(math.max(1, math.floor(count * vfx.density + 0.5)))
+end
+
+-- A puff of steam at x, y, drifting at vx, vy px/s.
+function vfx.steamBurst(x, y, vx, vy, count)
+  aim(vfx.steam, x, y, vx, vy, 0.8)
+  vfx.steam:setSpread(math.pi * 2)
+  vfx.steam:emit(math.max(1, math.floor(count * vfx.density + 0.5)))
 end
 
 -- Bits of a car thrown off at x, y: outward along nx, ny, on top of the car's own
@@ -284,6 +303,7 @@ function vfx.update(dt)
   vfx.fire:update(dt)
   vfx.fireCore:update(dt)
   vfx.soot:update(dt)
+  vfx.steam:update(dt)
   vfx.air:update(dt)
   updateDebris(dt)
 end
@@ -301,6 +321,7 @@ function vfx.draw()
   love.graphics.draw(vfx.smoke)
   drawDebris()
   love.graphics.setColor(1, 1, 1, 1)
+  love.graphics.draw(vfx.steam)
   love.graphics.draw(vfx.soot)
 end
 

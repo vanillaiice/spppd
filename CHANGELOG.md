@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Crashes break cars apart.** A hard fence hit tears off the end that hit
+  and throws a wheel or two; a big one splits the car in two. Panels and
+  wheels bounce, tumble and lie on the track for a few seconds. A knock just
+  short of a wreck throws the car off balance and knocks a corner off, which
+  stays off until your next wreck or reset. Wrecks steam instead of pouring
+  black smoke.
+
 - **Fences close in.** They sit 4 m off the road all the way round, so cutting
   across the grass no longer pays. Kerbs are slimmer, 1 m wide.
 - **Grandstands are yours to place.** In the editor, select a node and use STAND:

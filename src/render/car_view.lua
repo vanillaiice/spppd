@@ -6,6 +6,7 @@ local vfx = require("src.vfx_manager")
 local speedCues = require("src.speed_cues")
 local skids = require("src.skid_manager")
 local damage = require("src.render.car_damage")
+local wreckage = require("src.render.wreckage")
 local dynamics = require("src.sim.dynamics")
 
 local view = {}
@@ -70,17 +71,32 @@ local BURNOUT_THROW = 1.5
 -- Crashes: a wreck smokes this many puffs a second from where it folded in, and
 -- throws this many bits of itself. A hit this hard, as impulse / 9000, throws a
 -- few bits without wrecking, but at most every DEBRIS_GAP seconds.
-local WRECK_SMOKE = 20
-local WRECK_DEBRIS = 20
+local WRECK_SMOKE = 8
+local WRECK_DEBRIS = 12
 local HIT_DEBRIS = 0.35
 local DEBRIS_GAP = 0.25
 local HIT_MEMORY = 0.3     -- seconds a contact is still the one a wreck is put down to
+-- How a crash breaks the car up (src/render/car_damage.lua). A wreck tears off
+-- the end that hit and the wheel on that side, or both wheels if it was square
+-- on; one past SPLIT_HIT m/s lost tears the car in two and throws every wheel.
+-- A stagger knocks off a corner, and up to MAX_LOST stay off until the car is
+-- wrecked or reset. Remote wrecks don't say how hard: they get REMOTE_HIT.
+local SPLIT_HIT = 25
+local REMOTE_HIT = 18
+local MAX_LOST = 2
+local SQUARE_ON = 0.3      -- share of the half width: a hit this near the middle takes both wheels
+local BIT_LIFE = 6.5       -- seconds a torn-off bit lies about
+local HOP_TIME, HOP_HEIGHT = 0.34, 0.6  -- a wreck throws the car up off the road, metres
+local HOP_GROWTH = 0.09    -- bigger by this share per metre up, as wreckage does
 
 -- Per-frame effects ------------------------------------------------------
 
 -- Lights the exhaust for the flame cheat.
 local function fxOf(car)
-  car.fx = car.fx or { trails = { {}, {}, {}, {} }, gear = 1, popTimer = 0, boost = 0, clock = 0, dents = {}, debrisAt = -1 }
+  car.fx = car.fx or {
+    trails = { {}, {}, {}, {} }, gear = 1, popTimer = 0, boost = 0, clock = 0, dents = {}, debrisAt = -1,
+    owner = {}, missing = {}, wheelGone = {}, lost = 0,
+  }
   return car.fx
 end
 
@@ -239,23 +255,149 @@ function view.hit(car, wx, wy, strength, wall)
   end
 end
 
--- The wreck begins: the car folds in at the hit, bursts into smoke and throws bits.
-local function startWreck(car, fx)
-  local last = fx.lastHit
-  local lx, ly
-  if last and fx.clock - last.at <= HIT_MEMORY then
-    lx, ly = last.x, last.y
-  else
-    lx, ly = car.length / 2 / M, 0
+-- The car's sprite and its damage grid.
+local function gridOf(car)
+  local sprite = sprites.get(car.spec, nil, car.livery and car.livery.id)
+  return damage.grid(sprite, car.spec), sprite
+end
+
+-- Whole again: after a wreck, a reset, or another car swapped in.
+function view.mend(car)
+  local fx = fxOf(car)
+  fx.owner, fx.missing, fx.wheelGone, fx.lost = {}, {}, {}, 0
+  fx.dents, fx.dentsChanged, fx.wreckAt = {}, true, nil
+end
+
+local function random(a, b)
+  return a + love.math.random() * (b - a)
+end
+
+-- Out from the car's middle through a point of it in the world, or along it
+-- for a point near the middle, towards the end it's on.
+local function outFrom(car, x, y, lx)
+  local cx, cy = car.body:getPosition()
+  local dx, dy = x - cx, y - cy
+  local len = math.sqrt(dx * dx + dy * dy)
+  if len < 0.6 * M then
+    local a = car.body:getAngle()
+    local sign = lx < 0 and -1 or 1
+    return math.cos(a) * sign, math.sin(a) * sign
   end
-  fx.dents = {}
-  damage.dent(fx.dents, lx, ly, damage.wreckDepth(car.fenceHit))
+  return dx / len, dy / len
+end
+
+-- Throws wheel i off the car, as hard as power (1 for a wreck).
+local function throwWheel(car, fx, i, power)
+  if fx.wheelGone[i] then return end
+  fx.wheelGone[i] = true
+  local w = car.model.wheels[i]
+  local lx, ly = w.x + sprites.layout(car.spec), w.y
+  local x, y = car:toWorld(lx, ly)
+  local nx, ny = outFrom(car, x, y, lx)
+  local vx, vy = car.body:getLinearVelocity()
+  local kick = random(3, 7) * power * M
+  wreckage.add({
+    wheel = true, x = x, y = y, a = car.body:getAngle() + random(-0.4, 0.4),
+    vx = vx * random(0.7, 0.95) + nx * kick, vy = vy * random(0.7, 0.95) + ny * kick,
+    va = random(-8, 8), z = 0.3, vz = random(3.5, 6.5) * power, spinOver = random(6, 13),
+    life = BIT_LIFE, loud = car.isPlayer,
+  })
+end
+
+local function hasLost(fx, name)
+  for _, n in ipairs(fx.missing) do if n == name then return true end end
+  return false
+end
+
+-- Tears the piece called name off the car and throws it, as hard as power.
+-- Returns whether anything of it was left to come off.
+local function tearOff(car, fx, name, power)
+  -- With no screen (the headless tests) only what's gone is kept.
+  if not love.graphics then
+    if hasLost(fx, name) then return false end
+    fx.missing[#fx.missing + 1] = name
+    return true
+  end
+  local grid, sprite = gridOf(car)
+  local cells = damage.claim(grid, fx.owner, name)
+  if not cells then return false end
+  fx.missing[#fx.missing + 1] = name
   fx.dentsChanged = true
+  local mesh, cx, cy = damage.pieceMesh(grid, fx.dents, fx.owner, cells)
+  local lx, ly = (cx - sprite.ox) / sprite.ppm, (cy - sprite.oy) / sprite.ppm
+  local x, y = car:toWorld(lx, ly)
+  local nx, ny = outFrom(car, x, y, lx)
+  local vx, vy = car.body:getLinearVelocity()
+  local kick = random(2, 5) * power * M
+  wreckage.add({
+    x = x, y = y, a = car.body:getAngle(), mesh = mesh, sprite = sprite,
+    color = car.color, livery = car.livery and (car.livery.color or { 1, 1, 1 }),
+    vx = vx * random(0.75, 0.95) + nx * kick, vy = vy * random(0.75, 0.95) + ny * kick,
+    va = random(-7, 7) * power, z = 0.35, vz = random(2, 4.5) * power,
+    life = BIT_LIFE, loud = car.isPlayer,
+  })
+  return true
+end
+
+-- Where a crash is put down to, in car metres: the last hard contact, or the nose.
+local function hitPoint(car, fx)
+  local last = fx.lastHit
+  if last and fx.clock - last.at <= HIT_MEMORY then return last.x, last.y end
+  return car.length / 2 / M, 0
+end
+
+-- A hit short of a wreck: a corner of the car is knocked off.
+function view.stagger(car, hit)
+  local fx = fxOf(car)
+  local lx, ly = hitPoint(car, fx)
+  local name = (lx >= 0 and "nose" or "tail") .. (ly < 0 and "L" or "R")
+  local power = 0.6 + 0.4 * math.min(1, (hit or 8) / 15)
+  if fx.lost < MAX_LOST and not hasLost(fx, name) and tearOff(car, fx, name, power) then
+    fx.lost = fx.lost + 1
+  end
+  damage.dent(fx.dents, lx, ly, 0.2)
+  fx.dentsChanged = true
+  shatter(car, lx, ly, 6, true)
+  fx.debrisAt = fx.clock
+end
+
+-- The wreck begins: the car breaks up at the hit, is thrown up off the road,
+-- steams and throws bits.
+local function startWreck(car, fx)
+  local lx, ly = hitPoint(car, fx)
+  local hit = car.remoteWreck and not car.wreck and REMOTE_HIT or car.wreckHit or REMOTE_HIT
+  local nose = lx >= 0
+  damage.dent(fx.dents, lx, ly, damage.wreckDepth(hit))
+  fx.dentsChanged = true
+  fx.wreckAt = { x = lx * 0.6, y = ly * 0.6 }
+  fx.hop = 0
   local wx, wy = car:toWorld(lx * 0.6, ly * 0.6)
   local vx, vy = car.body:getLinearVelocity()
-  vfx.smokeBurst(wx, wy, vx * 0.3, vy * 0.3, 14)
+  if hit >= SPLIT_HIT then
+    tearOff(car, fx, nose and "frontHalf" or "rearHalf", 1.3)
+    for i = 1, 4 do throwWheel(car, fx, i, 1.2) end
+    -- The fuel goes up where it tore.
+    local mx, my = car:toWorld(0, 0)
+    vfx.flame(mx, my, vx * 0.4, vy * 0.4, 26)
+    vfx.smokeBurst(mx, my, vx * 0.3, vy * 0.3, 4)
+  else
+    tearOff(car, fx, nose and "front" or "rear", 1)
+    local square = math.abs(ly) < car.width / 2 / M * SQUARE_ON
+    for i, w in ipairs(car.model.wheels) do
+      if w.front == nose and (square or (w.y < 0) == (ly < 0)) then throwWheel(car, fx, i, 1) end
+    end
+  end
+  vfx.steamBurst(wx, wy, vx * 0.3, vy * 0.3, 6)
+  for _ = 1, 4 do vfx.dust(wx, wy, vx * 0.5, vy * 0.5, 1) end
   shatter(car, lx, ly, WRECK_DEBRIS, true)
   fx.debrisAt = fx.clock
+end
+
+-- How high a wreck has thrown the car, in metres.
+local function hopHeight(fx)
+  local t = fx.hop
+  if not t or t >= HOP_TIME then return 0 end
+  return HOP_HEIGHT * math.sin(math.pi * t / HOP_TIME)
 end
 
 local function wheelFx(car, wheel, trail, speed)
@@ -480,28 +622,38 @@ function view.updateFx(car, dt, alpha)
     startWreck(car, fx)
   elseif not wrecked(car) and fx.wrecked then
     fx.wrecked = false
-    fx.dents = {}
-    fx.dentsChanged = true
+    view.mend(car)
   end
-  if fx.wrecked and fx.dents[1] then
+  if fx.hop then
+    fx.hop = fx.hop + dt
+    if fx.hop >= HOP_TIME then fx.hop = nil end
+  end
+  if fx.wrecked and fx.wreckAt then
     fx.sootCarry = (fx.sootCarry or 0) + WRECK_SMOKE * dt
     local count = math.floor(fx.sootCarry)
     fx.sootCarry = fx.sootCarry - count
     if count > 0 then
-      local d = fx.dents[1]
-      local wx, wy = car:toWorld(d.x * 0.6, d.y * 0.6)
+      local wx, wy = car:toWorld(fx.wreckAt.x, fx.wreckAt.y)
       local vx, vy = car.body:getLinearVelocity()
-      vfx.smokeBurst(wx, wy, vx * 0.3 + (love.math.random() - 0.5) * 30, vy * 0.3 + (love.math.random() - 0.5) * 30, count)
+      vfx.steamBurst(wx, wy, vx * 0.3 + (love.math.random() - 0.5) * 30, vy * 0.3 + (love.math.random() - 0.5) * 30, count)
     end
   end
 end
 
--- The body bent by its dents, or nil for a car in one piece.
+-- The body bent by its dents and short of what's torn off it: nil for a car in
+-- one piece, false for one with nothing left on it to draw.
 local function bentMesh(car, sprite)
   local fx = car.fx
-  if not fx or not fx.dents[1] then return nil end
-  if fx.dentsChanged or not fx.mesh then
-    fx.mesh = damage.mesh(sprite, fx.dents, sprite.ppm, fx.mesh)
+  if not fx then return nil end
+  -- Another car swapped in mends it: the old one's damage doesn't fit it.
+  if fx.meshFor and fx.meshFor ~= sprite then
+    view.mend(car)
+    fx.mesh = nil
+  end
+  fx.meshFor = sprite
+  if not fx.dents[1] and not fx.missing[1] then return nil end
+  if fx.dentsChanged or fx.mesh == nil then
+    fx.mesh = damage.mesh(damage.grid(sprite, car.spec), fx.dents, fx.owner, fx.mesh or nil) or false
     fx.dentsChanged = false
   end
   return fx.mesh
@@ -535,11 +687,20 @@ local function drawWisp(front, y, len, width, a)
 end
 
 function view.drawShadow(car, x, y, angle, env, alpha)
-  local sprite = sprites.get(car.spec)
+  local sprite = sprites.get(car.spec, nil, car.livery and car.livery.id)
   local len = env.shadowLength
+  -- Thrown up off the road, its shadow falls further away.
+  local up = car.fx and hopHeight(car.fx) * M or 0
+  local sx, sy = x + env.sun[1] * (len * 0.55 + up), y + env.sun[2] * (len * 0.55 + up)
   love.graphics.setColor(0, 0, 0, env.shadowAlpha * (alpha or 1))
-  love.graphics.draw(sprite.shadow, x + env.sun[1] * len * 0.55, y + env.sun[2] * len * 0.55,
-    angle, sprite.scale * 1.04, sprite.scale * 1.04, sprite.ox, sprite.oy)
+  local bent = bentMesh(car, sprite)
+  if bent == false then return end
+  if bent then
+    bent:setTexture(sprite.shadow)
+    love.graphics.draw(bent, sx, sy, angle, sprite.scale * 1.04, sprite.scale * 1.04, sprite.ox, sprite.oy)
+  else
+    love.graphics.draw(sprite.shadow, sx, sy, angle, sprite.scale * 1.04, sprite.scale * 1.04, sprite.ox, sprite.oy)
+  end
 end
 
 -- Air sliding down both sides of a car that is being towed.
@@ -602,15 +763,30 @@ function view.draw(car, x, y, angle, alpha)
       blob:getWidth() / 2, blob:getHeight() / 2)
     love.graphics.setBlendMode("alpha")
   end
+  local fx = car.fx
+  if fx and fx.hop then
+    local grow = 1 + hopHeight(fx) * HOP_GROWTH
+    love.graphics.scale(grow, grow)
+  end
   local shift = sprites.layout(car.spec)
-  for i = 1, 4 do drawWheel(model.wheels[i], model.steer, shift) end
+  for i = 1, 4 do
+    if not (fx and fx.wheelGone[i]) then drawWheel(model.wheels[i], model.steer, shift) end
+  end
   if flaming(car) then drawPipes(car, alpha) end
+  -- The chassis, where bodywork has come off.
+  if fx and fx.missing[1] then
+    damage.drawFrame(fx.missing, car.length / 2, car.width / 2, M)
+  end
 
   -- The body leans a pixel or two against the suspension.
   local roll = math.max(-1, math.min(1, model.ay / 12)) * 1.4
   local pitch = math.max(-1, math.min(1, -model.ax / 12)) * 1.4
   local c = car.color
   local bent = bentMesh(car, sprite)
+  if bent == false then
+    love.graphics.pop()
+    return
+  end
   love.graphics.setColor(c[1], c[2], c[3], alpha)
   if bent then
     bent:setTexture(sprite.paint)
@@ -742,6 +918,8 @@ end
 
 -- Lamps as emissive light, for the scene and the glow pass.
 function view.drawLamps(car, x, y, angle)
+  -- A wreck's lights are out.
+  if wrecked(car) then return end
   local hl, hw = car.length / 2, car.width / 2
   local model = car.model
   local braking = model.brake > 0.05

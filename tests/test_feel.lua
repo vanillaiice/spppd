@@ -253,7 +253,7 @@ h.describe("top gear flames", function()
     local car = race.player
     local saved, pops, density = {}, 0, vfx.density
     vfx.density = 1
-    for _, k in ipairs({ "backfire", "flame", "embers", "exhaustAir", "tyreSmoke", "dust", "scrape", "smokeBurst", "shatter" }) do
+    for _, k in ipairs({ "backfire", "flame", "embers", "exhaustAir", "tyreSmoke", "dust", "scrape", "smokeBurst", "steamBurst", "shatter" }) do
       saved[k] = vfx[k]
       vfx[k] = function() if k == "backfire" then pops = pops + 1 end end
     end

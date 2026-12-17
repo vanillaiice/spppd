@@ -1,5 +1,12 @@
 local h = require("tests.harness")
 local damage = require("src.render.car_damage")
+local garage = require("src.entities.garage")
+local Track = require("src.sim.track")
+local Race = require("src.sim.race")
+local catalog = require("src.tracks.catalog")
+local car_view = require("src.render.car_view")
+local wreckage = require("src.render.wreckage")
+local vfx = require("src.vfx_manager")
 
 h.describe("crash damage", function()
   h.it("a dent folds the body in towards the middle where it hit", function()
@@ -33,5 +40,122 @@ h.describe("crash damage", function()
   h.it("a harder wreck folds deeper", function()
     h.assertTrue(damage.wreckDepth(40) > damage.wreckDepth(15))
     h.assertTrue(damage.wreckDepth(200) <= damage.MAX_PUSH)
+  end)
+
+  -- A sprite's size with nothing drawn on it: the grid only needs that.
+  local function grid()
+    local ppm = 24
+    local spec = { length = 4.4, width = 1.8 }
+    local w, h = (spec.length + 16 / 24) * ppm, (spec.width + 16 / 24) * ppm
+    local sprite = { ppm = ppm, ox = w / 2, oy = h / 2, paint = { getDimensions = function() return w, h end } }
+    return damage.grid(sprite, spec)
+  end
+
+  h.it("a torn-off piece takes only what's still on the body", function()
+    local g, owner = grid(), {}
+    local corner, cx = damage.claim(g, owner, "noseL")
+    h.assertTrue(corner and cx > 1.5, "a corner comes off the nose")
+    local front = damage.claim(g, owner, "front")
+    h.assertTrue(#front > #corner, "the rest of the front follows")
+    h.assertEq(damage.claim(g, owner, "noseL"), nil, "nothing's left to lose there")
+    h.assertTrue(damage.gone(g, owner, 2.1, -0.5) and not damage.gone(g, owner, -1.5, 0), "the nose is gone, the tail isn't")
+  end)
+
+  h.it("the two halves are the whole car between them", function()
+    local g, owner = grid(), {}
+    local a, b = damage.claim(g, owner, "frontHalf"), damage.claim(g, owner, "rearHalf")
+    h.assertEq(#a + #b, g.cols * g.rows)
+  end)
+
+  local function withCar(fn)
+    local saved = {}
+    for _, k in ipairs({ "dust", "scrape", "smokeBurst", "steamBurst", "shatter", "flame" }) do
+      saved[k], vfx[k] = vfx[k], function() end
+    end
+    local race = Race.new({ mode = "race", track = Track.new(catalog.find("mirage").def), laps = 1, opponents = 0,
+      spec = garage.byId("hot_hatch"), seed = 7, startDelay = 0.2 })
+    wreckage.clear()
+    local ok, err = pcall(fn, race.player)
+    for k, f in pairs(saved) do vfx[k] = f end
+    race:destroy()
+    if not ok then error(err, 0) end
+  end
+
+  -- A contact at lx, ly on the car, in its own metres.
+  local function hitAt(car, lx, ly)
+    local x, y = car:toWorld(lx, ly)
+    car_view.hit(car, x, y, 0.1, true)
+  end
+
+  local function wheelsGone(car)
+    local list = {}
+    for i, w in ipairs(car.model.wheels) do
+      if car.fx.wheelGone[i] then list[#list + 1] = (w.front and "F" or "R") .. (w.y < 0 and "L" or "R") end
+    end
+    table.sort(list)
+    return table.concat(list, " ")
+  end
+
+  h.it("a stagger knocks off the corner it hit, and no more than two stay off", function()
+    withCar(function(car)
+      hitAt(car, 2, -0.7)
+      car_view.stagger(car, 10)
+      h.assertEq(car.fx.missing[1], "noseL")
+      hitAt(car, 2, -0.7)
+      car_view.stagger(car, 10)
+      h.assertEq(#car.fx.missing, 1, "that corner's already gone")
+      hitAt(car, -2, 0.7)
+      car_view.stagger(car, 10)
+      hitAt(car, -2, -0.7)
+      car_view.stagger(car, 10)
+      h.assertEq(#car.fx.missing, 2, "two at most")
+      h.assertEq(wheelsGone(car), "", "and it keeps its wheels")
+    end)
+  end)
+
+  h.it("a wreck tears off the end it hit and that side's wheel, and the car comes back whole", function()
+    withCar(function(car)
+      hitAt(car, 2.1, 0.6)
+      car.wreck, car.wreckHit = 1, 18
+      car_view.updateFx(car, 1 / 60)
+      h.assertEq(car.fx.missing[1], "front")
+      h.assertEq(wheelsGone(car), "FR")
+      h.assertTrue(#wreckage.list >= 1, "the wheel is thrown")
+      car.wreck = nil
+      car_view.updateFx(car, 1 / 60)
+      h.assertEq(#car.fx.missing, 0)
+      h.assertEq(wheelsGone(car), "")
+    end)
+  end)
+
+  h.it("a wreck square on takes both wheels, and a big one tears the car in two", function()
+    withCar(function(car)
+      hitAt(car, -2.1, 0)
+      car.wreck, car.wreckHit = 1, 18
+      car_view.updateFx(car, 1 / 60)
+      h.assertEq(car.fx.missing[1], "rear")
+      h.assertEq(wheelsGone(car), "RL RR")
+      car.wreck = nil
+      car_view.updateFx(car, 1 / 60)
+      hitAt(car, 2.1, 0.3)
+      car.wreck, car.wreckHit = 1, 30
+      car_view.updateFx(car, 1 / 60)
+      h.assertEq(car.fx.missing[1], "frontHalf")
+      h.assertEq(wheelsGone(car), "FL FR RL RR")
+    end)
+  end)
+
+  h.it("bits bounce, slide to a stop and are cleared away", function()
+    wreckage.clear()
+    wreckage.add({ x = 0, y = 0, a = 0, vx = 200, vy = 0, va = 3, z = 0.3, vz = 4, life = 4 })
+    local bounces = 0
+    wreckage.onBounce = function() bounces = bounces + 1 end
+    for _ = 1, 180 do wreckage.update(1 / 60) end
+    local bit = wreckage.list[1]
+    h.assertTrue(bounces >= 2, "it bounced")
+    h.assertTrue(bit.z == 0 and math.abs(bit.vx) < 1, "and stopped")
+    for _ = 1, 70 do wreckage.update(1 / 60) end
+    h.assertEq(#wreckage.list, 0, "then went")
+    wreckage.onBounce = nil
   end)
 end)

@@ -48,7 +48,15 @@ local FINISH_GRACE = 25
 -- than force, or heavy cars would wreck first and light ones could bounce for free.
 local CRASH_SPEED = 15
 local CRASH_MEMORY = 0.15  -- seconds; a nose and then the tail swinging in are one hit
-local WRECK_TIME = 1.2     -- seconds out of the car's hands before it goes back
+local WRECK_TIME = 1.6     -- seconds out of the car's hands before it goes back
+-- A hit short of a wreck but past this, in m/s lost, staggers the car: it's
+-- knocked off balance and loses a bit of bodywork, but stays in the driver's hands.
+local STAGGER_SPEED = 8
+local STAGGER_GAP = 0.6    -- seconds before another stagger can land
+-- How hard a hit off the car's middle spins it, in rad/s at the end of the car:
+-- a stagger at the crash line, and a wreck, which goes up with the hit.
+local STAGGER_SPIN = 1.4
+local WRECK_SPIN, WRECK_SPIN_MORE, WRECK_SPIN_MAX = 2.4, 0.12, 5
 local SHUNT_GRACE = 0.4    -- seconds after touching a car when a fence can't wreck it
 local RECOVER_CLEARANCE = 4 * M  -- how far out from a wall a wreck off the road restarts
 local LOT_PAIR = 3 * M           -- two drivers on the lot start this far either side of the box's middle
@@ -82,6 +90,7 @@ function Race.new(opts)
   self.onLap = opts.onLap
   self.onCrash = opts.onCrash
   self.onRecover = opts.onRecover
+  self.onStagger = opts.onStagger
   self.onSpoil = opts.onSpoil
   self.onKnockOut = opts.onKnockOut
 
@@ -363,8 +372,29 @@ local function recover(self, car)
   if self.onRecover then self.onRecover(car) end
 end
 
+-- Spins the car by the hit at its last fence contact: a hit at the nose or the
+-- tail turns it, one through its middle doesn't. spin is in rad/s for a hit
+-- square on the end of the car.
+local function kick(car, spin)
+  if not car.fenceX then return end
+  local x, y = car.body:getPosition()
+  local rx, ry = car.fenceX - x, car.fenceY - y
+  local lever = (rx * (car.fenceNy or 0) - ry * (car.fenceNx or 0)) / (car.length / 2)
+  lever = math.max(-1, math.min(1, lever))
+  car.body:setAngularVelocity(car.body:getAngularVelocity() + lever * spin)
+end
+
+local function stagger(self, car, hit)
+  car.staggerGap = STAGGER_GAP
+  dynamics.unsettle(car.model, 1)
+  kick(car, STAGGER_SPIN * math.min(1, hit / CRASH_SPEED))
+  if self.onStagger then self.onStagger(car, hit) end
+end
+
 local function wreck(self, car, hit)
   car.wreck = WRECK_TIME
+  car.wreckHit = hit
+  kick(car, math.min(WRECK_SPIN_MAX, WRECK_SPIN + (hit - CRASH_SPEED) * WRECK_SPIN_MORE))
   car.wreckIndex = car.trackIndex
   car.wreckSpot = { x = car.fenceX, y = car.fenceY, nx = car.fenceNx, ny = car.fenceNy }
   local input = car.input
@@ -385,7 +415,10 @@ function Race:updateCrash(car, dt)
   car.fenceImpulse = 0
   car.fencePeak = 0
 
+  car.staggerGap = math.max(0, (car.staggerGap or 0) - dt)
   if car.wreck then
+    -- Out of control: the tyres and the aids let it spin and slide.
+    dynamics.unsettle(car.model, 1)
     car.wreck = car.wreck - dt
     if car.wreck <= 0 or car.finished then
       car.wreck = nil
@@ -394,6 +427,9 @@ function Race:updateCrash(car, dt)
     end
   elseif car.fenceHit >= CRASH_SPEED and car.shunted == 0 and self.phase == "racing" and not car.finished then
     wreck(self, car, car.fenceHit)
+  elseif car.fenceHit >= STAGGER_SPEED and car.staggerGap == 0 and car.shunted == 0 and self.phase == "racing"
+    and not car.finished then
+    stagger(self, car, car.fenceHit)
   end
 end
 
@@ -552,6 +588,7 @@ end
 Race.FINISH_GRACE = FINISH_GRACE
 Race.CRASH_SPEED = CRASH_SPEED
 Race.WRECK_TIME = WRECK_TIME
+Race.STAGGER_SPEED = STAGGER_SPEED
 
 -- The five start lights, the one place their state is worked out: how many are
 -- lit (0 to 5), and how long ago, in seconds, they went out (nil until then).

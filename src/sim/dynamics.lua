@@ -183,6 +183,12 @@ K.KERB_STRIKE_FULL = 45                    -- m/s where it bites hardest
 K.KERB_STRIKE_GRIP = 0.3                   -- of that wheel's grip lost at the hardest strike
 K.KERB_STRIKE_FADE = 7                     -- /s, how fast the wheel settles
 K.KERB_STRIKE_TWIST = 6                    -- rad/s² a struck wheel twists the car towards its side
+-- A knock that unsettles the car (a hard fence hit short of a wreck): for a
+-- moment the tyres hold less and the turn help and stability control let go, so
+-- the car is thrown about by it instead of snapped straight.
+K.UNSETTLE_GRIP = 0.35                     -- of the grip lost at a full knock
+K.UNSETTLE_ASSIST = 0.85                   -- of the turn help and stability control let go
+K.UNSETTLE_FADE = 2.5                      -- /s, how fast it wears off
 K.BRAKE_PULL_FROM = 0.3                    -- brake pedal past which a stop picks its pull
 K.BRAKE_PULL_WANDER = 0.35                 -- rad/m the pull wanders as the car travels
 K.BRAKE_PULL_CORNER = 0.4                  -- g of cornering that fades the pull out
@@ -294,6 +300,7 @@ function dynamics.new(spec, assist)
     spec = spec,
     assist = handling,
     spool = 1,          -- 0..1 how far a turbo is on boost
+    unsettle = 0,       -- 0..1 knocked off balance (dynamics.unsettle)
     a = a, b = b,
     peakSlip = spec.frontPeakSlip or spec.peakSlip or 0.15,
     tyreC = handling.tyreC,
@@ -826,6 +833,11 @@ end
 
 -- Main step -------------------------------------------------------------
 
+-- Knocks the car off balance, by amount 0..1 (see K.UNSETTLE_GRIP).
+function dynamics.unsettle(c, amount)
+  c.unsettle = max(c.unsettle or 0, min(1, amount))
+end
+
 -- A wheel running onto a kerb fast strikes it. c.kerbStrike holds the hardest
 -- strike until whoever shows it (camera, pad) reads and clears it.
 function K.kerbStrikes(c, speed, dt)
@@ -880,6 +892,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
   end
   c.hookGrip = hooked * K.GUTTER_HOLD / 4
   K.kerbStrikes(c, speed, dt)
+  c.unsettle = max(0, (c.unsettle or 0) - dt * K.UNSETTLE_FADE)
   updateBoost(c, input, speed, dt)
   updateDrift(c, input, vx, dt)
   updateSteering(c, input, vx, vy, r, dt)
@@ -1085,6 +1098,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
     if i > 2 then tierGrip = assist.grip + (tierGrip - assist.grip) * K.SPEED_GRIP_REAR end
     local grip = w.grip * tierGrip * surface.grip
     if w.bump > 0 then grip = grip * (1 - K.KERB_STRIKE_GRIP * w.bump) end
+    if c.unsettle > 0 then grip = grip * (1 - K.UNSETTLE_GRIP * c.unsettle) end
     local roll, drag = surface.roll, surface.drag
     if surface.loose then
       if spec.looseGrip then grip = grip * spec.looseGrip end
@@ -1239,6 +1253,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
 
   -- Corrections ease in and out, so the car is steered back and never snapped.
   -- Mid-drift they stay instant, or a fast drift would spin before they arrive.
+  escMoment = escMoment * (1 - K.UNSETTLE_ASSIST * c.unsettle)
   local ease = entering and 1 or 1 - math.exp(-dt / K.ESC_LAG)
   c.escMoment = c.escMoment + (escMoment - c.escMoment) * ease
   mzTotal = mzTotal + c.escMoment

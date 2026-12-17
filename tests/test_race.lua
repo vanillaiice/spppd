@@ -1084,6 +1084,23 @@ h.describe("race", function()
     race:destroy()
   end)
 
+  h.it("a hard knock short of a wreck staggers the car but leaves it driving", function()
+    local staggers, crashes = {}, 0
+    local race, car = fenceRace(garage[3], { onCrash = function() crashes = crashes + 1 end })
+    race.onStagger = function(_, hit) staggers[#staggers + 1] = hit end
+    aimAtFence(race, car, 30, 30)
+    run(race, 0.6, function() return staggers[1] end)
+    h.assertEq(crashes, 0, "not a wreck")
+    h.assertEq(#staggers, 1, "one knock")
+    h.assertBetween(staggers[1], Race.STAGGER_SPEED, Race.CRASH_SPEED)
+    h.assertTrue(car.model.unsettle > 0.5, "off balance")
+    run(race, 0.05)
+    h.assertTrue(car.input.throttle > 0 and not car.input.wrecked, "still the driver's")
+    run(race, 1)
+    h.assertTrue(car.model.unsettle < 0.1, "and it soon wears off")
+    race:destroy()
+  end)
+
   h.it("glancing off a fence at speed only bounces", function()
     local crashes = 0
     local race, car = fenceRace(garage[3], { onCrash = function() crashes = crashes + 1 end })
