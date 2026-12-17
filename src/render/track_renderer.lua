@@ -13,6 +13,9 @@ local renderer = {}
 
 local M = config.METER
 local KERB = config.KERB_WIDTH * M
+local GUTTER = config.GUTTER_WIDTH * M
+-- The road mesh reaches this far past each edge, for kerbs and gutters both.
+local STRIP = math.max(KERB, GUTTER)
 local INK = { 0.15, 0.15, 0.22 }  -- outline colour for anything solid
 local STUD_SPACING = 15  -- metres along the road
 local STUD_SIZE = 3      -- metres across, with the soft edge of its glow
@@ -67,13 +70,13 @@ local ROAD_SHADER = [[
       float kerb = dL < dR ? v_kerb.x : v_kerb.y;
       if (kerb > 1.5) {
         // A gutter: a concrete channel, darker down its middle, in cast lengths.
-        float across = -d / ]] .. string.format("%.1f", KERB) .. [[;
+        float across = -d / ]] .. string.format("%.1f", GUTTER) .. [[;
         float trough = 1.0 - abs(across - 0.5) * 2.0;
         vec3 concrete = mix(vec3(0.66, 0.66, 0.63), vec3(0.34, 0.35, 0.36), smoothstep(0.2, 0.75, trough));
         float joint = mod(v_s, 3.0 * M) < 0.12 * M ? 0.8 : 1.0;
         return vec4(concrete * joint, 1.0);
       }
-      if (kerb > 0.5) {
+      if (kerb > 0.5 && -d < ]] .. string.format("%.1f", KERB) .. [[) {
         float block = mod(v_s, 4.0 * M) < 2.0 * M ? 1.0 : 0.0;
         return vec4(mix(vec3(0.95, 0.12, 0.16), PAINT, block), 1.0);
       }
@@ -204,10 +207,10 @@ local function buildRoad(track)
     local function add(x, y, dL, dR)
       verts[#verts + 1] = { x, y, along, 0, dL, dR, kl, kr }
     end
-    add(s.lx - ex * KERB, s.ly - ey * KERB, -KERB, w + KERB)
+    add(s.lx - ex * STRIP, s.ly - ey * STRIP, -STRIP, w + STRIP)
     add(s.lx, s.ly, 0, w)
     add(s.rx, s.ry, w, 0)
-    add(s.rx + ex * KERB, s.ry + ey * KERB, w + KERB, -KERB)
+    add(s.rx + ex * STRIP, s.ry + ey * STRIP, w + STRIP, -STRIP)
   end
   for i = 1, n do column(samples[i], samples[i].s) end
   column(samples[1], track.length)

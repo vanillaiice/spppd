@@ -926,9 +926,9 @@ AI, rendering and race rules all share. It has no LÖVE dependency.
 
 ### Barriers
 
-For each sample, the barrier wants to sit `runoff` metres from the edge, 6 m by
+For each sample, the barrier wants to sit `runoff` metres from the edge, 4 m by
 default and never more (a track may ask for less). One distance all the way round
-keeps the fence true to the road. 6 m leaves room to run wide on an exit but not
+keeps the fence true to the road. 4 m leaves room for two wheels off but not
 to cut a corner across the grass. That's reduced in three ways:
 
 - On the inside of a corner it can't exceed `0.7 / curvature`, or the offset folds.

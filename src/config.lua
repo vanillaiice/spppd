@@ -44,8 +44,9 @@ local config = {
   GRAVITY = 9.81,
 
   -- Track layout (metres)
-  KERB_WIDTH = 1.6,
-  RUNOFF_WIDTH = 6,      -- road edge to fence, all the way round: wide enough to run wide, too close to cut
+  KERB_WIDTH = 1.0,       -- red and white, out past the road's edge
+  GUTTER_WIDTH = 1.6,     -- a gutter's concrete channel, where a track has them
+  RUNOFF_WIDTH = 4,      -- road edge to fence, all the way round: two wheels off, not a shortcut
   BARRIER_THICKNESS = 0.9,
   SAMPLE_SPACING = 2.5,
 

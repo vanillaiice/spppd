@@ -14,6 +14,7 @@ Track.__index = Track
 local M = config.METER
 local SPACING = config.SAMPLE_SPACING * M
 local KERB_WIDTH = config.KERB_WIDTH * M
+local GUTTER_WIDTH = config.GUTTER_WIDTH * M
 
 local sqrt, abs, min, max, floor = math.sqrt, math.abs, math.min, math.max, math.floor
 
@@ -836,7 +837,7 @@ function Track:surfaceAt(x, y, hint, window)
   if off <= 0 then return "asphalt", i end
   local s = self.samples[i]
   local gutter = (side == "l" and s.gutterL or s.gutterR) or 0
-  if off <= KERB_WIDTH and gutter > 0 then
+  if off <= GUTTER_WIDTH and gutter > 0 then
     -- As long as the wall is firm.
     local push = side == "l" and -gutter or gutter
     return "gutter", i, s.nx * push, s.ny * push
