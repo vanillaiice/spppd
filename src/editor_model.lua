@@ -18,12 +18,17 @@ local function copyNodes(nodes)
   return out
 end
 
+local function copyStand(stand)
+  return stand and { x = stand.x, y = stand.y, side = stand.side } or nil
+end
+
 local function snapshot(doc)
   if doc.map then return { def = map.copy(doc.def) } end
   local start = doc.startPoint
   return {
     nodes = copyNodes(doc.nodes),
     startPoint = start and { x = start.x, y = start.y, angle = start.angle } or nil,
+    stand = copyStand(doc.stand),
   }
 end
 
@@ -35,6 +40,7 @@ local function restore(doc, snap)
   doc.nodes = copyNodes(snap.nodes)
   local start = snap.startPoint
   doc.startPoint = start and { x = start.x, y = start.y, angle = start.angle } or nil
+  doc.stand = copyStand(snap.stand)
 end
 
 local function defaultNodes()
@@ -78,13 +84,14 @@ function model.fromEntry(entry)
   end
   local start = def.startPoint
   doc.startPoint = start and { x = start.x, y = start.y, angle = start.angle } or nil
+  doc.stand = copyStand(def.stand)
   return doc
 end
 
 function model.definition(doc)
   return {
     title = doc.title, author = doc.author, theme = doc.theme, scale = doc.scale, runoff = doc.runoff,
-    gutters = doc.gutters, nodes = doc.nodes, startPoint = doc.startPoint,
+    gutters = doc.gutters, nodes = doc.nodes, startPoint = doc.startPoint, stand = doc.stand,
   }
 end
 
@@ -161,6 +168,9 @@ end
 
 function model.moveNode(doc, index, x, y)
   local n = doc.nodes[index]
+  -- A stand set at this node goes with it.
+  local st = doc.stand
+  if st and st.x == n.x and st.y == n.y then st.x, st.y = x, y end
   n.x, n.y = x, y
 end
 
@@ -180,6 +190,8 @@ function model.reverse(doc)
   end
   doc.nodes = out
   if doc.startPoint then doc.startPoint.angle = doc.startPoint.angle + math.pi end
+  -- Driven the other way, the stand's side swaps; it stays where it stood.
+  if doc.stand then doc.stand.side = doc.stand.side == "l" and "r" or "l" end
 end
 
 function model.setStart(doc, index)
@@ -188,6 +200,25 @@ function model.setStart(doc, index)
   local a, b = doc.nodes[(index - 2) % n + 1], doc.nodes[index % n + 1]
   local node = doc.nodes[index]
   doc.startPoint = { x = node.x, y = node.y, angle = math.atan2(b.y - a.y, b.x - a.x) }
+end
+
+-- The grandstand goes beside this node. Asking again at the node it's already
+-- at moves it across the road, and a third time takes it away. Returns the side
+-- it's on now, or nil.
+function model.setStand(doc, index)
+  model.checkpoint(doc)
+  local node = doc.nodes[index]
+  local st = doc.stand
+  if st and st.x == node.x and st.y == node.y then
+    if st.side == "r" then
+      st.side = "l"
+    else
+      doc.stand = nil
+    end
+  else
+    doc.stand = { x = node.x, y = node.y, side = "r" }
+  end
+  return doc.stand and doc.stand.side or nil
 end
 
 -- City maps ------------------------------------------------------------------------

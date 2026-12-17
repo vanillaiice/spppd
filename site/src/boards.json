@@ -1,15 +1,15 @@
 {
   "tracks": [
-    {"id": "mirage", "title": "MIRAGE", "boards": 52, "start": [1,2,27,28,29,52]},
-    {"id": "highlands", "title": "HIGHLANDS", "boards": 100, "start": [1,2,49,50,51,52,99,100]},
+    {"id": "mirage", "title": "MIRAGE", "boards": 52, "start": [1,2,27,28,29]},
+    {"id": "highlands", "title": "HIGHLANDS", "boards": 101, "start": [1,2,50,51,52,53,100,101]},
     {"id": "harbour", "title": "HARBOUR", "boards": 75, "start": [1,2,38,39,40,41,75]},
-    {"id": "boat", "title": "BOAT", "boards": 79, "start": [1,2,40,41,42,43,79]},
+    {"id": "boat", "title": "BOAT", "boards": 77, "start": [1,2,39,40,41,77]},
     {"id": "speedway", "title": "SPEEDWAY", "boards": 24, "start": [1,2,11,12,13,14,24]},
     {"id": "temple", "title": "TEMPLE", "boards": 51, "start": [1,2,24,25,26,27,51]},
-    {"id": "riviera", "title": "RIVIERA", "boards": 93, "start": [1,2,46,47,48,49,93]},
-    {"id": "ardennes", "title": "ARDENNES", "boards": 51, "start": [1,2,26,27,51]},
-    {"id": "touge", "title": "TOUGE", "boards": 68, "start": [1,2,33,34,35,36,68]},
-    {"id": "oasis", "title": "OASIS", "boards": 57, "start": [1,2,28,29,30,31,56,57]},
+    {"id": "riviera", "title": "RIVIERA", "boards": 92, "start": [1,2,46,47,48,49,92]},
+    {"id": "ardennes", "title": "ARDENNES", "boards": 53, "start": [1,2,27,28,29]},
+    {"id": "touge", "title": "TOUGE", "boards": 67, "start": [1,2,32,33,34,35,67]},
+    {"id": "oasis", "title": "OASIS", "boards": 57, "start": [1,2,27,28,29,30,56,57]},
     {"id": "marathon", "title": "MARATHON", "boards": 186, "start": [1,2,95,96,97,98,186]}
   ],
   "poolPlaces": 14

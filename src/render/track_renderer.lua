@@ -453,40 +453,10 @@ local function buildScenery(track, theme, submerged)
   return batches, list
 end
 
-local STAND_W, STAND_H = 62 * M, 8 * M
-local STAND_GAP = 1 * M -- grass between the back of the fence and the stand
-
-local function grandstandSpot(track)
-  -- The longest straight on the start side gets the crowd.
-  local n = track.count
-  local at = (n - 8) % n + 1
-  local s = track.samples[at]
-  local side = s.barrierr >= s.barrierl and "r" or "l"
-  local sign = side == "r" and 1 or -1
-  -- The fence's distance changes along the stand's length, so it stands clear
-  -- of the furthest out the fence comes anywhere beside it.
-  local reach = 0
-  local span = math.ceil((STAND_W / 2) / (config.SAMPLE_SPACING * M)) + 2
-  for k = -span, span do
-    local q = track.samples[(at - 1 + k) % n + 1]
-    local d = q["barrier" .. side] + q.w / 2
-    local fx, fy = q.x + q.nx * sign * d - s.x, q.y + q.ny * sign * d - s.y
-    if math.abs(fx * s.tx + fy * s.ty) <= STAND_W / 2 + STAND_GAP then
-      reach = math.max(reach, (fx * s.nx + fy * s.ny) * sign)
-    end
-  end
-  local depth = reach + config.BARRIER_THICKNESS * M / 2 + STAND_GAP + STAND_H / 2
-  return {
-    x = s.x + s.nx * sign * depth,
-    y = s.y + s.ny * sign * depth,
-    angle = math.atan2(s.ty, s.tx),
-  }
-end
-
 -- Every sponsor board on the track, numbered; see src/render/boards.lua.
 function renderer.boardSpots(track)
-  local st = grandstandSpot(track)
-  return boards.place(track, { { x = st.x, y = st.y, angle = st.angle, len = STAND_W, depth = STAND_H } })
+  local st = track.stand
+  return boards.place(track, st and { { x = st.x, y = st.y, angle = st.angle, len = st.len, depth = st.depth } } or {})
 end
 
 local function buildGridBoxes(track)
@@ -520,7 +490,7 @@ local function buildStand(st, env)
   local CROWD = { { 0.98, 0.25, 0.25 }, { 0.2, 0.55, 0.98 }, { 0.99, 0.85, 0.2 }, { 0.98, 0.98, 0.98 }, { 0.98, 0.45, 0.75 } }
   local rects = {}
   local frame = { st.x, st.y, st.angle }
-  local w, h = STAND_W, STAND_H
+  local w, h = st.len, st.depth
   addRect(rects, -w / 2 + 12, -h / 2 + 12, w, h, { 0, 0, 0 }, env.shadowAlpha, frame)
   addRect(rects, -w / 2, -h / 2, w, h, { 0.32, 0.36, 0.5 }, 1, frame)
   local rng = love.math.newRandomGenerator(5)
@@ -609,7 +579,7 @@ function renderer.load(track, timeName, trackName)
   self.batches, self.boxes = buildScenery(track, self.theme, submerged)
   self.gridBoxes = buildGridBoxes(track)
   self.boxMesh = buildBoxes(self.boxes, self.env)
-  self.standMesh = buildStand(grandstandSpot(track), self.env)
+  self.standMesh = track.stand and buildStand(track.stand, self.env) or nil
 
   -- Floodlights around the lap for night racing.
   self.floods = {}
@@ -848,7 +818,7 @@ function renderer:drawGround()
   love.graphics.setColor(1, 1, 1)
   for _, batch in pairs(self.batches) do love.graphics.draw(batch) end
   if self.boxMesh then love.graphics.draw(self.boxMesh) end
-  love.graphics.draw(self.standMesh)
+  if self.standMesh then love.graphics.draw(self.standMesh) end
 end
 
 -- How bright the gantry's lamp i is, 0 to 1, from Race:startLights: lit ones

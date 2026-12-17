@@ -200,6 +200,16 @@ func CheckTrack(text string) (Track, error) {
 			if v, ok := trackNumbers(rest); !ok || len(v) != 3 {
 				return bad("bad start")
 			}
+		case "stand":
+			// A grandstand: a point and a side, "l" or "r". Scenery, not road.
+			coords := strings.TrimRight(rest, " \t\n\v\f\r")
+			side := ""
+			if i := strings.LastIndexAny(coords, " \t"); i >= 0 {
+				coords, side = strings.TrimRight(coords[:i], " \t"), coords[i+1:]
+			}
+			if v, ok := trackNumbers(coords); !ok || len(v) != 2 || (side != "l" && side != "r") {
+				return bad("bad stand")
+			}
 		case "node":
 			v, ok := trackNumbers(rest)
 			if !ok || len(v) != 4 {

@@ -541,152 +541,35 @@ local function removeLoops(pts)
   return pts
 end
 
--- How far out the fence wants to be on one side, sample by sample. Close on the
--- inside of a bend, so cutting across the grass doesn't pay but a dive up the
--- inside with two wheels off still fits; widest on the outside of a bend and on
--- past its exit, where cars run wide; in between beside the straights.
---
--- Three distances only, so the fence reads as one even band: each sample is
--- marked inside, outside or straight from the curvature blurred along the road
--- (so a long bend's wobbles don't flicker it), stretches too short to settle
--- join a neighbour, and the steps between distances are blurred into smooth S-curves.
-local R_BEND = 150 * M     -- tighter than this is a bend worth cutting
-local READ_BLUR = 10 * M   -- the curvature is blurred this much before it's read
-local INSIDE_REACH = 15 * M -- held in close this far either side of the bend
-local EXIT_BEFORE, EXIT_AFTER = 15 * M, 45 * M  -- the outside kept wide
-local EASE = 12 * M        -- the blur that turns each step into an S-curve
-local MIN_RUN = 100 * M     -- a stretch at one distance shorter than this joins a neighbour
-
--- A circular Gaussian blur of values, sigma in samples.
-local function blur(values, sigma)
-  local n = #values
-  local r = math.ceil(3 * sigma)
-  local weights, total = {}, 0
-  for k = -r, r do
-    local w = math.exp(-0.5 * (k / sigma) ^ 2)
-    weights[k] = w
-    total = total + w
-  end
-  local out = {}
-  for i = 1, n do
-    local sum = 0
-    for k = -r, r do sum = sum + weights[k] * values[wrap(i + k, n)] end
-    out[i] = sum / total
-  end
-  return out
-end
-
--- Marks grown along the road: `before` samples back and `after` on from each mark.
-local function grow(marks, before, after)
-  local n = #marks
-  local out = {}
-  for i = 1, n do
-    local hit = false
-    for k = -after, before do
-      if marks[wrap(i + k, n)] then hit = true break end
-    end
-    out[i] = hit
-  end
-  return out
-end
-
--- Stretches of one level along a closed loop, as { level, first, count }, the
--- first stretch starting where the level changes (or one stretch if it never does).
-local function runsOf(levels)
-  local n = #levels
-  local start = 1
-  for i = 1, n do
-    if levels[i] ~= levels[wrap(i - 1, n)] then start = i break end
-  end
-  local runs = {}
-  for k = 0, n - 1 do
-    local i = wrap(start + k, n)
-    local last = runs[#runs]
-    if last and last.level == levels[i] then
-      last.count = last.count + 1
-    else
-      runs[#runs + 1] = { level = levels[i], first = i, count = 1 }
-    end
-  end
-  return runs
-end
-
--- Each stretch too short for the ease to reach its level takes the nearer
--- (closer-in) level beside it, shortest first, so no half-made bumps are left.
--- The inside of a bend is never given up, however short.
-local function mergeShortRuns(levels, minCount, keep)
-  local n = #levels
-  while true do
-    local runs = runsOf(levels)
-    if #runs < 3 then return levels end
-    local shortest, at = math.huge, nil
-    for r = 1, #runs do
-      if runs[r].level ~= keep and runs[r].count < shortest then shortest, at = runs[r].count, r end
-    end
-    if shortest >= minCount then return levels end
-    local before = runs[wrap(at - 1, #runs)].level
-    local after = runs[wrap(at + 1, #runs)].level
-    local level = min(before, after)
-    local run = runs[at]
-    for k = 0, run.count - 1 do levels[wrap(run.first + k, n)] = level end
-  end
-end
-
-local function fenceWants(samples, side, runoff)
-  local n = #samples
-  local sign = side == "l" and -1 or 1
-  local inside = min(runoff, config.RUNOFF_INSIDE * M)
-  local straight = min(runoff, config.RUNOFF_STRAIGHT * M)
-  local towards = {}
-  for i = 1, n do towards[i] = samples[i].k * sign end
-  towards = blur(towards, READ_BLUR / SPACING)
-  local isIn, isOut = {}, {}
-  for i = 1, n do
-    isIn[i] = towards[i] > 1 / R_BEND
-    isOut[i] = towards[i] < -1 / R_BEND
-  end
-  local reach = floor(INSIDE_REACH / SPACING + 0.5)
-  isIn = grow(isIn, reach, reach)
-  isOut = grow(isOut, floor(EXIT_BEFORE / SPACING + 0.5), floor(EXIT_AFTER / SPACING + 0.5))
-  local wants = {}
-  for i = 1, n do
-    -- The inside wins where an S-bend makes a side both.
-    wants[i] = isIn[i] and inside or isOut[i] and runoff or straight
-  end
-  wants = mergeShortRuns(wants, floor(MIN_RUN / SPACING + 0.5), inside)
-  return blur(wants, EASE / SPACING)
-end
-
+-- The fence runs at one distance from the road's edge, all the way round,
+-- coming in only where it would fold over itself on the inside of a tight
+-- bend or meet another stretch of the track.
 local function buildBarrierSide(samples, edges, side, runoff)
   local n = #samples
   local offsets = {}
   local sign = side == "l" and -1 or 1
   local exKey, eyKey = side .. "x", side .. "y"
   local minimum = 2.2 * M
-  local wants = fenceWants(samples, side, runoff)
-  local widest = 0
-  for i = 1, n do widest = max(widest, wants[i]) end
 
   for i = 1, n do
     local s = samples[i]
     local ex, ey = s[exKey], s[eyKey]
     local dx, dy = s.nx * sign, s.ny * sign
+    local want = runoff
     -- On the inside of a corner an offset curve folds over itself.
     local inward = s.k * sign
-    local limit = math.huge
-    if inward > 1e-5 then limit = 0.7 / inward end
-    local room = clearance(samples, edges, i, ex, ey, dx, dy, min(widest, limit) * 2.2)
-    offsets[i] = max(minimum, min(limit, room * 0.46))
+    if inward > 1e-5 then want = min(want, 0.7 / inward) end
+    local room = clearance(samples, edges, i, ex, ey, dx, dy, want * 2.2)
+    offsets[i] = max(minimum, min(want, room * 0.46))
   end
 
   -- Pull the barrier in ahead of any squeeze, then smooth so it stays a
-  -- flowing line instead of following every constraint. Only the squeezes
-  -- spread: the distances fenceWants chose are already smooth.
+  -- flowing line instead of following every constraint.
   local spread = {}
   for i = 1, n do
     local low = offsets[i]
     for k = -7, 7 do low = min(low, offsets[wrap(i + k, n)]) end
-    spread[i] = min(wants[i], low)
+    spread[i] = low
   end
   for _ = 1, 8 do
     local nextO = {}
@@ -803,7 +686,8 @@ function Track.new(def)
   assignKerbs(samples)
   if def.gutters then assignGutters(samples) end
   assignGravel(samples)
-  local runoff = (def.runoff or config.RUNOFF_WIDTH) * M
+  -- A track may ask for less run-off than the standard, never more.
+  local runoff = min(def.runoff or config.RUNOFF_WIDTH, config.RUNOFF_WIDTH) * M
   local edges = edgeGrid(samples)
   self.barrierL = buildBarrierSide(samples, edges, "l", runoff)
   self.barrierR = buildBarrierSide(samples, edges, "r", runoff)
@@ -820,7 +704,39 @@ function Track.new(def)
 
   self.grid = {}
   for i = 1, self.count do bucketAdd(self.grid, samples[i].x, samples[i].y, i) end
+  if def.stand then self.stand = self:placeStand(def.stand.x * scale, def.stand.y * scale, def.stand.side) end
   return self
+end
+
+-- The grandstand, set in the editor: a point on the road and a side ("l" or "r",
+-- as you drive). It lines up with the road at the sample nearest the point and
+-- stands behind the fence, clear of it anywhere along its length.
+Track.STAND_LENGTH, Track.STAND_DEPTH = 62 * M, 8 * M
+local STAND_GAP = 1 * M -- grass between the back of the fence and the stand
+
+function Track:placeStand(x, y, side)
+  local samples, n = self.samples, self.count
+  local at = self:nearest(x, y)
+  local s = samples[at]
+  local sign = side == "l" and -1 or 1
+  local key = side == "l" and "barrierl" or "barrierr"
+  local half = Track.STAND_LENGTH / 2
+  local reach = 0
+  local span = math.ceil(half / SPACING) + 2
+  for k = -span, span do
+    local q = samples[wrap(at + k, n)]
+    local d = q[key] + q.w / 2
+    local fx, fy = q.x + q.nx * sign * d - s.x, q.y + q.ny * sign * d - s.y
+    if abs(fx * s.tx + fy * s.ty) <= half + STAND_GAP then
+      reach = max(reach, (fx * s.nx + fy * s.ny) * sign)
+    end
+  end
+  local depth = reach + config.BARRIER_THICKNESS * M / 2 + STAND_GAP + Track.STAND_DEPTH / 2
+  return {
+    x = s.x + s.nx * sign * depth, y = s.y + s.ny * sign * depth,
+    angle = math.atan2(s.ty, s.tx), side = side == "l" and "l" or "r", sample = at,
+    len = Track.STAND_LENGTH, depth = Track.STAND_DEPTH,
+  }
 end
 
 -- The sample nearest a point, as a look at every sample would find it, ties going

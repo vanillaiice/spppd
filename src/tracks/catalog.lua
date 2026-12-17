@@ -126,6 +126,10 @@ function catalog.save(name, def)
     lines[#lines + 1] = string.format("  startPoint = {x = %.2f, y = %.2f, angle = %.4f},",
       def.startPoint.x, def.startPoint.y, def.startPoint.angle or 0)
   end
+  if def.stand then
+    lines[#lines + 1] = string.format("  stand = {x = %.2f, y = %.2f, side = %q},", def.stand.x, def.stand.y,
+      def.stand.side == "l" and "l" or "r")
+  end
   lines[#lines + 1] = "}"
   lines[#lines + 1] = ""
   catalog.refresh()

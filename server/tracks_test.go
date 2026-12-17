@@ -185,6 +185,21 @@ func TestGuttersAreKept(t *testing.T) {
 	}
 }
 
+func TestStandsAreKept(t *testing.T) {
+	track, err := CheckTrack(nodeTrack(5, "stand 10.00 -20.50 l"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(track.Text, "\nstand 10.00 -20.50 l\n") {
+		t.Errorf("stand lost:\n%s", track.Text)
+	}
+	for _, line := range []string{"stand 1 2", "stand 1 2 x", "stand 1 l", "stand nan 2 r", "stand 1 2 3 r"} {
+		if _, err := CheckTrack(nodeTrack(5, line)); err == nil {
+			t.Errorf("%q let through", line)
+		}
+	}
+}
+
 func TestCodesGoBothWays(t *testing.T) {
 	text := readFixture(t, "oasis.spppd")
 	code := TrackCode(text)

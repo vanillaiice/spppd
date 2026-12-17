@@ -86,6 +86,24 @@ h.describe("tracks online", function()
     h.assertTrue(model.definition(doc).gutters, "lost in the editor")
   end)
 
+  h.it("keeps the stand through a code, a save and the editor, outside the fingerprint", function()
+    local def = sent("STAND LOOP")
+    local _, bare = catalog.fingerprint(sent("STAND LOOP"))
+    def.stand = { x = 800, y = 0, side = "l" }
+    local _, withStand = catalog.fingerprint(def)
+    h.assertEq(withStand, bare, "a stand made it a different track")
+    local back = assert(share.import(share.export(def)))
+    h.assertTrue(back.stand and back.stand.x == 800 and back.stand.side == "l", "lost in the code")
+    local t = online.parse(reply({ { id = 5, code = share.export(def) } }))[1]
+    local name = online.take(t)
+    catalog.refresh()
+    local saved = catalog.find(name).def.stand
+    h.assertTrue(saved and saved.y == 0 and saved.side == "l", "lost in the save")
+    catalog.remove(name)
+    local doc = model.fromEntry({ name = "edited_stand", title = def.title, def = def })
+    h.assertEq(model.definition(doc).stand.side, "l", "lost in the editor")
+  end)
+
   h.it("deletes saved tracks, never the built-ins", function()
     local t = online.parse(reply({ { id = 3, code = share.export(sent("GONE LOOP")) } }))[1]
     local name = online.take(t)

@@ -54,6 +54,7 @@ func TestBoardsKnowTheTracks(t *testing.T) {
 
 func TestBoardsTakeOnlyWhatTheGameShows(t *testing.T) {
 	bs, _, _ := boardServer(t)
+	last := bs.byID["mirage"].Boards // the last board on MIRAGE, from lapdata.json
 	bad := []BoardRequest{
 		{Text: "", Board: "#FFFFFF", Months: 1},
 		{Text: "A VERY LONG SUPPORTER", Board: "#FFFFFF", Months: 1},
@@ -63,7 +64,7 @@ func TestBoardsTakeOnlyWhatTheGameShows(t *testing.T) {
 		{Text: "OK", Board: "#FFFFFF", Months: 0},
 		{Text: "OK", Board: "#FFFFFF", Track: "nowhere", N: 1, Months: 1},
 		{Text: "OK", Board: "#FFFFFF", Track: "mirage", N: 0, Months: 1},
-		{Text: "OK", Board: "#FFFFFF", Track: "mirage", N: 49, Months: 1},
+		{Text: "OK", Board: "#FFFFFF", Track: "mirage", N: last + 1, Months: 1},
 	}
 	for _, req := range bad {
 		if _, err := bs.Add(req, "admin"); err == nil {
@@ -71,7 +72,7 @@ func TestBoardsTakeOnlyWhatTheGameShows(t *testing.T) {
 		}
 	}
 	// Lower case is put in capitals, as the game would need.
-	b, err := bs.Add(BoardRequest{Text: "kerb & co", Board: "#123abc", Track: "mirage", N: 48, Months: 1}, "admin")
+	b, err := bs.Add(BoardRequest{Text: "kerb & co", Board: "#123abc", Track: "mirage", N: last, Months: 1}, "admin")
 	if err != nil {
 		t.Fatal(err)
 	}

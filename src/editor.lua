@@ -428,6 +428,14 @@ local function toolRows()
         changed()
         say("Start line moved")
       end },
+    { label = "STAND", value = function()
+        return doc.stand and (doc.stand.side == "l" and "LEFT" or "RIGHT") or "NONE"
+      end, disabled = selected == nil, activate = function()
+        local side = model.setStand(doc, selected)
+        changed()
+        say(side == "r" and "Stand on the right of this node" or side == "l" and "Stand on the left of this node"
+          or "Stand taken away")
+      end },
     { label = "DELETE NODE", value = "DEL", disabled = selected == nil, activate = function()
         if model.removeNode(doc, selected) then selected = nil changed() else say("A track needs at least 4 nodes") end
       end },
@@ -661,6 +669,20 @@ local function drawTrackShape()
   end
   love.graphics.setColor(colors.sectorGreen[1], colors.sectorGreen[2], colors.sectorGreen[3], 0.55)
   love.graphics.line(lineStrip)
+
+  -- The grandstand, where the race will put it
+  local st = track.stand
+  if st then
+    love.graphics.push()
+    love.graphics.translate(st.x / s, st.y / s)
+    love.graphics.rotate(st.angle)
+    love.graphics.setColor(colors.marshal[1], colors.marshal[2], colors.marshal[3], 0.35)
+    love.graphics.rectangle("fill", -st.len / 2 / s, -st.depth / 2 / s, st.len / s, st.depth / s)
+    love.graphics.setColor(colors.marshal)
+    love.graphics.setLineWidth(1.5 / cam.zoom)
+    love.graphics.rectangle("line", -st.len / 2 / s, -st.depth / 2 / s, st.len / s, st.depth / s)
+    love.graphics.pop()
+  end
 end
 
 local function drawStart()
