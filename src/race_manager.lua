@@ -1056,7 +1056,7 @@ function rm.update(dt)
   session.alpha = session.accumulator / DT
 
   if session.intro then
-    -- A soft whoosh with each cut.
+    -- A soft whoosh as the camera swings to the driver.
     if session.intro:update(dt) and not session.demo then audio.whoosh(0.3, 0.8, 0) end
     if session.intro:done() then endIntro() end
   end

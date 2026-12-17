@@ -829,6 +829,19 @@ function Track:locate(x, y, hint, window)
   return best, s0, (across - 0.5) * width, off, across < 0.5 and "l" or "r"
 end
 
+-- Bracket a distance from the starting line with two ribbon samples.
+function Track:atDistance(distance)
+  distance = distance % self.length
+  local lo, hi = 1, self.count + 1
+  while hi - lo > 1 do
+    local mid = floor((lo + hi) / 2)
+    if self.samples[mid].s <= distance then lo = mid else hi = mid end
+  end
+  local a, b = self.samples[lo], self.samples[wrap(hi, self.count)]
+  local span = (hi > self.count and self.length or b.s) - a.s
+  return a, b, span > 0 and (distance - a.s) / span or 0
+end
+
 -- What a wheel at (x, y) is on, and the sample it's nearest. In a gutter, also
 -- which way its wall pushes, away from the road, in world space and as long as
 -- the wall is firm (0..1).

@@ -663,28 +663,59 @@ h.describe("race", function()
     race:destroy()
   end)
 
-  h.it("the look over the field is two shots that land on the chase camera", function()
+  h.it("the look over the field is one move: up the road, along the grid, into the chase camera", function()
     local intro = require("src.race_intro")
     local track = Track.new(catalog.builtin()[1].def)
     local race = Race.new({ mode = "race", track = track, laps = 3, opponents = 3, spec = garage[3], seed = 7 })
     h.assertTrue(intro.wanted(race, { intro = true }), "a race with rivals")
     h.assertTrue(not intro.wanted(race, {}), "not unless asked: a restart goes straight to the lights")
     h.assertTrue(not intro.wanted(race, { intro = true, online = {} }), "never online")
-    local look = intro.new(race, { start = { x = race.player.curX, y = race.player.curY, angle = race.player.curA } },
-      { entry = { name = "mirage" } })
+    local start = track.samples[1]
+    local scene = { start = { x = start.x, y = start.y, angle = math.atan2(start.ty, start.tx) } }
+    local look = intro.new(race, scene, { entry = { name = "mirage" } })
     h.assertEq(look.title, "MIRAGE")
-    local cuts, shots = 0, {}
-    while not look:done() do
-      if look:update(1 / 30) then cuts = cuts + 1 end
-      shots[look:where()] = true
-    end
-    h.assertEq(cuts, 1, "one cut")
-    h.assertTrue(shots[2] and not shots[3], "two shots")
+    h.assertNear(look.length, 7.5, 1e-6, "glide, grid pan, driver")
     local chase = { x = 10, y = 20, rot = 0.5, zoom = 1.3 }
+    local opening = look:camera(chase, race.player, 1)
+    h.assertTrue(opening.tilt == nil, "no squashed view")
+    local _, along, lateral = track:locate(opening.x, opening.y, track.count, 50)
+    h.assertNear((along - track.length) / config.METER, look.back / config.METER - 100, 0.5,
+      "starts 100 m before the grid, on the road")
+    h.assertNear(lateral, 0, 0.5 * config.METER, "down the middle of the road")
+    -- Across the seam from the glide to the grid pan, the camera neither jumps
+    -- nor stalls: its step either side matches.
+    local function at(t)
+      look.t = t
+      return look:camera(chase, race.player, 1)
+    end
+    local e = 1e-3
+    local before, seam, after = at(3 - e), at(3), at(3 + e)
+    local function step(a, b) return math.sqrt((b.x - a.x) ^ 2 + (b.y - a.y) ^ 2) end
+    h.assertTrue(step(before, seam) > 0, "still moving at the seam")
+    h.assertNear(step(before, seam) / step(seam, after), 1, 0.05, "same speed either side")
+    h.assertNear(before.rot, after.rot, 1e-3, "same angle")
+    h.assertNear(before.zoom, after.zoom, 1e-3, "same zoom")
+    -- Nor from the grid pan to the driver: the pan stops where the swing starts.
+    before, seam, after = at(5.6 - e), at(5.6), at(5.6 + e)
+    h.assertTrue(step(before, seam) < 0.01 and step(seam, after) < 0.01, "no jump into the driver shot")
+    local turn = (after.rot - before.rot + math.pi) % (2 * math.pi) - math.pi
+    h.assertNear(turn, 0, 1e-3, "same angle into the driver shot")
+    h.assertNear(before.zoom, after.zoom, 1e-3, "same zoom into the driver shot")
+    look.t = 0
+    look.shot = 1
+    local cues, shots = 0, {}
+    while not look:done() do
+      local shot = look:where()
+      shots[shot] = (shots[shot] or 0) + 1
+      if look:update(1 / 30) then cues = cues + 1 end
+    end
+    h.assertEq(cues, 1, "only the swing to the driver gets a sound cue")
+    h.assertNear(shots[2] / 30, 2.6, 1 / 30, "grid shot duration")
+    h.assertNear(shots[3] / 30, 1.9, 1 / 30, "driver shot duration")
     local cam = look:camera(chase, race.player, 1)
     h.assertTrue(math.abs(cam.x - 10) < 1e-6 and math.abs(cam.rot - 0.5) < 1e-6 and math.abs(cam.zoom - 1.3) < 1e-6,
       "ends on the chase camera")
-    local skipped = intro.new(race, { start = look.start }, {})
+    local skipped = intro.new(race, scene, {})
     skipped:skip()
     h.assertTrue(skipped:done(), "skips")
     race:destroy()
