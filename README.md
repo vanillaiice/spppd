@@ -260,7 +260,8 @@ way, and your saves stay.
 
 Open it from the main menu, on a desktop. Click to add a node, drag to move it, right
 click to delete it, and select one to change its width. Press **T** to drive the track
-at any time. Kerbs, barriers and the racing line are worked out for you.
+at any time. Kerbs, barriers and the racing line are worked out for you. To add a grandstand,
+select a node and use STAND: right, left or none.
 
 Choose **LAKE**, **QUAY** or **COAST** under SCENERY for lakeside parkland,
 working docks or a seaside town. The shoreline begins at the grid where space

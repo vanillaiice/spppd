@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Fences close in.** They sit 4 m off the road all the way round, so cutting
+  across the grass no longer pays. Kerbs are slimmer, 1 m wide.
+- **Grandstands are yours to place.** In the editor, select a node and use STAND:
+  right, left or none. Built-in tracks keep theirs.
+
 - Offline rivals are drawn from 40 names, so each race brings a different
   field.
 
