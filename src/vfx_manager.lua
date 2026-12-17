@@ -25,8 +25,9 @@ local function setDust(dirt, dust)
 end
 
 -- The systems are made once and emptied for each race after that.
-function vfx.load(dustColor)
+function vfx.load(dustColor, grassColor)
   local dust = dustColor or { 0.5, 0.42, 0.28 }
+  vfx.earth = { grassColor or { 0.3, 0.62, 0.24 }, dust }
   vfx.debris = {}
   vfx.density = 1
   if vfx.smoke then
@@ -209,6 +210,34 @@ function vfx.steamBurst(x, y, vx, vy, count)
   aim(vfx.steam, x, y, vx, vy, 0.8)
   vfx.steam:setSpread(math.pi * 2)
   vfx.steam:emit(math.max(1, math.floor(count * vfx.density + 0.5)))
+end
+
+-- Clumps of turf and earth kicked up by a wheel at x, y running on at vx, vy
+-- (px/s): small, short-lived, in the ground's own colours.
+function vfx.clods(x, y, vx, vy, count)
+  local list = vfx.debris
+  local random = love.math.random
+  count = math.floor(count * vfx.density + 0.5)
+  for _ = 1, count do
+    local base = vfx.earth[random() < 0.55 and 1 or 2]
+    local shade = 0.6 + random() * 0.3
+    local turn = random() * math.pi * 2
+    local out = (1 + random() * 3) * M
+    local size = 0.12 + random() * 0.14
+    local piece = {
+      x = x, y = y, z = 0.1,
+      vx = vx * (0.3 + random() * 0.4) + math.cos(turn) * out, vy = vy * (0.3 + random() * 0.4) + math.sin(turn) * out,
+      vz = 1.5 + random() * 3,
+      angle = random() * math.pi * 2, spin = (random() - 0.5) * 16,
+      w = size * M, h = size * (0.6 + random() * 0.4) * M,
+      color = { base[1] * shade, base[2] * shade, base[3] * shade }, age = 0, life = 1 + random() * 1,
+    }
+    if #list < DEBRIS_MAX then
+      list[#list + 1] = piece
+    else
+      list[random(#list)] = piece
+    end
+  end
 end
 
 -- Bits of a car thrown off at x, y: outward along nx, ny, on top of the car's own

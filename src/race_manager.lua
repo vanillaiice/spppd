@@ -213,7 +213,7 @@ function rm.start(opts)
   local scene = sceneFor(track, timeName, opts.entry and opts.entry.builtin and opts.entry.name or nil, cityMap)
   if track then minimap.load(track) elseif cityMap then minimap.loadMap(cityMap) end
 
-  vfx.load(scene.theme.dust)
+  vfx.load(scene.theme.dust, scene.theme.groundA)
   wreckage.clear(track)
   wreckage.onBounce = function(bit, speed)
     if bit.loud and speed > 2 and not session.demo then audio.knock(math.min(150, speed * 18)) end

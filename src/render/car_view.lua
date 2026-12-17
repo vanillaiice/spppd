@@ -417,6 +417,12 @@ local function wheelFx(car, wheel, trail, speed)
   local moving = speed > 1.5 or (wheel.vx or 0) ^ 2 + (wheel.vy or 0) ^ 2 > 0.25
 
   if loose then
+    -- A wheel digging in as it runs off throws up turf; one sliding or
+    -- spinning on it keeps kicking some up.
+    local dig = wheel.dig or 0
+    if dig > (trail.dig or 0) + 0.05 then vfx.clods(x, y, vx, vy, 3 + 7 * dig) end
+    trail.dig = dig
+    if speed > 6 and grip > 0.3 and love.math.random() < 0.2 * math.min(1, grip) then vfx.clods(x, y, vx, vy, 1) end
     if speed > 3 then
       skids.add(trail, x, y, nx, ny, 0.5, 0.13, 0.11, 0.07)
       vfx.dust(x, y, -vx * 0.6, -vy * 0.6, math.min(1, speed / 30) * 0.8)

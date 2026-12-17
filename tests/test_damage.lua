@@ -69,7 +69,7 @@ h.describe("crash damage", function()
 
   local function withCar(fn)
     local saved = {}
-    for _, k in ipairs({ "dust", "scrape", "smokeBurst", "steamBurst", "shatter", "flame" }) do
+    for _, k in ipairs({ "dust", "scrape", "smokeBurst", "steamBurst", "shatter", "flame", "clods" }) do
       saved[k], vfx[k] = vfx[k], function() end
     end
     local race = Race.new({ mode = "race", track = Track.new(catalog.find("mirage").def), laps = 1, opponents = 0,

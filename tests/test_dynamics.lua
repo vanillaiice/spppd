@@ -1162,6 +1162,44 @@ h.describe("car character", function()
     h.assertBetween(left, -4, -0.5, "and the other way")
   end)
 
+  -- Two wheels on one side run off onto grass at speed for a second: how far
+  -- the car turns, in degrees, and the speed it keeps.
+  local function offOnto(a, b, speed, tier)
+    local spec = garage[1]
+    local c = dynamics.new(spec, tier or "arcade")
+    local go = { throttle = 0.5, brake = 0, steer = 0 }
+    local vx, vy, r, yaw = speed, 0, 0, 0
+    dynamics.step(c, go, vx, vy, r, DT)
+    c.wheels[a].surface, c.wheels[b].surface = "grass", "grass"
+    for _ = 1, 1 / DT do
+      local fx, fy, mz = dynamics.step(c, go, vx, vy, r, DT)
+      vx = vx + (fx / spec.mass + r * vy) * DT
+      vy = vy + (fy / spec.mass - r * vx) * DT
+      r = r + mz / spec.inertia * DT
+      yaw = yaw + r * DT
+    end
+    return math.deg(yaw), vx, c
+  end
+
+  h.it("running onto grass fast digs in: a jolt once, and a tug that way", function()
+    local K = dynamics.K
+    local right, kept, c = offOnto(2, 4, 40)
+    h.assertTrue(c.dugIn and c.dugIn > 0.9, "a full dig at 40 m/s")
+    h.assertTrue(c.wheels[2].dig < 0.2, "and it settles")
+    local left = offOnto(1, 3, 40)
+    local twist, roll = K.DIG_TWIST, K.DIG_ROLL
+    K.DIG_TWIST, K.DIG_ROLL = 0, 0
+    local plain, plainKept = offOnto(2, 4, 40)
+    K.DIG_TWIST, K.DIG_ROLL = twist, roll
+    print(string.format("        right %.2f deg (%.2f without digging in), left %.2f, kept %.1f of %.1f m/s",
+      right, plain, left, kept, plainKept))
+    h.assertTrue(right > plain + 0.5 and right < 6, "pulled towards the grass, a little")
+    h.assertTrue(left < -0.5, "the other way on the other side")
+    h.assertTrue(math.abs(kept - plainKept) < 1, "a tug, not a brake")
+    local _, _, slow = offOnto(2, 4, 10)
+    h.assertEq(slow.dugIn, nil, "a slow wheel doesn't dig in")
+  end)
+
   h.it("the AI plans its corners from the grip each car really holds", function()
     for _, spec in ipairs(garage) do
       local mu = dynamics.cornerGrip(spec, "arcade")

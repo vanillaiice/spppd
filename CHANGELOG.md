@@ -11,6 +11,8 @@
 - **Contact counts.** A hard tap on another car's rear corner can turn it,
   where the driving aids used to snap it straight. Leaning on each other
   throws sparks. Cars still can't wreck each other.
+- **Running onto the grass bites.** Drop wheels off the road at speed and
+  they dig in: a jolt, a tug towards the grass, and clumps of turf flying.
 
 - **Fences close in.** They sit 4 m off the road all the way round, so cutting
   across the grass no longer pays. Kerbs are slimmer, 1 m wide.

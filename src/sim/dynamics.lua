@@ -186,6 +186,16 @@ K.KERB_STRIKE_TWIST = 6                    -- rad/s² a struck wheel twists the 
 -- A knock that unsettles the car (a hard fence hit short of a wreck): for a
 -- moment the tyres hold less and the turn help and stability control let go, so
 -- the car is thrown about by it instead of snapped straight.
+-- Running onto grass or gravel fast, a wheel digs in: it drags hard for a
+-- moment, which tugs the car towards the side that went off, and the car jolts
+-- (camera and pad, through c.kerbStrike). The driving tier forgives the drag as
+-- it forgives the rest of the loose ground (assist.offroad).
+K.DIG_SPEED = 12                           -- m/s where a wheel starts to dig in
+K.DIG_FULL = 40                            -- m/s where it digs in hardest
+K.DIG_ROLL = 0.22                          -- extra rolling drag on a fully dug-in wheel, as a share of its load
+K.DIG_TWIST = 5                            -- rad/s² a dug-in wheel turns the car towards its side
+K.DIG_FADE = 2.2                           -- /s, how fast it settles
+K.DIG_JOLT = 0.6                           -- of a kerb strike's knock, at the same speed
 K.UNSETTLE_GRIP = 0.35                     -- of the grip lost at a full knock
 K.UNSETTLE_ASSIST = 0.85                   -- of the turn help and stability control let go
 K.UNSETTLE_FADE = 2.5                      -- /s, how fast it wears off
@@ -218,6 +228,8 @@ dynamics.SURFACES = {
 --   drift     handbrake starts a held drift instead of locking the rear
 --   hold      how firmly the gas keeps a handbrake slide going once it's let go
 --   offroad   how much of the grass and gravel penalty is forgiven
+--   dig       share of the tug a wheel running off onto grass gives (K.DIG_TWIST);
+--             none for the AI's FULL, whose lines it only pulls further off
 --   brake     multiplies brake force
 --   shift     multiplies gearshift time
 --   tow       extra pull from a full slipstream under power (m/s^2)
@@ -249,6 +261,7 @@ local NEUTRAL = {
   grip = 1, tyreC = TYRE_C, transfer = 1, keyRate = 1, turn = 0, carry = 0,
   drift = 0, hold = 0, offroad = 0, brake = 1, shift = 1, tow = 0,
   slideDrop = 0, push = 0, downshift = 0, brakeKick = 0, vector = 0, rollRear = 0, speedGrip = 0,
+  dig = 1,
 }
 
 local function tier(values)
@@ -281,7 +294,7 @@ dynamics.ASSISTS = {
   -- firmer stability control keeps the AI's rear-engined cars on the road on
   -- that grip. SIM keeps only the grip and a little carry: no driver aids.
   full  = tier({ tc = 1.0, abs = 1.0, esc = 1.6, steer = 1.0, caster = 0.85, slideDrop = 0.04,
-    grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0 }),
+    grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0, dig = 0 }),
   sport = tier({ tc = 0.8, abs = 1.0, esc = 0.55, steer = 0.9, caster = 0.75, offroad = 0.14, hold = 0.75,
     slideDrop = 0.05, downshift = 1,
     grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0, brakeKick = 0.6, vector = 0.3, rollRear = 0.15, brakePull = 0.15 }),
@@ -368,6 +381,7 @@ function dynamics.new(spec, assist)
     w.peakSlip = (w.front and spec.frontPeakSlip or spec.rearPeakSlip) or spec.peakSlip or 0.15
     w.tyreB = shape / w.peakSlip
     w.surface = "asphalt"
+    w.dig = 0
     w.fz = spec.mass * G / 4
     w.alpha = 0
     w.vx = 0
@@ -851,6 +865,19 @@ function K.kerbStrikes(c, speed, dt)
       c.kerbStrike = max(c.kerbStrike or 0, hit)
     end
     w.onKerb = on
+    -- And one running off the road onto loose ground digs in.
+    local surface = dynamics.SURFACES[w.surface]
+    local loose = surface ~= nil and surface.loose == true
+    w.dig = max(0, (w.dig or 0) - dt * K.DIG_FADE)
+    if loose and not w.onLoose then
+      local dig = min(1, max(0, (speed - K.DIG_SPEED) / (K.DIG_FULL - K.DIG_SPEED)))
+      if dig > 0 then
+        w.dig = max(w.dig, dig)
+        c.kerbStrike = max(c.kerbStrike or 0, dig * K.DIG_JOLT)
+        c.dugIn = max(c.dugIn or 0, dig)
+      end
+    end
+    w.onLoose = loose
   end
 end
 
@@ -1107,6 +1134,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
       local penalty = (1 - forgiven) * spec.looseDrag
       if boosting then penalty = penalty * K.BOOST_LOOSE end
       roll = K.ASPHALT_ROLL + (roll - K.ASPHALT_ROLL) * penalty
+      if w.dig > 0 then roll = roll + K.DIG_ROLL * w.dig * (1 - forgiven) * assist.dig end
       drag = drag * penalty
     end
     -- A drifting tail keeps enough grip to hold the angle, not to stop it.
@@ -1262,6 +1290,9 @@ function dynamics.step(c, input, vx, vy, r, dt)
   for i = 1, 4 do
     local w = wheels[i]
     if w.bump > 0 then mzTotal = mzTotal + K.KERB_STRIKE_TWIST * spec.inertia * w.bump * (w.y > 0 and 1 or -1) end
+    if w.dig > 0 then
+      mzTotal = mzTotal + K.DIG_TWIST * spec.inertia * w.dig * (1 - assist.offroad) * assist.dig * (w.y > 0 and 1 or -1)
+    end
   end
   mzTotal = mzTotal + K.brakePull(c, input, brakeInput, speed, dt)
   -- Steered in a burnout, the car turns on the spot, pivoting on the held tyres
