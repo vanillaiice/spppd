@@ -18,6 +18,13 @@ const latest = releases[0];
 const { Content: LatestChanges } = await render(latest);
 const posts = (await publishedPosts()).slice(0, 3);
 
+// The hero clip's description, by the clip site.heroClip names.
+const heroLabels: Record<string, string> = {
+  race: 'A red WEDGE chasing the pack through the bends of the Oasis desert circuit',
+  'trailer-hero': 'From the trailer: packs racing and boosting across the tracks, by day and by night, all played in the game',
+};
+const heroLabel = heroLabels[site.heroClip] ?? 'Cars racing in SPPPD';
+
 // The standings board in the game's corner, holding the game's numbers instead.
 const board = [
   { label: 'Cars', value: '22' },
@@ -112,7 +119,26 @@ const notes = [
 <Base>
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-frame">
-      <Clip name="race" label="A red WEDGE chasing the pack through the bends of the Oasis desert circuit" eager class="hero-clip" />
+      {
+        site.trailer ? (
+          <div class="hero-media">
+            <Clip name={site.heroClip} label={heroLabel} eager class="hero-clip" />
+            <a
+              class="hero-watch"
+              href={site.trailer}
+              target="_blank"
+              rel="noopener"
+              aria-label="Watch the trailer on YouTube"
+              data-umami-event="trailer-click"
+              data-umami-event-from="clip"
+            >
+              <span class="play-badge" aria-hidden="true">Trailer</span>
+            </a>
+          </div>
+        ) : (
+          <Clip name={site.heroClip} label={heroLabel} eager class="hero-clip" />
+        )
+      }
       <div class="hero-panel panel">
         <h1 id="hero-title">SPPPD</h1>
         <p class="tagline">Race. Drift. Build.</p>
@@ -122,6 +148,20 @@ const notes = [
         </p>
         <div class="actions">
           <a class="button play" href="/play/" data-umami-event="play">Play now, free <small>no install</small></a>
+          {
+            site.trailer && (
+              <a
+                class="button secondary"
+                href={site.trailer}
+                target="_blank"
+                rel="noopener"
+                data-umami-event="trailer-click"
+                data-umami-event-from="button"
+              >
+                Watch the trailer <small>YouTube</small>
+              </a>
+            )
+          }
           <a
             class="button secondary drive"
             href={win64.href}
@@ -267,6 +307,56 @@ const notes = [
     width: min(100%, 82svh * 16 / 9);
     margin: 0 auto;
     container-type: inline-size;
+  }
+
+  /* With a trailer, the clip is a link to it, marked with a badge in the clip's empty
+     top right corner, at the game's 16 px margin. */
+  .hero-media {
+    position: relative;
+  }
+
+  .hero-watch {
+    position: absolute;
+    inset: 0;
+  }
+
+  .hero-watch:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .play-badge {
+    position: absolute;
+    top: 1.25cqw;
+    right: 1.25cqw;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6em;
+    font-family: var(--pixel);
+    font-size: 0.75rem;
+    line-height: 1;
+    text-transform: uppercase;
+    padding: 0.6rem 0.75rem;
+    background: var(--panel);
+    color: var(--paint);
+  }
+
+  .play-badge::before {
+    content: '';
+    width: 0.7em;
+    height: 0.8em;
+    background: var(--marshal);
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+  }
+
+  .hero-watch:hover .play-badge,
+  .hero-watch:focus-visible .play-badge {
+    background: var(--marshal);
+    color: #1d1c2a;
+  }
+
+  .hero-watch:hover .play-badge::before,
+  .hero-watch:focus-visible .play-badge::before {
+    background: #1d1c2a;
   }
 
   .hero-panel {
