@@ -58,6 +58,11 @@ local STAGGER_GAP = 0.6    -- seconds before another stagger can land
 local STAGGER_SPIN = 1.4
 local WRECK_SPIN, WRECK_SPIN_MORE, WRECK_SPIN_MAX = 2.4, 0.12, 5
 local SHUNT_GRACE = 0.4    -- seconds after touching a car when a fence can't wreck it
+-- A shove from another car knocks the car off balance for a moment, so a
+-- tap on a rear corner can turn it, instead of the aids snapping it straight.
+-- Measured, like a fence hit, as the speed it changes, in m/s: rubbing is
+-- under SHOVE_FROM and does nothing; SHOVE_FULL and up is a full knock.
+local SHOVE_FROM, SHOVE_FULL = 1.5, 4
 local RECOVER_CLEARANCE = 4 * M  -- how far out from a wall a wreck off the road restarts
 local LOT_PAIR = 3 * M           -- two drivers on the lot start this far either side of the box's middle
 
@@ -408,9 +413,17 @@ end
 -- A fence can wreck a car, but another car can't, and that includes being shoved
 -- into a fence by one. Each game judges its own cars, as it does their laps.
 function Race:updateCrash(car, dt)
-  if car.remote then return end
+  if car.remote then
+    car.carImpulse = 0
+    return
+  end
   car.shunted = car.touchedCar and SHUNT_GRACE or math.max(0, car.shunted - dt)
   car.touchedCar = false
+  local shove = (car.carImpulse or 0) / (car.spec.mass * M)
+  car.carImpulse = 0
+  if shove > SHOVE_FROM and not car.wreck then
+    dynamics.unsettle(car.model, (shove - SHOVE_FROM) / (SHOVE_FULL - SHOVE_FROM))
+  end
   car.fenceHit = car.fenceHit * math.exp(-dt / CRASH_MEMORY) + car.fenceImpulse / (car.spec.mass * M)
   car.fenceImpulse = 0
   car.fencePeak = 0
@@ -589,6 +602,7 @@ Race.FINISH_GRACE = FINISH_GRACE
 Race.CRASH_SPEED = CRASH_SPEED
 Race.WRECK_TIME = WRECK_TIME
 Race.STAGGER_SPEED = STAGGER_SPEED
+Race.SHOVE_FROM = SHOVE_FROM
 
 -- The five start lights, the one place their state is worked out: how many are
 -- lit (0 to 5), and how long ago, in seconds, they went out (nil until then).

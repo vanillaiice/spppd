@@ -44,6 +44,16 @@ local function postSolve(a, b, contact, normal1, tangent1, normal2, tangent2)
   -- dropped. The event list has a cap, and a hit can be spread over contacts.
   if carA and carB then
     carA.touchedCar, carB.touchedCar = true, true
+    -- How hard each was shoved, for knocking it off balance (src/sim/race.lua),
+    -- and where they rub, for the sparks.
+    carA.carImpulse = (carA.carImpulse or 0) + impulse
+    carB.carImpulse = (carB.carImpulse or 0) + impulse
+    local x, y = contact:getPositions()
+    if x then
+      local nx, ny = contact:getNormal()
+      carA.rub = { x = x, y = y, nx = -nx, ny = -ny, other = carB }
+      carB.rub = { x = x, y = y, nx = nx, ny = ny, other = carA }
+    end
   elseif carA or carB then
     local car = carA or carB
     car.fenceImpulse = car.fenceImpulse + impulse

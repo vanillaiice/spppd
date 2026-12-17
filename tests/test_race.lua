@@ -1,4 +1,5 @@
 local h = require("tests.harness")
+local dynamics = require("src.sim.dynamics")
 local Race = require("src.sim.race")
 local AI = require("src.ai_controller")
 local RemoteDriver = require("src.sim.remote_driver")
@@ -1137,6 +1138,46 @@ h.describe("race", function()
     end)
     h.assertTrue(not slideFilled, "a spin isn't a drift")
     race:destroy()
+  end)
+
+  -- A car at speed down the straight, and another nudging its rear corner from
+  -- the side at push m/s. Returns how far the first turned, in degrees, and how
+  -- unsettled it got.
+  local function tapRear(push)
+    local race, car = fenceRace(garage[3], { opponents = 1 })
+    local other = race.cars[2]
+    other.driver, car.driver = nil, nil
+    car.input.throttle, other.input.throttle = 0.3, 0
+    local s = race.track.samples[20]
+    local a = math.atan2(s.ty, s.tx)
+    car:teleport(s.x, s.y, a)
+    car.body:setLinearVelocity(s.tx * 30 * M, s.ty * 30 * M)
+    -- Beside the tail, a little behind it, closing in sideways.
+    local back = -car.length * 0.45
+    local side = car.width + 0.3 * M
+    other:teleport(s.x + s.tx * back + s.nx * side, s.y + s.ty * back + s.ny * side, a)
+    other.body:setLinearVelocity((s.tx * 30 - s.nx * push) * M, (s.ty * 30 - s.ny * push) * M)
+    local most = 0
+    for _ = 1, math.floor(0.8 / DT) do
+      race:step(DT)
+      most = math.max(most, car.model.unsettle)
+    end
+    local turned = math.deg(math.abs((car.body:getAngle() - a + math.pi) % (2 * math.pi) - math.pi))
+    race:destroy()
+    return turned, most
+  end
+
+  h.it("a hard tap on a rear corner turns the car, and leaning on it doesn't", function()
+    local turned, knock = tapRear(9)
+    local real = dynamics.unsettle
+    dynamics.unsettle = function() end
+    local held = tapRear(9)
+    dynamics.unsettle = real
+    print(string.format("        tap: turned %.1f deg (%.1f with the aids holding it), knock %.2f", turned, held, knock))
+    h.assertTrue(knock > 0.3, "the tap knocks it off balance")
+    h.assertTrue(turned > held * 1.5 and turned > 4, "and it turns further than the aids would let it")
+    local _, lean = tapRear(1.5)
+    h.assertTrue(lean < 0.15, "a lean is only rubbing")
   end)
 
   h.it("another car can't wreck you, even by shoving you into a fence", function()

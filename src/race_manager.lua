@@ -37,6 +37,10 @@ local rm = {}
 local M = config.METER
 local DT = config.PHYSICS_DT
 local SCRAPE_FADE = 12  -- per second, so a car off the wall is silent in 0.08 s
+-- Two cars rubbing throw a stream of sparks where they touch, when they slide
+-- past each other faster than RUB_SPEED m/s, a spray every RUB_GAP seconds.
+local RUB_SPEED = 2.5
+local RUB_GAP = 0.05
 local LOOK_INTERVAL = 0.5  -- seconds between telling the others about our cheats
 local CRASH_SOUND = 3   -- a wreck is always the biggest crash, however heavy the car
 local BLIP_GAP = 0.25  -- seconds between rev blips, braking down through the gears
@@ -596,7 +600,28 @@ local function handleControls(view)
   if hands:consume("radio") then radio.skip() end
 end
 
+-- Sparks where two cars lean on each other: each touch is drawn once, by the
+-- car that saw it first.
+local function rubSparks()
+  local clock = session.race.time or 0
+  for _, car in ipairs(session.race.cars) do
+    local rub = car.rub
+    car.rub = nil
+    if rub and rub.other.rub and clock - (car.rubAt or -1) >= RUB_GAP then
+      rub.other.rub = nil
+      local ax, ay = car.body:getLinearVelocity()
+      local bx, by = rub.other.body:getLinearVelocity()
+      local slide = math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) / M
+      if slide > RUB_SPEED then
+        car.rubAt = clock
+        vfx.scrape(rub.x, rub.y, rub.nx, rub.ny, math.min(1, slide / 15) * 0.5)
+      end
+    end
+  end
+end
+
 local function processImpacts()
+  rubSparks()
   local events = world.drainEvents()
   local views = session.views
   -- One crash is several contacts: only the hardest of them is the sound of it.

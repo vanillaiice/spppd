@@ -8,6 +8,9 @@
   short of a wreck throws the car off balance and knocks a corner off, which
   stays off until your next wreck or reset. Wrecks steam instead of pouring
   black smoke.
+- **Contact counts.** A hard tap on another car's rear corner can turn it,
+  where the driving aids used to snap it straight. Leaning on each other
+  throws sparks. Cars still can't wreck each other.
 
 - **Fences close in.** They sit 4 m off the road all the way round, so cutting
   across the grass no longer pays. Kerbs are slimmer, 1 m wide.
