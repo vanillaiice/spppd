@@ -453,20 +453,35 @@ local function buildScenery(track, theme, submerged)
   return batches, list
 end
 
+local STAND_W, STAND_H = 62 * M, 8 * M
+local STAND_GAP = 1 * M -- grass between the back of the fence and the stand
+
 local function grandstandSpot(track)
   -- The longest straight on the start side gets the crowd.
-  local s = track.samples[(track.count - 8) % track.count + 1]
+  local n = track.count
+  local at = (n - 8) % n + 1
+  local s = track.samples[at]
   local side = s.barrierr >= s.barrierl and "r" or "l"
   local sign = side == "r" and 1 or -1
-  local depth = s["barrier" .. side] + s.w / 2 + 3.5 * M
+  -- The fence's distance changes along the stand's length, so it stands clear
+  -- of the furthest out the fence comes anywhere beside it.
+  local reach = 0
+  local span = math.ceil((STAND_W / 2) / (config.SAMPLE_SPACING * M)) + 2
+  for k = -span, span do
+    local q = track.samples[(at - 1 + k) % n + 1]
+    local d = q["barrier" .. side] + q.w / 2
+    local fx, fy = q.x + q.nx * sign * d - s.x, q.y + q.ny * sign * d - s.y
+    if math.abs(fx * s.tx + fy * s.ty) <= STAND_W / 2 + STAND_GAP then
+      reach = math.max(reach, (fx * s.nx + fy * s.ny) * sign)
+    end
+  end
+  local depth = reach + config.BARRIER_THICKNESS * M / 2 + STAND_GAP + STAND_H / 2
   return {
     x = s.x + s.nx * sign * depth,
     y = s.y + s.ny * sign * depth,
     angle = math.atan2(s.ty, s.tx),
   }
 end
-
-local STAND_W, STAND_H = 62 * M, 8 * M
 
 -- Every sponsor board on the track, numbered; see src/render/boards.lua.
 function renderer.boardSpots(track)

@@ -1,6 +1,6 @@
 {
   "tracks": [
-    {"id": "mirage", "title": "MIRAGE", "boards": 51, "start": [1,2,26,27,28,51]},
+    {"id": "mirage", "title": "MIRAGE", "boards": 52, "start": [1,2,27,28,29,52]},
     {"id": "highlands", "title": "HIGHLANDS", "boards": 100, "start": [1,2,49,50,51,52,99,100]},
     {"id": "harbour", "title": "HARBOUR", "boards": 75, "start": [1,2,38,39,40,41,75]},
     {"id": "boat", "title": "BOAT", "boards": 79, "start": [1,2,40,41,42,43,79]},
