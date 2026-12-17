@@ -13,13 +13,6 @@ export default {
   // The community server: feedback, ideas, finding a race. A never-expiring invite.
   discord: 'https://discord.gg/gPCvjny3qW',
   author: { name: 'vanillaiice', url: 'https://vanillaiice.xyz' },
-  // The trailer on YouTube. When set, the hero links to it: a button after Play now,
-  // and the clip itself. It's a plain link, so the page still loads nothing from
-  // YouTube. Leave it empty to show no link.
-  trailer: '',
-  // The clip at the top of the home page, by name in public/media (name.mp4 and
-  // name.jpg).
-  heroClip: 'trailer-hero',
   // Self-hosted Umami (cookieless), deployed from ~/Projects/stats.hblabs.xyz. The ID is
   // public by design. It only counts visits on the real domain, never in dev or preview.
   // Leave websiteId empty to load no analytics at all.

@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated 2026-12-12. The rules for using the server are in [TERMS.md](TERMS.md).
+Last updated 2026-12-06. The rules for using the server are in [TERMS.md](TERMS.md).
 
 This covers the official SPPPD online server at `spppd.xyz`, and the
 website at the same address, both run by vanillaiice. If you play through a server
@@ -176,9 +176,8 @@ Anyone running their own server has statistics off unless they turn them on with
 The website sets no cookies, and loads nothing from anyone else's servers.
 
 Visits are counted with [Umami](https://umami.is), running on the operator's own
-server at `stats.hblabs.xyz`. For each page you open, each download you start, each
-time you follow the link to the trailer on YouTube and each time the browser version
-finishes loading, it records the page, the site that sent you,
+server at `stats.hblabs.xyz`. For each page you open, each download you start and each
+time the browser version finishes loading, it records the page, the site that sent you,
 your browser, operating system, device type, screen size, language and country. It works out the country from your IP address and
 doesn't store the address. It groups one visit's pages under an ID made from a hash of
 your IP address and browser that changes every month, so it can't follow you from one
