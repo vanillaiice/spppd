@@ -545,42 +545,116 @@ end
 -- inside of a bend, so cutting across the grass doesn't pay but a dive up the
 -- inside with two wheels off still fits; widest on the outside of a bend and on
 -- past its exit, where cars run wide; in between beside the straights.
-local R_BEND = 150 * M            -- tighter than this is a bend worth cutting
-local INSIDE_REACH = 8            -- samples either side of the bend held in close
-local EXIT_BEFORE, EXIT_AFTER = 8, 20  -- samples of the outside kept wide
-local TAPER = 0.1                 -- the steepest the fence's distance changes along it
+--
+-- Three distances only, so the fence reads as one even band: each sample is
+-- marked inside, outside or straight from the curvature blurred along the road
+-- (so a long bend's wobbles don't flicker it), stretches too short to settle
+-- join a neighbour, and the steps between distances are blurred into smooth S-curves.
+local R_BEND = 150 * M     -- tighter than this is a bend worth cutting
+local READ_BLUR = 10 * M   -- the curvature is blurred this much before it's read
+local INSIDE_REACH = 15 * M -- held in close this far either side of the bend
+local EXIT_BEFORE, EXIT_AFTER = 15 * M, 45 * M  -- the outside kept wide
+local EASE = 12 * M        -- the blur that turns each step into an S-curve
+local MIN_RUN = 100 * M     -- a stretch at one distance shorter than this joins a neighbour
+
+-- A circular Gaussian blur of values, sigma in samples.
+local function blur(values, sigma)
+  local n = #values
+  local r = math.ceil(3 * sigma)
+  local weights, total = {}, 0
+  for k = -r, r do
+    local w = math.exp(-0.5 * (k / sigma) ^ 2)
+    weights[k] = w
+    total = total + w
+  end
+  local out = {}
+  for i = 1, n do
+    local sum = 0
+    for k = -r, r do sum = sum + weights[k] * values[wrap(i + k, n)] end
+    out[i] = sum / total
+  end
+  return out
+end
+
+-- Marks grown along the road: `before` samples back and `after` on from each mark.
+local function grow(marks, before, after)
+  local n = #marks
+  local out = {}
+  for i = 1, n do
+    local hit = false
+    for k = -after, before do
+      if marks[wrap(i + k, n)] then hit = true break end
+    end
+    out[i] = hit
+  end
+  return out
+end
+
+-- Stretches of one level along a closed loop, as { level, first, count }, the
+-- first stretch starting where the level changes (or one stretch if it never does).
+local function runsOf(levels)
+  local n = #levels
+  local start = 1
+  for i = 1, n do
+    if levels[i] ~= levels[wrap(i - 1, n)] then start = i break end
+  end
+  local runs = {}
+  for k = 0, n - 1 do
+    local i = wrap(start + k, n)
+    local last = runs[#runs]
+    if last and last.level == levels[i] then
+      last.count = last.count + 1
+    else
+      runs[#runs + 1] = { level = levels[i], first = i, count = 1 }
+    end
+  end
+  return runs
+end
+
+-- Each stretch too short for the ease to reach its level takes the nearer
+-- (closer-in) level beside it, shortest first, so no half-made bumps are left.
+-- The inside of a bend is never given up, however short.
+local function mergeShortRuns(levels, minCount, keep)
+  local n = #levels
+  while true do
+    local runs = runsOf(levels)
+    if #runs < 3 then return levels end
+    local shortest, at = math.huge, nil
+    for r = 1, #runs do
+      if runs[r].level ~= keep and runs[r].count < shortest then shortest, at = runs[r].count, r end
+    end
+    if shortest >= minCount then return levels end
+    local before = runs[wrap(at - 1, #runs)].level
+    local after = runs[wrap(at + 1, #runs)].level
+    local level = min(before, after)
+    local run = runs[at]
+    for k = 0, run.count - 1 do levels[wrap(run.first + k, n)] = level end
+  end
+end
 
 local function fenceWants(samples, side, runoff)
   local n = #samples
   local sign = side == "l" and -1 or 1
   local inside = min(runoff, config.RUNOFF_INSIDE * M)
   local straight = min(runoff, config.RUNOFF_STRAIGHT * M)
+  local towards = {}
+  for i = 1, n do towards[i] = samples[i].k * sign end
+  towards = blur(towards, READ_BLUR / SPACING)
+  local isIn, isOut = {}, {}
+  for i = 1, n do
+    isIn[i] = towards[i] > 1 / R_BEND
+    isOut[i] = towards[i] < -1 / R_BEND
+  end
+  local reach = floor(INSIDE_REACH / SPACING + 0.5)
+  isIn = grow(isIn, reach, reach)
+  isOut = grow(isOut, floor(EXIT_BEFORE / SPACING + 0.5), floor(EXIT_AFTER / SPACING + 0.5))
   local wants = {}
-  for i = 1, n do wants[i] = straight end
   for i = 1, n do
-    local k = samples[i].k * sign
-    if k < -1 / R_BEND then
-      for off = -EXIT_BEFORE, EXIT_AFTER do
-        local j = wrap(i + off, n)
-        wants[j] = max(wants[j], runoff)
-      end
-    end
+    -- The inside wins where an S-bend makes a side both.
+    wants[i] = isIn[i] and inside or isOut[i] and runoff or straight
   end
-  -- The inside wins where an S-bend makes a side both.
-  for i = 1, n do
-    if samples[i].k * sign > 1 / R_BEND then
-      for off = -INSIDE_REACH, INSIDE_REACH do wants[wrap(i + off, n)] = -1 end
-    end
-  end
-  for i = 1, n do if wants[i] < 0 then wants[i] = inside end end
-  -- Taper every change, a metre in or out for every ten along, from the close
-  -- side, so the fence eases between them instead of stepping.
-  local ramp = SPACING * TAPER
-  for _ = 1, 2 do
-    for i = 1, n do wants[i] = min(wants[i], wants[wrap(i - 1, n)] + ramp) end
-    for i = n, 1, -1 do wants[i] = min(wants[i], wants[wrap(i + 1, n)] + ramp) end
-  end
-  return wants
+  wants = mergeShortRuns(wants, floor(MIN_RUN / SPACING + 0.5), inside)
+  return blur(wants, EASE / SPACING)
 end
 
 local function buildBarrierSide(samples, edges, side, runoff)
@@ -590,26 +664,29 @@ local function buildBarrierSide(samples, edges, side, runoff)
   local exKey, eyKey = side .. "x", side .. "y"
   local minimum = 2.2 * M
   local wants = fenceWants(samples, side, runoff)
+  local widest = 0
+  for i = 1, n do widest = max(widest, wants[i]) end
 
   for i = 1, n do
     local s = samples[i]
     local ex, ey = s[exKey], s[eyKey]
     local dx, dy = s.nx * sign, s.ny * sign
-    local want = wants[i]
     -- On the inside of a corner an offset curve folds over itself.
     local inward = s.k * sign
-    if inward > 1e-5 then want = min(want, 0.7 / inward) end
-    local room = clearance(samples, edges, i, ex, ey, dx, dy, want * 2.2)
-    offsets[i] = max(minimum, min(want, room * 0.46))
+    local limit = math.huge
+    if inward > 1e-5 then limit = 0.7 / inward end
+    local room = clearance(samples, edges, i, ex, ey, dx, dy, min(widest, limit) * 2.2)
+    offsets[i] = max(minimum, min(limit, room * 0.46))
   end
 
   -- Pull the barrier in ahead of any squeeze, then smooth so it stays a
-  -- flowing line instead of following every constraint.
+  -- flowing line instead of following every constraint. Only the squeezes
+  -- spread: the distances fenceWants chose are already smooth.
   local spread = {}
   for i = 1, n do
     local low = offsets[i]
     for k = -7, 7 do low = min(low, offsets[wrap(i + k, n)]) end
-    spread[i] = low
+    spread[i] = min(wants[i], low)
   end
   for _ = 1, 8 do
     local nextO = {}
