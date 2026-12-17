@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://spppd.xyz/sitemap-index.xml

@@ -1,8 +1,11 @@
 import { defineConfig } from 'astro/config';
+import sitemap from '@astrojs/sitemap';
 
 export default defineConfig({
   site: 'https://spppd.xyz',
   trailingSlash: 'ignore',
+  // /driver/ is empty without ?id=, so it stays out of the sitemap.
+  integrations: [sitemap({ filter: (page) => !page.includes('/driver/') })],
   build: {
     format: 'directory',
     // Caddy's Content-Security-Policy allows no inline styles.
