@@ -344,6 +344,16 @@ end
 
 -- Trees and containers stand this far clear of a sponsor board, so the board shows.
 local BOARD_CLEARANCE = 6.5 * M
+-- And this far clear of the grandstand, a tree's crown reaching about that far.
+local STAND_CLEARANCE = 5 * M
+
+local function nearStand(track, x, y, pad)
+  local st = track.stand
+  if not st then return false end
+  local ca, sa = math.cos(st.angle), math.sin(st.angle)
+  local dx, dy = x - st.x, y - st.y
+  return math.abs(dx * ca + dy * sa) < st.len / 2 + pad and math.abs(-dx * sa + dy * ca) < st.depth / 2 + pad
+end
 
 local function scatter(track, theme, rng, boardList)
   local b = track.bounds
@@ -359,7 +369,8 @@ local function scatter(track, theme, rng, boardList)
     local y = rng:random(b.minY - margin, b.maxY + margin)
     -- Clumps read as woodland; a pure random spread reads as confetti.
     local clump = compat.noise(x / 1400, y / 1400)
-    if clump > (theme.clump or 0.34) and outsideRoad(track, x, y, 3 * M) and not boards.near(boardList, x, y, BOARD_CLEARANCE) then
+    if clump > (theme.clump or 0.34) and outsideRoad(track, x, y, 3 * M) and not boards.near(boardList, x, y, BOARD_CLEARANCE)
+      and not nearStand(track, x, y, STAND_CLEARANCE) then
       items[#items + 1] = { x = x, y = y, spin = rng:random() * math.pi * 2, s = 0.75 + rng:random() * 0.7 }
     end
   end
