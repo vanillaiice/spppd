@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 5.3.0 COYOTE (2026-12-18)
+
+It races 5.0 online.
 
 - **Crashes break cars apart.** A hard fence hit tears off the end that hit
   and throws a wheel or two; a big one splits the car in two. Panels and
