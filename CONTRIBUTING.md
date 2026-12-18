@@ -76,7 +76,8 @@ sound.
 - **Licence:** you release your work under
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) or
   [CC0](https://creativecommons.org/publicdomain/zero/1.0/). You're credited by the
-  name you give, in the README and in the changelog of the release it ships in.
+  name you give, in the README and in the changelog of the release it ships in. The
+  [store grant](#all-your-code-are-belong-to-us) below applies too.
 
 **To send it,** open a pull request that adds the files under `assets/`, saying what
 they replace. If you don't use git, post it on the Discord or attach it to an issue.
@@ -116,7 +117,23 @@ Before a pull request:
 - Add what changed for players to [the changelog](CHANGELOG.md), under Unreleased, in
   players' words. If how the game works changed, update ARCHITECTURE.md.
 - Code is under the [GPL-3.0](LICENSE), and the relay in `server/` under the
-  [AGPL-3.0](server/LICENSE). Your contribution is released under the same licence.
+  [AGPL-3.0](server/LICENSE). Your contribution is released under the same licence,
+  and under the [store grant](#all-your-code-are-belong-to-us) below.
+
+## All your code are belong to us
+
+SPPPD may one day ship on app stores, such as Apple's App Store, whose terms don't fit
+the GPL or CC BY-SA. So that one contribution can't block that, sending one also means
+this:
+
+- You keep the copyright to your work, and it stays released under the licence above.
+- You also give the project's maintainer (vanillaiice) a permanent, worldwide,
+  non-exclusive, royalty-free licence to use, change and distribute your contribution,
+  as part of SPPPD, under other terms as well, including those of app stores.
+- You confirm the work is yours to give, as the rules above ask.
+
+The source stays open either way: every version of SPPPD on a store is built from this
+repository, under the GPL.
 
 ## Bugs
 

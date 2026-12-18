@@ -65,7 +65,7 @@ const about: Record<Download['id'], { name: string; how: string; steps?: string 
     <li class="panel itch">
       <div>
         <h3>itch.io</h3>
-        <p>The same game, for a few dollars if you'd like to chip in.</p>
+        <p>The same game, free. Name your own price if you'd like to chip in.</p>
       </div>
       <a class="button" href={site.itch} data-umami-event="itch">Open itch.io</a>
     </li>
@@ -99,17 +99,7 @@ const about: Record<Download['id'], { name: string; how: string; steps?: string 
     padding: 1.25rem 1.5rem;
   }
 
-  .itch {
-    opacity: 0.6;
-    transition: opacity 0.2s;
-  }
-
-  .itch:hover,
-  .itch:focus-within {
-    opacity: 1;
-  }
-
-  li div {
+    li div {
     flex: 1 1 18rem;
   }
 
