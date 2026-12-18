@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.3.1 COYOTE (2026-12-18)
+
+It races 5.0 online.
+
+- **The two AWD cars split up.** 4WD MONSTER now has the active rear
+  differential: under power it drives the outside rear wheel harder to help
+  the car turn in. Its centre differential is active too, near an even
+  split. BOXER gives that unit up and keeps its rear-biased centre
+  differential, with a rear one that locks harder: it stays planted, and you
+  rotate it yourself with a lift or the handbrake. The rear unit works
+  while the car grips; in a drift, or while the driving aids are holding the
+  car, it stays out of it.
+
 ## 5.3.0 COYOTE (2026-12-18)
 
 It races 5.0 online.
