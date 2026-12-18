@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 5.3.2 COYOTE (2026-12-18)
+
+It races 5.0 online.
 
 - **Cars drive more like what they're modelled on.** Each car's parts were
   checked against how its kind of car behaves, and the ones that didn't match
@@ -30,6 +32,10 @@
   gear in the automatic too; it holds your gear for a couple of seconds, then
   carries on by itself. A downshift that would over-rev is ignored. Touch
   controls keep the automatic to itself.
+- **Lamps take damage.** After a hard knock the lamps flicker, a lamp goes
+  out with the corner it sits in, and a wrecked car's beams go dark.
+- The download page on spppd.xyz lists itch.io first and play in the
+  browser last.
 
 ## 5.3.1 COYOTE (2026-12-18)
 

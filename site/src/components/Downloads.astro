@@ -39,6 +39,13 @@ const about: Record<Download['id'], { name: string; how: string; steps?: string 
   <h2 id="download-title">Download</h2>
   <p class="muted">Version {version}, released {formatDate(date)}. Free, with no account. Like it? <a href="/support/">Put your name on a track</a>.</p>
   <ul>
+    <li class="panel itch">
+      <div>
+        <h3>itch.io</h3>
+        <p>The same game, free. Name your own price if you'd like to chip in.</p>
+      </div>
+      <a class="button" href={site.itch} data-umami-event="itch">Open itch.io</a>
+    </li>
     {
       files.map((f) => (
         <li class="panel">
@@ -61,13 +68,6 @@ const about: Record<Download['id'], { name: string; how: string; steps?: string 
         <p>Nothing to install. Online races need the downloaded game.</p>
       </div>
       <a class="button" href="/play/" data-umami-event="play">Play now</a>
-    </li>
-    <li class="panel itch">
-      <div>
-        <h3>itch.io</h3>
-        <p>The same game, free. Name your own price if you'd like to chip in.</p>
-      </div>
-      <a class="button" href={site.itch} data-umami-event="itch">Open itch.io</a>
     </li>
   </ul>
   <p class="muted small">
