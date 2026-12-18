@@ -10,7 +10,7 @@ return {
     mass = 1450, weightFront = 0.55, cgHeight = 0.54, wheelbase = 2.63, track = 1.52,
     length = 4.49, width = 1.78,
   },
-  tyres = { compound = "allterrain", frontGrip = 1.28, rearGrip = 1.3, looseDrag = 0.65 },
+  tyres = { compound = "allterrain", frontGrip = 1.3, rearGrip = 1.28, looseDrag = 0.65 },
   engine = {
     type = "inline", cylinders = 4, displacement = 2, aspiration = "turbo", turboSize = 0.8,
     peakTorque = 520, redline = 7000,

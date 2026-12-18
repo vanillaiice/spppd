@@ -62,13 +62,14 @@ h.describe("formula kid", function()
     h.assertEq(garage.indexOf("formula_kid"), garage.indexOf("open_wheeler") + 1)
   end)
 
-  h.it("has the grippiest tyres and the lowest top speed", function()
+  -- A junior single-seater: mechanical grip below the Grand Prix car's, and
+  -- the lowest top speed in the garage.
+  h.it("grips less than OPEN WHEELER and has the lowest top speed", function()
     local mine = stats.of(kid)
+    h.assertTrue(mine.tires.value < stats.of(garage.byId("open_wheeler")).tires.value, "tyres under OPEN WHEELER")
     for _, spec in ipairs(garage) do
       if spec ~= kid then
-        local other = stats.of(spec)
-        h.assertTrue(mine.tires.value > other.tires.value, "tyres beat " .. spec.name)
-        h.assertTrue(mine.speed.value < other.speed.value, "slower than " .. spec.name)
+        h.assertTrue(mine.speed.value < stats.of(spec).speed.value, "slower than " .. spec.name)
       end
     end
   end)

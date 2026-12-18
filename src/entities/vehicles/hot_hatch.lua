@@ -7,10 +7,10 @@ return {
     mass = 1180, weightFront = 0.6, cgHeight = 0.5, wheelbase = 2.62, track = 1.48,
     length = 4.2, width = 1.72,
   },
-  suspension = { rollBalance = 0.62 },
+  suspension = { rollBalance = 0.57 },
   tyres = { compound = "sport", frontGrip = 1.25, rearGrip = 1.22, looseDrag = 0.95 },
   engine = {
-    type = "inline", cylinders = 4, displacement = 1.8, peakTorque = 304, redline = 8600,
+    type = "inline", cylinders = 4, displacement = 1.8, peakTorque = 285, redline = 8600,
     cam = "switch", flywheel = "light",
   },
   drivetrain = {

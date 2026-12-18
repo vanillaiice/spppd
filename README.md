@@ -172,8 +172,8 @@ RACE or ELIMINATION (MODE on HOST A ROOM); quick match and ranked are RACE.
 
 | Car | Engine | Drive | Power | Weight | 0-100 km/h | 0-200 km/h | Top speed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HOT HATCH | 4-cyl, two cams | FWD | 239 kW (321 hp) | 1180 kg | 4.0 s | 13.2 s | 268 km/h |
-| TARTAN | Turbo 4-cyl | FWD | 221 kW (296 hp) | 1350 kg | 4.2 s | 15.6 s | 276 km/h |
+| HOT HATCH | 4-cyl, two cams | FWD | 224 kW (300 hp) | 1180 kg | 4.2 s | 14.2 s | 268 km/h |
+| TARTAN | Turbo 4-cyl | FWD | 244 kW (327 hp) | 1350 kg | 4.0 s | 14.0 s | 288 km/h |
 | 4WD MONSTER | Turbo 4-cyl | AWD | 311 kW (417 hp) | 1450 kg | 3.0 s | 11.2 s | 257 km/h |
 | BOXER | Turbo 4-cyl | AWD | 290 kW (389 hp) | 1500 kg | 3.3 s | 12.5 s | 269 km/h |
 | ROCKET | Twin-turbo 6-cyl | RWD | 360 kW (482 hp) | 1350 kg | 2.7 s | 9.0 s | 322 km/h |
@@ -189,7 +189,7 @@ RACE or ELIMINATION (MODE on HOST A ROOM); quick match and ranked are RACE.
 | BAJA BEAST | Supercharged 8-cyl | AWD | 466 kW (625 hp) | 2900 kg | 4.0 s | 15.5 s | 274 km/h |
 | BUCKAROO | Twin-turbo 6-cyl | AWD | 288 kW (387 hp) | 1950 kg | 4.2 s | 18.5 s | 245 km/h |
 | OPEN WHEELER | Turbo 6-cyl | RWD | 502 kW (673 hp) | 920 kg | 2.9 s | 6.3 s | 336 km/h |
-| FORMULA KID | Turbo 4-cyl | RWD | 154 kW (206 hp) | 640 kg | 3.1 s | 12.0 s | 226 km/h |
+| FORMULA KID | Turbo 4-cyl | RWD | 123 kW (165 hp) | 640 kg | 3.9 s | 16.6 s | 222 km/h |
 | SMILEY | 4-cyl | RWD | 150 kW (201 hp) | 960 kg | 4.2 s | 17.6 s | 252 km/h |
 | TOFU RUNNER | 4-cyl | RWD | 175 kW (235 hp) | 1040 kg | 4.1 s | 16.2 s | 257 km/h |
 | APEX | Twin-turbo rotary | RWD | 290 kW (389 hp) | 1280 kg | 3.3 s | 11.4 s | 301 km/h |

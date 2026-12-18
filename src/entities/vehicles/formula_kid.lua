@@ -10,10 +10,10 @@ return {
     length = 4.4, width = 1.7, inertiaScale = 1.1,
   },
   suspension = { rollBalance = 0.5 },
-  tyres = { compound = "slick", frontGrip = 1.275, rearGrip = 1.315 },
+  tyres = { compound = "slick", frontGrip = 1.17, rearGrip = 1.21 },
   engine = {
     type = "inline", cylinders = 4, displacement = 1.6, aspiration = "turbo", turboSize = 0.4,
-    race = true, peakTorque = 250, redline = 7200, crackle = 0.2,
+    race = true, peakTorque = 200, redline = 7200, crackle = 0.2,
   },
   drivetrain = {
     wheelInertia = 0.52,

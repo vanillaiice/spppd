@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+- **Cars drive more like what they're modelled on.** Each car's parts were
+  checked against how its kind of car behaves, and the ones that didn't match
+  were retuned:
+  - 4WD MONSTER carries a little more grip at the front, so it turns in
+    sharper and tucks in more on a lift than BOXER, which stays planted.
+  - ZAPPER sends most of its drive to the rear (30/70) through a harder
+    differential: it tightens its line on the throttle and holds a drift
+    longer.
+  - BIG BULL drives smaller than it is: rear-biased drive with an active
+    centre and rear differential, a lower stance and quicker steering. It now
+    corners clearly harder than SAMURAI.
+  - BUCKAROO swaps its locked differential for a limited-slip one, so it
+    turns in instead of ploughing on.
+  - TARTAN has more pull (420 Nm) and gets out of slow corners ahead of
+    HOT HATCH, which has a little less power (285 Nm) and rotates more when
+    you lift.
+  - FORMULA KID has less power (123 kW) and less grip than OPEN WHEELER: a
+    junior car you carry speed in.
+  - SMILEY grips a touch less; TOFU RUNNER's rear lets go a touch earlier,
+    so it slides more readily.
+
 ## 5.3.1 COYOTE (2026-12-18)
 
 It races 5.0 online.

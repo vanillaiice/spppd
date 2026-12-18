@@ -10,7 +10,7 @@ return {
     length = 3.97, width = 1.68,
   },
   suspension = { rollBalance = 0.56 },
-  tyres = { compound = "sport", grip = 1.32, peakSlip = 0.14 },
+  tyres = { compound = "sport", grip = 1.3, peakSlip = 0.14 },
   engine = {
     type = "inline", cylinders = 4, displacement = 1.8, peakTorque = 234, redline = 7500,
     flywheel = "light",

@@ -19,7 +19,7 @@ return {
   drivetrain = {
     wheelInertia = 2.65,
     drive = "AWD", awdFront = 0.45, gears = { 4.6, 3, 2.1, 1.6, 1.25, 1, 0.82 },
-    finalDrive = 3.73, diff = "locked", wheelRadius = 0.42,
+    finalDrive = 3.73, diff = "lsd", lsdLock = 0.4, wheelRadius = 0.42,
   },
   aero = { dragArea = 1.15 },
   brakes = { brakeG = 1.3, handbrake = 0.62 },
