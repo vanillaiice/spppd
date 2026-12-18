@@ -113,6 +113,43 @@ h.describe("crash damage", function()
     end)
   end)
 
+  h.it("a hard knock near a lamp leaves it flickering, a lost corner's is out, a wreck's all are", function()
+    withCar(function(car)
+      local function hardAt(lx, ly)
+        local x, y = car:toWorld(lx, ly)
+        car_view.hit(car, x, y, 1, true)
+      end
+      for _, c in ipairs({ "noseL", "noseR", "tailL", "tailR" }) do
+        h.assertEq(car_view.lampLevel(car, c), 1, c .. " lit whole")
+      end
+      hitAt(car, 2, 0.7)
+      h.assertEq(car_view.lampLevel(car, "noseR"), 1, "a light touch leaves it")
+      hardAt(0, 0.9)
+      h.assertEq(car.fx.lamps.noseR, nil, "the middle of the side reaches no lamp")
+      hardAt(2, 0.7)
+      h.assertEq(car.fx.lamps.noseR, "flicker")
+      local seen = {}
+      for i = 0, 400 do
+        car.fx.clock = i / 60
+        seen[car_view.lampLevel(car, "noseR")] = true
+      end
+      h.assertTrue(seen[0] and seen[1], "it cuts out and comes back")
+      h.assertEq(car_view.lampLevel(car, "noseL"), 1, "the other one's fine")
+      hitAt(car, -2, -0.7)
+      car_view.stagger(car, 10)
+      h.assertEq(car.fx.lamps.tailL, "out", "gone with its corner")
+      h.assertEq(car_view.lampLevel(car, "tailL"), 0)
+      car.wreck, car.wreckHit = 1, 18
+      h.assertEq(car_view.lampLevel(car, "noseL"), 0, "a wreck's lights are out")
+      car_view.updateFx(car, 1 / 60)
+      car.wreck = nil
+      car_view.updateFx(car, 1 / 60)
+      for _, c in ipairs({ "noseL", "noseR", "tailL", "tailR" }) do
+        h.assertEq(car_view.lampLevel(car, c), 1, c .. " back with the car")
+      end
+    end)
+  end)
+
   h.it("a wreck tears off the end it hit and that side's wheel, and the car comes back whole", function()
     withCar(function(car)
       hitAt(car, 2.1, 0.6)

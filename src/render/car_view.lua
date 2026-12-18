@@ -88,6 +88,10 @@ local SQUARE_ON = 0.3      -- share of the half width: a hit this near the middl
 local BIT_LIFE = 6.5       -- seconds a torn-off bit lies about
 local HOP_TIME, HOP_HEIGHT = 0.34, 0.6  -- a wreck throws the car up off the road, metres
 local HOP_GROWTH = 0.09    -- bigger by this share per metre up, as wreckage does
+-- Lamps: a hard hit (HIT_DEBRIS up) near a corner leaves that corner's lamp
+-- flickering, a stagger that knocks the corner off puts it out, and a wreck puts
+-- every light out. They come back with the car, whole.
+local LAMP_END = 0.4       -- share of half the length from the middle: hits nearer don't reach a lamp
 
 -- Per-frame effects ------------------------------------------------------
 
@@ -95,7 +99,7 @@ local HOP_GROWTH = 0.09    -- bigger by this share per metre up, as wreckage doe
 local function fxOf(car)
   car.fx = car.fx or {
     trails = { {}, {}, {}, {} }, gear = 1, popTimer = 0, boost = 0, clock = 0, dents = {}, debrisAt = -1,
-    owner = {}, missing = {}, wheelGone = {}, lost = 0,
+    owner = {}, missing = {}, wheelGone = {}, lost = 0, lamps = {},
   }
   return car.fx
 end
@@ -221,6 +225,41 @@ local function wrecked(car)
   return car.wreck ~= nil or car.remoteWreck == true
 end
 
+-- The lamp corner nearest a point on the car in its own metres, or nil for one
+-- along the side, out of reach of either end's lamps.
+local function lampCorner(car, lx, ly)
+  if math.abs(lx) < car.length / 2 / M * LAMP_END then return nil end
+  return (lx >= 0 and "nose" or "tail") .. (ly < 0 and "L" or "R")
+end
+
+-- A broken lamp's flicker at time t: mostly lit, cutting out in quick stutters
+-- and now and then dead for a moment. The same t gives the same answer, so the
+-- scene and the glow pass agree.
+local function hash(n)
+  local v = math.sin(n * 12.9898) * 43758.5453
+  return v - math.floor(v)
+end
+
+local function flicker(t, seed)
+  if hash(math.floor(t * 2.5) + seed * 31) < 0.22 then return 0 end
+  local v = hash(math.floor(t * 22) + seed * 57)
+  if v < 0.3 then return 0.05 end
+  if v < 0.45 then return 0.5 end
+  return 1
+end
+
+local LAMP_SEED = { noseL = 1, noseR = 2, tailL = 3, tailR = 4 }
+
+-- How bright the lamp at a corner (noseL, noseR, tailL, tailR) burns, 0..1.
+function view.lampLevel(car, corner)
+  if wrecked(car) then return 0 end
+  local fx = car.fx
+  local state = fx and fx.lamps and fx.lamps[corner]
+  if state == "out" then return 0 end
+  if state == "flicker" then return flicker(fx.clock or 0, LAMP_SEED[corner]) end
+  return 1
+end
+
 -- Bits flying off the car at a point on it, out away from its middle. A wall
 -- throws them back the way they came instead, fanned out along it.
 local function shatter(car, lx, ly, count, offWall)
@@ -245,6 +284,8 @@ function view.hit(car, wx, wy, strength, wall)
     fx.lastHit = { x = lx, y = ly, strength = strength, at = fx.clock }
   end
   if strength < HIT_DEBRIS then return end
+  local corner = lampCorner(car, lx, ly)
+  if corner and fx.lamps[corner] ~= "out" then fx.lamps[corner] = "flicker" end
   if fx.wrecked then
     damage.dent(fx.dents, lx, ly, math.min(0.4, strength * 0.25))
     fx.dentsChanged = true
@@ -264,7 +305,7 @@ end
 -- Whole again: after a wreck, a reset, or another car swapped in.
 function view.mend(car)
   local fx = fxOf(car)
-  fx.owner, fx.missing, fx.wheelGone, fx.lost = {}, {}, {}, 0
+  fx.owner, fx.missing, fx.wheelGone, fx.lost, fx.lamps = {}, {}, {}, 0, {}
   fx.dents, fx.dentsChanged, fx.wreckAt = {}, true, nil
 end
 
@@ -355,6 +396,9 @@ function view.stagger(car, hit)
   if fx.lost < MAX_LOST and not hasLost(fx, name) and tearOff(car, fx, name, power) then
     fx.lost = fx.lost + 1
   end
+  -- The lamp went with the corner, or took the knock if it's still on.
+  local corner = lampCorner(car, lx, ly)
+  if corner then fx.lamps[corner] = hasLost(fx, name) and "out" or "flicker" end
   damage.dent(fx.dents, lx, ly, 0.2)
   fx.dentsChanged = true
   shatter(car, lx, ly, 6, true)
@@ -930,27 +974,27 @@ function view.drawLamps(car, x, y, angle)
   local model = car.model
   local braking = model.brake > 0.05
   local reversing = model.reverse
+  local beams = car.lowBeam or car.highBeam
   local _, head, tail = sprites.layout(car.spec)
   local tx, ty = -hl * tail[1], hw * tail[2]
-  if braking then
-    -- A tight hot centre inside each diffuse red pool.
-    for side = -1, 1, 2 do
-      lamp(x, y, angle, tx, ty * side, 1, .32, .16, .95, .88 * M)
+  for side = -1, 1, 2 do
+    local s = side < 0 and "L" or "R"
+    local back = view.lampLevel(car, "tail" .. s)
+    if back > 0 then
+      if braking then
+        -- A tight hot centre inside each diffuse red pool.
+        lamp(x, y, angle, tx, ty * side, 1, .32, .16, .95 * back, .88 * M)
+        lamp(x, y, angle, tx, ty * side, 1, 0.08, 0.05, back, 3.4 * M)
+      elseif beams then
+        lamp(x, y, angle, tx, ty * side, 0.7, 0.05, 0.04, 0.7 * back, 2.2 * M)
+      end
+      if reversing then lamp(x, y, angle, -hl, hw * 0.3 * side, 1, 1, 1, 0.8 * back, 1.8 * M) end
     end
-    lamp(x, y, angle, tx, -ty, 1, 0.08, 0.05, 1, 3.4 * M)
-    lamp(x, y, angle, tx, ty, 1, 0.08, 0.05, 1, 3.4 * M)
-  elseif car.lowBeam or car.highBeam then
-    lamp(x, y, angle, tx, -ty, 0.7, 0.05, 0.04, 0.7, 2.2 * M)
-    lamp(x, y, angle, tx, ty, 0.7, 0.05, 0.04, 0.7, 2.2 * M)
-  end
-  if reversing then
-    lamp(x, y, angle, -hl, -hw * 0.3, 1, 1, 1, 0.8, 1.8 * M)
-    lamp(x, y, angle, -hl, hw * 0.3, 1, 1, 1, 0.8, 1.8 * M)
-  end
-  if car.lowBeam or car.highBeam then
-    local b = car.highBeam and 1 or 0.7
-    lamp(x, y, angle, hl * head[1], -hw * head[2], 1, 0.96, 0.82, b, 2.6 * M)
-    lamp(x, y, angle, hl * head[1], hw * head[2], 1, 0.96, 0.82, b, 2.6 * M)
+    local front = view.lampLevel(car, "nose" .. s)
+    if beams and front > 0 then
+      local b = car.highBeam and 1 or 0.7
+      lamp(x, y, angle, hl * head[1], hw * head[2] * side, 1, 0.96, 0.82, b * front, 2.6 * M)
+    end
   end
   if flaming(car) then
     for side = -1, 1, 2 do
@@ -967,11 +1011,15 @@ end
 function view.drawBeams(car, x, y, angle, beams)
   local hl = car.length / 2
   local ca, sa = math.cos(angle), math.sin(angle)
-  if car.lowBeam or car.highBeam then
+  -- Each lamp is half the beam, so one out or flickering dims it.
+  local front = (view.lampLevel(car, "noseL") + view.lampLevel(car, "noseR")) / 2
+  local back = (view.lampLevel(car, "tailL") + view.lampLevel(car, "tailR")) / 2
+  if (car.lowBeam or car.highBeam) and front > 0 then
     local on = car.highBeam and beams.high or beams.low
     local beam = textures.beam
     local bw, bh = beam:getDimensions()
-    love.graphics.setColor(on.power, on.power * 0.96, on.power * 0.86, 1)
+    local p = on.power * front
+    love.graphics.setColor(p, p * 0.96, p * 0.86, 1)
     love.graphics.draw(beam, x + ca * hl, y + sa * hl, angle, on.length * M / bw, on.width * M / bh, 0, bh / 2)
   end
   local glow = textures.blob
@@ -980,8 +1028,8 @@ function view.drawBeams(car, x, y, angle, beams)
   love.graphics.draw(glow, x, y, 0, s, s, 32, 32)
   -- Tail lights are how a rival shows up in the dark.
   local braking = car.model.brake > 0.05
-  if braking or car.lowBeam or car.highBeam then
-    local red = braking and 0.7 or 0.3
+  if (braking or car.lowBeam or car.highBeam) and back > 0 then
+    local red = (braking and 0.7 or 0.3) * back
     love.graphics.setColor(red, red * 0.09, red * 0.06, 1)
     love.graphics.draw(glow, x - ca * hl * 1.5, y - sa * hl * 1.5, 0, s * 0.8, s * 0.8, 32, 32)
   end
