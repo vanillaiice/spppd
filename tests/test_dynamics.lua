@@ -771,6 +771,46 @@ h.describe("dynamics", function()
     h.assertTrue(s.c.gear <= 2, "should drop to 1st/2nd: " .. s.c.gear)
   end)
 
+  h.it("automatic gearbox takes the driver's shifts and holds them a while", function()
+    local s = sim(garage.byId("boxer"), "sim")
+    s.vx, s.c.gear = 20, 3
+    s:step(input({ throttle = 0.2 }))
+    local gear = s.c.gear
+    s:step(input({ throttle = 0.2, shiftUp = true }))
+    h.assertEq(s.c.gear, gear + 1, "shifts up when asked")
+    for _ = 1, 2 / DT do s:step(input({ throttle = 0.2 })) end
+    h.assertEq(s.c.gear, gear + 1, "keeps the driver's gear")
+    for _ = 1, 2 / DT do s:step(input({ throttle = 0.2 })) end
+    h.assertTrue(s.c.gear <= gear, "then takes over again: " .. s.c.gear)
+    -- A downshift that would throw the revs past redline is refused.
+    local fast = sim(garage.byId("boxer"), "sim")
+    fast.vx, fast.c.gear = 40, 3
+    fast:step(input({ throttle = 1 }))
+    local before = fast.c.gear
+    fast:step(input({ throttle = 1, shiftDown = true }))
+    h.assertEq(fast.c.gear, before, "no over-revving downshift")
+  end)
+
+  h.it("automatic gearbox holds its gear in a slide, and shifts up when the tyres spin near the top", function()
+    local function slide(vy)
+      local s = sim(garage.byId("boxer"), "sim")
+      s.vx, s.vy, s.c.gear = 14, vy, 4
+      for _ = 1, 0.3 / DT do s:step(input({ throttle = 1 })) end
+      return s.c.gear
+    end
+    h.assertTrue(slide(0) < 4, "drops a gear on the straight")
+    h.assertEq(slide(7), 4, "holds it sideways")
+    -- Road speed at 85% of the upshift point, the driven wheels spinning past it.
+    local s = sim(garage.byId("rocket"), "sim")
+    local spec, c = s.c.spec, s.c
+    local rpmPerMs = spec.gears[2] * spec.finalDrive * 60 / (2 * math.pi) / spec.wheelRadius
+    s.vx, c.gear = spec.redline * 0.965 * 0.85 / rpmPerMs, 2
+    s:step(input({ throttle = 1 }))
+    for i = 3, 4 do c.wheels[i].omega = spec.redline * 1.01 / rpmPerMs / spec.wheelRadius end
+    s:step(input({ throttle = 1 }))
+    h.assertEq(c.gear, 3, "shifts up off the limiter")
+  end)
+
   h.it("is frame-rate independent enough to race fairly", function()
     -- Same launch at half the step size must land within 1%.
     local spec = garage[2]
@@ -918,11 +958,12 @@ h.describe("car character", function()
   -- The rear wheels' drive, the one carrying more load first, over the last
   -- half second of a steady part-throttle corner.
   local function rearDrive(spec, assist, throttle)
+    -- Held in first, under the limiter: this is about the diff, not the gearbox.
     local s = sim(spec, assist)
-    s.vx = 15
+    s.vx, s.c.gear = 12, 1
     local outside, inside = 0, 0
     for i = 1, 2.5 / DT do
-      s:step(input({ steer = 0.5, throttle = throttle }))
+      s:step(input({ steer = 0.5, throttle = throttle, manual = true }))
       if i > 2 / DT then
         local l, r = s.c.wheels[3], s.c.wheels[4]
         if l.fz < r.fz then l, r = r, l end

@@ -166,6 +166,10 @@ K.KICK_TAP = 1.4
 -- Downshift bite (SPORT and SIM, manual box): a downshift off the gas spins the
 -- engine up through the driven wheels. A big jump in revs drags them past their
 -- grip for a moment, and on rear drive the tail steps out.
+K.DRIVER_HOLD = 2.5                        -- s the automatic keeps a gear the driver picked
+K.CORNER_HOLD_BETA = math.rad(12)          -- slide angle that holds the automatic's gear
+K.SPIN_UPSHIFT = 0.8                       -- share of the upshift point the road must reach for spin to shift up
+K.CORNER_HOLD_TIME = 0.6                   -- s it keeps holding once the slide is over
 K.BITE_JUMP = 0.15                         -- share of redline the revs jump for a full bite
 K.BITE_G = 1                               -- how fully a full bite takes the driven tyres over
 K.BITE_TIME = 0.35                         -- s the clutch takes to let it go
@@ -778,25 +782,37 @@ function dynamics.showBurnout(c, speed)
   end
 end
 
-local function updateGearbox(c, input, wheelSpeed, dt)
+-- The automatic reads the driveline, as a real gearbox controller reads its
+-- output shaft: spinning tyres rev the engine, so near the top of a gear it
+-- shifts up off the limiter instead of waiting for the road to catch up. A
+-- launch that spins its tyres keeps first.
+-- It only shifts down once both the driven wheels and the road are slow, so
+-- locked brakes and slides don't drag it down. A slide holds the gear, as a
+-- sporty automatic's corner hold does. The driver can shift with the buttons
+-- in auto too: the box holds the chosen gear a while before taking over again.
+local function updateGearbox(c, input, vx, dt)
   local spec = c.spec
   local shiftTime = spec.shiftTime * c.assist.shift
   c.shiftTimer = max(0, c.shiftTimer - dt)
   c.shiftCooldown = max(0, c.shiftCooldown - dt)
+  c.driverHold = max(0, (c.driverHold or 0) - dt)
+  c.cornerHold = max(0, (c.cornerHold or 0) - dt)
   if c.reverse then
     c.gear = 1
     return
   end
 
-  local rpm = abs(wheelSpeed) / spec.wheelRadius * spec.finalDrive * RPM_PER_RADS
+  local perMs = spec.finalDrive * RPM_PER_RADS / spec.wheelRadius
+  local roadRpm = abs(vx) * perMs
+  local shaftRpm = abs(rotation.shaft(c)) * spec.wheelRadius * perMs
 
   if input.manual then
     if input.shiftUp and c.gear < #spec.gears and c.shiftTimer == 0 then
       c.gear = c.gear + 1
       c.shiftTimer = shiftTime
     elseif input.shiftDown and c.gear > 1 and c.shiftTimer == 0 then
-      local jump = (rpm * spec.gears[c.gear - 1] - rpm * spec.gears[c.gear]) / spec.redline
-      if c.assist.downshift > 0 and input.throttle < 0.1 and wheelSpeed > 8 then
+      local jump = (roadRpm * spec.gears[c.gear - 1] - roadRpm * spec.gears[c.gear]) / spec.redline
+      if c.assist.downshift > 0 and input.throttle < 0.1 and vx > 8 then
         c.engineBite = min(1, jump / K.BITE_JUMP) * c.assist.downshift
       end
       c.gear = c.gear - 1
@@ -805,17 +821,38 @@ local function updateGearbox(c, input, wheelSpeed, dt)
     return
   end
 
-  if c.shiftCooldown > 0 then return end
+  -- The driver's own shifts. A downshift that would over-rev is refused.
+  local turning = max(shaftRpm, roadRpm)
+  if c.shiftTimer == 0 then
+    if input.shiftUp and c.gear < #spec.gears then
+      c.gear = c.gear + 1
+      c.shiftTimer = shiftTime
+      c.driverHold = K.DRIVER_HOLD
+      return
+    elseif input.shiftDown and c.gear > 1 and turning * spec.gears[c.gear - 1] < spec.redline then
+      c.gear = c.gear - 1
+      c.shiftTimer = shiftTime
+      c.driverHold = K.DRIVER_HOLD
+      return
+    end
+  end
+
+  if (c.slideAngle or 0) > K.CORNER_HOLD_BETA and abs(vx) > K.SLIDE_MIN_SPEED then
+    c.cornerHold = K.CORNER_HOLD_TIME
+  end
+  if c.shiftCooldown > 0 or c.burnout > 0 or c.rev or c.burnLaunch > 0 then return end
+
   local upAt = spec.redline * 0.965
-  if c.gear < #spec.gears and rpm * spec.gears[c.gear] > upAt then
+  local ratio = spec.gears[c.gear]
+  if c.gear < #spec.gears and shaftRpm * ratio > upAt and roadRpm * ratio > upAt * K.SPIN_UPSHIFT then
     c.gear = c.gear + 1
     c.shiftTimer = shiftTime
     c.shiftCooldown = 0.45
-  elseif c.gear > 1 then
+  elseif c.gear > 1 and c.cornerHold == 0 and c.driverHold == 0 then
     -- Drop a gear as soon as the lower one sits below the upshift point,
     -- with more eagerness under load so the car pulls out of corners.
     local downAt = spec.redline * (0.62 + 0.18 * c.throttle)
-    if rpm * spec.gears[c.gear - 1] < downAt then
+    if turning * spec.gears[c.gear - 1] < downAt then
       c.gear = c.gear - 1
       c.shiftTimer = shiftTime * 0.7
       c.shiftCooldown = 0.3

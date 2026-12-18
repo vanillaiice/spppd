@@ -22,6 +22,14 @@
     junior car you carry speed in.
   - SMILEY grips a touch less; TOFU RUNNER's rear lets go a touch earlier,
     so it slides more readily.
+- **The automatic gearbox shifts like a sporty one.** It reads the driven
+  wheels, so tyres spinning near the top of a gear shift up instead of
+  bouncing off the limiter, and it no longer changes down in the middle of a
+  slide or with the wheels locked under braking.
+- **Shift by hand with the automatic.** The shift keys and pad buttons change
+  gear in the automatic too; it holds your gear for a couple of seconds, then
+  carries on by itself. A downshift that would over-rev is ignored. Touch
+  controls keep the automatic to itself.
 
 ## 5.3.1 COYOTE (2026-12-18)
 

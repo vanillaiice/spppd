@@ -230,11 +230,12 @@ h.describe("dynamics wheels", function()
   h.it("reduce exit yaw error in both directions within available shaft power", function()
     local function corner(side, strength, centre, yaw, ticks)
       local s = body.sim(variant("4wd_monster", { vectorStrength = strength, centreTorque = centre }), "sim")
+      -- Held in second: this is about the vectoring, not the gearbox.
       s.vx, s.r, s.c.gear = 20, yaw, 2
-      local input = body.input({ throttle = 0.6, steer = side * 0.1 })
+      local input = body.input({ throttle = 0.6, steer = side * 0.1, manual = true })
       local c = s.c
       if yaw == 0 then
-        drive(s, 120, body.input({ throttle = 0.15, steer = side * 0.1 }))
+        drive(s, 120, body.input({ throttle = 0.15, steer = side * 0.1, manual = true }))
       end
       local before = {}
       for tick = 1, ticks do
