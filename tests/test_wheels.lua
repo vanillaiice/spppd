@@ -21,15 +21,16 @@ end
 h.describe("car files", function()
   h.it("resolve AWD hardware before applying independent player settings", function()
     local stock = garage.byId("boxer")
-    local setup = { drivetrain = { awdFront = stock.centreMin, vectorStrength = 0 } }
+    local setup = { drivetrain = { awdFront = stock.centreMin } }
     local a = garage.tuned("boxer", setup)
     setup.drivetrain.awdFront = stock.centreMax
     local b = garage.tuned("boxer", setup)
     h.assertEq(a.awdFront, stock.centreMin)
     h.assertEq(a.tune.drivetrain.awdFront, stock.centreMin)
     h.assertEq(b.awdFront, stock.centreMax)
-    h.assertEq(a.vectorStrength, 0)
-    h.assertEq(garage.tuned("boxer", {}).vectorStrength, stock.vectorStrength)
+    local evo = garage.byId("4wd_monster")
+    h.assertEq(garage.tuned("4wd_monster", { drivetrain = { vectorStrength = 0 } }).vectorStrength, 0)
+    h.assertEq(garage.tuned("4wd_monster", {}).vectorStrength, evo.vectorStrength)
     h.assertEq(garage.tuned("boxer").awdFront, 0.41)
     h.assertEq(garage.tuned("samurai", {}).centreTorque, 0)
     local function rejected(id, field, value)
@@ -38,10 +39,11 @@ h.describe("car files", function()
     end
     rejected("boxer", "awdFront", stock.centreMin - 0.01)
     rejected("boxer", "awdFront", stock.centreMax + 0.01)
-    rejected("boxer", "vectorStrength", stock.vectorStrength + 0.01)
+    rejected("4wd_monster", "vectorStrength", evo.vectorStrength + 0.01)
+    rejected("boxer", "vectorStrength", 0.1)
     rejected("boxer", "wheelInertia", 2)
     rejected("boxer", "centreTorque", 200)
-    rejected("boxer", "vectorTorque", 200)
+    rejected("4wd_monster", "vectorTorque", 200)
     rejected("samurai", "vectorStrength", 0.1)
     rejected("samurai", "awdFront", 0.5)
     for _, d in ipairs({
@@ -205,7 +207,7 @@ h.describe("dynamics wheels", function()
     for _, axle in ipairs({ 1, 3 }) do
       for _, tier in ipairs({ "sport", "sim" }) do
         local function launch(centre)
-          local s = body.sim(variant("boxer", { centreTorque = centre, vectorStrength = 0 }), tier)
+          local s = body.sim(variant("boxer", { centreTorque = centre }), tier)
           s.c.wheels[axle].surface, s.c.wheels[axle + 1].surface = "gravel", "gravel"
           for tick = 1, 180 do
             local share = s.c.frontShare
@@ -227,7 +229,7 @@ h.describe("dynamics wheels", function()
 
   h.it("reduce exit yaw error in both directions within available shaft power", function()
     local function corner(side, strength, centre, yaw, ticks)
-      local s = body.sim(variant("boxer", { vectorStrength = strength, centreTorque = centre }), "sim")
+      local s = body.sim(variant("4wd_monster", { vectorStrength = strength, centreTorque = centre }), "sim")
       s.vx, s.r, s.c.gear = 20, yaw, 2
       local input = body.input({ throttle = 0.6, steer = side * 0.1 })
       local c = s.c

@@ -1,3 +1,6 @@
+-- A rally saloon that turns on the throttle: an active centre diff near an
+-- even split, and an active rear diff that drives the outside rear wheel
+-- harder so the car pivots into the corner (see src/sim/awd.lua).
 return {
   id = "4wd_monster",
   name = "4WD MONSTER",
@@ -15,8 +18,10 @@ return {
   },
   drivetrain = {
     wheelInertia = 1.18,
-    drive = "AWD", awdFront = 0.42, gears = { 3.3, 2.15, 1.6, 1.25, 1, 0.84 }, finalDrive = 4.1,
+    drive = "AWD", awdFront = 0.5, gears = { 3.3, 2.15, 1.6, 1.25, 1, 0.84 }, finalDrive = 4.1,
     diff = "lsd", lsdLock = 0.35,
+    centreTorque = 1000, centreMin = 0.3, centreMax = 0.62, centreRate = 2,
+    vectorTorque = 420, vectorStrength = 0.8,
   },
   aero = { dragArea = 0.74, liftArea = 0.28 },
   brakes = { handbrake = 0.6 },

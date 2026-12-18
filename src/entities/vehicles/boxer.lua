@@ -1,5 +1,8 @@
 -- A four-door rally saloon with a turbo flat four slung low up front, so it
 -- rumbles. Road tyres and a big wing: more at home on tarmac than its classmate.
+-- A rear-biased centre diff and a stiff rear one, with nothing steering the
+-- rear axle: it stays planted and you rotate it yourself, on a lift or the
+-- handbrake. Its classmate is the one whose rear diff turns it in.
 return {
   id = "boxer",
   name = "BOXER",
@@ -19,9 +22,8 @@ return {
   drivetrain = {
     wheelInertia = 1.2,
     drive = "AWD", awdFront = 0.41, gears = { 3.64, 2.24, 1.6, 1.24, 1, 0.82 }, finalDrive = 3.9,
-    diff = "lsd", lsdLock = 0.35,
+    diff = "lsd", lsdLock = 0.5,
     centreTorque = 1200, centreMin = 0.24, centreMax = 0.68, centreRate = 1.6,
-    vectorTorque = 420, vectorStrength = 0.8,
   },
   aero = { dragArea = 0.72, liftArea = 0.26 },
   brakes = { brakeG = 1.35, handbrake = 0.62 },

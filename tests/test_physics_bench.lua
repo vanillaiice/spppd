@@ -60,8 +60,9 @@ h.describe("physics bench", function()
       edited.drivetrain = edited.drivetrain or {}
       edited.drivetrain.finalDrive = 3.9
       edited.drivetrain.wheelInertia = 1.5
-      if spec.id == "boxer" then
-        edited.drivetrain.centreTorque = 1100
+      if spec.id == "boxer" then edited.drivetrain.centreTorque = 1100 end
+      if spec.id == "4wd_monster" then
+        edited.drivetrain.centreTorque = 900
         edited.drivetrain.vectorStrength = 0.6
       end
       local out, why = carfile.patch(read(spec.id), stored, edited)
