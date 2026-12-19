@@ -14,7 +14,7 @@ return {
   steering = { speed = 460 },
   tyres = { compound = "allterrain", frontGrip = 1.22, rearGrip = 1.21, looseDrag = 0.75 },
   engine = {
-    type = "v", cylinders = 8, displacement = 4, aspiration = "turbo", turbos = 2, turboSize = 0.6,
+    type = "v", cylinders = 8, displacement = 4, aspiration = "turbo", boostBar = 1.2, turbos = 2, turboSize = 0.6,
     peakTorque = 780, redline = 6800,
     crackle = 0.6, whistle = 0.3, blowoff = "none", flywheel = "heavy",
   },
