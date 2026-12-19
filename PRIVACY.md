@@ -173,10 +173,11 @@ Anyone running their own server has statistics off unless they turn them on with
 
 ## The website
 
-The website sets no cookies, and loads nothing from anyone else's servers until you
-ask it to. The trailer on the home page is a picture until you click it. The click loads
-YouTube's player from youtube-nocookie.com, and from then on YouTube's own
-[privacy policy](https://policies.google.com/privacy) covers what it plays.
+The website sets no cookies of its own. The home page shows the trailer in YouTube's
+player, from YouTube's privacy-enhanced domain (youtube-nocookie.com), and it loads with the
+page: YouTube sees your visit to that page, and Google's
+[privacy policy](https://policies.google.com/privacy) covers what it collects. Nothing else on
+the website loads from anyone else's servers.
 
 Visits are counted with [Umami](https://umami.is), running on the operator's own
 server at `stats.hblabs.xyz`. For each page you open, each download you start and each

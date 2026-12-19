@@ -139,11 +139,11 @@ const notes = [
       </div>
     </div>
     <div class="hero-frame">
-      <Trailer url={site.trailer} length={site.trailerLength} />
+      <Trailer url={site.trailer} />
     </div>
-    <p class="version muted">
+    <p class="version muted"><span>
       Version {versionName(version)}. Free and open source (GPLv3). <a href="#download">Mac, Linux and more</a> · <a href={site.github}>GitHub</a> · <a href={site.discord} data-umami-event="discord">Discord</a> · <a href="/support/">Support</a>
-    </p>
+    </span></p>
   </section>
 
   <div class="road">
@@ -261,6 +261,14 @@ const notes = [
 </Base>
 
 <style>
+  /* A registered length, so it is worked out on .hero (against the hero's size) and
+     inherited as a plain length by the bar and the trailer. */
+  @property --stage {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+  }
+
   .hero {
     position: relative;
     background: var(--panel-solid);
@@ -276,7 +284,6 @@ const notes = [
     gap: 1.25rem 3rem;
     align-items: center;
     width: 100%;
-    max-width: 76rem;
     margin: 0 auto;
     padding: 1.5rem var(--gutter);
   }
@@ -286,7 +293,27 @@ const notes = [
   }
 
   @media (min-width: 60rem) {
+    /* Bar, trailer and version line fit in the window under the site header (about
+       3.6rem). The trailer's width comes from the height left over (header 3.6rem, bar
+       14rem, version line 3.25rem, kerb 0.75rem: 21.6rem), and the bar takes the same
+       width: name at the trailer's left edge, buttons at its right. The frame is a
+       container, so the trailer never outgrows the room it really has. */
+    .hero {
+      display: flex;
+      flex-direction: column;
+      height: calc(100svh - 3.6rem);
+      min-height: 32rem;
+      --stage: min(100vw - 2 * var(--gutter), (max(100svh, 35.6rem) - 21.6rem) * 16 / 9);
+    }
+
     .hero-bar {
+      flex: none;
+      box-sizing: border-box;
+      height: 14rem;
+      width: var(--stage);
+      min-width: 46rem;
+      max-width: calc(100% - 2 * var(--gutter));
+      padding: 1.25rem 0;
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-areas: 'brand actions' 'about actions';
       align-items: end;
@@ -307,18 +334,14 @@ const notes = [
       min-width: 17rem;
     }
 
-    /* Bar, trailer and version line fit in the window under the site header (about
-       3.6rem): the trailer takes what's left and keeps 16:9. */
-    .hero {
-      display: flex;
-      flex-direction: column;
-      height: calc(100svh - 3.6rem);
-      min-height: 32rem;
-    }
-
-    .hero-bar,
     .version {
       flex: none;
+      box-sizing: border-box;
+      height: 3.25rem;
+      padding-block: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .hero-frame {
@@ -332,7 +355,7 @@ const notes = [
     }
 
     .hero-frame > :global(.trailer) {
-      width: min(100cqw, 100cqh * 16 / 9);
+      width: min(var(--stage), 100cqw, 100cqh * 16 / 9);
       box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.45);
     }
   }
@@ -362,7 +385,7 @@ const notes = [
     font-size: 1.1875rem;
     line-height: 1.45;
     margin: 0;
-    max-width: 44rem;
+    max-width: 30rem;
     color: var(--paint-dim);
   }
 
