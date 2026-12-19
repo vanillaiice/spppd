@@ -113,7 +113,7 @@ const notes = [
 <Base>
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-frame">
-      <Trailer url={site.trailer} length={site.trailerLength} class="hero-trailer" />
+      <Trailer url={site.trailer} length={site.trailerLength} />
       <div class="hero-panel panel">
         <h1 id="hero-title">SPPPD</h1>
         <p class="tagline">Race. Drift. Build.</p>
@@ -260,24 +260,14 @@ const notes = [
     background: #1d1c2a;
   }
 
-  /* The trailer leads. On wide screens the panel sits beside it, so PLAY NOW stays in
-     view; the frame keeps within 82% of the window's height. Narrower, the trailer
-     comes first and the panel follows. */
+  /* The whole 16:9 frame always shows. On a short, wide window the frame narrows to
+     keep within 82% of the height and sits centred, rather than cropping the clip's
+     standings board and HUD off its top and bottom. */
   .hero-frame {
+    position: relative;
+    width: min(100%, 82svh * 16 / 9);
     margin: 0 auto;
-  }
-
-  @media (min-width: 60rem) {
-    .hero-frame {
-      display: grid;
-      grid-template-columns: minmax(22rem, 28rem) minmax(0, calc(82svh * 16 / 9));
-      justify-content: center;
-      align-items: center;
-    }
-
-    .hero-frame > :global(.hero-trailer) {
-      order: 2;
-    }
+    container-type: inline-size;
   }
 
   .hero-panel {
@@ -317,9 +307,19 @@ const notes = [
     margin: 0;
   }
 
+  /* On wide screens the panel sits over the trailer's bottom-left corner, at the game's
+     own 16 px margin (1.25% of a 1280 px frame). Once the trailer plays, the panel steps
+     below it so the player's controls show. */
   @media (min-width: 60rem) {
     .hero-panel {
       padding: 1.75rem 2rem;
+    }
+
+    .hero-frame:not(:has(:global(iframe))) .hero-panel {
+      position: absolute;
+      left: 1.25cqw;
+      bottom: 1.25cqw;
+      min-width: 16cqw;
     }
   }
 

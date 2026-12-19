@@ -2,8 +2,9 @@
 import { media } from '../lib/repo';
 
 // The YouTube trailer, click to play. Until someone clicks, the page shows our own
-// poster and loads nothing from YouTube; the click swaps in the privacy-enhanced
-// (youtube-nocookie) player. Without JavaScript the link opens the video on YouTube.
+// poster with a YouTube-style play button and loads nothing from YouTube; the click
+// swaps in the privacy-enhanced (youtube-nocookie) player. Without JavaScript the
+// link opens the video on YouTube.
 interface Props {
   url: string;
   length: string;
@@ -15,12 +16,13 @@ const id = new URL(url).searchParams.get('v');
 ---
 
 <div class:list={['trailer', className]}>
-  <a href={url} data-trailer={id} data-umami-event="trailer" aria-label={`Watch the SPPPD trailer on YouTube (${length})`}>
+  <a href={url} data-trailer={id} data-umami-event="trailer" aria-label={`Play the SPPPD trailer (${length})`}>
     <img src={media('trailer.jpg')} alt="" width="1280" height="720" fetchpriority="high" />
-    <span class="trailer-play" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="28" height="28"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>
-      Watch the trailer <small>{length}</small>
-    </span>
+    <span class="trailer-title" aria-hidden="true">SPPPD trailer <small>{length}</small></span>
+    <svg class="trailer-play" viewBox="0 0 68 48" aria-hidden="true">
+      <path class="bg" d="M66.5 7.7c-.8-2.9-3-5.2-5.9-6C55.3.2 34 .2 34 .2S12.7.2 7.4 1.6c-2.9.8-5.1 3.1-5.9 6C0 13 0 24 0 24s0 11 1.5 16.3c.8 2.9 3 5.2 5.9 6 5.3 1.4 26.6 1.4 26.6 1.4s21.3 0 26.6-1.4c2.9-.8 5.1-3.1 5.9-6C68 35 68 24 68 24s0-11-1.5-16.3z" />
+      <path d="M45 24 27 14v20z" fill="#fff" />
+    </svg>
   </a>
 </div>
 
@@ -61,40 +63,39 @@ const id = new URL(url).searchParams.get('v');
     object-fit: cover;
   }
 
+  .trailer-title {
+    position: absolute;
+    inset: 0 0 auto;
+    padding: 1rem 1.25rem 2.5rem;
+    background: linear-gradient(rgb(0 0 0 / 0.6), transparent);
+    color: #fff;
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+
+  .trailer-title small {
+    font-size: 1rem;
+    opacity: 0.8;
+    margin-left: 0.4rem;
+  }
+
   .trailer-play {
     position: absolute;
     left: 50%;
     top: 50%;
+    width: 68px;
+    height: 48px;
     translate: -50% -50%;
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    padding: 0.85rem 1.4rem;
-    background: var(--panel-solid);
-    color: var(--paint);
-    font-family: var(--pixel);
-    font-size: 0.8125rem;
-    line-height: 1.4;
-    white-space: nowrap;
-    border: 2px solid var(--marshal);
-    box-shadow: 0.25rem 0.25rem 0 #a9850a;
-    transition: scale 0.12s;
   }
 
-  .trailer-play small {
-    font-family: var(--text);
-    font-size: 1rem;
-    color: var(--paint-dim);
+  .trailer-play .bg {
+    fill: #212121;
+    fill-opacity: 0.8;
   }
 
-  .trailer a:hover .trailer-play,
-  .trailer a:focus-visible .trailer-play {
-    scale: 1.06;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .trailer-play {
-      transition: none;
-    }
+  .trailer a:hover .trailer-play .bg,
+  .trailer a:focus-visible .trailer-play .bg {
+    fill: #f00;
+    fill-opacity: 1;
   }
 </style>
