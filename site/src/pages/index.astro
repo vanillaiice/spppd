@@ -2,6 +2,7 @@
 import { getCollection, render } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Clip from '../components/Clip.astro';
+import Trailer from '../components/Trailer.astro';
 import Downloads from '../components/Downloads.astro';
 import PostList from '../components/PostList.astro';
 import site from '../site.config';
@@ -111,38 +112,44 @@ const notes = [
 
 <Base>
   <section class="hero" aria-labelledby="hero-title">
-    <div class="hero-frame">
-      <Clip name="race" label="A red WEDGE chasing the pack through the bends of the Oasis desert circuit" eager class="hero-clip" />
-      <div class="hero-panel panel">
+    <div class="hero-bar">
+      <div class="brand">
         <h1 id="hero-title">SPPPD</h1>
         <p class="tagline">Race. Drift. Build.</p>
+      </div>
+      <div class="about">
         <p class="pitch">
           A top-down racing game. Slide for boost, knock rivals out a lap at a time, score drifts against the clock, draw
           your own tracks, and race friends at one screen or online.
         </p>
-        <div class="actions">
-          <a class="button play" href="/play/" data-umami-event="play">Play now, free <small>no install</small></a>
-          <a
-            class="button secondary drive"
-            href={win64.href}
-            data-umami-event="download"
-            data-umami-event-file="win64"
-          >
-            Windows <small>{megabytes(win64.bytes)}</small>
-          </a>
-          <a class="button secondary drive" href={apk.href} data-umami-event="download" data-umami-event-file="apk">
-            Android <small>{megabytes(apk.bytes)}</small>
-          </a>
-        </div>
-        <p class="version muted">
-          Version {versionName(version)}. Free and open source (GPLv3). <a href="#download">Mac, Linux and more</a> · <a href={site.github}>GitHub</a> · <a href={site.discord} data-umami-event="discord">Discord</a> · <a href="/support/">Support</a>
-        </p>
+      </div>
+      <div class="actions">
+        <a class="button play" href="/play/" data-umami-event="play">Play now, free <small>no install</small></a>
+        <a
+          class="button secondary drive"
+          href={win64.href}
+          data-umami-event="download"
+          data-umami-event-file="win64"
+        >
+          Windows <small>{megabytes(win64.bytes)}</small>
+        </a>
+        <a class="button secondary drive" href={apk.href} data-umami-event="download" data-umami-event-file="apk">
+          Android <small>{megabytes(apk.bytes)}</small>
+        </a>
       </div>
     </div>
+    <div class="hero-frame">
+      <Trailer url={site.trailer} />
+    </div>
+    <p class="version muted"><span>
+      Version {versionName(version)}. Free and open source (GPLv3). <a href="#download">Mac, Linux and more</a> · <a href={site.github}>GitHub</a> · <a href={site.discord} data-umami-event="discord">Discord</a> · <a href="/support/">Support</a>
+    </span></p>
   </section>
 
   <div class="road">
     <div class="road-inner">
+      <Clip name="race" label="A red WEDGE chasing the pack through the bends of the Oasis desert circuit" class="first-clip" />
+
       <section class="intro" aria-label="About the game">
         <div class="prose">
           <p>
@@ -254,75 +261,142 @@ const notes = [
 </Base>
 
 <style>
+  /* Night over the track: blue-violet, lifting towards the road, with a little of the
+     title's yellow glowing behind it. */
   .hero {
     position: relative;
-    background: #1d1c2a;
+    background:
+      radial-gradient(60rem 22rem at 30% 8rem, rgb(245 197 24 / 0.1), transparent 70%),
+      linear-gradient(var(--night), #2c2a48 55%, #3a3858);
+    /* A kerb along the bottom, where the hero meets the road. */
+    border-bottom: 0.75rem solid transparent;
+    border-image: repeating-linear-gradient(90deg, var(--kerb) 0 2rem, var(--kerb-light) 2rem 4rem) 1;
   }
 
-  /* The whole 16:9 frame always shows. On a short, wide window the frame narrows to
-     keep within 82% of the height and sits centred, rather than cropping the clip's
-     standings board and HUD off its top and bottom. */
-  .hero-frame {
-    position: relative;
-    width: min(100%, 82svh * 16 / 9);
+  /* The bar along the top: the name and the pitch under it on one side, the three ways
+     in stacked on the other. Stacked in one column on narrow screens. */
+  .hero-bar {
+    display: grid;
+    gap: 1.25rem 3rem;
+    align-items: center;
+    width: 100%;
     margin: 0 auto;
-    container-type: inline-size;
+    padding: 1.5rem var(--gutter);
   }
 
-  .hero-panel {
-    max-width: 34rem;
-    background: var(--panel-solid);
+  .about {
+    margin-top: 0.75rem;
   }
 
-  .tagline {
-    font-family: var(--pixel);
-    font-size: 0.875rem;
-    color: var(--marshal);
-    margin: -0.5rem 0 1rem;
+  @media (min-width: 60rem) {
+    /* Bar, trailer and version line fit in the window under the site header (about
+       3.6rem): the trailer takes what's left and keeps 16:9. */
+    .hero {
+      display: flex;
+      flex-direction: column;
+      height: calc(100svh - 3.6rem);
+      min-height: 32rem;
+    }
+
+    .hero-bar {
+      flex: none;
+      max-width: 76rem;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: 'brand actions' 'about actions';
+      align-items: end;
+    }
+
+    .brand {
+      grid-area: brand;
+    }
+
+    .about {
+      grid-area: about;
+      align-self: start;
+    }
+
+    .actions {
+      grid-area: actions;
+      align-self: center;
+      min-width: 17rem;
+    }
+
+    .version {
+      flex: none;
+      box-sizing: border-box;
+      height: 3.25rem;
+      padding-block: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .hero-frame {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      container-type: size;
+      display: grid;
+      place-items: center;
+      box-shadow: none;
+    }
+
+    .hero-frame > :global(.trailer) {
+      width: min(100cqw, 100cqh * 16 / 9);
+      box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.45);
+    }
+  }
+
+  /* On narrow screens the frame is the full width. */
+  .hero-frame {
+    margin: 0 auto;
   }
 
   h1 {
-    font-size: clamp(2.5rem, 1.6rem + 4.5vw, 4.5rem);
+    font-size: clamp(2.5rem, 1.6rem + 2vw, 3.5rem);
     line-height: 1;
-    margin-bottom: 1.25rem;
+    margin: 0 0 0.9rem;
     letter-spacing: 0.02em;
     text-shadow: 0.06em 0.06em 0 #a9850a;
   }
 
+  .tagline {
+    font-family: var(--pixel);
+    font-size: 0.8125rem;
+    color: var(--marshal);
+    margin: 0;
+    white-space: nowrap;
+  }
+
   .pitch {
-    font-size: 1.3125rem;
+    font-size: 1.1875rem;
     line-height: 1.45;
+    margin: 0;
+    max-width: 30rem;
+    color: var(--paint-dim);
   }
 
   .actions {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.9rem;
-    margin: 1.5rem 0 1rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+
+  .actions .button {
+    padding-inline: 0.85rem;
+    justify-content: space-between;
   }
 
   .version {
-    font-size: 1rem;
+    font-size: 0.9375rem;
     margin: 0;
+    padding: 1rem var(--gutter) 1.1rem;
+    text-align: center;
   }
 
-  /* On wide screens the panel takes the place of the clip's minimap, at the game's own
-     16 px margin (1.25% of a 1280 px frame), and covers it. */
-  @media (min-width: 60rem) {
-    .hero-panel {
-      position: absolute;
-      left: 1.25cqw;
-      bottom: 1.25cqw;
-      min-width: 16cqw;
-      padding: 1.75rem 2rem;
-    }
-  }
-
-  @media (max-width: 59.99rem) {
-    .hero-panel {
-      max-width: none;
-      padding: 1.75rem var(--gutter) 2rem;
-    }
+  .road-inner > :global(.first-clip) {
+    margin-bottom: clamp(3rem, 8vw, 5rem);
   }
 
   .intro {

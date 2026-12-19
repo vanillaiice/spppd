@@ -74,9 +74,10 @@
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), interest-cohort=()"
 	}
 
-	# Umami's script and its reports go to stats.hblabs.xyz; nothing else leaves.
+	# Umami's script and its reports go to stats.hblabs.xyz. The homepage trailer frames
+	# youtube-nocookie.com. Nothing else leaves.
 	@pages not path /play/*
-	header @pages Content-Security-Policy "default-src 'self'; script-src 'self' https://stats.hblabs.xyz; connect-src 'self' https://stats.hblabs.xyz; img-src 'self'; media-src 'self'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'; object-src 'none'"
+	header @pages Content-Security-Policy "default-src 'self'; script-src 'self' https://stats.hblabs.xyz; connect-src 'self' https://stats.hblabs.xyz; img-src 'self'; media-src 'self'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'; object-src 'none'; frame-src https://www.youtube-nocookie.com"
 
 	# The browser version (make web). The same, plus compiling LÖVE's WebAssembly.
 	# Its files keep their names from one version to the next, so the browser checks
