@@ -16,6 +16,8 @@
   --road-line: #5a5975;
   --panel: rgb(29 28 42 / 0.9);
   --panel-solid: #1d1c2a;
+  /* The night sky over the home page's hero, and the header above it. */
+  --night: #1e1c33;
   --paint: #f2efe6;
   --paint-dim: #c9c6d6;
   --marshal: #f5c518;

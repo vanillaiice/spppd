@@ -261,9 +261,13 @@ const notes = [
 </Base>
 
 <style>
+  /* Night over the track: blue-violet, lifting towards the road, with a little of the
+     title's yellow glowing behind it. */
   .hero {
     position: relative;
-    background: var(--panel-solid);
+    background:
+      radial-gradient(60rem 22rem at 30% 8rem, rgb(245 197 24 / 0.1), transparent 70%),
+      linear-gradient(var(--night), #2c2a48 55%, #3a3858);
     /* A kerb along the bottom, where the hero meets the road. */
     border-bottom: 0.75rem solid transparent;
     border-image: repeating-linear-gradient(90deg, var(--kerb) 0 2rem, var(--kerb-light) 2rem 4rem) 1;
