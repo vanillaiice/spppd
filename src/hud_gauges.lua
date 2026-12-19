@@ -10,9 +10,12 @@ local gauges = {}
 local VACUUM = -0.6           -- bar, a shut throttle on a forced engine
 local SEQUENTIAL_FROM = 0.55  -- share of redline the second of a sequential pair joins (as audio.lua)
 
--- The most boost the gauge reads, in bar, by what the engine breathes through.
+-- The most boost the gauge reads, in bar: the car file's boostBar, or without
+-- one a guess by what the engine breathes through.
 local function peakBar(spec)
   local a = spec.aspiration
+  if a == "na" then return nil end
+  if spec.boostBar then return spec.boostBar end
   if a == "turbo" then return spec.race and 2.5 or 0.7 + 0.8 * (spec.turboSize or 0.5) end
   if a == "supercharged" then return 0.6 end
   if a == "twincharged" then return 1.4 end

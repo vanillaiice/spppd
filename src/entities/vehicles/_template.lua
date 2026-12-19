@@ -41,6 +41,7 @@ return {
     -- turbos = 1,          -- turbo only: 1, 2 or 4
     -- turboSize = 0.5,     -- turbo only: 0 small and quick, 1 big and laggy
     -- sequential = false,  -- turbo only: two turbos, the small one alone low down
+    -- boostBar = 1,        -- turbo or blower: the real car's peak boost in bar, for the gauge only
     race = false,           -- a race engine: idles high, wails, spins freely
     -- speaker = false,     -- electric only: plays and drives as a made-up four
     -- headers = "equal",   -- equal, or unequal: the pulses pair up and rumble

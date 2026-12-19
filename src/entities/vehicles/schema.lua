@@ -103,6 +103,7 @@ local SECTIONS = {
     { "turbos", default = 1, oneOf = { 1, 2, 4 } },
     { "turboSize", default = 0.5, min = 0, max = 1 },              -- 0 small and quick, 1 big and laggy
     { "sequential", default = false, bool = true },                -- two turbos, the small one alone low down
+    { "boostBar", min = 0.1, max = 4 },                             -- the real car's peak boost, for the gauge only
     { "race", default = false, bool = true },                      -- a race engine: idles high, wails
     { "speaker", default = false, bool = true },                   -- electric only: plays and drives as a made-up four
     -- Its character: what makes it sound and rev like itself. Left out, each is
@@ -285,7 +286,7 @@ function schema.check(data)
     local kind, aspiration = e.type or "v", e.aspiration or "na"
     local turbo = aspiration == "turbo" or aspiration == "twincharged"
     if kind == "electric" then
-      for _, k in ipairs({ "cylinders", "crank", "displacement", "aspiration", "turbos", "turboSize", "sequential", "race",
+      for _, k in ipairs({ "cylinders", "crank", "displacement", "aspiration", "turbos", "turboSize", "sequential", "boostBar", "race",
         "headers", "note", "lope", "cam" }) do
         if e[k] ~= nil then bad("engine." .. k, "isn't for an electric motor") end
       end
@@ -308,6 +309,7 @@ function schema.check(data)
         end
       end
     end
+    if e.boostBar ~= nil and aspiration == "na" then bad("engine.boostBar", "needs a turbo or a blower") end
     if e.cam == "switch" and aspiration ~= "na" then bad("engine.cam", "switch is for an engine without a turbo or blower") end
     if not turbo then
       for _, k in ipairs({ "turbos", "turboSize", "sequential", "whistle", "blowoff", "antilag" }) do
