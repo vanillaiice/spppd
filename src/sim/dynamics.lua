@@ -65,16 +65,16 @@ K.DRIFT_HOLD_BETA = 0.7
 K.DRIFT_LET_GO = 2.5         -- damps the tail on its way back after a long hold (per s)
 K.DRIFT_HOLD_PULL, K.DRIFT_HOLD_DAMP = 24, 8.5
 K.DRIFT_ENTRY = 15           -- how fast the handbrake takes the car into a drift (per s)
-K.DRIFT_HANDBRAKE = 0.15     -- share of the handbrake's braking left once it's drifting
-K.DRIFT_HANDBRAKE_GAS = 0    -- the least gas a handbrake drift runs on, whatever the pedal
+K.DRIFT_HANDBRAKE = 0        -- share of the handbrake's braking left once it's drifting
+K.DRIFT_HANDBRAKE_GAS = 0.5  -- the least gas a handbrake drift runs on, whatever the pedal
 K.DRIFT_REAR_CUT = 0.6      -- share of rear grip a full drift takes away
 K.DRIFT_LOCK = 0.55          -- share of the extra steering lock a drift opens up
 K.DRIFT_KEYS = 1.5           -- key and arrow steering winds on this much faster in a drift
 -- Let go of the handbrake mid-slide and the gas keeps the drift going, as on a
--- real car: the stick at rest or countersteering holds it, and the gas sets the
--- angle. It lasts about the car's `driftHold` seconds and then eases out rather
--- than snapping straight. Lifting, steering into the corner or boosting ends it
--- sooner, also eased.
+-- real car: the gas sets the angle, and the stick holds it as HOLD_INTO says.
+-- It lasts about the car's `driftHold` seconds (less for a shallow entry, see
+-- HOLD_GRADE) and then eases out rather than snapping straight. Lifting or
+-- letting go with the stick ends it sooner, also eased.
 K.HOLD_ARM_BETA = math.rad(15) -- the slide the handbrake must have made
 K.HOLD_END_BETA = math.rad(8)  -- a slide this small is over
 K.HOLD_THROTTLE = 0.5
@@ -86,7 +86,7 @@ K.HOLD_STEER = 0.15            -- steering past this counts as into or out of th
 -- How the stick holds a let-go drift on the gas. 0: at rest or countersteering
 -- holds it, into the corner ends it. 1: anything holds it. 2: into the corner
 -- holds it, and centring the stick or countersteering lets it go.
-K.HOLD_INTO = 0
+K.HOLD_INTO = 2
 -- A hold steered into the corner lasts this share of the car's `driftHold`,
 -- and as it runs out its angle eases to straight over the last 1/HOLD_EASE of
 -- it (0: it keeps the full angle to the end), so it ends settled, not swinging.
@@ -95,7 +95,7 @@ K.HOLD_INTO_TIME = 1
 -- own drift angle (driftBeta) holds for all of the car's `driftHold`, a
 -- shallower one for less, down to HOLD_GRADE_MIN of it (0: every entry gets
 -- all of it).
-K.HOLD_GRADE, K.HOLD_GRADE_MIN = 0, 0.3
+K.HOLD_GRADE, K.HOLD_GRADE_MIN = 0.95, 0.3
 K.HOLD_GRADE_TIME = 0.3        -- s after the release the entry is still judged
 K.HOLD_EASE = 0
 K.HOLD_FADE = 2.5              -- a hold is at full strength until it's down to 1/2.5
@@ -174,8 +174,8 @@ K.DRIFT_POWER_SPREAD = 0.12            -- +/- share of the angle power can add
 -- stray kick in a drift.
 K.FEINT_IN = 0.6                           -- steering past this counts as one side
 K.FEINT_HOLD = 0.35                        -- s: a feint is short, or it was a corner
-K.FEINT_CALM = 0.4                         -- s of steady steering before it, or it was a slalom
-K.FEINT_GAP = 0.3                          -- s from leaving the feint to the other side
+K.FEINT_CALM = 0.1                         -- s of steady steering before it, or it was a slalom
+K.FEINT_GAP = 0.45                         -- s from leaving the feint to the other side
 K.ENTRY_SPEED = 14                         -- m/s
 K.LIFT_FROM, K.LIFT_TO, K.LIFT_TIME = 0.9, 0.1, 0.15  -- full gas to none, this quickly
 K.LIFT_LOAD = 0.7                          -- share of its grip the car must be cornering on

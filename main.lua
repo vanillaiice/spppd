@@ -156,10 +156,6 @@ function love.load(args)
   -- up the on-screen keyboard.
   if not love.keyboard.hasScreenKeyboard() then love.keyboard.setTextInput(true) end
   settings.load()
-  -- TEMPORARY: the game starts on the newest drift take (F7 swaps).
-  local scripted = false
-  for _, a in ipairs(args) do if a == "--visual" or a == "--perf" then scripted = true end end
-  if not scripted then require("src.sim.drift_takes").set("C") end
   require("src.account").load()
   if not input.setBindings(settings.keys, settings.padButtons) then
     settings.keys, settings.padButtons = input.keyChanges(), input.buttonChanges()

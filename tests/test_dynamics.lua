@@ -342,8 +342,9 @@ h.describe("dynamics", function()
     end)
   end
 
-  -- A handbrake entry at 30 m/s, let go, then held on the gas with the stick at rest.
-  local holdSteer = 0
+  -- A handbrake entry at 30 m/s, let go, then held on the gas steering into the
+  -- corner (K.HOLD_INTO 2).
+  local holdSteer = 0.7
   local function letGo(spec, assist)
     local s = sim(spec, assist)
     s.vx = 30
@@ -376,11 +377,11 @@ h.describe("dynamics", function()
     end)
 
     h.it(spec.name .. " lets go of a held drift cleanly", function()
-      -- Lift, steer into the corner, lift while countersteering, or light the
+      -- Lift, centre the stick, lift while countersteering, or light the
       -- boost, a second into the hold.
       local cases = {
         { "lift", { throttle = 0, steer = holdSteer } },
-        { "steer out", { throttle = 1, steer = 0.7 } },
+        { "centre", { throttle = 1, steer = 0 } },
         { "countersteer", { throttle = 0, steer = -0.6 } },
         { "boost", { throttle = 1, steer = 0, boost = true } },
       }
@@ -400,8 +401,10 @@ h.describe("dynamics", function()
           if not straight and math.abs(s.c.beta) < math.rad(5) and math.abs(s.r) < 0.3 then straight = i * DT end
         end
         -- Countersteering swings the loaded outside front tyre through no slip,
-        -- where it's stiffest, so its force flips hardest of all.
-        local most = case[1] == "countersteer" and 5.5 or 4
+        -- where it's stiffest, so its force flips hardest of all. The stick
+        -- jumps from into the corner to against it in one step here, so HOT
+        -- HATCH's driven front flips hardest (6.2; the rest stay under 3.6).
+        local most = case[1] == "countersteer" and 6.5 or 4
         h.assertTrue(jump < most, case[1] .. " yaw kick in one step " .. jump)
         if case[1] == "countersteer" then
           -- Held against the slide, the car turns the other way, as it does
@@ -737,7 +740,10 @@ h.describe("dynamics", function()
       for _, ground in ipairs({ "asphalt", "grass" }) do
         local side, speed = save(spec, false, ground)
         local boostSide, boostSpeed = save(spec, true, ground)
-        h.assertTrue(boostSide < side * 0.8,
+        -- Centring the stick lets a plain slide go too (K.HOLD_INTO 2), so
+        -- boost's lead is smaller: 0.69-0.88 of the plain distance (CYBER and
+        -- OPEN WHEELER on grass the least).
+        h.assertTrue(boostSide < side * 0.9,
           string.format("%s: %.1f m sideways with boost, %.1f without", ground, boostSide, side))
         h.assertTrue(boostSpeed > speed + 2, string.format("%s: %.1f vs %.1f m/s", ground, boostSpeed, speed))
       end
@@ -1268,7 +1274,7 @@ end)
 
 h.describe("kicks", function()
   -- At 25 m/s: half a second straight, an entry, then steered in for 0.3 s
-  -- (a feint, 0.5 s) and held on the gas with the stick at rest. The longest stretch past
+  -- (a feint, 0.5 s) and held on the gas steering into the corner. The longest stretch past
   -- 15 degrees, the most it slid, and the biggest kick.
   local function entry(spec, assist, kind, extra)
     local s = sim(spec, assist)
@@ -1290,7 +1296,7 @@ h.describe("kicks", function()
     for _ = 1, 3 / DT do
       t = t + DT
       local steerIn = kind == "feint" and 0.5 or 0.3
-      step({ throttle = (kind == "lift" and t < 0.25) and 0 or 1, steer = t < steerIn and 1 or 0, keyboard = true })
+      step({ throttle = (kind == "lift" and t < 0.25) and 0 or 1, steer = t < steerIn and 1 or 0.7, keyboard = true })
       kick = math.max(kick, s.c.kick)
       local beta = math.abs(s.c.beta)
       peak = math.max(peak, beta)
@@ -1604,7 +1610,7 @@ h.describe("fast arcade corners", function()
     local peak = 0
     for tick = 1, 2 / DT do
       gas.handbrake = tick <= tap
-      if tap > 0 and tick > tap + unwind then gas.steer = 0 end
+      if unwind and tick > tap + unwind then gas.steer = 0 end
       s:step(gas)
       for i = 1, 2 do
         local w = s.c.wheels[i]
@@ -1618,22 +1624,23 @@ h.describe("fast arcade corners", function()
     for _, id in ipairs({ "tofu_runner", "4wd_monster" }) do
       local spec = garage.byId(id)
       for _, sign in ipairs({ -1, 1 }) do
-        local s, path = corner(spec, 45, sign * 0.75, 48, 0)
+        -- A full second of handbrake, so the entry earns its hold (K.HOLD_GRADE).
+        local s, path = corner(spec, 45, sign * 0.75, 120)
         -- The drift's carry (K.DRIFT_CARRY) takes it round: about 50 degrees
-        -- in the 2 s before it, 103-106 with it.
+        -- in the 2 s before it, 101-105 with it.
         h.assertBetween(path * sign, 98, 110, id .. " travel")
-        h.assertTrue(s.c.hold > 0.2 and math.abs(s.c.beta) > math.rad(25), id .. " still sliding")
+        -- Held steering into the corner, it settles near 22 degrees.
+        h.assertTrue(s.c.hold > 0.2 and math.abs(s.c.beta) > math.rad(18), id .. " still sliding")
         h.assertTrue(speedOf(s) > (id == "tofu_runner" and 40.3 or 42.6), id .. " speed")
       end
     end
   end)
 
-  h.it("allows a late unwind and preserves slower entries", function()
+  h.it("centring the stick lets a fast hold go, and slower entries hold", function()
     local spec = garage.byId("tofu_runner")
-    local delayed = corner(spec, 45, 0.75, 48, 12)
-    h.assertTrue(delayed.c.hold > 0.55, "late unwind")
-    local slow, path = corner(spec, 30, 0.75, 48, 0)
-    -- Only a little of the carry at 108 km/h: 51-55 degrees before it.
+    local centred = corner(spec, 45, 0.75, 120, 12)
+    h.assertEq(centred.c.hold, 0, "centred")
+    local slow, path = corner(spec, 30, 0.75, 120)
     h.assertBetween(path, 57, 64, "slow path")
     h.assertTrue(slow.c.hold > 0.55, "slow hold")
   end)
@@ -1668,8 +1675,8 @@ h.describe("fast arcade corners", function()
   h.it("powered AWD has steering range before front scrub", function()
     for _, spec in ipairs(garage) do
       if spec.drive == "AWD" then
-        local _, shallow = corner(spec, 45, 0.35, 0, 0)
-        local s, full, peak = corner(spec, 45, 1, 0, 0)
+        local _, shallow = corner(spec, 45, 0.35, 0)
+        local s, full, peak = corner(spec, 45, 1, 0)
         h.assertTrue(full > shallow + 6 and full > 45, spec.name .. " steering range")
         h.assertTrue(peak < 1, spec.name .. " front slip " .. peak)
         h.assertEq(s.c.hold, 0, spec.name .. " plain turn")
