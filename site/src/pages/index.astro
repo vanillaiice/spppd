@@ -112,42 +112,44 @@ const notes = [
 
 <Base>
   <section class="hero" aria-labelledby="hero-title">
-    <div class="hero-frame">
-      <Clip name="race" label="A red WEDGE chasing the pack through the bends of the Oasis desert circuit" eager class="hero-clip" />
-      <div class="hero-panel panel">
+    <div class="hero-bar">
+      <div class="brand">
         <h1 id="hero-title">SPPPD</h1>
         <p class="tagline">Race. Drift. Build.</p>
+      </div>
+      <div class="about">
         <p class="pitch">
           A top-down racing game. Slide for boost, knock rivals out a lap at a time, score drifts against the clock, draw
           your own tracks, and race friends at one screen or online.
         </p>
-        <div class="actions">
-          <a class="button play" href="/play/" data-umami-event="play">Play now, free <small>no install</small></a>
-          <a
-            class="button secondary drive"
-            href={win64.href}
-            data-umami-event="download"
-            data-umami-event-file="win64"
-          >
-            Windows <small>{megabytes(win64.bytes)}</small>
-          </a>
-          <a class="button secondary drive" href={apk.href} data-umami-event="download" data-umami-event-file="apk">
-            Android <small>{megabytes(apk.bytes)}</small>
-          </a>
-        </div>
         <p class="version muted">
           Version {versionName(version)}. Free and open source (GPLv3). <a href="#download">Mac, Linux and more</a> · <a href={site.github}>GitHub</a> · <a href={site.discord} data-umami-event="discord">Discord</a> · <a href="/support/">Support</a>
         </p>
       </div>
+      <div class="actions">
+        <a class="button play" href="/play/" data-umami-event="play">Play now, free <small>no install</small></a>
+        <a
+          class="button secondary drive"
+          href={win64.href}
+          data-umami-event="download"
+          data-umami-event-file="win64"
+        >
+          Windows <small>{megabytes(win64.bytes)}</small>
+        </a>
+        <a class="button secondary drive" href={apk.href} data-umami-event="download" data-umami-event-file="apk">
+          Android <small>{megabytes(apk.bytes)}</small>
+        </a>
+      </div>
+    </div>
+    <div class="hero-frame">
+      <Trailer url={site.trailer} length={site.trailerLength}>
+        <Clip name="race" label="A red WEDGE chasing the pack through the bends of the Oasis desert circuit" eager />
+      </Trailer>
     </div>
   </section>
 
   <div class="road">
     <div class="road-inner">
-      <section class="watch" aria-label="Trailer">
-        <Trailer url={site.trailer} length={site.trailerLength} />
-      </section>
-
       <section class="intro" aria-label="About the game">
         <div class="prose">
           <p>
@@ -261,77 +263,89 @@ const notes = [
 <style>
   .hero {
     position: relative;
-    background: #1d1c2a;
-  }
-
-  /* The whole 16:9 frame always shows. On a short, wide window the frame narrows to
-     keep within 82% of the height and sits centred, rather than cropping the clip's
-     standings board and HUD off its top and bottom. */
-  .hero-frame {
-    position: relative;
-    width: min(100%, 82svh * 16 / 9);
-    margin: 0 auto;
-    container-type: inline-size;
-  }
-
-  .hero-panel {
-    max-width: 34rem;
     background: var(--panel-solid);
   }
 
-  .tagline {
-    font-family: var(--pixel);
-    font-size: 0.875rem;
-    color: var(--marshal);
-    margin: -0.5rem 0 1rem;
+  /* The bar along the top: the name, the pitch, and the ways in, side by side on wide
+     screens, stacked on narrow ones. */
+  .hero-bar {
+    display: grid;
+    gap: 1.25rem 2.5rem;
+    align-items: center;
+    max-width: 96rem;
+    margin: 0 auto;
+    padding: 1.5rem var(--gutter);
+  }
+
+  @media (min-width: 60rem) {
+    .hero-bar {
+      grid-template-columns: auto 1fr;
+      grid-template-areas: 'brand about' 'brand actions';
+    }
+
+    .brand {
+      grid-area: brand;
+    }
+
+    .about {
+      grid-area: about;
+    }
+
+    .actions {
+      grid-area: actions;
+    }
+  }
+
+  @media (min-width: 96rem) {
+    .hero-bar {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas: 'brand about actions';
+    }
+  }
+
+  /* The whole 16:9 frame always shows, the clip playing in it until the trailer does.
+     On a short, wide window it narrows to keep within 72% of the height, under the bar. */
+  .hero-frame {
+    width: min(100%, 72svh * 16 / 9);
+    margin: 0 auto;
   }
 
   h1 {
-    font-size: clamp(2.5rem, 1.6rem + 4.5vw, 4.5rem);
+    font-size: clamp(2.5rem, 1.6rem + 2.5vw, 3.75rem);
     line-height: 1;
-    margin-bottom: 1.25rem;
+    margin: 0 0 0.9rem;
     letter-spacing: 0.02em;
     text-shadow: 0.06em 0.06em 0 #a9850a;
   }
 
+  .tagline {
+    font-family: var(--pixel);
+    font-size: 0.8125rem;
+    color: var(--marshal);
+    margin: 0;
+    white-space: nowrap;
+  }
+
   .pitch {
-    font-size: 1.3125rem;
+    font-size: 1.125rem;
     line-height: 1.45;
+    margin: 0 0 0.4rem;
+    max-width: 42rem;
   }
 
   .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.9rem;
-    margin: 1.5rem 0 1rem;
+    gap: 0.6rem;
+  }
+
+  .actions .button {
+    padding-inline: 0.85rem;
   }
 
   .version {
-    font-size: 1rem;
+    font-size: 0.9375rem;
     margin: 0;
-  }
-
-  /* On wide screens the panel takes the place of the clip's minimap, at the game's own
-     16 px margin (1.25% of a 1280 px frame), and covers it. */
-  @media (min-width: 60rem) {
-    .hero-panel {
-      position: absolute;
-      left: 1.25cqw;
-      bottom: 1.25cqw;
-      min-width: 16cqw;
-      padding: 1.75rem 2rem;
-    }
-  }
-
-  @media (max-width: 59.99rem) {
-    .hero-panel {
-      max-width: none;
-      padding: 1.75rem var(--gutter) 2rem;
-    }
-  }
-
-  .watch {
-    margin-bottom: clamp(3rem, 8vw, 5rem);
   }
 
   .intro {
