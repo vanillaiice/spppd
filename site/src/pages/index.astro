@@ -142,14 +142,14 @@ const notes = [
       </div>
     </div>
     <div class="hero-frame">
-      <Trailer url={site.trailer} length={site.trailerLength}>
-        <Clip name="race" label="A red WEDGE chasing the pack through the bends of the Oasis desert circuit" eager />
-      </Trailer>
+      <Trailer url={site.trailer} length={site.trailerLength} />
     </div>
   </section>
 
   <div class="road">
     <div class="road-inner">
+      <Clip name="race" label="A red WEDGE chasing the pack through the bends of the Oasis desert circuit" class="first-clip" />
+
       <section class="intro" aria-label="About the game">
         <div class="prose">
           <p>
@@ -303,8 +303,8 @@ const notes = [
     }
   }
 
-  /* The whole 16:9 frame always shows, the clip playing in it until the trailer does.
-     On a short, wide window it narrows to keep within 72% of the height, under the bar. */
+  /* The whole 16:9 trailer frame always shows. On a short, wide window it narrows to
+     keep within 72% of the height, under the bar. */
   .hero-frame {
     width: min(100%, 72svh * 16 / 9);
     margin: 0 auto;
@@ -346,6 +346,10 @@ const notes = [
   .version {
     font-size: 0.9375rem;
     margin: 0;
+  }
+
+  .road-inner > :global(.first-clip) {
+    margin-bottom: clamp(3rem, 8vw, 5rem);
   }
 
   .intro {
