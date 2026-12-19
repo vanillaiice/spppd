@@ -100,7 +100,12 @@ local function drifts(log, slot)
       -- Countersteer: the stick the way the tail went.
       if r[I.beta] * r[I.steer] > 0 and math.abs(r[I.steer]) > 0.15 then counter = counter + 1 end
       for _, k in ipairs(keys) do
-        if I[k] then sum[k] = sum[k] + r[I[k]] end
+        -- Boost counts while it's lit (1), not cooling down (2).
+        if k == "boostOn" then
+          sum[k] = sum[k] + (r[I[k]] == 1 and 1 or 0)
+        elseif I[k] then
+          sum[k] = sum[k] + r[I[k]]
+        end
       end
     end
     d.beta, d.peak, d.vMin = beta / n, peak, vMin
@@ -256,7 +261,135 @@ local function list()
   for _, f in ipairs(raceLog.list()) do print(string.format("  %-60s %8.1f KB", f.name, f.size / 1024)) end
 end
 
-local commands = { list = list, report = report, csv = csv, svg = svg }
+-- Every drift in a log driven again on a free body, from the state the log had
+-- LEAD s before it, with the same hands: how far the path turned, the speed it
+-- lost and the angle it held, as driven and as the model now makes it.
+-- SPPPD_K="NAME=value,…" changes dynamics.K first, to try a tuning against
+-- what was really driven.
+local LEAD = 0.5
+local function bench(path)
+  local log = load(path)
+  local dynamics = require("src.sim.dynamics")
+  local freeBody = require("tests.free_body")
+  local garage = require("src.entities.garage")
+  for pair in (os.getenv("SPPPD_K") or ""):gmatch("[^,]+") do
+    local k, v = pair:match("^%s*([%w_]+)%s*=%s*([-%d.eE]+)%s*$")
+    assert(k and dynamics.K[k] ~= nil, "no constant " .. pair)
+    dynamics.K[k] = tonumber(v)
+  end
+  local I = log.index
+  local dt = log.header.dt
+  local person = log.header.people[1]
+  local spec = garage.byId(person.car)
+  local rows = log.rows[1]
+  local list = drifts(log, 1)
+  local function course(a, beta) return a + beta end
+  local function wrap(a) return (a + math.pi) % (math.pi * 2) - math.pi end
+  local sum = {}
+  local function add(which, key, v)
+    sum[which] = sum[which] or { n = 0 }
+    sum[which][key] = (sum[which][key] or 0) + v
+  end
+  print(string.format("%s, %s, %d drifts (as driven | as the model drives them now)", person.car, person.tier, #list))
+  print("     t   turn deg/s    loss km/h/s   angle deg    tail after release (s)")
+  local n = 0
+  for _, d in ipairs(list) do
+    local from = math.max(1, d.first - math.floor(LEAD / dt + 0.5))
+    if d.last - d.first >= 36 and rows[from][I.wreck] == 0 then
+      n = n + 1
+      local s0 = rows[from]
+      local body = freeBody.sim(spec, person.tier)
+      body.vx, body.vy, body.r, body.a = s0[I.vx], s0[I.vy], s0[I.yaw], s0[I.a]
+      local c = body.c
+      c.gear, c.rpm = math.max(1, s0[I.gear]), s0[I.rpm]
+      c.steerInput, c.steer = s0[I.steerIn], s0[I.wheel]
+      c.drift, c.hold, c.kick = s0[I.drift], s0[I.hold], s0[I.kick]
+      c.boostTank = s0[I.tank]
+      c.beta = math.atan2(body.vy, math.max(math.abs(body.vx), 1))
+      local model = {}
+      local wasBoost = false
+      -- On 1.5 s past the drift's end, to see how it settles.
+      local tail = math.min(#rows, d.last + math.floor(1.5 / dt))
+      for i = from, tail do
+        local r = rows[i]
+        -- The boost button toggles: press it where the log's boost came on or off.
+        local on = r[I.boostOn] == 1
+        local press = on ~= (c.boostState == "active")
+        body:step(freeBody.input({ throttle = r[I.throttle], brake = r[I.brake], steer = r[I.steer],
+          handbrake = r[I.handbrake] == 1, boost = press and not wasBoost, keyboard = r[I.keys] == 1,
+          autoGas = r[I.autoGas] == 1, shiftUp = r[I.shiftUp] == 1, shiftDown = r[I.shiftDown] == 1 }))
+        wasBoost = press and not wasBoost
+        if i >= d.first then
+          model[#model + 1] = { a = body.a, beta = c.beta, speed = math.sqrt(body.vx ^ 2 + body.vy ^ 2),
+            hb = r[I.handbrake] == 1 }
+        end
+      end
+      local real = {}
+      for i = d.first, tail do
+        local r = rows[i]
+        real[#real + 1] = { a = r[I.a], beta = r[I.beta], speed = r[I.speed], hb = r[I.handbrake] == 1 }
+      end
+      local length = d.last - d.first + 1
+      local function measure(full)
+        local trace = {}
+        for i = 1, math.min(length, #full) do trace[i] = full[i] end
+        local first, last = trace[1], trace[#trace]
+        local time = (#trace - 1) * dt
+        local turn = math.abs(wrap(course(last.a, last.beta) - course(first.a, first.beta))) / time
+        local angle = 0
+        for _, p in ipairs(trace) do angle = angle + math.abs(p.beta) end
+        -- From the last handbrake release, how long the tail stays past 15 degrees.
+        local release
+        for i = 2, #trace do if trace[i - 1].hb and not trace[i].hb then release = i end end
+        local after = 0
+        if release then
+          local i = release
+          while i <= #trace and math.abs(trace[i].beta) > math.rad(15) do i = i + 1 end
+          after = (i - release) * dt
+        end
+        -- Past straight the other way after that release, and the speed the
+        -- first second of handbrake cost.
+        local swing = 0
+        if release then
+          local side = trace[release].beta > 0 and 1 or -1
+          for i = release, #full do swing = math.max(swing, -side * full[i].beta) end
+        end
+        local press
+        for i = 1, #trace do if trace[i].hb then press = i break end end
+        local hbLoss
+        if press then
+          local later = trace[math.min(#trace, press + math.floor(1 / dt))]
+          hbLoss = (trace[press].speed - later.speed) * 3.6
+        end
+        return { turn = deg(turn), loss = (first.speed - last.speed) * 3.6 / time, angle = deg(angle / #trace), after = after,
+          swing = deg(swing), hbLoss = hbLoss }
+      end
+      local a, b = measure(real), measure(model)
+      local group = d.boosted and "boost" or "plain"
+      for _, k in ipairs({ "turn", "loss", "angle", "after", "swing" }) do add(group, k, a[k]); add(group .. "M", k, b[k]) end
+      sum[group].n, sum[group .. "M"].n = sum[group].n + 1, sum[group .. "M"].n + 1
+      if a.hbLoss and b.hbLoss then
+        add(group, "hbLoss", a.hbLoss); add(group .. "M", "hbLoss", b.hbLoss)
+        sum[group].hbN = (sum[group].hbN or 0) + 1
+      end
+      print(string.format("%6.1f  %4.0f | %4.0f    %5.1f | %5.1f   %4.0f | %4.0f    %4.2f | %4.2f  %s", d.t0, a.turn, b.turn,
+        a.loss, b.loss, a.angle, b.angle, a.after, b.after, d.boosted and "boost" or ""))
+    end
+  end
+  for _, group in ipairs({ "plain", "boost" }) do
+    local r, m = sum[group], sum[group .. "M"]
+    if r then
+      local k = r.n
+      local hn = r.hbN or 0
+      print(string.format("  %s %4.0f | %4.0f    %5.1f | %5.1f   %4.0f | %4.0f    %4.2f | %4.2f   (%d)  swing %4.1f | %4.1f"
+        .. "  handbrake 1st s %s | %s", group, r.turn / k,
+        m.turn / k, r.loss / k, m.loss / k, r.angle / k, m.angle / k, r.after / k, m.after / k, k, r.swing / k, m.swing / k,
+        hn > 0 and string.format("%.1f", r.hbLoss / hn) or "-", hn > 0 and string.format("%.1f", m.hbLoss / hn) or "-"))
+    end
+  end
+end
+
+local commands = { list = list, report = report, csv = csv, svg = svg, bench = bench }
 
 return function(command, a, b)
   local run = commands[command or "list"]

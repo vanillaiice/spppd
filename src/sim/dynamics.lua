@@ -65,6 +65,8 @@ K.DRIFT_HOLD_BETA = 0.7
 K.DRIFT_LET_GO = 2.5         -- damps the tail on its way back after a long hold (per s)
 K.DRIFT_HOLD_PULL, K.DRIFT_HOLD_DAMP = 24, 8.5
 K.DRIFT_ENTRY = 15           -- how fast the handbrake takes the car into a drift (per s)
+K.DRIFT_HANDBRAKE = 0.15     -- share of the handbrake's braking left once it's drifting
+K.DRIFT_HANDBRAKE_GAS = 0    -- the least gas a handbrake drift runs on, whatever the pedal
 K.DRIFT_REAR_CUT = 0.6      -- share of rear grip a full drift takes away
 K.DRIFT_LOCK = 0.55          -- share of the extra steering lock a drift opens up
 K.DRIFT_KEYS = 1.5           -- key and arrow steering winds on this much faster in a drift
@@ -81,6 +83,21 @@ K.HOLD_END = 1.5               -- how fast a hold lets go once it's ended (per s
 -- car's rotation carries it out the other side.
 K.HOLD_CATCH, K.HOLD_CATCH_DAMP = 0.7, 1.6
 K.HOLD_STEER = 0.15            -- steering past this counts as into or out of the slide
+-- How the stick holds a let-go drift on the gas. 0: at rest or countersteering
+-- holds it, into the corner ends it. 1: anything holds it. 2: into the corner
+-- holds it, and centring the stick or countersteering lets it go.
+K.HOLD_INTO = 0
+-- A hold steered into the corner lasts this share of the car's `driftHold`,
+-- and as it runs out its angle eases to straight over the last 1/HOLD_EASE of
+-- it (0: it keeps the full angle to the end), so it ends settled, not swinging.
+K.HOLD_INTO_TIME = 1
+-- A handbrake entry earns its hold: one thrown in to HOLD_GRADE of the car's
+-- own drift angle (driftBeta) holds for all of the car's `driftHold`, a
+-- shallower one for less, down to HOLD_GRADE_MIN of it (0: every entry gets
+-- all of it).
+K.HOLD_GRADE, K.HOLD_GRADE_MIN = 0, 0.3
+K.HOLD_GRADE_TIME = 0.3        -- s after the release the entry is still judged
+K.HOLD_EASE = 0
 K.HOLD_FADE = 2.5              -- a hold is at full strength until it's down to 1/2.5
 K.LAUNCH_FADE = 0.15        -- share of redline over which a launch goes from full to none
 K.LAUNCH_PUSH = 7.8           -- extra pull from a perfect launch (m/s^2), fading away
@@ -93,8 +110,18 @@ K.BOOST_BITE_RATE = 4       -- per second, times the slip angle
 K.BOOST_BITE_MAX = 0.9      -- g
 -- A drift is a bigger slide than the tyres alone get into, so boost gets this
 -- much more to pull one straight with, fading out with the drift.
-K.BOOST_BITE_DRIFT = 2.0    -- g
+K.BOOST_BITE_DRIFT = 0.5    -- g
 K.BOOST_BITE_MIN_SPEED = 5  -- m/s
+-- A drifting tail takes the car round the corner, as the bite does: the way it
+-- travels is swung towards the nose, up to this much sideways g in a full
+-- drift (times the tier's `driftCarry`), so a fast drift carries its speed
+-- through the bend instead of sliding on wide. On the handbrake it needs no
+-- gas; let go, the gas keeps it.
+K.DRIFT_CARRY = 3           -- g
+-- It's for fast drifts: none below FROM, all of it from TO (m/s). A slow
+-- drift has grip enough to turn, and the carry would only pull it straight.
+K.DRIFT_CARRY_FROM, K.DRIFT_CARRY_TO = 25, 45
+K.DRIFT_CARRY_SLIDE = math.rad(15)  -- rad: the slide it takes for all of it
 K.BOOST_LOOSE = 0.5         -- share of the grass and gravel drag left while boosting
 K.SLIDE_REFILL = 3          -- how many times faster the tank fills in a slide
 -- Hard cornering on the racing line reaches 18 degrees; a held drift sits past 25.
@@ -231,6 +258,7 @@ dynamics.SURFACES = {
 --   carry     share of cornering scrub given back as speed
 --   drift     handbrake starts a held drift instead of locking the rear
 --   hold      how firmly the gas keeps a handbrake slide going once it's let go
+--   driftCarry how much a drift swings the car's travel towards its nose (K.DRIFT_CARRY)
 --   offroad   how much of the grass and gravel penalty is forgiven
 --   dig       share of the tug a wheel running off onto grass gives (K.DIG_TWIST);
 --             none for the AI's FULL, whose lines it only pulls further off
@@ -262,7 +290,7 @@ dynamics.SURFACES = {
 --             (never for the AI)
 local NEUTRAL = {
   holdGrace = 0, holdSupport = 0, awdSteer = 0, rollReturn = 0, brakePull = 0,
-  grip = 1, tyreC = TYRE_C, transfer = 1, keyRate = 1, turn = 0, carry = 0,
+  grip = 1, tyreC = TYRE_C, transfer = 1, keyRate = 1, turn = 0, carry = 0, driftCarry = 0,
   drift = 0, hold = 0, offroad = 0, brake = 1, shift = 1, tow = 0,
   slideDrop = 0, push = 0, downshift = 0, brakeKick = 0, vector = 0, rollRear = 0, speedGrip = 0,
   dig = 1,
@@ -285,7 +313,7 @@ local ARCADE = {
   drift = 1, hold = 1, offroad = 0.45, brake = 1.25, shift = 0.5, tow = 0.9,
   slideDrop = 0.03, push = 0.4, brakeCarry = 0, brakeKick = 1, catchRate = 0.7, vector = 0.3, rollRear = 0.2,
   speedGrip = 0.8, holdGrace = 0.12, holdSupport = 0.2, awdSteer = 1, rollReturn = 2 / 3,
-  brakePull = 0.12,
+  brakePull = 0.12, driftCarry = 1,
 }
 
 -- Grip on the realistic tiers: more than real tyres, less than ARCADE's.
@@ -301,7 +329,8 @@ dynamics.ASSISTS = {
     grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0, dig = 0 }),
   sport = tier({ tc = 0.8, abs = 1.0, esc = 0.55, steer = 0.9, caster = 0.75, offroad = 0.14, hold = 0.75,
     slideDrop = 0.05, downshift = 1,
-    grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0, brakeKick = 0.6, vector = 0.3, rollRear = 0.15, brakePull = 0.15 }),
+    grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0, brakeKick = 0.6, vector = 0.3, rollRear = 0.15, brakePull = 0.15,
+    driftCarry = 0.6 }),
   sim   = tier({ tc = 0.0, abs = 0.0, esc = 0.0, steer = 0.0, caster = 0.35, slideDrop = 0.06, downshift = 1,
     grip = REAL_GRIP, carry = 0.3, brakeCarry = 0, brakePull = 0.1 }),
 }
@@ -516,8 +545,10 @@ local function holdingDrift(c, input, vx)
     return false
   end
   local steer = c.steerInput
-  if c.holdTime < c.assist.holdGrace then return true end
-  return not (c.beta * steer < 0 and abs(steer) > K.HOLD_STEER)
+  if c.holdTime < c.assist.holdGrace or K.HOLD_INTO == 1 then return true end
+  local into = c.beta * steer < 0 and abs(steer) > K.HOLD_STEER
+  if K.HOLD_INTO == 2 then return into end
+  return not into
 end
 
 local function updateHold(c, input, vx, dt)
@@ -525,6 +556,9 @@ local function updateHold(c, input, vx, dt)
   if strength == 0 then return end
   if input.handbrake or c.kick > K.KICK_DRIFT or c.hold == 0 then c.holdTime = 0 end
   if input.handbrake then
+    -- How far this entry has thrown the car, from the press on.
+    if c.handbrakeHold < 1 then c.entryPeak = 0 end
+    c.entryPeak = max(c.entryPeak or 0, abs(c.beta))
     c.hold = 0
     c.holdArmed = vx > K.DRIFT_MIN_SPEED and abs(c.beta) > K.HOLD_ARM_BETA
     return
@@ -532,15 +566,26 @@ local function updateHold(c, input, vx, dt)
   -- A kick is over before the tail has swung far, so it arms the hold whatever
   -- the angle; a slide that never comes is let go below K.HOLD_END_BETA.
   if c.kick > K.KICK_DRIFT then
-    c.hold = 0
+    c.hold, c.entryPeak = 0, nil
     c.holdArmed = vx > K.DRIFT_MIN_SPEED
     return
   end
   if c.holdArmed then c.hold, c.holdArmed = 1, false end
   if c.hold == 0 then return end
   c.holdTime = c.holdTime + dt
+  -- The swing an entry starts carries on a moment past the release, so the
+  -- grade goes by the deepest angle until then.
+  c.holdGrade = 1
+  if K.HOLD_GRADE > 0 and c.entryPeak then
+    if c.holdTime < K.HOLD_GRADE_TIME then c.entryPeak = max(c.entryPeak, abs(c.beta)) end
+    local want = (c.driftBeta or K.DRIFT_HOLD_BETA) * K.HOLD_GRADE
+    c.holdGrade = max(K.HOLD_GRADE_MIN, min(1, (c.entryPeak - K.HOLD_ARM_BETA) / max(0.01, want - K.HOLD_ARM_BETA)))
+  end
   local rate = countersteering(c) and K.HOLD_CATCH * (c.assist.catchRate or 1) or K.HOLD_END
-  if holdingDrift(c, input, vx) then rate = 1 / ((c.spec.driftHold or 2) * strength) end
+  if holdingDrift(c, input, vx) then
+    rate = 1 / ((c.spec.driftHold or 2) * strength * (c.holdGrade or 1))
+    if c.beta * c.steerInput < 0 and abs(c.steerInput) > K.HOLD_STEER then rate = rate / K.HOLD_INTO_TIME end
+  end
   c.hold = max(0, c.hold - rate * dt)
 end
 
@@ -571,7 +616,8 @@ local function holdAngle(c, input)
   -- The gas sets the angle; countersteer trims it.
   local side = c.beta > 0 and 1 or -1
   local steer = abs(c.steerInput)
-  return side * driftBeta(c) * (0.5 + 0.5 * input.throttle) * (1 - 0.5 * steer), true
+  local ease = K.HOLD_EASE > 0 and min(1, c.hold * K.HOLD_EASE) or 1
+  return side * driftBeta(c) * (0.5 + 0.5 * input.throttle) * (1 - 0.5 * steer) * ease, true
 end
 
 local function updateSteering(c, input, vx, vy, r, dt)
@@ -991,6 +1037,11 @@ function dynamics.step(c, input, vx, vy, r, dt)
 
   local boosting = c.boostState == "active"
   if boosting then pedal = max(pedal, 0.75) end
+  -- An ARCADE handbrake drift keeps the engine pulling, as a brake-tap drift
+  -- does on the gas, so a thumb off the trigger doesn't stall the slide.
+  if input.handbrake and assist.drift > 0 and not c.reverse and vx > K.DRIFT_MIN_SPEED then
+    pedal = max(pedal, K.DRIFT_HANDBRAKE_GAS * c.drift * assist.drift)
+  end
 
   local steer = c.steer
   local cosS, sinS = cos(steer), sin(steer)
@@ -1236,7 +1287,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
       braking = braking * (1 + inside * assist.vector * min(1, abs(c.ay) / G))
     end
     if c.handbrakeHold > 0 and not w.front then
-      braking = braking + spec.handbrakeForce / 2 * (1 - drift * 0.85) * c.handbrakeHold
+      braking = braking + spec.handbrakeForce / 2 * (1 - drift * (1 - K.DRIFT_HANDBRAKE)) * c.handbrakeHold
     end
 
     rotation.prepare(c, w, braking, bite, dt, K.BURNOUT_SPIN)
@@ -1366,17 +1417,28 @@ function dynamics.step(c, input, vx, vy, r, dt)
   end
   -- Boost pushes the car itself. Sent through the tyres it would be cut by
   -- traction control just where it's wanted, in low gears and out of corners.
-  if boosting and not c.reverse then
-    fxTotal = fxTotal + spec.boostForce
-    -- The bite: a push across the direction of travel, towards the nose. It
-    -- leaves the nose alone, so the driver still has to point it somewhere.
-    if vx > 0 and speed > K.BOOST_BITE_MIN_SPEED then
-      local most = (K.BOOST_BITE_MAX + K.BOOST_BITE_DRIFT * drift) * G
-      local bite = spec.mass * min(most, speed * K.BOOST_BITE_RATE * abs(beta))
-      if beta < 0 then bite = -bite end
-      fxTotal = fxTotal + bite * vy / speed
-      fyTotal = fyTotal - bite * vx / speed
-    end
+  local bites = boosting and not c.reverse
+  if bites then fxTotal = fxTotal + spec.boostForce end
+  -- A drift's carry (K.DRIFT_CARRY) works the same way, boost or not.
+  local carry = 0
+  -- Only on the handbrake or, let go, on the gas, and only once it's a slide:
+  -- it would pull a kick straight before it got going.
+  if assist.driftCarry > 0 and not c.reverse and (entering or (c.hold > 0 and input.throttle >= K.HOLD_THROTTLE)) then
+    local slid = min(1, c.slideAngle / K.DRIFT_CARRY_SLIDE)
+    local fast = max(0, min(1, (speed - K.DRIFT_CARRY_FROM) / (K.DRIFT_CARRY_TO - K.DRIFT_CARRY_FROM)))
+    carry = K.DRIFT_CARRY * assist.driftCarry * loose * fast * fast * (3 - 2 * fast) * slid * slid
+  end
+  c.carryNow = carry
+  -- The bite: a push across the direction of travel, towards the nose. It
+  -- leaves the nose alone, so the driver still has to point it somewhere.
+  if (bites or carry > 0) and vx > 0 and speed > K.BOOST_BITE_MIN_SPEED then
+    -- The larger of the two, not both: in a drift, boost is for speed.
+    local most = carry
+    if bites then most = max(most, K.BOOST_BITE_MAX + K.BOOST_BITE_DRIFT * drift) end
+    local bite = spec.mass * min(most * G, speed * K.BOOST_BITE_RATE * abs(beta))
+    if beta < 0 then bite = -bite end
+    fxTotal = fxTotal + bite * vy / speed
+    fyTotal = fyTotal - bite * vx / speed
   end
 
   c.slip = slipSum / 4

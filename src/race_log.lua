@@ -94,6 +94,8 @@ local COLUMNS = {
   { "grip", function(_, c) return c.gripNow or 0 end, "%.3f", full = true },
   { "rearGrip", function(_, c) return c.rearGripNow or 0 end, "%.3f", full = true },
   { "rearCut", function(_, c) return c.rearCutNow or 0 end, "%.3f", full = true },
+  { "carry", function(_, c) return c.carryNow or 0 end, "%.3f", full = true },
+  { "holdGrade", function(_, c) return c.hold > 0 and (c.holdGrade or 1) or 0 end, "%.2f", full = true },
   { "escMoment", function(_, c) return c.escMoment / (c.spec.mass * config.GRAVITY * c.spec.wheelbase) end, "%.4f",
     full = true },
   { "slip", function(_, c) return c.slip end, "%.3f", full = true },

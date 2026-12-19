@@ -407,8 +407,8 @@ h.describe("dynamics", function()
           -- Held against the slide, the car turns the other way, as it does
           -- caught straight off the handbrake (10-14 degrees), a little more
           -- on ARCADE's grip, and HOT HATCH's front drive holds it deep enough
-          -- to swing back near 19.
-          h.assertTrue(swing < math.rad(19), case[1] .. " swung " .. math.deg(swing))
+          -- to swing back near 19 (19.4 with the drift's carry).
+          h.assertTrue(swing < math.rad(20), case[1] .. " swung " .. math.deg(swing))
         else
           h.assertTrue(swing < math.rad(8), case[1] .. " swung " .. math.deg(swing))
           h.assertTrue(straight ~= nil and straight < 1.5, case[1] .. " still sliding")
@@ -1619,7 +1619,9 @@ h.describe("fast arcade corners", function()
       local spec = garage.byId(id)
       for _, sign in ipairs({ -1, 1 }) do
         local s, path = corner(spec, 45, sign * 0.75, 48, 0)
-        h.assertBetween(path * sign, 47, 52, id .. " travel")
+        -- The drift's carry (K.DRIFT_CARRY) takes it round: about 50 degrees
+        -- in the 2 s before it, 103-106 with it.
+        h.assertBetween(path * sign, 98, 110, id .. " travel")
         h.assertTrue(s.c.hold > 0.2 and math.abs(s.c.beta) > math.rad(25), id .. " still sliding")
         h.assertTrue(speedOf(s) > (id == "tofu_runner" and 40.3 or 42.6), id .. " speed")
       end
@@ -1631,7 +1633,8 @@ h.describe("fast arcade corners", function()
     local delayed = corner(spec, 45, 0.75, 48, 12)
     h.assertTrue(delayed.c.hold > 0.55, "late unwind")
     local slow, path = corner(spec, 30, 0.75, 48, 0)
-    h.assertBetween(path, 51, 55, "slow path")
+    -- Only a little of the carry at 108 km/h: 51-55 degrees before it.
+    h.assertBetween(path, 57, 64, "slow path")
     h.assertTrue(slow.c.hold > 0.55, "slow hold")
   end)
 

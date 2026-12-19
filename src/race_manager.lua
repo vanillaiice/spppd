@@ -325,6 +325,12 @@ function rm.setStepper(fn)
   if session then session.stepper = fn end
 end
 
+-- TEMPORARY: says which drift take is on, and logs the switch.
+function rm.driftTake(name)
+  raceLog.event("take", nil, { take = name })
+  if session then rm.setToast("DRIFT TAKE " .. name, colors.marshal, 1.5) end
+end
+
 function rm.isRunning()
   return session ~= nil
 end
@@ -348,7 +354,7 @@ end
 function rm.setPaused(paused)
   if not session then return end
   session.paused = paused
-  raceLog.event(paused and "pause" or "resume")
+  raceLog.event(paused and "pause" or "resume", nil, { wall = love.timer and love.timer.getTime() or 0 })
   require("src.ui").cancelPress()
   if paused then
     audio.silence()
@@ -1076,6 +1082,9 @@ function rm.update(dt)
     for _, view in ipairs(session.views) do handleControls(view) end
   end
 
+  -- A frame this long is a freeze the player saw; the log notes it, as the
+  -- clamp below drops the lost time and the steps alone don't show it.
+  if dt > 0.1 then raceLog.event("hitch", nil, { ms = math.floor(dt * 1000 + 0.5) }) end
   session.accumulator = math.min(session.accumulator + dt, DT * config.MAX_STEPS_PER_FRAME)
   while session.accumulator >= DT do
     local lightsBefore = race:startLights()

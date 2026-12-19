@@ -156,6 +156,10 @@ function love.load(args)
   -- up the on-screen keyboard.
   if not love.keyboard.hasScreenKeyboard() then love.keyboard.setTextInput(true) end
   settings.load()
+  -- TEMPORARY: the game starts on the newest drift take (F7 swaps).
+  local scripted = false
+  for _, a in ipairs(args) do if a == "--visual" or a == "--perf" then scripted = true end end
+  if not scripted then require("src.sim.drift_takes").set("C") end
   require("src.account").load()
   if not input.setBindings(settings.keys, settings.padButtons) then
     settings.keys, settings.padButtons = input.keyChanges(), input.buttonChanges()
@@ -310,6 +314,8 @@ function love.keypressed(key, scancode, isRepeat)
     touch.active = false
     -- Marks for the race log (src/race_log.lua), when one is being kept.
     if (key == "f9" or key == "f10") and not isRepeat then rm.mark(key == "f9" and "good" or "bad") end
+    -- TEMPORARY: the drift takes (src/sim/drift_takes.lua).
+    if key == "f7" and not isRepeat then rm.driftTake(require("src.sim.drift_takes").cycle()) end
     -- Any key but pause cuts the look over the field short.
     if key ~= input.keyFor("pause") and key ~= input.fixedKeyFor("pause") then rm.skipIntro() end
   end
