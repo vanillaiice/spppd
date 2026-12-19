@@ -113,13 +113,10 @@ const notes = [
 <Base>
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-frame">
-      <Trailer url={site.trailer} length={site.trailerLength} />
+      <Clip name="race" label="A red WEDGE chasing the pack through the bends of the Oasis desert circuit" eager class="hero-clip" />
       <div class="hero-panel panel">
-        <div class="brand">
-          <h1 id="hero-title">SPPPD</h1>
-          <p class="tagline">Race. Drift. Build.</p>
-        </div>
-        <div class="act">
+        <h1 id="hero-title">SPPPD</h1>
+        <p class="tagline">Race. Drift. Build.</p>
         <p class="pitch">
           A top-down racing game. Slide for boost, knock rivals out a lap at a time, score drifts against the clock, draw
           your own tracks, and race friends at one screen or online.
@@ -141,13 +138,16 @@ const notes = [
         <p class="version muted">
           Version {versionName(version)}. Free and open source (GPLv3). <a href="#download">Mac, Linux and more</a> · <a href={site.github}>GitHub</a> · <a href={site.discord} data-umami-event="discord">Discord</a> · <a href="/support/">Support</a>
         </p>
-        </div>
       </div>
     </div>
   </section>
 
   <div class="road">
     <div class="road-inner">
+      <section class="watch" aria-label="Trailer">
+        <Trailer url={site.trailer} length={site.trailerLength} />
+      </section>
+
       <section class="intro" aria-label="About the game">
         <div class="prose">
           <p>
@@ -264,12 +264,12 @@ const notes = [
     background: #1d1c2a;
   }
 
-  /* The whole 16:9 trailer always shows, with nothing over it. On a short, wide window
-     it narrows to keep within 62% of the height, so the bar under it with PLAY NOW
-     stays on screen. */
+  /* The whole 16:9 frame always shows. On a short, wide window the frame narrows to
+     keep within 82% of the height and sits centred, rather than cropping the clip's
+     standings board and HUD off its top and bottom. */
   .hero-frame {
     position: relative;
-    width: min(100%, 62svh * 16 / 9);
+    width: min(100%, 82svh * 16 / 9);
     margin: 0 auto;
     container-type: inline-size;
   }
@@ -311,38 +311,15 @@ const notes = [
     margin: 0;
   }
 
-  /* On wide screens the panel is a bar under the trailer: the name on the left, the
-     pitch and buttons on the right. */
+  /* On wide screens the panel takes the place of the clip's minimap, at the game's own
+     16 px margin (1.25% of a 1280 px frame), and covers it. */
   @media (min-width: 60rem) {
     .hero-panel {
-      max-width: none;
-      display: grid;
-      grid-template-columns: auto 1fr;
-      column-gap: 2.5rem;
-      align-items: center;
-      padding: 1.5rem 0 1.75rem;
-    }
-
-    .hero-panel h1 {
-      font-size: clamp(2.5rem, 1rem + 3vw, 3.75rem);
-    }
-
-    .hero-panel .tagline {
-      margin-bottom: 0;
-    }
-
-    .hero-panel .pitch {
-      font-size: 1.125rem;
-      margin: 0;
-    }
-
-    .hero-panel .actions {
-      margin: 1rem 0 0.75rem;
-      gap: 0.6rem;
-    }
-
-    .hero-panel .button {
-      padding-inline: 0.85rem;
+      position: absolute;
+      left: 1.25cqw;
+      bottom: 1.25cqw;
+      min-width: 16cqw;
+      padding: 1.75rem 2rem;
     }
   }
 
@@ -351,6 +328,10 @@ const notes = [
       max-width: none;
       padding: 1.75rem var(--gutter) 2rem;
     }
+  }
+
+  .watch {
+    margin-bottom: clamp(3rem, 8vw, 5rem);
   }
 
   .intro {
