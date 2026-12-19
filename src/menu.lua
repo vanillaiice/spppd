@@ -671,7 +671,7 @@ function menu.settingsTabs()
     stepper("UNITS", function() return settings.units end, function(v) settings.units = v end,
       { "kmh", "mph" }, { kmh = "KM/H", mph = "MPH" }),
     hinted(stepper("DASH", function() return settings.dashStyle end, function(v) settings.dashStyle = v end,
-      { "bar", "round" }, { bar = "BAR", round = "ROUND" }), "BAR is a strip of rev lights. ROUND is a rev dial."),
+      { "bar", "round" }, { bar = "BAR", round = "ROUND" }), "BAR is a strip of rev lights with sticks for the pedals and boost. ROUND is a rev dial with a boost gauge."),
     toggle("MINIMAP", "minimap"),
     hinted(toggle("PACE NOTES", "paceNotes"), "Calls the next corner before you reach it."),
     toggle("SHOW FPS", "showFps"),

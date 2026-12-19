@@ -735,7 +735,8 @@ h.describe("the dash with touch controls", function()
     with({ touch = "on", dashPlace = "top", dashStyle = "bar" }, function()
       local s = ui.scale(SW, SH)
       local x, y, w, dh = hud.dashBox(SW, SH, s)
-      h.assertNear(x + w / 2, SW / 2, 1, "in the middle")
+      local gw = require("src.hud_gauges").grow(false) * s
+      h.assertNear(x + gw + (w - gw) / 2, SW / 2, 1, "in the middle, the gauges off its left")
       h.assertTrue(y < SH * 0.2, "at the top")
       h.assertTrue(hud.topClear(SW, SH, s) >= y + dh, "pace notes start under it")
       local zone
@@ -757,10 +758,22 @@ h.describe("the dash with touch controls", function()
     end)
   end)
 
-  h.it("ROUND is a dial as wide as it's tall", function()
+  h.it("ROUND is a dial as wide as it's tall, with the boost dial beside it", function()
     with({ touch = "on", dashStyle = "round" }, function()
-      local _, _, w, dh = hud.dashBox(SW, SH, ui.scale(SW, SH))
-      h.assertEq(w, dh)
+      local s = ui.scale(SW, SH)
+      local _, _, w, dh = hud.dashBox(SW, SH, s)
+      h.assertEq(w, dh + require("src.hud_gauges").grow(true) * s)
     end)
+  end)
+
+  h.it("the gauges hang off the dash's left, so in the middle it stays where it was", function()
+    for _, style in ipairs({ "bar", "round" }) do
+      with({ touch = "on", dashStyle = style }, function()
+        local s = ui.scale(SW, SH)
+        local x, _, w = hud.dashBox(SW, SH, s)
+        local gw = require("src.hud_gauges").grow(style == "round") * s
+        h.assertNear(x + gw + (w - gw) / 2, SW / 2, 0.01, style)
+      end)
+    end
   end)
 end)
