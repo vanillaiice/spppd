@@ -269,21 +269,27 @@ const notes = [
     border-image: repeating-linear-gradient(90deg, var(--kerb) 0 2rem, var(--kerb-light) 2rem 4rem) 1;
   }
 
-  /* The bar along the top: the name, the pitch, and the ways in, side by side on wide
-     screens, stacked on narrow ones. */
+  /* The bar along the top: the name and the pitch under it on one side, the three ways
+     in stacked on the other. Stacked in one column on narrow screens. */
   .hero-bar {
     display: grid;
-    gap: 1.25rem 2.5rem;
+    gap: 1.25rem 3rem;
     align-items: center;
-    max-width: 96rem;
+    width: 100%;
+    max-width: 76rem;
     margin: 0 auto;
-    padding: 1.75rem var(--gutter);
+    padding: 1.5rem var(--gutter);
+  }
+
+  .about {
+    margin-top: 0.75rem;
   }
 
   @media (min-width: 60rem) {
     .hero-bar {
-      grid-template-columns: auto 1fr;
-      grid-template-areas: 'brand about' 'brand actions';
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: 'brand actions' 'about actions';
+      align-items: end;
     }
 
     .brand {
@@ -292,30 +298,52 @@ const notes = [
 
     .about {
       grid-area: about;
+      align-self: start;
     }
 
     .actions {
       grid-area: actions;
+      align-self: center;
+      min-width: 17rem;
+    }
+
+    /* Bar, trailer and version line fit in the window under the site header (about
+       3.6rem): the trailer takes what's left and keeps 16:9. */
+    .hero {
+      display: flex;
+      flex-direction: column;
+      height: calc(100svh - 3.6rem);
+      min-height: 32rem;
+    }
+
+    .hero-bar,
+    .version {
+      flex: none;
+    }
+
+    .hero-frame {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      container-type: size;
+      display: grid;
+      place-items: center;
+      box-shadow: none;
+    }
+
+    .hero-frame > :global(.trailer) {
+      width: min(100cqw, 100cqh * 16 / 9);
+      box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.45);
     }
   }
 
-  @media (min-width: 96rem) {
-    .hero-bar {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      grid-template-areas: 'brand about actions';
-    }
-  }
-
-  /* The whole 16:9 trailer frame always shows. On a short, wide window it narrows to
-     keep within 72% of the height, under the bar. */
+  /* On narrow screens the frame is the full width. */
   .hero-frame {
-    width: min(100%, 72svh * 16 / 9);
     margin: 0 auto;
-    box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.45);
   }
 
   h1 {
-    font-size: clamp(2.5rem, 1.6rem + 2.5vw, 3.75rem);
+    font-size: clamp(2.5rem, 1.6rem + 2vw, 3.5rem);
     line-height: 1;
     margin: 0 0 0.9rem;
     letter-spacing: 0.02em;
@@ -334,18 +362,20 @@ const notes = [
     font-size: 1.1875rem;
     line-height: 1.45;
     margin: 0;
-    max-width: 40rem;
+    max-width: 44rem;
     color: var(--paint-dim);
   }
 
   .actions {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: stretch;
     gap: 0.6rem;
   }
 
   .actions .button {
     padding-inline: 0.85rem;
+    justify-content: space-between;
   }
 
   .version {

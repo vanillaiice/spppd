@@ -11,7 +11,8 @@ export default {
   github: 'https://github.com/vanillaiice/spppd',
   itch: 'https://vanillaiice.itch.io/spppd?ref=spppd.xyz',
   // The trailer on YouTube: the homepage's hero plays it, click to play.
-  trailer: 'https://www.youtube.com/watch?v=7zmyOrncn0E',
+  // TEST video while the real one (7zmyOrncn0E) is private: swap back before merging.
+  trailer: 'https://www.youtube.com/watch?v=pvES49X8Glk',
   trailerLength: '1:43',
   // The community server: feedback, ideas, finding a race. A never-expiring invite.
   discord: 'https://discord.gg/gPCvjny3qW',
