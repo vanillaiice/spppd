@@ -18,7 +18,7 @@ const id = new URL(url).searchParams.get('v');
 <div class:list={['trailer', className]}>
   <a href={url} data-trailer={id} data-umami-event="trailer" aria-label={`Play the SPPPD trailer (${length})`}>
     <img src={media('trailer.jpg')} alt="" width="1280" height="720" fetchpriority="high" />
-    <span class="trailer-title" aria-hidden="true">Watch the trailer <small>{length}</small></span>
+    <span class="trailer-title" aria-hidden="true">SPPPD · Official trailer <small>{length}</small></span>
     <svg class="trailer-play" viewBox="0 0 68 48" aria-hidden="true">
       <path class="bg" d="M66.5 7.7c-.8-2.9-3-5.2-5.9-6C55.3.2 34 .2 34 .2S12.7.2 7.4 1.6c-2.9.8-5.1 3.1-5.9 6C0 13 0 24 0 24s0 11 1.5 16.3c.8 2.9 3 5.2 5.9 6 5.3 1.4 26.6 1.4 26.6 1.4s21.3 0 26.6-1.4c2.9-.8 5.1-3.1 5.9-6C68 35 68 24 68 24s0-11-1.5-16.3z" />
       <path d="M45 24 27 14v20z" fill="#fff" />
@@ -48,11 +48,13 @@ const id = new URL(url).searchParams.get('v');
     position: relative;
     aspect-ratio: 16 / 9;
     background: #000;
+    overflow: hidden;
   }
 
   .trailer a,
-  .trailer iframe,
-  .trailer img {
+  .trailer iframe {
+    position: absolute;
+    inset: 0;
     display: block;
     width: 100%;
     height: 100%;
@@ -60,46 +62,84 @@ const id = new URL(url).searchParams.get('v');
   }
 
   .trailer img {
+    display: block;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
+    animation: drift 24s ease-in-out infinite alternate;
+    transition: filter 0.25s;
+  }
+
+  /* A slow push-in, so the still isn't still. */
+  @keyframes drift {
+    from {
+      transform: scale(1);
+    }
+    to {
+      transform: scale(1.08) translate(-1.5%, 1%);
+    }
+  }
+
+  /* Shade at the top for the title, and a little at the bottom. */
+  .trailer a::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgb(0 0 0 / 0.55), transparent 22%, transparent 78%, rgb(0 0 0 / 0.35));
+    pointer-events: none;
   }
 
   .trailer-title {
     position: absolute;
-    left: 50%;
-    top: calc(50% + 44px);
-    translate: -50% 0;
-    padding: 0.3rem 0.8rem;
-    background: rgb(33 33 33 / 0.8);
-    border-radius: 0.4rem;
+    z-index: 1;
+    inset: 0 0 auto;
+    padding: 1rem 1.25rem;
     color: #fff;
-    font-size: 1.125rem;
+    font-size: clamp(1rem, 0.8rem + 0.6vw, 1.25rem);
     font-weight: 600;
-    white-space: nowrap;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
   }
 
   .trailer-title small {
+    float: right;
     font-size: 1rem;
-    opacity: 0.8;
-    margin-left: 0.4rem;
+    opacity: 0.85;
   }
 
   .trailer-play {
     position: absolute;
+    z-index: 1;
     left: 50%;
     top: 50%;
-    width: 84px;
-    height: 59px;
+    width: clamp(56px, 7.5%, 92px);
+    height: auto;
+    aspect-ratio: 68 / 48;
     translate: -50% -50%;
+    filter: drop-shadow(0 4px 12px rgb(0 0 0 / 0.45));
+    transition: scale 0.2s ease;
   }
 
   .trailer-play .bg {
-    fill: #212121;
-    fill-opacity: 0.8;
+    fill: #f00;
   }
 
-  .trailer a:hover .trailer-play .bg,
-  .trailer a:focus-visible .trailer-play .bg {
-    fill: #f00;
-    fill-opacity: 1;
+  .trailer a:hover img,
+  .trailer a:focus-visible img {
+    filter: brightness(1.08);
+  }
+
+  .trailer a:hover .trailer-play,
+  .trailer a:focus-visible .trailer-play {
+    scale: 1.1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .trailer img {
+      animation: none;
+    }
+
+    .trailer-play {
+      transition: none;
+    }
   }
 </style>

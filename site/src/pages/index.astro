@@ -122,9 +122,6 @@ const notes = [
           A top-down racing game. Slide for boost, knock rivals out a lap at a time, score drifts against the clock, draw
           your own tracks, and race friends at one screen or online.
         </p>
-        <p class="version muted">
-          Version {versionName(version)}. Free and open source (GPLv3). <a href="#download">Mac, Linux and more</a> · <a href={site.github}>GitHub</a> · <a href={site.discord} data-umami-event="discord">Discord</a> · <a href="/support/">Support</a>
-        </p>
       </div>
       <div class="actions">
         <a class="button play" href="/play/" data-umami-event="play">Play now, free <small>no install</small></a>
@@ -144,6 +141,9 @@ const notes = [
     <div class="hero-frame">
       <Trailer url={site.trailer} length={site.trailerLength} />
     </div>
+    <p class="version muted">
+      Version {versionName(version)}. Free and open source (GPLv3). <a href="#download">Mac, Linux and more</a> · <a href={site.github}>GitHub</a> · <a href={site.discord} data-umami-event="discord">Discord</a> · <a href="/support/">Support</a>
+    </p>
   </section>
 
   <div class="road">
@@ -264,6 +264,9 @@ const notes = [
   .hero {
     position: relative;
     background: var(--panel-solid);
+    /* A kerb along the bottom, where the hero meets the road. */
+    border-bottom: 0.75rem solid transparent;
+    border-image: repeating-linear-gradient(90deg, var(--kerb) 0 2rem, var(--kerb-light) 2rem 4rem) 1;
   }
 
   /* The bar along the top: the name, the pitch, and the ways in, side by side on wide
@@ -274,7 +277,7 @@ const notes = [
     align-items: center;
     max-width: 96rem;
     margin: 0 auto;
-    padding: 1.5rem var(--gutter);
+    padding: 1.75rem var(--gutter);
   }
 
   @media (min-width: 60rem) {
@@ -308,6 +311,7 @@ const notes = [
   .hero-frame {
     width: min(100%, 72svh * 16 / 9);
     margin: 0 auto;
+    box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 0.45);
   }
 
   h1 {
@@ -327,10 +331,11 @@ const notes = [
   }
 
   .pitch {
-    font-size: 1.125rem;
+    font-size: 1.1875rem;
     line-height: 1.45;
-    margin: 0 0 0.4rem;
-    max-width: 42rem;
+    margin: 0;
+    max-width: 40rem;
+    color: var(--paint-dim);
   }
 
   .actions {
@@ -346,6 +351,8 @@ const notes = [
   .version {
     font-size: 0.9375rem;
     margin: 0;
+    padding: 1rem var(--gutter) 1.1rem;
+    text-align: center;
   }
 
   .road-inner > :global(.first-clip) {
