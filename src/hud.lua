@@ -6,6 +6,7 @@ local settings = require("src.settings")
 local minimap = require("src.minimap")
 local touch = require("src.touch")
 local dynamics = require("src.sim.dynamics")
+local gauges = require("src.hud_gauges")
 
 local hud = {}
 
@@ -19,9 +20,17 @@ local DASH_ALPHA, TOUCH_DASH_ALPHA = 0.8, 0.5
 hud.FINISH_HOLD = 3
 local BANNER_IN, BANNER_OUT = 0.35, 0.25
 
+-- In the middle of the screen the dash stays where it was without the gauges,
+-- clear of the top buttons on the right, and they hang off its left side.
+local function centredX(sw, w, s)
+  return (sw - w - gauges.grow(settings.dashStyle == "round") * s) / 2
+end
+
 local function dashSize(s)
-  if settings.dashStyle == "round" then return ROUND_D * s, ROUND_D * s end
-  return DASH_W * s, DASH_H * s
+  local round = settings.dashStyle == "round"
+  local gw = gauges.grow(round)
+  if round then return (ROUND_D + gw) * s, ROUND_D * s end
+  return (DASH_W + gw) * s, DASH_H * s
 end
 
 -- The dash moves out from under the right thumb when touch controls are up, to
@@ -32,8 +41,8 @@ function hud.dashBox(sw, sh, s, left)
   local w, h = dashSize(s)
   if left then return 8 * s, sh - h - 8 * s, w, h end
   if touch.shown() then
-    if settings.dashPlace == "bottom" then return (sw - w) / 2, sh - h - 8 * s, w, h end
-    return (sw - w) / 2, 8 * s, w, h
+    if settings.dashPlace == "bottom" then return centredX(sw, w, s), sh - h - 8 * s, w, h end
+    return centredX(sw, w, s), 8 * s, w, h
   end
   return sw - w - 8 * s, sh - h - 8 * s, w, h
 end
@@ -289,6 +298,7 @@ local function drawRound(car, x, y, d, s, alpha)
   local speedY = math.floor(cy - big * 0.8)
   ui.text(tostring(speed), x, speedY, big, colors.paint, "center", d)
   ui.text(unit, x, speedY + big + 2 * s, small, colors.muted, "center", d)
+  ui.text(gauges.rpmText(car) .. " RPM", x, speedY + big + small + 4 * s, small, colors.paint, "center", d)
   local gear = model.reverse and "R" or tostring(model.gear)
   local size = crisp(9 * s)
   local box = size + 2 * math.floor(2 * s + 0.5)
@@ -304,29 +314,34 @@ local function drawDash(car, sw, sh, s, left)
   local spec = car.spec
   local x, y, w, h = hud.dashBox(sw, sh, s, left)
   local alpha = touch.shown() and not left and TOUCH_DASH_ALPHA or DASH_ALPHA
+  x, y, w, h = gauges.draw(car, x, y, w, h, s, settings.dashStyle == "round", alpha)
   if settings.dashStyle == "round" then
     drawRound(car, x, y, w, s, alpha)
     return
   end
   ui.panel(x, y, w, h, alpha)
 
-  -- Rev lights, the way a real wheel shows them
-  local blocks = 16
-  local bw = (w - 8 * s) / blocks
-  local ratio = model.rpm / spec.redline
-  for i = 1, blocks do
-    local t = i / blocks
-    local c = t < 0.62 and colors.sectorGreen or (t < 0.86 and colors.marshal or colors.kerb)
-    local lit = ratio >= t - 0.02
-    love.graphics.setColor(c[1], c[2], c[3], lit and 1 or 0.14)
-    love.graphics.rectangle("fill", x + 4 * s + (i - 1) * bw, y + 4 * s, bw - s, 5 * s)
-  end
-  -- At the lights, a bar marks where the revs should be for the launch.
-  if model.rev then
-    local span = blocks * bw
-    love.graphics.setColor(colors.paint)
-    love.graphics.rectangle("fill", x + 4 * s + span * dynamics.LAUNCH_LOW, y + 10 * s,
-      span * (dynamics.LAUNCH_HIGH - dynamics.LAUNCH_LOW), 2 * s)
+  -- Rev lights, the way a real wheel shows them, after the revs in numbers.
+  do
+    ui.text(gauges.rpmText(car), x + 4 * s, y + 3 * s, 5 * s, colors.paint)
+    local lx = x + 28 * s
+    local blocks = 12
+    local bw = (x + w - 4 * s - lx) / blocks
+    local ratio = model.rpm / spec.redline
+    for i = 1, blocks do
+      local t = i / blocks
+      local c = t < 0.62 and colors.sectorGreen or (t < 0.86 and colors.marshal or colors.kerb)
+      local lit = ratio >= t - 0.02
+      love.graphics.setColor(c[1], c[2], c[3], lit and 1 or 0.14)
+      love.graphics.rectangle("fill", lx + (i - 1) * bw, y + 4 * s, bw - s, 5 * s)
+    end
+    -- At the lights, a bar marks where the revs should be for the launch.
+    if model.rev then
+      local span = blocks * bw
+      love.graphics.setColor(colors.paint)
+      love.graphics.rectangle("fill", lx + span * dynamics.LAUNCH_LOW, y + 10 * s,
+        span * (dynamics.LAUNCH_HIGH - dynamics.LAUNCH_LOW), 2 * s)
+    end
   end
 
   local speed, unit = speedText(car)
@@ -652,7 +667,7 @@ end
 local function dashZone(sw, sh, s)
   local w, h = dashSize(s)
   local y = settings.dashPlace == "bottom" and sh - h - 8 * s or 8 * s
-  return { name = "dash", x = (sw - w) / 2, y = y, w = w, h = h }
+  return { name = "dash", x = centredX(sw, w, s), y = y, w = w, h = h }
 end
 
 function hud.keepOut(sw, sh)

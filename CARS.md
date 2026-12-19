@@ -110,6 +110,7 @@ heard is what pulls.
 | `turbos` | 1 | 1, 2, 4 | Turbo only. How many, for the sound. |
 | `turboSize` | 0.5 | 0-1 | Turbo only. 0 is small and quick: boost low in the revs and 0.1 s of lag. 1 is big: boost later and 0.35 s of lag. |
 | `sequential` | false | | Turbo only, with two: the small one alone low down, then both. |
+| `boostBar` | a guess | 0.1-4 | Turbo or blower. The real car's peak boost in bar, for the dash's boost gauge only: it changes nothing in how the car drives or sounds. Left out, the gauge guesses from `turboSize` (0.7-1.5 bar, 2.5 for a race engine), 0.6 for a blower, 1.4 twincharged. |
 | `race` | false | | A race engine: it idles high, wails rather than rumbles, and its light internals spin freely, so it holds the car back half as much. |
 | `speaker` | false | | Electric only: it plays a made-up two-litre four through speakers, over a little of the motor's whine, and drives as that engine would: its torque curve, tick-over, clutch and limiter, through whatever gears it's given, torque cut and all. |
 | `headers` | the engine's own | equal, unequal | Piston engines only. `unequal`: one bank's pulses reach the pipe late and weaker, a rumble under the firing. Left out, the engine's own: a boxer four keeps a slight lag. A boxer six fires evenly with the other bank's pulses a bit weaker; an inline six is dead even. |
