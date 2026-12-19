@@ -1,4 +1,4 @@
-.PHONY: run run-phone car-stats lap-data board-maps test test-serial test-visual test-server test-online test-online-visual listen fx physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: run run-log run-phone racelog drift-report racelog-csv racelog-art replay car-stats lap-data board-maps test test-serial test-visual test-server test-online test-online-visual listen fx physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -62,6 +62,25 @@ listen:
 	  git show "$$ref:src/entities/vehicles/4wd_monster.lua" > "$$old/monster.lua"; \
 	fi; \
 	SPPPD_LISTEN_DIR="$$old" SPPPD_LISTEN_REF=$$(git rev-parse --short "$$ref") $(LOVE) . --visual listen
+
+# Race logs (src/race_log.lua): play with every race logged, list them, read
+# the drifts in one, export it for training, draw its lap, or watch it again.
+# LOG=<file> picks one; without it, the newest. ART=slide colours by slide.
+racelog_dir := $(HOME)/.local/share/love/spppd/racelogs
+LOG ?=
+run-log:
+	SPPPD_RACELOG=full $(LOVE) .
+racelog:
+	$(LOVE) . --racelog list
+drift-report:
+	$(LOVE) . --racelog report "$(LOG)"
+racelog-csv:
+	$(LOVE) . --racelog csv "$(LOG)" "$(OUT)"
+racelog-art:
+	SPPPD_ART=$(ART) $(LOVE) . --racelog svg "$(LOG)" "$(OUT)"
+replay:
+	log="$(LOG)"; [ -n "$$log" ] || log=$$(ls -1 "$(racelog_dir)"/*.slog | tail -n 1); \
+	SPPPD_LOG="$$log" $(LOVE) . --visual replay
 
 # The car effects on the lot, set off and tuned by hand. See tests/fx_bench.lua.
 fx:

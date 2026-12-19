@@ -147,6 +147,8 @@ end
 function input.keyFor(action) return keyOf[action] end
 function input.fixedKeyFor(action) return input.FIXED_KEYS[action] end
 function input.buttonFor(action) return buttonOf[action] end
+-- The action a pad button does, or nil.
+function input.actionOf(button) return byButton[button] end
 
 -- Puts a key on an action. The action that had it takes this one's old key, so
 -- every action keeps one. Returns false and why when the key can't be used.

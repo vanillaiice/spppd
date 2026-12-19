@@ -1148,6 +1148,10 @@ function dynamics.step(c, input, vx, vy, r, dt)
     local settled = min(1, c.holdTime / 0.15)
     rearCut = rearCut - assist.holdSupport * fast * fast * (3 - 2 * fast) * settled * held
   end
+  -- Read by the race log only (src/race_log.lua): what's left of the rear
+  -- tyres' grip on tarmac, before load and the tyre curve.
+  c.rearCutNow = max(max(drift, held) * rearCut, min(1, c.kick) * K.KICK_CUT)
+  c.rearGripNow = assist.grip + (c.gripNow - assist.grip) * K.SPEED_GRIP_REAR
   local nominalLoad = spec.mass * G / 4
 
   local fxTotal, fyTotal, mzTotal = 0, 0, 0

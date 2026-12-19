@@ -9,6 +9,7 @@ local dynamics = require("src.sim.dynamics")
 local world = require("src.world")
 local input = require("src.input")
 local touch = require("src.touch")
+local catalog = require("src.tracks.catalog")
 local settings = require("src.settings")
 local vfx = require("src.vfx_manager")
 local skids = require("src.skid_manager")
@@ -46,6 +47,7 @@ local CRASH_SOUND = 3   -- a wreck is always the biggest crash, however heavy th
 local BLIP_GAP = 0.25  -- seconds between rev blips, braking down through the gears
 
 local session -- everything that belongs to the current race
+local raceLog = require("src.race_log")
 
 -- Camera distance: how close it sits when slow, and how far it pulls back at
 -- top speed. Closer feels faster, further shows more road.
@@ -283,15 +285,44 @@ function rm.start(opts)
   end
   -- The only switch: rm.stop leaves it alone, so a restart doesn't cut the song.
   radio.tune(race.kind.radio and not opts.demo)
+  if not opts.demo and not opts.replay and raceLog.profile() then
+    local who = {}
+    for i, view in ipairs(session.views) do who[i] = view.car end
+    raceLog.begin(race, who, opts, {
+      trackHash = opts.entry and select(2, catalog.fingerprint(opts.entry.def)) or nil,
+      settings = {
+        tiers = { session.assist, session.split and settings.assists2 or nil },
+        gearbox = settings.gearbox, gearbox2 = session.split and settings.gearbox2 or nil,
+        touch = touch.shown() or false, touchSteer = settings.touchSteer, autoGas = settings.autoGas,
+        pad = input.padConnected() or false, camera = settings.camera,
+      },
+    })
+  end
 end
 
 function rm.stop()
+  raceLog.finish("stop")
   if session then
     session.race:destroy()
     session = nil
   end
   audio.silence()
   rumble.stop()
+end
+
+-- The driver in this seat tags the moment for the race log: "good" for what
+-- they meant, "bad" for what they didn't. Nothing happens without a log.
+function rm.mark(kind, slot)
+  if not session or session.demo or not raceLog.mark(kind, slot) then return false end
+  local view = session.views[slot or 1]
+  rm.setToast(kind == "good" and "MARKED GOOD" or "MARKED BAD", kind == "good" and colors.sectorGreen or colors.kerb, 0.8,
+    nil, view)
+  return true
+end
+
+-- Something else moves the cars each step: fn(dt) in place of the physics.
+function rm.setStepper(fn)
+  if session then session.stepper = fn end
 end
 
 function rm.isRunning()
@@ -317,6 +348,7 @@ end
 function rm.setPaused(paused)
   if not session then return end
   session.paused = paused
+  raceLog.event(paused and "pause" or "resume")
   require("src.ui").cancelPress()
   if paused then
     audio.silence()
@@ -407,6 +439,7 @@ function rm.swapCar(index, spec, color, livery)
   if not view then return end
   local car = view.car
   newCar(car, spec, color)
+  raceLog.event("swap", car, { id = spec.id })
   car.livery = livery
   view.paceProfile, view.lastGear = nil, nil
   if car.drift then car.drift.combo, car.drift.chain = 0, 1 end
@@ -440,6 +473,15 @@ function rm.isSplit()
 end
 
 -- True when a pad that's gone was one of the two drivers'.
+-- Which seat a pad drives from: 1 unless two share the screen.
+function rm.padSlot(joystick)
+  if not session or not session.split then return 1 end
+  for i, view in ipairs(session.views) do
+    if view.hands.pad == joystick then return i end
+  end
+  return 1
+end
+
 function rm.usesPad(joystick)
   if not session or not session.split then return false end
   for _, view in ipairs(session.views) do
@@ -494,6 +536,7 @@ local function sendLap(time, frames)
 end
 
 function rm.onLap(car, time, clean)
+  raceLog.event("lap", car, { time = time, clean = clean or false })
   local view = viewOf(car)
   if not view or session.demo then return end
   local race = session.race
@@ -533,6 +576,7 @@ function rm.onLap(car, time, clean)
 end
 
 function rm.onCrash(car, hit)
+  raceLog.event("crash", car, { hit = hit })
   local view = viewOf(car)
   if not view or session.demo then return end
   rm.setToast("CRASHED", colors.kerb, Race.WRECK_TIME + 0.3, nil, view)
@@ -544,6 +588,7 @@ end
 local SPOILED = { off = "OFF TRACK", cut = "SHORTCUT", reset = "RESET", wreck = "CRASHED" }
 
 function rm.onSpoil(car, reason)
+  raceLog.event("spoil", car, { reason = reason })
   if not session or car ~= session.race.player or session.demo then return end
   if not session.race.kind.records then return end
   rm.setToast(SPOILED[reason] .. " - LAP VOID", colors.kerb, reason == "wreck" and Race.WRECK_TIME + 0.3 or 2)
@@ -551,6 +596,7 @@ end
 
 -- Someone's out. A driver here gets the banner; everyone else is told who.
 function rm.onKnockOut(car)
+  raceLog.event("out", car)
   if not session or session.demo then return end
   for _, view in ipairs(session.views) do
     if view.car ~= car then rm.setToast(car.name .. " IS OUT", colors.kerb, 2.5, nil, view) end
@@ -559,6 +605,7 @@ end
 
 -- A hard knock short of a wreck: a corner comes off and the camera jolts.
 function rm.onStagger(car, hit)
+  raceLog.event("stagger", car, { hit = hit })
   car_view.stagger(car, hit)
   local view = viewOf(car)
   if not view or session.demo then return end
@@ -566,6 +613,7 @@ function rm.onStagger(car, hit)
 end
 
 function rm.onRecover(car)
+  raceLog.event("recover", car)
   if not viewOf(car) or session.demo then return end
   audio.play("select", 0.5)
 end
@@ -594,6 +642,7 @@ local function handleControls(view)
   end
   if hands:consume("respawn") and race.phase == "racing" and not car.finished and not car.wreck then
     race:respawn(car)
+    raceLog.event("respawn", car)
     car_view.mend(car)
     audio.play("select", 0.5)
   end
@@ -820,6 +869,7 @@ local function updateFinish(dt)
       view.finishClock = view.finishClock + dt
     elseif car.finished or car.timedOut or car.outAt then
       view.finishClock = 0
+      raceLog.event("finish", car, { place = car.place, time = session.race.time, timedOut = car.timedOut or false })
       -- Time's up on a drift run: against the best here, kept if it's better.
       local entry = session.opts.entry
       if car.drift and session.race.clock and entry then
@@ -1022,17 +1072,23 @@ function rm.update(dt)
   local race = session.race
   if session.paused then
     race.player.horn = false
-  elseif not session.demo then
+  elseif not session.demo and not session.stepper then
     for _, view in ipairs(session.views) do handleControls(view) end
   end
 
   session.accumulator = math.min(session.accumulator + dt, DT * config.MAX_STEPS_PER_FRAME)
   while session.accumulator >= DT do
     local lightsBefore = race:startLights()
-    race:step(DT)
+    if session.stepper then
+      -- A replay (tests/replay.lua) puts the cars where they were instead.
+      session.stepper(DT)
+    else
+      race:step(DT)
+      processImpacts()
+      recordGhost()
+      raceLog.step()
+    end
     session.accumulator = session.accumulator - DT
-    processImpacts()
-    recordGhost()
     if not session.demo then
       local lightsAfter = race:startLights()
       if lightsAfter > lightsBefore then audio.play("beep", 0.6) end
