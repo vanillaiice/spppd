@@ -36,12 +36,13 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --sand: #0c120e;
-    --sand-dune: #111a14;
-    --road: #24242f;
-    --road-line: #31313f;
-    --panel: rgb(10 10 16 / 0.92);
-    --panel-solid: #0c0c12;
+    /* The same night as the home page's hero: violet ground, a lighter road. */
+    --sand: #17162a;
+    --sand-dune: #1c1b33;
+    --road: #2a2845;
+    --road-line: #36345a;
+    --panel: rgb(20 19 38 / 0.92);
+    --panel-solid: #141326;
     --paint-dim: #aeacbb;
     --kerb: #8f1c21;
     --kerb-light: #a29f97;
