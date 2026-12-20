@@ -33,32 +33,57 @@ function awd.centre(c, torque, dt)
   return torque > 0 and share or nominal
 end
 
--- +yaw is right. Driving the left rear harder adds positive moment via -y*Fx.
+-- Rear torque vectoring. +yaw is right; driving the left rear harder adds
+-- positive moment via -y*Fx. Constants in dynamics.K (VECTOR_*).
+--
+-- It works alongside stability control and through drifts. Its target is the
+-- yaw the steering asks for, held to a little past what the tyres carry, so it
+-- reads a car running wide at the limit as wanting more turn. What the outside
+-- wheel has no grip left to take is held back from the inside wheel, as a
+-- brake-based yaw control would: that costs a little drive, as it does there.
 function awd.vector(c, vx, yaw, dt)
-  local s, w = c.spec, c.wheels
+  local s, w, K = c.spec, c.wheels, awd.K
   local l, r = w[3], w[4]
-  local amount = 0
-  if c.inputTorque > 0 and vx > 4 and c.throttle > 0 and c.brake == 0 and c.shiftTimer == 0 and not c.reverse
-      and c.handbrakeHold == 0 and c.burnout == 0 and c.burnLaunch == 0 and c.kick == 0
-      and c.drift == 0 and c.hold == 0 and c.escActive == 0 and abs(c.beta) < 0.22 then
+  local amount, moved, held = 0, 0, 0
+  l.vector, r.vector = 0, 0
+  local loose = max(c.drift, c.hold > 0 and 1 or 0)
+  if K.VECTOR_ON > 0 and c.inputTorque > 0 and vx > 4 and c.throttle > 0 and c.brake == 0 and c.shiftTimer == 0
+      and not c.reverse and c.handbrakeHold == 0 and c.burnout == 0 and c.burnLaunch == 0 then
     local grip = (w[1].maxForce + w[2].maxForce + l.maxForce + r.maxForce) / s.mass
-    local limit = grip / vx
+    local limit = grip / vx * K.VECTOR_REACH
     local wanted = min(limit, max(-limit, vx * math.tan(c.steer) / s.wheelbase))
-    local error = wanted - yaw
-    local fade = min(1, (vx - 4) / 6, (0.22 - abs(c.beta)) / 0.12)
+    local share = min(1, (vx - 4) / 6)
+    if loose > 0 then
+      wanted = (yaw >= 0 and 1 or -1) * limit
+      share = share * K.VECTOR_DRIFT * c.throttle * loose
+    else
+      share = share * max(0, min(1, (K.VECTOR_BETA_OUT - abs(c.beta)) / (K.VECTOR_BETA_OUT - K.VECTOR_BETA)))
+    end
+    local err = wanted - yaw
     local cap = s.vectorTorque * s.vectorStrength
-    local target = min(cap, max(0, abs(error) - 0.025) * cap * 5) * fade
-    if error < 0 then target = -target end
+    local target = min(cap, max(0, abs(err) - K.VECTOR_DEAD) * cap / (K.VECTOR_FULL - K.VECTOR_DEAD)) * share
+    if err < 0 then target = -target end
     amount = approach(c.vectorTransfer, target, cap * 6 * dt)
     local to, from = l, r
     if amount < 0 then to, from = r, l end
-    local room = to.spare * s.wheelRadius - to.driveTorque
-    local available = max(0, min(room, from.driveTorque))
-    if abs(to.slipRatio) > 0.08 or to.tc > 0 then available = 0 end
-    amount = max(-available, min(available, amount))
+    local want = abs(amount)
+    -- Into the outside tyre's friction circle if need be: drive it takes is
+    -- sideways grip it gives up, and a rear tyre giving up grip swings the
+    -- nose in as well. A wheel already spinning up is left alone, and then
+    -- nothing moves: the car is turning on the gas already.
+    if abs(to.slipRatio) <= K.VECTOR_SLIP then
+      moved = max(0, min(from.driveTorque, want))
+      held = max(0, min(from.driveTorque - moved, (want - moved) * K.VECTOR_HOLD_BACK))
+    end
+    to.driveTorque = to.driveTorque + moved
+    from.driveTorque = from.driveTorque - moved - held
+    -- Traction control lets the outside wheel keep what it was sent.
+    to.vector = moved
+    c.outputTorque = c.outputTorque - held
+    if amount < 0 then moved, held = -moved, -held end
   end
-  l.driveTorque, r.driveTorque = l.driveTorque + amount, r.driveTorque - amount
-  c.vectorTransfer = amount
+  -- What reached the wheels: the next step ramps on from it.
+  c.vectorTransfer = moved + held
 end
 
 -- An active transfer to a faster shaft costs power. Pay for it from the

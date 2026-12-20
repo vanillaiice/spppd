@@ -238,6 +238,7 @@ h.describe("dynamics wheels", function()
         drive(s, 120, body.input({ throttle = 0.15, steer = side * 0.1, manual = true }))
       end
       local before = {}
+      local peak = 0
       for tick = 1, ticks do
         for i, w in ipairs(c.wheels) do before[i] = w.omega end
         local previous = c.vectorTransfer
@@ -256,8 +257,10 @@ h.describe("dynamics wheels", function()
         local cap = c.spec.vectorTorque * strength
         h.assertTrue(abs(c.vectorTransfer) <= cap)
         h.assertTrue(abs(c.vectorTransfer) <= abs(previous) + cap * 6 * dt + 1e-6)
+        if abs(c.vectorTransfer) > abs(peak) then peak = c.vectorTransfer end
       end
-      return abs(s.vx * math.tan(c.steer) / c.spec.wheelbase - s.r), c.vectorTransfer, s
+      -- The most it moved: a step on the limiter has nothing to move.
+      return abs(s.vx * math.tan(c.steer) / c.spec.wheelbase - s.r), peak, s
     end
     for _, centre in ipairs({ 0, 1200 }) do
       local off = corner(1, 0, centre, 0, 60)

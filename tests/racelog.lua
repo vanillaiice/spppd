@@ -8,6 +8,8 @@
 --   csv [log] [out] the people's steps as CSV, one row a step, for training
 --   svg [log] [out] the lap drawn on its track, coloured by speed (by slide
 --                   with SPPPD_ART=slide), for prints and posters
+--   swap [log]      the log's hands on every car, corner by corner: how far
+--                   apart their lines end up (see tests/swap.lua)
 local raceLog = require("src.race_log")
 local catalog = require("src.tracks.catalog")
 local trackStore = require("src.sim.track_store")
@@ -389,10 +391,26 @@ local function bench(path)
   end
 end
 
-local commands = { list = list, report = report, csv = csv, svg = svg, bench = bench }
+local function swap(path)
+  local match = os.getenv("SPPPD_SWAP_MATCH")
+  local logs = {}
+  if match and match ~= "" then
+    for _, item in ipairs(raceLog.list()) do
+      if item.path:find(match, 1, true) then
+        local log = raceLog.read(item.path)
+        if log and log.rows[1] then log.path = item.path; logs[#logs + 1] = log end
+      end
+    end
+  else
+    logs[1] = load(path)
+  end
+  require("tests.swap").main(logs)
+end
+
+local commands = { list = list, report = report, csv = csv, svg = svg, bench = bench, swap = swap }
 
 return function(command, a, b)
   local run = commands[command or "list"]
-  if not run then error("unknown command " .. tostring(command) .. ": list, report, csv, svg") end
+  if not run then error("unknown command " .. tostring(command) .. ": list, report, csv, svg, swap") end
   run(a ~= "" and a or nil, b ~= "" and b or nil)
 end

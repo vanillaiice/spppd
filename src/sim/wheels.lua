@@ -19,7 +19,7 @@ function wheels.reset(c)
     w.inertia, w.omega, w.rolling = s.wheelInertia, 0, false
     -- Smoothed spin is presentation only, positive for wheelspin in either direction.
     w.spin, w.slipRatio, w.slide, w.broken, w.breakTarget = 0, 0, 0, 0, 0
-    w.driveTorque, w.brakeTorque, w.tcTorque, w.tc, w.abs = 0, 0, 0, 0, 0
+    w.driveTorque, w.brakeTorque, w.tcTorque, w.tc, w.abs, w.vector = 0, 0, 0, 0, 0, 0
     w.fx, w.fy, w.bump, w.onKerb, w.maxForce = 0, 0, 0, false, nil
   end
 end
@@ -108,11 +108,26 @@ function wheels.prepare(c, w, braking, bite, dt, burnSpeed)
   w.abs = max(lock, w.abs - 5 * dt)
   -- TC acts downstream of the diff, keeping the commanded shaft split intact.
   local trim = 0
-  if assist.tc > 0 and drive * (c.reverse and -1 or 1) > 0 and not spinning then
-    local cap = max(w.spare, limit * 0.2) * radius * (1 - 0.55 * w.tc)
+  -- A rear-drive tail gets out a little on the gas before it's caught: part
+  -- of the traction control stands back until the slide passes TC_SLIDE_FREE,
+  -- all of it back by TC_SLIDE_FULL. How much stands back goes by the car's
+  -- driftHold, as the stability control's catch does, and comes in with the
+  -- cornering (K.TC_SLIDE_AY). Not on boost, whose bite does its own pulling.
+  local tc = assist.tc
+  if assist.tcSlide > 0 and c.spec.drive == "RWD" and not c.plainArcade and c.boostState ~= "active" then
+    local K = awd.K
+    local out = max(0, min(1, ((c.slideAngle or 0) - K.TC_SLIDE_FREE) / (K.TC_SLIDE_FULL - K.TC_SLIDE_FREE)))
+    local share = min(1, assist.tcSlide * (c.spec.driftHold / K.ESC_SLIDE_HOLD) ^ K.ESC_SLIDE_SPREAD)
+    -- In a corner only: a straight-line launch keeps all of it.
+    share = share * min(1, abs(c.ay or 0) / (K.TC_SLIDE_AY * awd.G))
+    tc = tc * (1 - share * (1 - out))
+  end
+  if tc > 0 and drive * (c.reverse and -1 or 1) > 0 and not spinning then
+    -- Torque vectoring's share is asked for on purpose (src/sim/awd.lua).
+    local cap = max(w.spare, limit * 0.2) * radius * (1 - 0.55 * w.tc) + (w.vector or 0)
     if abs(drive) > cap then
       c.tcActive = 1
-      trim = ((drive < 0 and -cap or cap) - drive) * assist.tc
+      trim = ((drive < 0 and -cap or cap) - drive) * tc
     end
   end
   if assist.abs > 0 and braking > 0 and (w.front or c.handbrakeHold == 0) then

@@ -21,6 +21,10 @@ local RPM_PER_RADS = engine.RPM_PER_RADS
 -- and the physics bench (`make physics`) tunes them live through dynamics.K.
 local K = {}
 dynamics.K = K
+-- The AWD hardware reads its constants here, where the physics bench and the
+-- race log see them.
+require("src.sim.awd").K = K
+require("src.sim.awd").G = config.GRAVITY
 
 -- Slip-angle curve shape (Pacejka). C sets how much grip survives past the
 -- peak: sin(C * pi/2) = 0.86 here, so a slide is recoverable but not free.
@@ -129,6 +133,46 @@ K.DRIFT_CARRY_HOLD = 3.1
 -- How far apart that sets the cars: the ratio is raised to this power, so 0.5
 -- is its square root, and the cars sit closer together than 1 has them.
 K.DRIFT_CARRY_SPREAD = 0.5
+-- Turn-in help (the tier's `turnHold`): the turn help is all there while the
+-- steering winds on, for TURN_IN_TIME s after it stops, then eases over
+-- TURN_IN_FADE s down to `turnHold` of itself, so the car turns in on the
+-- arcade's terms and goes round the rest of the bend on its own. Winding on
+-- is the stick or the keys moving further from the middle faster than
+-- TURN_IN_RATE (share of full lock per second), or crossing it.
+K.TURN_IN_TIME = 0.4
+K.TURN_IN_FADE = 0.4
+K.TURN_IN_RATE = 0.5
+K.TURN_IN_LIFT = 0.2
+-- Stability control's catch comes in at a slide of ESC_SLIDE (rad), and on the
+-- tiers with `escChar` sooner or later by the car: times its driftHold over
+-- ESC_SLIDE_HOLD, raised to ESC_SLIDE_SPREAD. TOFU's tail gets out further
+-- than HOT HATCH's before it's caught.
+K.ESC_SLIDE = 0.11
+K.ESC_SLIDE_HOLD = 3.1
+K.ESC_SLIDE_SPREAD = 0.5
+-- Traction control on a rear-drive car, on the tiers with `tcSlide`: that share
+-- of it (times the car's driftHold over ESC_SLIDE_HOLD, to ESC_SLIDE_SPREAD)
+-- stands back until the slide passes TC_SLIDE_FREE (rad), all of it back by
+-- TC_SLIDE_FULL, so the tail steps out on the gas and is then caught.
+K.TC_SLIDE_FREE, K.TC_SLIDE_FULL = math.rad(4), math.rad(12)
+K.TC_SLIDE_AY = 0.6                 -- g of cornering it takes for all of it
+-- Rear torque vectoring, on cars that have it (src/sim/awd.lua): the rear diff
+-- drives the outside wheel harder so the car turns on the gas. It aims at the
+-- yaw the steering asks for, held to VECTOR_REACH times what the tyres can
+-- carry, so a car running wide at the limit still asks it for more.
+K.VECTOR_ON = 1             -- 0 switches it off (as it was before 2026-12-20)
+K.VECTOR_REACH = 1.25
+K.VECTOR_DEAD = 0.01        -- rad/s of yaw error it lets be
+K.VECTOR_FULL = 0.08        -- rad/s of yaw error for all it has
+-- Out of a drift it works on to a slide of VECTOR_BETA, gone by VECTOR_BETA_OUT.
+K.VECTOR_BETA, K.VECTOR_BETA_OUT = math.rad(14), math.rad(22)
+-- In a drift or a hold, on the gas, it keeps the car rotating the way it's
+-- turning, at this share of its strength times the throttle.
+K.VECTOR_DRIFT = 0.5
+-- What the outside wheel can't take is held back from the inside one instead,
+-- as a brake-based yaw control would: up to this share of the transfer.
+K.VECTOR_HOLD_BACK = 1
+K.VECTOR_SLIP = 0.15        -- slip ratio past which the outside wheel takes no more
 K.BOOST_LOOSE = 0.5         -- share of the grass and gravel drag left while boosting
 K.SLIDE_REFILL = 3          -- how many times faster the tank fills in a slide
 -- Hard cornering on the racing line reaches 18 degrees; a held drift sits past 25.
@@ -291,11 +335,22 @@ dynamics.SURFACES = {
 --   holdSupport rear grip restored in a fast, settled slide
 --   awdSteer    share of progressive steering on powered AWD entries
 --   rollReturn  fraction of the post-drift wait spent easing roll bias back in
+--   turnHold  share of the turn help left mid-corner, once the steering has
+--             stopped winding on (K.TURN_IN_TIME); 1 keeps it all the way round
+--   escUnder  share of stability control's push on an understeering car; 0
+--             leaves understeer to the turn help (held to the front tyres) and
+--             to the car's own hardware
+--   escChar   stability control lets a car slide as far as its driftHold says
+--             before catching it (K.ESC_SLIDE_HOLD)
+--   tcSlide   share of traction control a rear-drive car goes without until the
+--             tail is out a few degrees (K.TC_SLIDE_FREE), by its driftHold
+--   (the last four never for the AI or on AUTO GAS: the tier as it was)
 --   brakePull share of the braking force pulling one side harder, as uneven
 --             brakes and road camber do, so a hard stop needs a little steering.
 --             Without ABS the locked rears can't hold it and the car swaps ends.
 --             (never for the AI)
 local NEUTRAL = {
+  turnHold = 1, escUnder = 1, escChar = 0, tcSlide = 0,
   holdGrace = 0, holdSupport = 0, awdSteer = 0, rollReturn = 0, brakePull = 0,
   grip = 1, tyreC = TYRE_C, transfer = 1, keyRate = 1, turn = 0, carry = 0, driftCarry = 0,
   drift = 0, hold = 0, offroad = 0, brake = 1, shift = 1, tow = 0,
@@ -321,6 +376,7 @@ local ARCADE = {
   slideDrop = 0.03, push = 0.4, brakeCarry = 0, brakeKick = 1, catchRate = 0.7, vector = 0.3, rollRear = 0.2,
   speedGrip = 0.8, holdGrace = 0.12, holdSupport = 0.2, awdSteer = 1, rollReturn = 2 / 3,
   brakePull = 0.12, driftCarry = 1,
+  turnHold = 0.35, escUnder = 0, escChar = 1, tcSlide = 0.6,
 }
 
 -- Grip on the realistic tiers: more than real tyres, less than ARCADE's.
@@ -664,6 +720,32 @@ local function updateSteering(c, input, vx, vy, r, dt)
   if abs(steerInput) < 0.01 then maxStep = maxStep * 1.6 end
   if delta > maxStep then delta = maxStep elseif delta < -maxStep then delta = -maxStep end
   c.steer = c.steer + delta
+end
+
+-- How much of the turn help is left (K.TURN_IN_TIME): all of it while the
+-- steering winds on, easing to the tier's `turnHold` once it's been still.
+local function updateTurnIn(c, input, dt)
+  local hold = c.assist.turnHold
+  if hold >= 1 or c.plainArcade then
+    c.turnIn = 1
+    return
+  end
+  local steer = c.steerInput or 0
+  local was = c.turnInSteer or 0
+  c.turnInSteer = steer
+  -- A kick is a drift entry, thrown on purpose: it gets the help as well. So
+  -- does a lift (under TURN_IN_LIFT), the driver asking the car to turn.
+  local lifted = K.TURN_IN_LIFT > 0 and (input.throttle or 0) < K.TURN_IN_LIFT and abs(steer) > 0.3
+  if abs(steer) - abs(was) > K.TURN_IN_RATE * dt or (steer * was < 0 and abs(steer) > 0.05) or c.kick > 0
+      or lifted then
+    c.turnInWait = K.TURN_IN_TIME
+    c.turnInShare = 1
+  else
+    c.turnInWait = max(0, (c.turnInWait or 0) - dt)
+    if c.turnInWait == 0 then c.turnInShare = max(0, (c.turnInShare or 0) - dt / K.TURN_IN_FADE) end
+  end
+  local u = c.turnInShare or 0
+  c.turnIn = hold + (1 - hold) * u * u * (3 - 2 * u)
 end
 
 -- Kicks ------------------------------------------------------------------
@@ -1012,7 +1094,11 @@ function dynamics.step(c, input, vx, vy, r, dt)
   c.unsettle = max(0, (c.unsettle or 0) - dt * K.UNSETTLE_FADE)
   updateBoost(c, input, speed, dt)
   updateDrift(c, input, vx, dt)
+  -- The AI, and a driver on AUTO GAS who has no throttle to drive the car's
+  -- character with, get the ARCADE help as it was: see `turnHold`.
+  c.plainArcade = (input.ai or input.autoGas) and true or false
   updateSteering(c, input, vx, vy, r, dt)
+  updateTurnIn(c, input, dt)
   K.updateEntries(c, input, speed, dt)
   updateHold(c, input, vx, dt)
   local entering = input.handbrake or c.kick > K.KICK_DRIFT
@@ -1090,18 +1176,28 @@ function dynamics.step(c, input, vx, vy, r, dt)
     end
     local helpErr = r - helpRef
     if assist.turn > 0 and helpRef * helpErr < 0 then
-      local help = spec.inertia * abs(helpErr) * assist.turn
+      local help = spec.inertia * abs(helpErr) * assist.turn * c.turnIn
       help = min(help, spec.mass * G * spec.wheelbase * 0.5) * (1 - loose)
       escMoment = helpRef > 0 and help or -help
     end
 
     -- A drift is allowed to run wide of what stability control would accept.
-    local slide = max(0, c.slideAngle - (0.11 + (K.DRIFT_MAX_BETA - 0.11) * loose)) / 0.3
+    local allow = K.ESC_SLIDE
+    if assist.escChar > 0 and not c.plainArcade then
+      allow = allow * (1 + ((spec.driftHold / K.ESC_SLIDE_HOLD) ^ K.ESC_SLIDE_SPREAD - 1) * assist.escChar)
+    end
+    local slide = max(0, c.slideAngle - (allow + (K.DRIFT_MAX_BETA - allow) * loose)) / 0.3
     local over = max(0, abs(yawErr) - 0.18 - loose * 2)
     if over > 0 or slide > 0 then
       local amount = min(1, over * 1.1 + slide)
       local moment = spec.mass * G * spec.wheelbase * 0.42 * amount * assist.esc
       if drift == 0 then moment = moment * (1 - max(c.handbrakeHold, min(1, c.kick)) * 0.85) end
+      -- Short of the yaw the steering asks for, and not sliding: that's
+      -- understeer, and on some tiers the car is left to it.
+      -- A gutter's wall still turns it: that's what the hook is for.
+      if yawRef * yawErr < 0 and slide == 0 and not c.plainArcade then
+        moment = moment * max(assist.escUnder, min(1, c.hookGrip / (K.GUTTER_HOLD / 4)))
+      end
       escMoment = yawErr > 0 and -moment or moment
       -- Past the drift limit, turn the nose back towards the direction of travel.
       -- It hands back to plain stability control as the drift runs out, rather
