@@ -62,7 +62,9 @@ make ai ARGS="gate new.json pro --gate 0.55"        # exit 1 below 0.55
 
 Options: `--matches N` (24), `--field N` cars a race (4), `--laps N` (1),
 `--tracks a,b|all`, `--cars a,b|all`, `--assist arcade|sport|...`,
-`--seed N` (matches use seed+1...), `--jobs N` (every core).
+`--seed N` (matches use seed+1...), `--jobs N` or `--jobs 50%` (worker processes, every core by default, about 44 MB each)
+and `--nice N` (0 to 19, lower priority for the workers and the run itself, so the machine
+stays usable while a tune runs).
 
 Check every new bot with a league against the shipped levels: self-play can
 make a bot that beats its own ancestors and loses to everything else.

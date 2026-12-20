@@ -13,7 +13,11 @@
 -- A bot is a preset (rookie, pro, ace, line) or a JSON bot file (src/sim/arena.lua).
 --
 -- Options: --matches N (24)  --field N cars (4)  --laps N (1)  --tracks a,b|all
--- --cars a,b|all  --assist arcade|sport|...  --seed N  --jobs N (every core)
+-- --cars a,b|all  --assist arcade|sport|...  --seed N
+--
+-- How much of the machine it takes: --jobs N or N% (worker processes; every
+-- core by default, each about 44 MB) and --nice N (0 to 19: the workers yield
+-- to everything else, 0 by default).
 local arena = require("src.sim.arena")
 local AI = require("src.ai_controller")
 local garage = require("src.entities.garage")
@@ -104,11 +108,24 @@ local function parse(args)
   return opts, rest
 end
 
+-- How kindly this run and its workers run (nice), from --nice.
+local niceness = 0
+
 local function cores()
   local p = io.popen("nproc 2>/dev/null")
   local n = p and tonumber(p:read("*l")) or 4
   if p then p:close() end
   return n or 4
+end
+
+-- --jobs: a count, or a share of the cores ("50%"); every core by default.
+local function jobsFrom(text)
+  if not text then return cores() end
+  local share = text:match("^(%d+)%%$")
+  if share then return max(1, math.floor(cores() * tonumber(share) / 100)) end
+  local n = tonumber(text)
+  if not n or n < 1 then error("--jobs is a number of workers or a share of cores, like 50%") end
+  return math.floor(n)
 end
 
 -- The tracks and cars matches go round. PROVING is a test strip, not a race.
@@ -134,7 +151,7 @@ local function plan(opts)
     matches = tonumber(opts.matches) or 24,
     assist = opts.assist or "arcade",
     seed = tonumber(opts.seed) or 0,
-    jobs = tonumber(opts.jobs) or cores(),
+    jobs = jobsFrom(opts.jobs),
   }
 end
 
@@ -160,6 +177,7 @@ local function runJobs(jobs, workers)
     local path = os.tmpname()
     writeFile(path, json.encode(mine))
     files[w] = path
+    -- Workers inherit this process's niceness (--nice).
     pipes[w] = io.popen(string.format("%q %q --ai work %q 2>&1", exe, source, path))
   end
   local out = {}
@@ -358,7 +376,7 @@ local function tune(opts)
 
   for round = 1, rounds do
     print(string.format("round %d: tuning %s against %s (%s, %d keys, %d matches a try)",
-      round, start.name, vs.name, mode, #keys, p.matches))
+      round, round == 1 and start.name or name .. "-r" .. (round - 1), vs.name, mode, #keys, p.matches))
     local x0 = {}
     for i, key in ipairs(keys) do x0[i] = max(0, min(1, toUnit(key, getKey(current, key)))) end
     local function f(xs)
@@ -438,6 +456,15 @@ return function(args)
     return fail("commands: duel, league, gate, tune, dataset, logdata, levels (docs/ai-training.md)")
   end
   local opts, rest = parse({ select(2, unpack(args)) })
+  if opts.nice then
+    niceness = tonumber(opts.nice)
+    if not niceness or niceness < 0 or niceness > 19 then return fail("--nice is 0 to 19") end
+    -- This process too: with one job it races the matches itself.
+    local stat = io.open("/proc/self/stat", "rb")
+    local pid = stat and stat:read("*l"):match("^(%d+)")
+    if stat then stat:close() end
+    if pid and niceness > 0 then os.execute(string.format("renice -n %d -p %s >/dev/null 2>&1", niceness, pid)) end
+  end
   local ok, result = xpcall(run, debug.traceback, opts, rest)
   if not ok then return fail(result) end
   return result
