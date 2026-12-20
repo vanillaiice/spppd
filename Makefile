@@ -1,4 +1,4 @@
-.PHONY: run run-log run-phone racelog drift-report racelog-csv racelog-art replay car-stats lap-data board-maps test test-serial test-visual test-server test-online test-online-visual listen fx physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: identity run run-log run-phone racelog drift-report swap racelog-csv racelog-art replay car-stats lap-data board-maps test test-serial test-visual test-server test-online test-online-visual listen fx physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -21,6 +21,10 @@ run-phone:
 
 # The race setup's car stats, measured through the real dynamics. Rerun after
 # changing a car or the handling; a test fails until you do.
+# How much of each car's character the handling tiers keep. See tests/identity_bench.lua.
+identity:
+	luajit tests/identity_bench.lua $(ARGS)
+
 car-stats:
 	luajit -e 'package.path = "./?.lua;" .. package.path; io.write(require("src.sim.car_stats").file(require("src.entities.garage")))' > src/sim/car_stats_data.lua.tmp
 	mv src/sim/car_stats_data.lua.tmp src/sim/car_stats_data.lua
@@ -65,6 +69,7 @@ listen:
 
 # Race logs (src/race_log.lua): play with every race logged, list them, read
 # the drifts in one, export it for training, draw its lap, or watch it again.
+# `make swap` drives a log's hands on every car (tests/swap.lua).
 # LOG=<file> picks one; without it, the newest. ART=slide colours by slide.
 racelog_dir := $(HOME)/.local/share/love/spppd/racelogs
 LOG ?=
@@ -76,6 +81,8 @@ drift-report:
 	$(LOVE) . --racelog report "$(LOG)"
 racelog-csv:
 	$(LOVE) . --racelog csv "$(LOG)" "$(OUT)"
+swap:
+	SPPPD_SWAP_MATCH="$(MATCH)" $(LOVE) . --racelog swap "$(LOG)"
 racelog-art:
 	SPPPD_ART=$(ART) $(LOVE) . --racelog svg "$(LOG)" "$(OUT)"
 replay:
