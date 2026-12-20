@@ -19,7 +19,7 @@ function wheels.reset(c)
     w.inertia, w.omega, w.rolling = s.wheelInertia, 0, false
     -- Smoothed spin is presentation only, positive for wheelspin in either direction.
     w.spin, w.slipRatio, w.slide, w.broken, w.breakTarget = 0, 0, 0, 0, 0
-    w.driveTorque, w.brakeTorque, w.tcTorque, w.tc, w.abs = 0, 0, 0, 0, 0
+    w.driveTorque, w.brakeTorque, w.tcTorque, w.tc, w.abs, w.vector = 0, 0, 0, 0, 0, 0
     w.fx, w.fy, w.bump, w.onKerb, w.maxForce = 0, 0, 0, false, nil
   end
 end
@@ -109,7 +109,8 @@ function wheels.prepare(c, w, braking, bite, dt, burnSpeed)
   -- TC acts downstream of the diff, keeping the commanded shaft split intact.
   local trim = 0
   if assist.tc > 0 and drive * (c.reverse and -1 or 1) > 0 and not spinning then
-    local cap = max(w.spare, limit * 0.2) * radius * (1 - 0.55 * w.tc)
+    -- Torque vectoring's share is asked for on purpose (src/sim/awd.lua).
+    local cap = max(w.spare, limit * 0.2) * radius * (1 - 0.55 * w.tc) + (w.vector or 0)
     if abs(drive) > cap then
       c.tcActive = 1
       trim = ((drive < 0 and -cap or cap) - drive) * assist.tc

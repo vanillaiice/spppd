@@ -21,6 +21,9 @@ local RPM_PER_RADS = engine.RPM_PER_RADS
 -- and the physics bench (`make physics`) tunes them live through dynamics.K.
 local K = {}
 dynamics.K = K
+-- The AWD hardware reads its constants here, where the physics bench and the
+-- race log see them.
+require("src.sim.awd").K = K
 
 -- Slip-angle curve shape (Pacejka). C sets how much grip survives past the
 -- peak: sin(C * pi/2) = 0.86 here, so a slide is recoverable but not free.
@@ -129,6 +132,22 @@ K.DRIFT_CARRY_HOLD = 3.1
 -- How far apart that sets the cars: the ratio is raised to this power, so 0.5
 -- is its square root, and the cars sit closer together than 1 has them.
 K.DRIFT_CARRY_SPREAD = 0.5
+-- Rear torque vectoring, on cars that have it (src/sim/awd.lua): the rear diff
+-- drives the outside wheel harder so the car turns on the gas. It aims at the
+-- yaw the steering asks for, held to VECTOR_REACH times what the tyres can
+-- carry, so a car running wide at the limit still asks it for more.
+K.VECTOR_REACH = 1.25
+K.VECTOR_DEAD = 0.01        -- rad/s of yaw error it lets be
+K.VECTOR_FULL = 0.08        -- rad/s of yaw error for all it has
+-- Out of a drift it works on to a slide of VECTOR_BETA, gone by VECTOR_BETA_OUT.
+K.VECTOR_BETA, K.VECTOR_BETA_OUT = math.rad(14), math.rad(22)
+-- In a drift or a hold, on the gas, it keeps the car rotating the way it's
+-- turning, at this share of its strength times the throttle.
+K.VECTOR_DRIFT = 0.5
+-- What the outside wheel can't take is held back from the inside one instead,
+-- as a brake-based yaw control would: up to this share of the transfer.
+K.VECTOR_HOLD_BACK = 1
+K.VECTOR_SLIP = 0.15        -- slip ratio past which the outside wheel takes no more
 K.BOOST_LOOSE = 0.5         -- share of the grass and gravel drag left while boosting
 K.SLIDE_REFILL = 3          -- how many times faster the tank fills in a slide
 -- Hard cornering on the racing line reaches 18 degrees; a held drift sits past 25.
