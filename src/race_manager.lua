@@ -37,6 +37,7 @@ local rm = {}
 
 local M = config.METER
 local DT = config.PHYSICS_DT
+local function round2(v) return math.floor(v * 100 + 0.5) / 100 end
 local SCRAPE_FADE = 12  -- per second, so a car off the wall is silent in 0.08 s
 -- Two cars rubbing throw a stream of sparks where they touch, when they slide
 -- past each other faster than RUB_SPEED m/s, a spray every RUB_GAP seconds.
@@ -584,8 +585,17 @@ function rm.onLap(car, time, clean)
   end
 end
 
+-- Where the hardest fence hit of the step landed, on the car, in metres: for
+-- the log, so a replay folds the car in where it hit. Nil when it wasn't a fence.
+local function fencePoint(car)
+  if not car.fenceX then return {} end
+  local lx, ly = car:toLocal(car.fenceX, car.fenceY)
+  return { x = round2(lx), y = round2(ly) }
+end
+
 function rm.onCrash(car, hit)
-  raceLog.event("crash", car, { hit = hit })
+  local at = fencePoint(car)
+  raceLog.event("crash", car, { hit = hit, x = at.x, y = at.y })
   local view = viewOf(car)
   if not view or session.demo then return end
   rm.setToast("CRASHED", colors.kerb, Race.WRECK_TIME + 0.3, nil, view)
@@ -614,7 +624,8 @@ end
 
 -- A hard knock short of a wreck: a corner comes off and the camera jolts.
 function rm.onStagger(car, hit)
-  raceLog.event("stagger", car, { hit = hit })
+  local at = fencePoint(car)
+  raceLog.event("stagger", car, { hit = hit, x = at.x, y = at.y })
   car_view.stagger(car, hit)
   local view = viewOf(car)
   if not view or session.demo then return end
@@ -696,6 +707,15 @@ local function processImpacts()
       end
     elseif strength > 0.02 then
       vfx.scrape(e.x, e.y, e.nx, e.ny, math.min(2.5, strength * 3))
+      -- The hits that break something, where they landed, for replays.
+      if strength >= car_view.HIT_DEBRIS then
+        for _, car in ipairs({ e.carA or false, e.carB or false }) do
+          if car then
+            local lx, ly = car:toLocal(e.x, e.y)
+            raceLog.event("hit", car, { s = round2(strength), x = round2(lx), y = round2(ly), wall = e.barrier or false })
+          end
+        end
+      end
       if e.carA then car_view.hit(e.carA, e.x, e.y, strength, e.barrier) end
       if e.carB then car_view.hit(e.carB, e.x, e.y, strength, e.barrier) end
       if not session.demo then

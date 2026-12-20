@@ -2,7 +2,8 @@
 -- `make replay LOG=<file>`, through `love . --visual replay` with SPPPD_LOG set.
 -- The cars are put where they were, step by step, so it's the race as driven,
 -- with the game's own camera, effects and engine sound, for watching or for
--- recording. It doesn't run the physics again.
+-- recording. It doesn't run the physics again: the damage comes from the log
+-- instead (wrecks, staggers and the hard hits, where they landed).
 --
 --   Space pause   Left/Right 5 s back/on   1-4 speed (1/4, 1/2, 1, 2)
 --   C camera      Esc quit
@@ -13,6 +14,7 @@ local garage = require("src.entities.garage")
 local settings = require("src.settings")
 local raceLog = require("src.race_log")
 local config = require("src.config")
+local car_view = require("src.render.car_view")
 
 local replay = {}
 
@@ -42,6 +44,34 @@ local function locate(list, tick, key)
 end
 
 local jumped = false -- a seek: no in-between from where the cars were
+
+-- The events that change how a car looks, and the order of those in one step:
+-- the hits land first, as they do in the game (where the impacts are dealt
+-- with before the car is drawn), so a wreck folds in where it hit.
+local LOOKS = { hit = 1, stagger = 2, crash = 2, recover = 3, respawn = 3 }
+
+-- Where a hit landed when an older log didn't say: the side the car was
+-- shoved from, by how its speed changed over the hit (rows of a person's car).
+local function guessPoint(car, rows, I, tick)
+  local k = 1
+  while k < #rows and rows[k + 1][I.tick] <= tick do k = k + 1 end
+  local before, after = rows[math.max(1, k - 6)], rows[math.min(#rows, k + 3)]
+  local function world(r)
+    local ca, sa = math.cos(r[I.a]), math.sin(r[I.a])
+    return r[I.vx] * ca - r[I.vy] * sa, r[I.vx] * sa + r[I.vy] * ca
+  end
+  local bx, by = world(before)
+  local ax, ay = world(after)
+  -- The push went along the change in speed; it came from the other way.
+  local dx, dy = bx - ax, by - ay
+  if dx * dx + dy * dy < 1e-6 then return nil end
+  local a = rows[k][I.a]
+  local ca, sa = math.cos(a), math.sin(a)
+  local lx, ly = dx * ca + dy * sa, -dx * sa + dy * ca
+  local hl, hw = car.length / 2 / M, car.width / 2 / M
+  local scale = math.max(math.abs(lx) / hl, math.abs(ly) / hw)
+  return lx / scale, ly / scale
+end
 
 local function place(car, x, y, a, vx, vy)
   car.prevX, car.prevY, car.prevA = car.curX, car.curY, car.curA
@@ -98,6 +128,78 @@ function replay.start()
 
   local tick, speedIndex, paused = first and first[I.tick] or 0, 3, false
 
+  -- Damage, by event, in the order they happened.
+  local looks = {}
+  for _, e in ipairs(log.events) do
+    if LOOKS[e.kind] and e.data.car and race.cars[e.data.car] then looks[#looks + 1] = e end
+  end
+  local nextLook = 1
+  local wrecked = {} -- by car index, from crash and recover: the cars without rows
+
+  local function markHit(car, i, e)
+    local lx, ly = e.data.x, e.data.y
+    if not lx and seats[i] then lx, ly = guessPoint(car, seats[i], I, e.tick) end
+    -- Strength 0 only marks the spot: a hard hit logged in the step stays the one.
+    if lx then
+      local wx, wy = car:toWorld(lx, ly)
+      car_view.hit(car, wx, wy, 0)
+    end
+  end
+
+  local function apply(e)
+    local i = e.data.car
+    local car = race.cars[i]
+    if e.kind == "hit" then
+      local wx, wy = car:toWorld(e.data.x or 0, e.data.y or 0)
+      car_view.hit(car, wx, wy, e.data.s or car_view.HIT_DEBRIS, e.data.wall)
+    elseif e.kind == "stagger" then
+      markHit(car, i, e)
+      car_view.stagger(car, e.data.hit)
+    elseif e.kind == "crash" then
+      markHit(car, i, e)
+      car.wreckHit = e.data.hit
+      wrecked[i] = true
+    else
+      wrecked[i] = nil
+      if e.kind == "respawn" then car_view.mend(car) end
+    end
+  end
+
+  -- Every event up to this tick, the hits of a step before what they caused.
+  local function catchUp()
+    while nextLook <= #looks and looks[nextLook].tick <= tick do
+      local at, group = looks[nextLook].tick, {}
+      while nextLook <= #looks and looks[nextLook].tick == at do
+        group[#group + 1] = looks[nextLook]
+        nextLook = nextLook + 1
+      end
+      table.sort(group, function(a, b) return LOOKS[a.kind] < LOOKS[b.kind] end)
+      for _, e in ipairs(group) do apply(e) end
+    end
+  end
+
+  -- After a seek: every car whole, and wrecked or not as the log has it there,
+  -- without throwing the bits of every hit on the way.
+  local function rewind()
+    nextLook = 1
+    wrecked = {}
+    while nextLook <= #looks and looks[nextLook].tick <= tick do
+      local e = looks[nextLook]
+      if e.kind == "crash" then
+        wrecked[e.data.car] = true
+        race.cars[e.data.car].wreckHit = e.data.hit
+      elseif LOOKS[e.kind] == 3 then
+        wrecked[e.data.car] = nil
+      end
+      nextLook = nextLook + 1
+    end
+    for _, car in ipairs(race.cars) do
+      car.wreck = nil
+      car_view.mend(car)
+      if car.fx then car.fx.wrecked = false end
+    end
+  end
+
   local function stepper(dt)
     if not paused then tick = math.min(lastTick, tick + SPEEDS[speedIndex] * dt / h.dt) end
     race.phase = "racing"
@@ -138,6 +240,19 @@ function replay.start()
         place(car, lerp(a.x, b.x, u), lerp(a.y, b.y, u), lerpAngle(a.a, b.a, u), speed, 0)
         car.model.gear = car.model.gear or 1
       end
+    end
+    if jumped then rewind() else catchUp() end
+    -- Wrecked as the log says: a person's rows say it each step, the others' events.
+    for i, car in ipairs(race.cars) do
+      local rows = seats[i]
+      local on
+      if rows and I.wreck then
+        local k = locate(rows, tick, 1)
+        on = rows[k][I.wreck] == 1
+      else
+        on = wrecked[i] == true
+      end
+      car.wreck = on and (car.wreck or 1) or nil
     end
     jumped = false
   end

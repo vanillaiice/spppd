@@ -74,6 +74,7 @@ local BURNOUT_THROW = 1.5
 local WRECK_SMOKE = 8
 local WRECK_DEBRIS = 12
 local HIT_DEBRIS = 0.35
+view.HIT_DEBRIS = HIT_DEBRIS  -- the race log notes hits this hard, for replays
 local DEBRIS_GAP = 0.25
 local HIT_MEMORY = 0.3     -- seconds a contact is still the one a wreck is put down to
 -- How a crash breaks the car up (src/render/car_damage.lua). A wreck tears off
