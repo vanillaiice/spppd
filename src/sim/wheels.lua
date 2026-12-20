@@ -1,5 +1,6 @@
 -- Contact velocities in m/s, shaft speeds in rad/s, forces in N, torques in Nm.
 local awd = require("src.sim.awd")
+local ecu = require("src.sim.ecu")
 local wheels = {}
 local abs, min, max, sqrt = math.abs, math.min, math.max, math.sqrt
 
@@ -108,20 +109,7 @@ function wheels.prepare(c, w, braking, bite, dt, burnSpeed)
   w.abs = max(lock, w.abs - 5 * dt)
   -- TC acts downstream of the diff, keeping the commanded shaft split intact.
   local trim = 0
-  -- A rear-drive tail gets out a little on the gas before it's caught: part
-  -- of the traction control stands back until the slide passes TC_SLIDE_FREE,
-  -- all of it back by TC_SLIDE_FULL. How much stands back goes by the car's
-  -- driftHold, as the stability control's catch does, and comes in with the
-  -- cornering (K.TC_SLIDE_AY). Not on boost, whose bite does its own pulling.
-  local tc = assist.tc
-  if assist.tcSlide > 0 and c.spec.drive == "RWD" and not c.plainArcade and c.boostState ~= "active" then
-    local K = awd.K
-    local out = max(0, min(1, ((c.slideAngle or 0) - K.TC_SLIDE_FREE) / (K.TC_SLIDE_FULL - K.TC_SLIDE_FREE)))
-    local share = min(1, assist.tcSlide * (c.spec.driftHold / K.ESC_SLIDE_HOLD) ^ K.ESC_SLIDE_SPREAD)
-    -- In a corner only: a straight-line launch keeps all of it.
-    share = share * min(1, abs(c.ay or 0) / (K.TC_SLIDE_AY * awd.G))
-    tc = tc * (1 - share * (1 - out))
-  end
+  local tc = ecu.traction(c)
   if tc > 0 and drive * (c.reverse and -1 or 1) > 0 and not spinning then
     -- Torque vectoring's share is asked for on purpose (src/sim/awd.lua).
     local cap = max(w.spare, limit * 0.2) * radius * (1 - 0.55 * w.tc) + (w.vector or 0)

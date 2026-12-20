@@ -1063,7 +1063,7 @@ h.describe("car character", function()
     local function steady(spec, drop)
       local s = sim(spec, "sport")
       local copy = {}
-      for k, v in pairs(s.c.assist) do copy[k] = v end
+      for k, v in pairs(require("src.sim.modes").flat(s.c.assist)) do copy[k] = v end
       copy.slideDrop = drop
       s.c.assist = copy
       s.vx = 30
@@ -1086,7 +1086,7 @@ h.describe("car character", function()
     local s = sim(spec, assist)
     if push then
       local copy = {}
-      for k, v in pairs(s.c.assist) do copy[k] = v end
+      for k, v in pairs(require("src.sim.modes").flat(s.c.assist)) do copy[k] = v end
       copy.push = push
       s.c.assist = copy
     end
@@ -1489,7 +1489,7 @@ h.describe("brake tap", function()
   local function tapSim(spec, kick)
     local s = sim(spec, "arcade")
     local copy = {}
-    for k, v in pairs(s.c.assist) do copy[k] = v end
+    for k, v in pairs(require("src.sim.modes").flat(s.c.assist)) do copy[k] = v end
     copy.brakeKick = kick or 1
     s.c.assist = copy
     s.vx = 25
