@@ -10,7 +10,8 @@
     {"id": "ardennes", "title": "ARDENNES", "hash": "27ccd4511fecff27", "metres": 2605.5, "boards": 53},
     {"id": "touge", "title": "TOUGE", "hash": "b103c4414b9734ba", "metres": 2889.8, "boards": 66},
     {"id": "oasis", "title": "OASIS", "hash": "336195558cac82be", "metres": 2415.2, "boards": 58},
-    {"id": "marathon", "title": "MARATHON", "hash": "0bffce0c8e30e3c3", "metres": 7282.8, "boards": 184}
+    {"id": "marathon", "title": "MARATHON", "hash": "0bffce0c8e30e3c3", "metres": 7282.8, "boards": 184},
+    {"id": "proving", "title": "PROVING", "hash": "dc7b29323c63b6fe", "metres": 1393.4, "boards": 30}
   ],
   "cars": [
     {"id": "hot_hatch", "name": "HOT HATCH"},

@@ -80,6 +80,19 @@ for i, a in ipairs(arg or {}) do
     end
     return
   end
+  -- `love . --racelog <command> [log] [out]` reads the race logs (tests/racelog.lua):
+  -- make racelog, drift-report, racelog-csv, racelog-art.
+  if a == "--racelog" then
+    local command, one, two = arg[i + 1], arg[i + 2], arg[i + 3]
+    function love.errorhandler(msg)
+      print(debug.traceback(tostring(msg), 2))
+    end
+    function love.load()
+      require("tests.racelog")(command, one, two)
+      love.event.quit(0)
+    end
+    return
+  end
   if a == "--test" then
     function love.load(args)
       local filter
@@ -187,6 +200,10 @@ function love.load(args)
           require("tests.physics_bench").start()
           return
         end
+        if b == "replay" then
+          require("tests.replay").start()
+          return
+        end
       end
       require("tests.visual").start(args)
       return
@@ -198,6 +215,7 @@ end
 
 -- Says goodbye, so nobody waits for the relay to notice.
 function love.quit()
+  require("src.race_log").finish("quit")
   network.disconnect()
 end
 
@@ -290,6 +308,13 @@ function love.keypressed(key, scancode, isRepeat)
   -- Only in a race: a phone's on-screen keyboard presses keys in the menus.
   if state.screen == "race" then
     touch.active = false
+    -- Marks for the race log (src/race_log.lua), when one is being kept.
+    if (key == "f9" or key == "f10") and not isRepeat then rm.mark(key == "f9" and "good" or "bad") end
+    -- TEMPORARY: the drift takes (src/sim/drift_takes.lua), only with a full
+    -- race log on (make run-log), so players never swap the physics by accident.
+    if key == "f7" and not isRepeat and require("src.race_log").profile() == "full" then
+      rm.driftTake(require("src.sim.drift_takes").cycle())
+    end
     -- Any key but pause cuts the look over the field short.
     if key ~= input.keyFor("pause") and key ~= input.fixedKeyFor("pause") then rm.skipIntro() end
   end
@@ -376,6 +401,10 @@ function love.gamepadpressed(joystick, button)
   if state.screen == "menu" and menu.takeButton(button, joystick) then return end
   input.gamepadPress(joystick, button)
   ui.gamepadpressed(button)
+  -- Marks for the race log: R3 good, D-pad left bad, on buttons nothing else uses.
+  if state.screen == "race" and (button == "rightstick" or button == "dpleft") and not input.actionOf(button) then
+    rm.mark(button == "rightstick" and "good" or "bad", rm.padSlot(joystick))
+  end
   if state.screen == "race" and button ~= input.buttonFor("pause") then rm.skipIntro() end
 end
 

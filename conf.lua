@@ -56,6 +56,12 @@ function love.conf(t)
     t.modules.window = false
     t.modules.graphics = false
     t.modules.audio = false
+  elseif hasArg("--racelog") then
+    -- Reads the player's own race logs, so the game's own save folder; no window.
+    t.window = nil
+    t.modules.window = false
+    t.modules.graphics = false
+    t.modules.audio = false
   elseif hasArg("--bake") then
     -- Its own save folder, so a build never touches the player's. It draws
     -- textures and car sprites, so it needs a window, but nothing plays.
