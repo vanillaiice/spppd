@@ -1627,8 +1627,11 @@ h.describe("fast arcade corners", function()
         -- A full second of handbrake, so the entry earns its hold (K.HOLD_GRADE).
         local s, path = corner(spec, 45, sign * 0.75, 120)
         -- The drift's carry (K.DRIFT_CARRY) takes it round: about 50 degrees
-        -- in the 2 s before it, 101-105 with it.
-        h.assertBetween(path * sign, 98, 110, id .. " travel")
+        -- in the 2 s before it, 102 with it on TOFU. MONSTER holds its drifts
+        -- for less (driftHold), so it carries less (K.DRIFT_CARRY_HOLD): 86.
+        local lo, hi = 98, 110
+        if id == "4wd_monster" then lo, hi = 82, 92 end
+        h.assertBetween(path * sign, lo, hi, id .. " travel")
         -- Held steering into the corner, it settles near 22 degrees.
         h.assertTrue(s.c.hold > 0.2 and math.abs(s.c.beta) > math.rad(18), id .. " still sliding")
         h.assertTrue(speedOf(s) > (id == "tofu_runner" and 40.3 or 42.6), id .. " speed")

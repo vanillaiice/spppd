@@ -1,5 +1,5 @@
 -- TEMPORARY: the drift retune's takes, swapped with F7 in a race to drive each
--- in turn. C is picked and is dynamics.K's numbers; this goes once it's settled.
+-- in turn. E is picked and is dynamics.K's numbers; this goes once it's settled.
 local dynamics = require("src.sim.dynamics")
 
 local takes = {}
@@ -38,7 +38,7 @@ takes.VALUES = {
   E = take({ DRIFT_CARRY = 2.6, BOOST_BITE_DRIFT = 0.5, HOLD_INTO = 2, DRIFT_HANDBRAKE = 0, DRIFT_HANDBRAKE_GAS = 0.5,
     FEINT_CALM = 0.1, FEINT_GAP = 0.45, HOLD_GRADE = 0.95, DRIFT_CARRY_HOLD = 3.1, DRIFT_CARRY_SPREAD = 0.5 }),
 }
-takes.current = "C" -- dynamics.K starts with its numbers
+takes.current = "E" -- dynamics.K starts with its numbers
 
 function takes.set(name)
   for k, v in pairs(takes.VALUES[name]) do dynamics.K[k] = v end
