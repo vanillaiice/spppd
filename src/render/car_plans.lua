@@ -1013,11 +1013,15 @@ plans.kaiju = {
     -- them and a carbon lip sticking out under it.
     { CARBON, across = { 1.012, 0.04, 1.012, 0.86, 1.0, 0.9, 0.99, 0.04 } },
     { BLACK, across = { 1.0, 0.04, 1.0, 0.5, 0.982, 0.48, 0.975, 0.04 } },
-    { TRIM, pair = { 0.998, 0.44, 0.99, 0.84, 0.96, 0.92, 0.82, 0.9, 0.84, 0.44 } },
-    { CHROME, pair = { 0.955, 0.48, 0.95, 0.86, 0.85, 0.86, 0.86, 0.48 } },
-    { FRONT_LENS, pair = { 0.945, 0.52, 0.94, 0.66, 0.875, 0.66, 0.88, 0.52 } },
-    { FRONT_LENS, pair = { 0.935, 0.7, 0.93, 0.83, 0.865, 0.83, 0.87, 0.7 } },
-    { AMBER, pair = { 0.99, 0.48, 0.982, 0.84, 0.962, 0.86, 0.968, 0.48 } },
+    -- One long clear lamp across each side of the nose: an oval projector
+    -- inboard, a reflector beside it, and amber wrapping round the corner. A
+    -- small amber lamp sits low in the bumper below.
+    { TRIM, pair = { 0.998, 0.4, 0.99, 0.84, 0.95, 0.94, 0.88, 0.92, 0.9, 0.8, 0.905, 0.4 } },
+    { CHROME, pair = { 0.99, 0.43, 0.982, 0.82, 0.945, 0.9, 0.9, 0.88, 0.915, 0.43 } },
+    { FRONT_LENS, pair = { 0.982, 0.45, 0.978, 0.6, 0.925, 0.6, 0.928, 0.45 }, soft = 3 },
+    { FRONT_LENS, pair = { 0.976, 0.63, 0.97, 0.76, 0.918, 0.76, 0.922, 0.63 } },
+    { AMBER, pair = { 0.968, 0.79, 0.945, 0.88, 0.905, 0.86, 0.915, 0.79 }, soft = 1 },
+    { AMBER, pair = { 1.006, 0.5, 1.006, 0.62, 0.999, 0.62, 0.999, 0.5 } },
     -- Coupe glass: a wide screen, one long window a side, a steep rear screen.
     { GLASS, across = { 0.36, 0.1, 0.33, 0.66, 0.1, 0.62, 0.12, 0.1 }, soft = 1 },
     { SHEEN, solo = { 0.29, 0.48, 0.31, 0.16, 0.15, 0.1, 0.13, 0.38 } },
