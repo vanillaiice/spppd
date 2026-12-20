@@ -2797,7 +2797,9 @@ The server's details come from `.env` in the repository root, which isn't in git
 `SPPPD_HOST`, `SPPPD_SSH_USER` and `SPPPD_DOMAIN`, and optionally `SPPPD_OLD_DOMAINS`:
 earlier names, comma-separated, which kamal-proxy also serves and Caddy redirects to
 `SPPPD_DOMAIN`, path and all. `bin/relay-deploy` adds the first
-user's password to it as `SPPPD_DASHBOARD_TOKEN`; the user is `admin`. Deploying restarts the relay, and anyone
+user's password to it as `SPPPD_DASHBOARD_TOKEN`; the user is `admin`. It also adds
+`SPPPD_RESERVE_KEY`, the key for the names the relay keeps for its own bots; whoever
+runs bots beside it deploys them with the same key. Deploying restarts the relay, and anyone
 racing is told. Bans, users, logins and analytics survive it.
 
 ### Server status

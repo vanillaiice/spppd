@@ -16,6 +16,15 @@ if [ -z "${SPPPD_DASHBOARD_TOKEN:-}" ]; then
   echo "Added the dashboard password for the user admin to $env_file."
 fi
 
+# And the key for the names it keeps for its own bots (-reserve-names). The bots
+# are deployed with the same one.
+if [ -z "${SPPPD_RESERVE_KEY:-}" ]; then
+  SPPPD_RESERVE_KEY="$(openssl rand -hex 32)"
+  printf 'SPPPD_RESERVE_KEY=%s\n' "$SPPPD_RESERVE_KEY" >> "$env_file"
+  export SPPPD_RESERVE_KEY
+  echo "Added the key for reserved driver names to $env_file."
+fi
+
 make relay-linux
 
 # The relay runs as the deploy user, so it can write the data folder Kamal makes.

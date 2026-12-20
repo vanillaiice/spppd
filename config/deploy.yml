@@ -8,7 +8,7 @@
 #   the binary and loads the dashboard's password.
 #
 # The server's details come from .env, which isn't in git: SPPPD_HOST, SPPPD_SSH_USER,
-# SPPPD_DOMAIN and SPPPD_DASHBOARD_TOKEN, and optionally SPPPD_OLD_DOMAINS: earlier
+# SPPPD_DOMAIN, SPPPD_DASHBOARD_TOKEN and SPPPD_RESERVE_KEY, and optionally SPPPD_OLD_DOMAINS: earlier
 # names, comma-separated, that the website redirects to SPPPD_DOMAIN. Backups are
 # off unless SPPPD_BACKUP=on, and then need SPPPD_BACKUP_BUCKET, SPPPD_BACKUP_ENDPOINT, SPPPD_BACKUP_REGION,
 # LITESTREAM_ACCESS_KEY_ID and LITESTREAM_SECRET_ACCESS_KEY. Each script loads it and deploys only its own
@@ -97,6 +97,9 @@ accessories:
         # used while there are no users, so changing it later on the dashboard
         # sticks across deploys.
         - SPPPD_DASHBOARD_TOKEN
+        # The key for driver names the relay keeps (-reserve-names), for the
+        # server's own bots. bin/relay-deploy makes it on the first run.
+        - SPPPD_RESERVE_KEY
 
   backup:
     # Litestream copies the relay's database to an S3-style bucket a few seconds after
