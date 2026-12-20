@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -431,5 +432,55 @@ func TestDriverNamesSurviveARestartOfTheRooms(t *testing.T) {
 	again.RestoreRooms(saved)
 	if names := again.rooms["ROOM1"].names(); names != "1:SPEEDY" {
 		t.Fatalf("names %q", names)
+	}
+}
+
+func TestReservedNamesNeedTheKey(t *testing.T) {
+	relay, sent, _ := setup()
+	_, key := newKey(1)
+	_, recovery := newKey(50)
+	// No key on this relay: nobody gets one, not even dressed up.
+	for _, name := range []string{"BOT-VEGA", "bot_x", "B0T-ZED"} {
+		if got := signUp(t, relay, sent, driverAt(1), name, key, recovery); got != "event|denied|signup|"+reservedMessage {
+			t.Errorf("%s: got %q", name, got)
+		}
+	}
+	// BOTTOM and ROBOT-X aren't bot names.
+	if got := signUp(t, relay, sent, driverAt(1), "BOTTOM", key, recovery); got != "event|driver|1001|BOTTOM" {
+		t.Fatalf("BOTTOM: got %q", got)
+	}
+
+	// With the key, a proof over the cookie and the name takes it.
+	relay.reserveKey = []byte("bots secret")
+	_, key2 := newKey(9)
+	ask := func(name, proofName string, reserveKey []byte) string {
+		return driverAsk(t, relay, sent, driverAt(3), "signup", func(cookie string) []string {
+			return []string{name, key2, recovery, "bots", proofOf(reserveKey, "reserve|"+cookie+"|"+proofName)}
+		})
+	}
+	if got := ask("BOT-VEGA", "BOT-VEGA", []byte("wrong")); got != "event|denied|signup|"+reservedMessage {
+		t.Fatalf("wrong key: got %q", got)
+	}
+	if got := ask("BOT-VEGA", "BOT-SATO", relay.reserveKey); got != "event|denied|signup|"+reservedMessage {
+		t.Fatalf("a proof for another name: got %q", got)
+	}
+	if got := ask("bot-vega", "BOT-VEGA", relay.reserveKey); got != "event|driver|1002|BOT-VEGA" {
+		t.Fatalf("with the key: got %q", got)
+	}
+
+	// Renaming into one needs it too.
+	raw, _ := newKey(1)
+	if got := act(t, relay, sent, driverAt(1), "rename", 1001, raw, "BOT-SNEAKY"); got != "event|denied|rename|"+reservedMessage {
+		t.Fatalf("rename: got %q", got)
+	}
+
+	// Another server keeps other names, or none.
+	relay.reserved = regexp.MustCompile(`^(MOD|CREW)-`)
+	_, key3 := newKey(20)
+	if got := signUp(t, relay, sent, driverAt(4), "CREW-ANNA", key3, recovery); got != "event|denied|signup|"+reservedMessage {
+		t.Fatalf("CREW-: got %q", got)
+	}
+	if got := signUp(t, relay, sent, driverAt(4), "BOT-FREE", key3, recovery); got != "event|driver|1003|BOT-FREE" {
+		t.Fatalf("BOT- unreserved: got %q", got)
 	}
 }
