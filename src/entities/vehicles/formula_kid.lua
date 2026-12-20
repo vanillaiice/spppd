@@ -12,7 +12,7 @@ return {
   suspension = { rollBalance = 0.5 },
   tyres = { compound = "slick", frontGrip = 1.17, rearGrip = 1.21 },
   engine = {
-    type = "inline", cylinders = 4, displacement = 1.6, aspiration = "turbo", turboSize = 0.4,
+    type = "inline", cylinders = 4, displacement = 1.6, aspiration = "turbo", boostBar = 1.0, turboSize = 0.4,
     race = true, peakTorque = 200, redline = 7200, crackle = 0.2,
   },
   drivetrain = {

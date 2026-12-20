@@ -13,7 +13,7 @@ return {
   suspension = { rollBalance = 0.5 },
   tyres = { compound = "allterrain", frontGrip = 1.26, rearGrip = 1.3, looseDrag = 0.5 },
   engine = {
-    type = "inline", cylinders = 4, displacement = 1.8, aspiration = "twincharged",
+    type = "inline", cylinders = 4, displacement = 1.8, aspiration = "twincharged", boostBar = 1.5,
     turboSize = 0.7, race = true, peakTorque = 450, redline = 8400,
     antilag = true, flywheel = "light", crackle = 0.5,
   },

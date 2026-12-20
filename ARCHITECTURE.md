@@ -991,11 +991,15 @@ out-in-out shape comes from this and isn't drawn by hand.
 | TOUGE | meadow | 322 nodes | 2.89 km | 1157 | 15.9 m | 9 m |
 | OASIS | desert | 269 nodes | 2.42 km | 967 | 22.7 m | 12 m |
 | MARATHON | meadow | 809 nodes | 7.28 km | 2914 | 21.8 m | 12 m |
+| PROVING | coast | 155 nodes | 1.39 km | 558 | 20.8 m | 12 m |
 
 5.0 redrew HIGHLANDS, HARBOUR, BOAT, RIVIERA and TOUGE, made at first for testing,
 and added MARATHON, the endurance track. Like MIRAGE they are straights and circular
 arcs resampled every 9 m: corners no tighter than 23 m at the centre line, roads 16
 to 22 m wide. Scenery is scattered by the square kilometre, so MARATHON isn't bare.
+PROVING is a short lap for trying cars and handling changes on: a fast right off
+the straight, esses, a 150 m sweeper, a hairpin and a loop back. Quick matches on
+the relay don't roll it.
 
 `Track.new` takes 6 to 31 ms with the JIT on and 37 to 218 ms with it off, on this
 desktop. The Galaxy A04 runs with the JIT off.

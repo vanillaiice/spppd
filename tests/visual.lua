@@ -338,8 +338,9 @@ local SCENES = {
     menu.go("setup")
     ui.focus.setup = 7
   end,
-  -- Any one car, by id: SPPPD_CAR=cyber.
+  -- Any one car, by id: SPPPD_CAR=cyber, SPPPD_DASH=round for the dial.
   car = function()
+    settings.dashStyle = os.getenv("SPPPD_DASH") or settings.dashStyle
     race({ track = "mirage", time = os.getenv("SPPPD_TIME") or "day", spec = garage.byId(os.getenv("SPPPD_CAR") or "cyber"), opponents = 2 })
     autopilot()
   end,

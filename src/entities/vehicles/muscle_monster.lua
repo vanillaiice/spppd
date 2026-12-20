@@ -10,7 +10,7 @@ return {
   suspension = { rollBalance = 0.6 },
   tyres = { compound = "sport", frontGrip = 1.15, rearGrip = 1.215, looseDrag = 0.9 },
   engine = {
-    type = "v", cylinders = 8, displacement = 6.2, aspiration = "supercharged",
+    type = "v", cylinders = 8, displacement = 6.2, aspiration = "supercharged", boostBar = 1.0,
     peakTorque = 1100, redline = 6400,
     lope = 0.5, crackle = 0.3,
   },

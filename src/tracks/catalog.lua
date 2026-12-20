@@ -5,7 +5,7 @@ local compat = require("src.compat")
 
 local catalog = {}
 
-local BUILTIN = { "mirage", "highlands", "harbour", "boat", "speedway", "temple", "riviera", "ardennes", "touge", "oasis", "marathon" }
+local BUILTIN = { "mirage", "highlands", "harbour", "boat", "speedway", "temple", "riviera", "ardennes", "touge", "oasis", "marathon", "proving" }
 local USER_DIR = "tracks"
 
 -- The menus ask for the list every frame, and reading it runs every saved file.

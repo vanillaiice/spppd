@@ -12,7 +12,7 @@ return {
   },
   tyres = { compound = "allterrain", frontGrip = 1.3, rearGrip = 1.28, looseDrag = 0.65 },
   engine = {
-    type = "inline", cylinders = 4, displacement = 2, aspiration = "turbo", turboSize = 0.8,
+    type = "inline", cylinders = 4, displacement = 2, aspiration = "turbo", boostBar = 1.3, turboSize = 0.8,
     peakTorque = 520, redline = 7000,
     antilag = true, whistle = 0.7, crackle = 0.25,
   },

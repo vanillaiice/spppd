@@ -10,7 +10,7 @@ return {
   suspension = { rollBalance = 0.5 },
   tyres = { compound = "slick", peakSlip = 0.13, frontGrip = 1.175, rearGrip = 1.2 },
   engine = {
-    type = "v", cylinders = 6, displacement = 1.6, aspiration = "turbo", turboSize = 0, race = true,
+    type = "v", cylinders = 6, displacement = 1.6, aspiration = "turbo", boostBar = 3.5, turboSize = 0, race = true,
     peakTorque = 470, redline = 12500, crackle = 0.3,
   },
   drivetrain = {

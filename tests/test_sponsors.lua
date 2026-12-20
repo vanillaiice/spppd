@@ -60,7 +60,7 @@ h.describe("sponsors", function()
     mirage = { 53, 519259144 }, highlands = { 100, 48265031 }, harbour = { 75, 166493154 },
     boat = { 78, 296649370 }, speedway = { 24, 505061704 }, temple = { 51, 700879051 },
     riviera = { 93, 683969286 }, ardennes = { 53, 791094038 }, touge = { 66, 278118508 },
-    oasis = { 58, 866883537 }, marathon = { 184, 693382663 },
+    oasis = { 58, 866883537 }, marathon = { 184, 693382663 }, proving = { 30, 224167687 },
   }
 
   -- Each board's place to the metre, and its number, summed up.
