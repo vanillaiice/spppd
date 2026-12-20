@@ -28,12 +28,12 @@ local max, min, abs = math.max, math.min, math.abs
 -- How far the tuner may move each number. Skill numbers first: a person's limits.
 local RANGES = {
   skill = { 0.75, 1.0 }, reaction = { 0, 0.3 }, wobble = { 0, 0.25 },
-  gripShare = { 0.9, 1.03 }, brakeG = { 0.55, 0.9 }, trailBrake = { 0.15, 0.6 },
-  lookGain = { 0.4, 0.9 }, lookBase = { 2, 10 }, throttleGain = { 0.2, 1 }, brakeGain = { 0.1, 0.8 },
+  gripShare = { 0.9, 1.25 }, brakeG = { 0.55, 1.0 }, trailBrake = { 0.15, 0.6 },
+  lookGain = { 0.4, 1.1 }, lookBase = { 2, 14 }, throttleGain = { 0.2, 1.5 }, brakeGain = { 0.05, 0.8 },
   offLineSlow = { 0.9, 1 }, startHold = { 20, 150 }, startFade = { 40, 200 },
-  sideMargin = { 0.3, 1.5 }, followGap = { 0.8, 3 }, headway = { 0.05, 0.4 },
+  sideMargin = { 0.15, 1.5 }, followGap = { 0.8, 3 }, headway = { 0.02, 0.4 },
   defendAfter = { 0.3, 2 }, defendStep = { 1, 4 }, defendHold = { 1, 4 }, defendRest = { 1, 6 },
-  squeezeLift = { 1, 6 },
+  squeezeLift = { 1, 6 }, speedGrip = { 0, 1 },
 }
 local SKILL = { "skill", "reaction", "wobble" }
 

@@ -992,10 +992,21 @@ function Track:speedProfile(opts)
   local brake = opts.brake or mu * g * 0.8
   local accel = opts.accel or 5
   local samples, n = self.samples, self.count
+  -- `muAt(v)`, when given, is the grip at speed v (tiers that grip harder the
+  -- faster the car goes): a bend's speed is then found by a few rounds.
+  local muAt = opts.muAt
   local v = {}
   for i = 1, n do
     local k = abs(samples[i].lineK) * M
-    v[i] = k > 1e-5 and min(vmax, sqrt(mu * g / k)) or vmax
+    if k > 1e-5 then
+      local vi = min(vmax, sqrt(mu * g / k))
+      if muAt then
+        for _ = 1, 6 do vi = min(vmax, sqrt(muAt(vi) * g / k)) end
+      end
+      v[i] = vi
+    else
+      v[i] = vmax
+    end
   end
   local ds = (self.length / n) / M
   -- Grip spent turning can't also stop the car: braking into a bend gets what the
@@ -1005,7 +1016,7 @@ function Track:speedProfile(opts)
     for i = n, 1, -1 do
       local nextV = v[wrap(i + 1, n)]
       local k = abs(samples[i].lineK) * M
-      local used = min(1, nextV * nextV * k / (mu * g))
+      local used = min(1, nextV * nextV * k / ((muAt and muAt(nextV) or mu) * g))
       local stop = brake * max(trail, sqrt(1 - used * used))
       v[i] = min(v[i], sqrt(nextV * nextV + 2 * stop * ds))
     end

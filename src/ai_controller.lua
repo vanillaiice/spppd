@@ -33,6 +33,9 @@ AI.TACTICS = {
   defendHold = 2.5,   -- held this long
   defendRest = 3,     -- then left alone this long
   squeezeLift = 3,    -- m/s under a car that leaves no room, to drop in behind it
+  -- How much of a tier's extra grip at speed (arcade, sport) the plan counts
+  -- on: 0 plans every bend on the grip at 108 km/h, as the game's AI does.
+  speedGrip = 0,
 }
 AI.TACTIC_NAMES = {}
 for name in pairs(AI.TACTICS) do AI.TACTIC_NAMES[#AI.TACTIC_NAMES + 1] = name end
@@ -89,6 +92,10 @@ function AI.new(track, car, opts)
     accel = accel,
     -- What the AI brakes with at full lock (see update).
     trail = t.trailBrake,
+    muAt = t.speedGrip > 0 and handling.speedGrip ~= 0 and function(v)
+      local at = dynamics.tierGrip(handling, v) / dynamics.tierGrip(handling, 30)
+      return mu * (1 + t.speedGrip * (at - 1))
+    end or nil,
   })
   return self
 end

@@ -33,6 +33,12 @@ A **bot** is a driver as data, a preset name (`rookie`, `pro`, `ace` from
 `make ai ARGS=levels` lists the presets, and every tactic with its default
 and the range the tuner may move it in.
 
+The game's AI plans every bend on the grip a car holds at 108 km/h. Arcade
+and sport grip harder the faster the car goes, so on those tiers a good
+person outruns even `line`. The `speedGrip` tactic (0 by default, so the
+game's own AI is unchanged) has the plan count on that share of the extra
+grip, and with `gripShare` past 1 it gets a bot to a fast person's pace.
+
 ## The arena
 
 `src/sim/arena.lua` runs whole races between bots with nobody watching. Every
