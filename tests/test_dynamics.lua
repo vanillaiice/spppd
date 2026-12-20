@@ -382,7 +382,9 @@ h.describe("dynamics", function()
       print(string.format("        %-15s %s held %.2fs (sport %.2fs), %.0f m/s left",
         spec.name, spec.drive, arcade, sport, speed))
       h.assertBetween(arcade, spec.driftHold * 0.8, spec.driftHold * 1.2, "arcade hold")
-      h.assertBetween(sport, spec.driftHold * 0.55, arcade * 1.1, "sport hold")
+      -- SPORT's turn help keeps catching a handbrake slide (ecu.stability), so it
+      -- lets go a little straighter and holds a little shorter.
+      h.assertBetween(sport, spec.driftHold * 0.5, arcade * 1.1, "sport hold")
       h.assertTrue(speed > 15, "scrubbed the speed away: " .. speed)
     end)
 
@@ -580,6 +582,20 @@ h.describe("dynamics", function()
     h.assertEq(sport.drift, 0, "sport drift")
     -- SPORT's gas holds a let-go handbrake slide, more mildly than ARCADE's.
     h.assertTrue(sport.hold > 0 and sport.hold < arcade.hold, "sport hold")
+  end)
+
+  -- 4WD MONSTER's SPORT hairpin (2026-12-20): braking, then the handbrake held
+  -- on full lock and full gas. The slide swung past 70 degrees and back.
+  h.it("a held handbrake slide on SPORT is caught, not swung round and back", function()
+    local s = sim(garage.byId("4wd_monster"), "sport")
+    s.vx = 140 / 3.6
+    for _ = 1, 0.3 / DT do s:step(input({ brake = 1, steer = 0.75 })) end
+    local most = 0
+    for _ = 1, 2.5 / DT do
+      s:step(input({ brake = 0, throttle = 1, steer = 1, handbrake = true }))
+      most = math.max(most, math.abs(s.c.beta))
+    end
+    h.assertBetween(math.deg(most), 15, 50, "slide")
   end)
 
   h.it("the handbrake locks the rear on SPORT and SIM instead of starting a drift", function()
