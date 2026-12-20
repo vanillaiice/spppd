@@ -25,6 +25,7 @@ type RaceRecord struct {
 type Tally struct {
 	Day                                  string
 	Visitors                             map[[32]byte]struct{} // keyed hashes of IPs, never the IPs
+	BotIPs                               map[[32]byte]struct{} // addresses bots raced from, left out of Visitors when written
 	Rooms, Joins, Races, Racers, Refused int
 	Backs                                int // seats taken back from a new address
 	QuickRaces                           int // races in rooms quick match made
@@ -37,7 +38,7 @@ type Tally struct {
 func dayOf(t time.Time) string { return t.UTC().Format("2006-01-02") }
 
 func newTally(now time.Time) *Tally {
-	return &Tally{Day: dayOf(now), Visitors: make(map[[32]byte]struct{})}
+	return &Tally{Day: dayOf(now), Visitors: make(map[[32]byte]struct{}), BotIPs: make(map[[32]byte]struct{})}
 }
 
 // EnableAnalytics starts counting. Without it the relay counts nothing.
@@ -53,11 +54,24 @@ func (r *Relay) visit(ip string) {
 	if r.tally == nil || len(r.tally.Visitors) >= maxVisitors {
 		return
 	}
+	r.tally.Visitors[r.ipHash(ip)] = struct{}{}
+}
+
+// botVisit marks an IP a bot took a seat from, so today's visitors leave it
+// out. The server's bots all come from its own machine. Callers hold the lock.
+func (r *Relay) botVisit(ip string) {
+	if r.tally == nil || len(r.tally.BotIPs) >= maxVisitors {
+		return
+	}
+	r.tally.BotIPs[r.ipHash(ip)] = struct{}{}
+}
+
+func (r *Relay) ipHash(ip string) [32]byte {
 	mac := hmac.New(sha256.New, r.analyticsKey)
 	mac.Write([]byte(ip))
 	var hash [32]byte
 	copy(hash[:], mac.Sum(nil))
-	r.tally.Visitors[hash] = struct{}{}
+	return hash
 }
 
 // rollTally starts a new tally when the day changes, keeping the old one to be
@@ -81,9 +95,13 @@ func (r *Relay) takeTallies() []*Tally {
 	}
 	out := append(r.finished, r.tally)
 	r.finished = nil
+	bots := r.tally.BotIPs
 	r.tally = newTally(r.now())
+	if bots != nil && r.tally.Day == out[len(out)-1].Day {
+		r.tally.BotIPs = bots // the bots' addresses stay left out all day
+	}
 	// Whoever is on now still counts toward the new tally's peak.
-	r.tally.Peak = len(r.clients)
+	r.tally.Peak = r.people()
 	return out
 }
 

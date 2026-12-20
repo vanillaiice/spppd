@@ -616,3 +616,57 @@ func TestEveryoneReadyStartsTheQuickMatch(t *testing.T) {
 		t.Fatal("too late to take it back once picks close")
 	}
 }
+
+// The server's own bots race like anyone, but analytics and the status page
+// count people: a bot's seat, race, sign-up and address are left out.
+func TestBotsAreLeftOutOfTheCounts(t *testing.T) {
+	relay, sent, _ := setup()
+	relay.EnableAnalytics([]byte("key"))
+	relay.reserveKey = []byte("bots secret")
+	_, recovery := newKey(50)
+	botRaw, botKey := newKey(9)
+	bot := driverAt(5)
+	if got := driverAsk(t, relay, sent, bot, "signup", func(cookie string) []string {
+		return []string{"BOT-ECHOES", botKey, recovery, "bots", proofOf(relay.reserveKey, "reserve|"+cookie+"|BOT-ECHOES")}
+	}); got != "event|driver|1001|BOT-ECHOES" {
+		t.Fatalf("bot sign-up: %q", got)
+	}
+	queueBot := func(from *net.UDPAddr) {
+		ask := func(cookie string) {
+			text := fmt.Sprintf("event|queue|5||%s||%d|1001|%s|quick||", cookie, newTracks, proofOf(botRaw, "queue|"+cookie))
+			relay.Handle([]byte(text+strings.Repeat(".", max(0, minRegisterBytes-len(text)))), from)
+		}
+		ask("")
+		ask(strings.TrimPrefix(lastTo(sent, from), "event|cookie|"))
+	}
+
+	queueIn(t, relay, sent, driverAt(1))
+	queueBot(bot)
+	if relay.clients[bot.String()] == nil || !relay.isBot(relay.clients[bot.String()].Account) {
+		t.Fatal("the bot should have a seat, signed in")
+	}
+	if got := relay.Status(); got.Players != 1 || got.Looking != 1 || got.Bots != 1 {
+		t.Fatalf("status %+v", got)
+	}
+	relay.Handle([]byte("event|lock|"), driverAt(1))
+	relay.Sweep(time.Minute, time.Minute)
+	relay.Handle([]byte("event|leave|"), driverAt(1))
+	relay.Handle([]byte("event|leave|"), bot)
+
+	tally := relay.tally
+	if tally.Signups != 0 || tally.Rooms != 1 || tally.Joins != 0 || tally.Races != 1 || tally.Racers != 1 ||
+		tally.Peak != 1 || len(tally.Finished) != 1 || tally.Finished[0].Players != 1 {
+		t.Fatalf("tally %+v", tally)
+	}
+	if _, left := tally.BotIPs[relay.ipHash(bot.IP.String())]; !left {
+		t.Fatal("the bot's address should be left out of the visitors")
+	}
+
+	// A race of bots alone isn't counted at all.
+	queueBot(bot)
+	relay.Handle([]byte("event|lock|"), bot)
+	relay.Handle([]byte("event|leave|"), bot)
+	if tally.Races != 1 || tally.Rooms != 1 || len(tally.Finished) != 1 {
+		t.Fatalf("bots alone: %+v", tally)
+	}
+}

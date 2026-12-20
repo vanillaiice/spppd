@@ -2590,6 +2590,7 @@ against the name and against it with digits read as letters, so `B0T-X` is kept 
 Only a sign-up or rename that proves it holds `SPPPD_RESERVE_KEY` may take one: one more
 field on the end, the HMAC of `reserve|COOKIE|NAME` with that key, cut like any proof.
 Without the key set, nobody may. Names already taken before a pattern was added stay.
+A seat signed in under a kept name counts as a bot, outside analytics (see Analytics).
 
 The relay holds every driver and key in memory (`accounts`, `names`), so checking a
 proof never touches the disk. Changes are made in memory under the lock and handed to
@@ -2667,12 +2668,12 @@ memory, and the relay's hot paths only bump integers:
 | Counted | Where |
 | --- | --- |
 | Visitor | `register`, for any host or join, as HMAC-SHA-256 of the IP with the random key in `relay.db.key` |
-| Room, join | `register`, once seated |
+| Room, join | `register` and `queue`, once seated (`countSeat`) |
 | Refusal | `refuse` |
 | Seat taken back | `rejoin` |
 | Race, racers | `lock`, the first time a room locks, and a quick race if the relay made it |
 | Finished race | `dropRoom`, when a locked room empties or closes |
-| Peak players | `seat` and `Sweep` |
+| Peak players | `countSeat` and `Sweep` |
 | Traffic | `Sweep`, from the per-second rates |
 
 Outside ranked rooms the relay reads nothing it forwards, so it can't see single races:
@@ -2681,6 +2682,13 @@ tallies over and writes them once a minute, at shutdown, and before the dashboar
 or exports them. A visitor hash is inserted with `INSERT OR IGNORE`, and only a new row
 adds to the day's `unique_ips`, so a day's count survives its hashes being pruned. A
 tally holds at most 65536 visitors, so forged sources can't grow it.
+
+The server's own bots aren't counted (`isBot`: a seat signed in under a name
+`-reserve-names` keeps, which only `SPPPD_RESERVE_KEY` can take). Their seats add no
+room, join, seat taken back, sign-up or peak; a race counts only the people in it, and
+a race of bots alone isn't counted. The address a bot raced from is kept apart in the
+tally (`BotIPs`) and not written as a visitor, all day. Their traffic is still counted.
+Bots without the key race unnamed and count as people.
 
 ### The dashboard
 
@@ -2796,7 +2804,8 @@ racing is told. Bans, users, logins and analytics survive it.
 
 `spppd.xyz/status/` tells players whether the official relay is up, with how many
 drivers are online and races running. `-status addr` serves those counts as JSON at
-`GET /api/status`, with `looking`, the drivers in quick matches that haven't started;
+`GET /api/status`, with `looking`, the people in quick matches that haven't started,
+and `bots`, the server's own bots on it, which `players` and `looking` leave out;
 if it answers, the relay is up. On the official server it listens
 on `:8081` on the kamal network only, and the website's Caddy passes `/api/status` to
 `spppd-relay:8081`, so a stopped relay shows as down. In `make site-dev`, Vite passes

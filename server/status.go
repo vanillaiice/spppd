@@ -10,22 +10,30 @@ import (
 )
 
 // Status is what the page shows. If the relay answers at all, it's up.
+// The server's own bots (isBot) count apart, as bots: players and looking are
+// people only.
 type Status struct {
 	Up      bool `json:"up"`
 	Players int  `json:"players"`
 	Races   int  `json:"races"`   // rooms that are racing
-	Looking int  `json:"looking"` // drivers in quick matches that haven't started
+	Looking int  `json:"looking"` // people in quick matches that haven't started
+	Bots    int  `json:"bots"`    // the server's bots on it, racing or looking
 }
 
 func (r *Relay) Status() Status {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := Status{Up: true, Players: len(r.clients)}
+	out := Status{Up: true, Players: r.people()}
+	out.Bots = len(r.clients) - out.Players
 	for _, room := range r.rooms {
 		if room.Locked {
 			out.Races++
 		} else if room.Kind != "" {
-			out.Looking += len(room.members())
+			for _, member := range room.members() {
+				if !r.isBot(member.Account) {
+					out.Looking++
+				}
+			}
 		}
 	}
 	return out

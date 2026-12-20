@@ -87,7 +87,7 @@ type Room struct {
 	Since  time.Time
 	Locked bool
 	Raced  time.Time // when it locked
-	Racers int       // seats taken when it locked
+	Racers int       // seats people took when it locked; bots aren't counted
 	Seats  [maxRoomPlayers]*Client
 
 	Kind   string               // "" for a room someone hosted, "quick" for one the relay made
@@ -423,12 +423,18 @@ func (r *Relay) lock(room *Room) {
 	}
 	room.Locked = true
 	room.Raced = r.now()
-	room.Racers = len(room.members())
+	room.Racers = 0
+	for _, member := range room.members() {
+		if !r.isBot(member.Account) {
+			room.Racers++
+		}
+	}
 	r.unfill(room)
 	if room.Kind == rankedKind {
 		r.startRanked(room)
 	}
-	if r.tally != nil {
+	// A race of bots alone isn't one anybody played.
+	if r.tally != nil && room.Racers > 0 {
 		r.tally.Races++
 		r.tally.Racers += room.Racers
 		if room.Kind == quickKind {
@@ -442,7 +448,7 @@ func (r *Relay) dropRoom(room *Room) {
 	r.decide(room)
 	delete(r.rooms, room.Code)
 	r.unfill(room)
-	if room.Locked && r.tally != nil {
+	if room.Locked && room.Racers > 0 && r.tally != nil {
 		r.tally.Finished = append(r.tally.Finished, RaceRecord{
 			Started: room.Raced, Ended: r.now(), Players: room.Racers, Proto: room.Proto, Kind: room.Kind,
 		})
@@ -529,8 +535,9 @@ func validProto(proto string) bool {
 func (r *Relay) bind(client *Client) {
 	r.clients[client.Addr.String()] = client
 	r.perIP[client.Addr.IP.String()]++
-	if r.tally != nil {
-		r.tally.Peak = max(r.tally.Peak, len(r.clients))
+	// A new seat's driver isn't known yet here: countSeat updates the peak.
+	if r.tally != nil && client.Account != nil && !r.isBot(client.Account) {
+		r.tally.Peak = max(r.tally.Peak, r.people())
 	}
 }
 
@@ -685,9 +692,7 @@ func (r *Relay) register(parts []string, size int, addr *net.UDPAddr) {
 		client := r.seat(room, 1, addr, token)
 		client.Features, client.Account = features, account
 		r.tell(client)
-		if r.tally != nil {
-			r.tally.Rooms++
-		}
+		r.countSeat(client, func(t *Tally) { t.Rooms++ })
 		r.event("[HOST] %v created room %q", addr, code)
 	case "join":
 		room, found := r.rooms[code]
@@ -712,9 +717,7 @@ func (r *Relay) register(parts []string, size int, addr *net.UDPAddr) {
 			if room.Seats[slot-1] == nil {
 				client := r.seat(room, slot, addr, token)
 				client.Features, client.Account = features, account
-				if r.tally != nil {
-					r.tally.Joins++
-				}
+				r.countSeat(client, func(t *Tally) { t.Joins++ })
 				r.event("[JOIN] %v joined room %q in seat %d", addr, code, slot)
 				r.announce(room)
 				return
@@ -722,6 +725,21 @@ func (r *Relay) register(parts []string, size int, addr *net.UDPAddr) {
 		}
 		r.refuse("That room is full", addr)
 	}
+}
+
+// countSeat counts a seat taken in today's analytics, under the count given,
+// unless a bot took it: then its address is left out of today's visitors.
+// Callers hold the lock.
+func (r *Relay) countSeat(client *Client, count func(*Tally)) {
+	if r.tally == nil {
+		return
+	}
+	if r.isBot(client.Account) {
+		r.botVisit(client.Addr.IP.String())
+		return
+	}
+	count(r.tally)
+	r.tally.Peak = max(r.tally.Peak, r.people())
 }
 
 // rejoin gives a seat back to its driver at a new address: a phone that changed
@@ -744,7 +762,7 @@ func (r *Relay) rejoin(code, token string, addr *net.UDPAddr) {
 	r.unbind(client)
 	client.Addr, client.LastSeen, client.Away = addr, r.now(), false
 	r.bind(client)
-	if r.tally != nil {
+	if r.tally != nil && !r.isBot(client.Account) {
 		r.tally.Backs++
 	}
 	r.event("[BACK] %v took seat %d in room %q back from %v", addr, client.Slot, code, old)
@@ -833,7 +851,7 @@ func (r *Relay) Sweep(racing, waiting time.Duration) {
 		}
 	}
 	if r.tally != nil {
-		r.tally.Peak = max(r.tally.Peak, len(r.clients))
+		r.tally.Peak = max(r.tally.Peak, r.people())
 	}
 	// Only to those still talking: an address that sent one packet and went quiet
 	// may never have been listening, and mustn't get a stream of answers.
