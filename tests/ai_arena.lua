@@ -376,7 +376,7 @@ local function tune(opts)
 
   for round = 1, rounds do
     print(string.format("round %d: tuning %s against %s (%s, %d keys, %d matches a try)",
-      round, start.name, vs.name, mode, #keys, p.matches))
+      round, round == 1 and start.name or name .. "-r" .. (round - 1), vs.name, mode, #keys, p.matches))
     local x0 = {}
     for i, key in ipairs(keys) do x0[i] = max(0, min(1, toUnit(key, getKey(current, key)))) end
     local function f(xs)
