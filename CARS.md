@@ -230,10 +230,10 @@ ecu = { preset = "sharp", sport = { escSlide = 10 }, sim = { blip = true } },
 
 | Preset | For | ARCADE | SPORT | SIM |
 | --- | --- | --- | --- | --- |
-| `nanny` | Hot hatches, family AWD, SUVs, off-roaders | Catches the tail at 3.5° | At 5.5°, pushes an understeering car round | No TC or ESC; ABS |
-| `road` | Front-engined sports cars, rally AWD, AWD supercars | At 6°, TC lets a rear-drive tail out a little | At 7° | Same, sharper throttle |
-| `sharp` | Mid- and rear-engined cars, big-power rear drive | At 7.5°, more tail on the gas | At 9°, lighter aids | Same, sharper throttle |
-| `race` | Single-seaters | At 7° | At 9°, lighter aids | No ABS either |
+| `nanny` | Hot hatches, family AWD, SUVs, off-roaders | Catches the tail at 3.5° | At 7°, pushes an understeering car round a little | No TC or ESC; ABS |
+| `road` | Front-engined sports cars, rally AWD, AWD supercars | At 6°, TC lets a rear-drive tail out a little | At 9° | Same, sharper throttle |
+| `sharp` | Mid- and rear-engined cars, big-power rear drive | At 7.5°, more tail on the gas | At 11°, lighter aids | Same, sharper throttle |
+| `race` | Single-seaters | At 7° | At 11°, lighter aids | No ABS either |
 
 Left out, the preset goes by the car: front and all-wheel drive get `nanny`
 (all-wheel drive past 280 W/kg gets `road`), rear drive `road`, or `sharp` with

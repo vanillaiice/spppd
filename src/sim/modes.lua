@@ -98,25 +98,40 @@ local ARCADE = {
   turnHold = 0.35, escUnder = 0,
 }
 
--- Grip on the realistic modes: more than real tyres, less than ARCADE's. The
--- gap is narrower than it was (1.15), so the aids arcade gives cost it time
+-- Grip on SIM: more than real tyres, less than ARCADE's and SPORT's. The gap
+-- is narrower than it was (1.15), so the aids arcade gives cost it time
 -- against a good driver on sim.
 local REAL_GRIP = 1.25
 
 modes.PROFILES = {
   arcade = profile(ARCADE),
-  -- The others get a share of ARCADE's tyres and corner help. FULL is what
-  -- the AI drives in SPORT and SIM races, so all three share one grip; its
-  -- firmer stability control keeps the AI's rear-engined cars on the road on
-  -- that grip. SIM is a skilled driver in a road car with the nannies off:
-  -- no turn or drift help, but the steering is still held near the tyres'
-  -- peak and the car's ABS still works (see the ECU presets below).
+  -- FULL is what the AI drives in SIM races; its firmer stability control
+  -- keeps the AI's rear-engined cars on the road on the realistic grip.
+  -- (In SPORT races the AI drives ARCADE: the same tyres as SPORT.)
   full  = profile({ tc = 1.0, abs = 1.0, esc = 1.6, steer = 1.0, caster = 0.85, slideDrop = 0.04,
     grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0, dig = 0 }),
+  -- SPORT is a faster, harder ARCADE: the same tyres, speed grip and quick
+  -- shifts, so the pace is there, but less of the help. Less turn pull, no
+  -- handbrake drift, a slide keeps less grip past the peak, and the car's
+  -- electronics let the tail out further and push less on understeer (the
+  -- ECU presets below). It is quick if you drive it well, not by itself.
   sport = profile({ tc = 0.8, abs = 1.0, esc = 0.55, steer = 0.9, caster = 0.75, offroad = 0.14, hold = 0.75,
+    slideDrop = 0.05, downshift = 1,
+    grip = ARCADE.grip, tyreC = 1.25, transfer = 0.85, keyRate = 1.5, speedGrip = ARCADE.speedGrip,
+    turn = 5, turnHold = 0.2, push = 0.4, carry = 0.75, brakeCarry = 0, brakeKick = 0.6,
+    brake = 1.15, shift = ARCADE.shift,
+    vector = 0.3, rollRear = 0.2, brakePull = 0.1, driftCarry = 0.7 }),
+  -- The car cards' bench (src/sim/car_stats.lua): SPORT as it was before it
+  -- took ARCADE's tyres, kept so SPEED, ACCEL, BRAKE, HANDLING and TIRES
+  -- measure on realistic tyres and a new mode tune doesn't move the bars.
+  -- Never driven.
+  bench = profile({ tc = 0.8, abs = 1.0, esc = 0.55, steer = 0.9, caster = 0.75, offroad = 0.14, hold = 0.75,
     slideDrop = 0.05, downshift = 1,
     grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0, brakeKick = 0.6, vector = 0.3, rollRear = 0.15, brakePull = 0.15,
     driftCarry = 0.6 }),
+  -- SIM is a skilled driver in a road car with the nannies off: no turn or
+  -- drift help, but the steering is still held near the tyres' peak and the
+  -- car's ABS still works (see the ECU presets below).
   sim   = profile({ tc = 0.0, abs = 1.0, esc = 0.0, steer = 0.75, caster = 0.6, slideDrop = 0.06, downshift = 1,
     grip = REAL_GRIP, carry = 0.3, brakeCarry = 0, brakePull = 0.1 }),
 }
@@ -154,22 +169,26 @@ modes.THROTTLE = { soft = 1.35, linear = 1, sharp = 0.8 }
 modes.PRESETS = {
   nanny = {
     arcade = { tc = 0.9, esc = 0.7, escSlide = 3.5, escUnder = 0, tcSlide = 0, abs = 1 },
-    sport = { tc = 0.9, esc = 0.65, escSlide = 5.5, escUnder = 1, tcSlide = 0, abs = 1 },
+    sport = { tc = 0.9, esc = 0.7, escSlide = 7, escUnder = 0.3, tcSlide = 0, abs = 1 },
+    bench = { tc = 0.9, esc = 0.65, escSlide = 5.5, escUnder = 1, tcSlide = 0, abs = 1 },
     sim = { tc = 0, esc = 0, abs = 1, throttle = "linear", steering = 1.1 },
   },
   road = {
     arcade = { tc = 0.9, esc = 0.7, escSlide = 6, escUnder = 0, tcSlide = 0.55, abs = 1 },
-    sport = { tc = 0.8, esc = 0.55, escSlide = 7, escUnder = 0.7, tcSlide = 0.25, abs = 1 },
+    sport = { tc = 0.8, esc = 0.65, escSlide = 9, escUnder = 0.2, tcSlide = 0.25, abs = 1 },
+    bench = { tc = 0.8, esc = 0.55, escSlide = 7, escUnder = 0.7, tcSlide = 0.25, abs = 1 },
     sim = { tc = 0, esc = 0, abs = 1, throttle = "sharp", steering = 1.15 },
   },
   sharp = {
     arcade = { tc = 0.85, esc = 0.7, escSlide = 7.5, escUnder = 0, tcSlide = 0.7, abs = 1 },
-    sport = { tc = 0.6, esc = 0.45, escSlide = 9, escUnder = 0.4, tcSlide = 0.45, abs = 1 },
+    sport = { tc = 0.6, esc = 0.62, escSlide = 11, escUnder = 0.1, tcSlide = 0.45, abs = 1 },
+    bench = { tc = 0.6, esc = 0.45, escSlide = 9, escUnder = 0.4, tcSlide = 0.45, abs = 1 },
     sim = { tc = 0, esc = 0, abs = 1, throttle = "sharp", steering = 1.15 },
   },
   race = {
     arcade = { tc = 0.85, esc = 0.7, escSlide = 7, escUnder = 0, tcSlide = 0.6, abs = 1 },
-    sport = { tc = 0.55, esc = 0.4, escSlide = 9, escUnder = 0, tcSlide = 0.5, abs = 1 },
+    sport = { tc = 0.55, esc = 0.58, escSlide = 11, escUnder = 0, tcSlide = 0.5, abs = 1 },
+    bench = { tc = 0.55, esc = 0.4, escSlide = 9, escUnder = 0, tcSlide = 0.5, abs = 1 },
     sim = { tc = 0, esc = 0, abs = 0, throttle = "sharp", steering = 1.2 },
   },
 }
@@ -201,7 +220,8 @@ local RAD = math.pi / 180
 function modes.ecuMap(spec, mode)
   local out = {}
   local preset = modes.PRESETS[modes.preset(spec)][mode]
-  local own = spec.ecu and spec.ecu[mode]
+  -- The bench reads a car's own SPORT changes, as SPORT did when it was the bench.
+  local own = spec.ecu and spec.ecu[mode == "bench" and "sport" or mode]
   for _, from in ipairs({ preset or {}, own or {} }) do
     for k, v in pairs(from) do out[k] = v end
   end

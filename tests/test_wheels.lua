@@ -131,7 +131,7 @@ h.describe("dynamics wheels", function()
     end
   end)
 
-  h.it("keep the original Sport straight-line performance envelope", function()
+  h.it("keep the original realistic straight-line performance envelope (the AI's FULL)", function()
     -- Five seconds at full throttle, followed separately by a 100 km/h stop.
     for _, row in ipairs({
       { "hot_hatch", 29.60, 32.5 }, { "rocket", 39.89, 27.9 },
@@ -139,10 +139,10 @@ h.describe("dynamics wheels", function()
       { "cyber", 46.79, 28.8 }, { "boxer", 35.63, 32.4 },
     }) do
       local spec = garage.byId(row[1])
-      local s = body.sim(spec, "sport")
+      local s = body.sim(spec, "full")
       drive(s, 600, gas)
       h.assertNear(s.vx, row[2], row[2] * 0.05, spec.id)
-      s = body.sim(spec, "sport")
+      s = body.sim(spec, "full")
       s.vx = 100 / 3.6
       for tick = 1, 600 do
         s:step(brake)

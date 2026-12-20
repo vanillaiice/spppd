@@ -1,5 +1,6 @@
 -- Each car's SPEED, ACCEL, BRAKE, HANDLING and TIRES, measured by driving it
--- through the real dynamics on SPORT, the realistic tier, rather than typed in.
+-- through the real dynamics on the realistic bench (modes.PROFILES.bench: SPORT
+-- as it once was), rather than typed in.
 -- And its CONTROL on each mode: how easy it is to keep pointing the right way,
 -- from clumsy hands through its own ECU map (src/sim/modes.lua).
 --
@@ -13,7 +14,7 @@ local stats = {}
 
 local DT = config.PHYSICS_DT
 local G = config.GRAVITY
-local TIER = "sport"
+local TIER = "bench"
 
 -- Where each measure scores 0 and 1. Fixed rather than taken from the garage,
 -- so a new car doesn't change the others' bars.

@@ -147,8 +147,9 @@ RACE or ELIMINATION (MODE on HOST A ROOM); quick match and ranked are RACE.
 - **Fences** bite: a hard hit wrecks the car, which costs you over a second and all your
   speed. Glancing off one is fine, and so is being shoved into one by another car.
 - **Handling** is set in race setup. Arcade is the default, with big grip and a held
-  drift on the handbrake. Sport has real weight and brakes, a little extra grip and
-  driver aids, and Sim keeps the extra grip with traction and stability control off.
+  drift on the handbrake. Sport keeps Arcade's grip and pace with less of its help: no
+  handbrake drift, less turn help and looser driver aids. Sim has real weight and brakes,
+  a little extra grip, and traction and stability control off.
   Each car brings its own aids on each one: a hot hatch forgives far more than a
   mid-engined supercar, and the car card's CONTROL bar says how much. Online, everyone
   drives with their own handling and gearbox, and you can set both on the ONLINE
@@ -198,7 +199,7 @@ RACE or ELIMINATION (MODE on HOST A ROOM); quick match and ranked are RACE.
 | KILLER B | Twincharged 4-cyl, mid-engined | AWD | 323 kW (433 hp) | 1050 kg | 2.4 s | 8.2 s | 248 km/h |
 
 These are full-throttle runs from rest on Arcade handling, without boost or
-a launch at the lights. The race setup bars use Sport handling, which has less
+a launch at the lights. The race setup bars use realistic handling, which has less
 grip. On Arcade, QUAD TURBO reaches 100 km/h first in 2.2 s. OPEN WHEELER
 takes 2.9 s to reach 100 but beats both QUAD TURBO and CYBER to 200 km/h
 by 0.4 s. It has the highest power-to-weight ratio in the garage.

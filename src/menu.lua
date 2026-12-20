@@ -54,7 +54,7 @@ local RULE_HINTS = {
 }
 local ASSIST_HINTS = {
   arcade = "Big grip and easy drifts. Hold the handbrake to slide.",
-  sport = "Realistic grip, with each car's own driver aids as a safety net.",
+  sport = "Arcade grip and pace, less help: no handbrake drift, looser aids.",
   sim = "No traction or stability control. ABS stays on, except on racing cars.",
 }
 local QUALITY = { "high", "low" }

@@ -417,33 +417,39 @@ are what FULL (the AI) drives with; a player's car takes them from its ECU prese
 | Selectable | Yes, default | No | Yes | Yes |
 | `tc`, `abs`, `esc` (car's map for players) | 0.9, 1, 0.7 | 1, 1, 1.6 | 0.8, 1, 0.55 | 0, 1, 0 |
 | `steer`, `caster` | 1, 0.85 | 1, 0.85 | 0.9, 0.75 | 0.75, 0.6 |
-| `grip` | 1.4 | 1.25 | 1.25 | 1.25 |
-| `tyreC` (lower keeps more grip past the peak) | 1.15 | 1.35 | 1.35 | 1.35 |
-| `transfer` (weight transfer felt) | 0.7 | 1 | 1 | 1 |
-| `keyRate` (keyboard steering speed) | 1.9 | 1 | 1 | 1 |
-| `turn` (yaw pull towards the steering) | 8 | 3 | 3 | 0 |
+| `grip` | 1.4 | 1.25 | 1.4 | 1.25 |
+| `speedGrip` (grip added with speed) | 0.8 | 0 | 0.8 | 0 |
+| `tyreC` (lower keeps more grip past the peak) | 1.15 | 1.35 | 1.25 | 1.35 |
+| `transfer` (weight transfer felt) | 0.7 | 1 | 0.85 | 1 |
+| `keyRate` (keyboard steering speed) | 1.9 | 1 | 1.5 | 1 |
+| `turn` (yaw pull towards the steering) | 8 | 3 | 5 | 0 |
+| `turnHold` (turn help left mid-corner) | 0.35 | 1 | 0.2 | 1 |
 | `push` (turn help held to what the fronts carry) | 0.4 | 0.4 | 0.4 | 0 |
-| `carry` (cornering scrub given back as speed) | 0.9 | 0.5 | 0.5 | 0.3 |
+| `carry` (cornering scrub given back as speed) | 0.9 | 0.5 | 0.75 | 0.3 |
 | `brakeCarry` (share of `carry` left on the brake) | 0 | 0 | 0 | 0 |
 | `brakeKick` (a brake tap kicks the tail out, below) | 1 | 0 | 0.6 | 0 |
 | `catchRate` (how fast a countersteered hold lets go) | 0.7 | 1 | 1 | 1 |
 | `drift` (handbrake starts a held drift) | 1 | 0 | 0 | 0 |
 | `hold` (the gas holds a let-go handbrake slide) | 1 | 0 | 0.75 | 0 |
 | `offroad` (loose-surface penalty forgiven) | 0.45 | 0 | 0.14 | 0 |
-| `brake`, `shift` multipliers | 1.25, 0.5 | 1, 1 | 1, 1 | 1, 1 |
+| `brake`, `shift` multipliers | 1.25, 0.5 | 1, 1 | 1.15, 0.5 | 1, 1 |
 | `tow` (slipstream pull, m/s²) | 0.9 | 0 | 0 | 0 |
 | `slideDrop` (grip a broken-away rear tyre loses) | 0.03 | 0.04 | 0.05 | 0.06 |
 | `downshift` (a manual downshift's bite, below; 0 on a car that blips) | 0 | 0 | 1 | 1 |
 | `vector` (brakes shared to the inside wheels) | 0.3 | 0 | 0.3 | 0 |
-| `rollRear` (sideways weight transfer moved rearwards off the gas) | 0.2 | 0 | 0.15 | 0 |
+| `rollRear` (sideways weight transfer moved rearwards off the gas) | 0.2 | 0 | 0.2 | 0 |
 
-SPORT and SIM get a share of ARCADE's grip and corner help, so every mode corners and
-drifts more easily than real tyres would let it. Their grip went from 1.15 to 1.25 in
-the drive-modes rework, closing part of the gap to ARCADE, so ARCADE's aids cost it
-time against a good SIM driver. SIM is a skilled driver in a road car: no traction or
+SPORT is a faster, harder ARCADE (Dec 20 retune, after "sport feels like a slower
+arcade"): ARCADE's tyres, speed grip and quick shifts, so its pace is there, but less
+turn help, no handbrake drift, a slide that keeps less grip past the peak, and the
+car's electronics letting the tail out further (see the presets in CARS.md). The AI
+drives ARCADE in SPORT races, the same tyres. SIM gets a share of ARCADE's grip and
+corner help, so it corners and drifts more easily than real tyres would let it. Its
+grip went from 1.15 to 1.25 in the drive-modes rework, closing part of the gap to
+ARCADE, so ARCADE's aids cost it time against a good SIM driver. SIM is a skilled driver in a road car: no traction or
 stability control and no turn help, but the steering is still held near the tyres'
-peak and ABS works (not on the racing cars). FULL shares their grip, as the AI drives
-it against them; its `esc` past 1 keeps the AI's rear-engined cars on that grip through
+peak and ABS works (not on the racing cars). FULL shares its grip, as the AI drives
+it against it; its `esc` past 1 keeps the AI's rear-engined cars on that grip through
 quick changes of direction.
 
 The model's pieces: `sim/dynamics.lua` (tyres, loads, forces, the step),
@@ -854,7 +860,8 @@ turbos are heard one alone, then both.
 
 Race setup shows SPEED, ACCEL, BRAKE, HANDLING and TIRES under each car, as ten-step
 bars. `src/sim/car_stats.lua` measures them by driving the car through `dynamics.step`
-on SPORT as a free body: top speed and 0-100 km/h at full throttle, 100-0 km/h in
+on the hidden `bench` profile (SPORT as it was before the Dec 20 retune, realistic
+tyres) as a free body: top speed and 0-100 km/h at full throttle, 100-0 km/h in
 metres, the mean yaw rate through a 90 km/h slalom, and peak sideways g in a held
 corner. Each scores 0 to 1 against fixed ranges in `stats.RANGES`, so a new car
 doesn't move the others' bars.
@@ -862,7 +869,7 @@ doesn't move the others' bars.
 Measuring the garage takes about half a second with the JIT off, as on a phone, so
 the numbers ship in `src/sim/car_stats_data.lua`, written by `make car-stats`. A
 test measures every car again and fails when the file no longer matches, so after
-changing a car or the SPORT tier, run `make car-stats`.
+changing a car or a mode, run `make car-stats`.
 
 Run `luajit tests/handling_report.lua` for the reproducible free-body
 comparisons in [the handling report](tests/handling.md).
