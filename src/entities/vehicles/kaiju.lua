@@ -15,12 +15,12 @@ return {
   tyres = { compound = "sport", frontGrip = 1.22, rearGrip = 1.25 },
   engine = {
     type = "inline", cylinders = 6, displacement = 2.6, aspiration = "turbo", boostBar = 1.2, turbos = 2,
-    turboSize = 0.45, peakTorque = 525, redline = 8000,
-    whistle = 0.8, blowoff = "flutter", crackle = 0.35,
+    turboSize = 0.4, peakTorque = 610, redline = 8000,
+    note = "howl", flywheel = "light", whistle = 1, blowoff = "flutter", crackle = 0.45,
   },
   drivetrain = {
     wheelInertia = 1.22,
-    drive = "AWD", awdFront = 0.05, gears = { 3.83, 2.36, 1.69, 1.31, 1, 0.79 }, finalDrive = 3.55,
+    drive = "AWD", awdFront = 0.05, gears = { 3.83, 2.36, 1.69, 1.31, 1, 0.79 }, finalDrive = 3.9,
     diff = "lsd", lsdLock = 0.4,
     centreTorque = 600, centreMin = 0.05, centreMax = 0.5, centreRate = 1,
   },

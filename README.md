@@ -182,7 +182,7 @@ RACE or ELIMINATION (MODE on HOST A ROOM); quick match and ranked are RACE.
 | BOXER | Turbo 4-cyl | AWD | 290 kW (389 hp) | 1500 kg | 3.3 s | 12.5 s | 269 km/h |
 | ROCKET | Twin-turbo 6-cyl | RWD | 360 kW (482 hp) | 1350 kg | 2.7 s | 9.0 s | 322 km/h |
 | SIX SHOOTER | Turbo 6-cyl | RWD | 393 kW (528 hp) | 1510 kg | 3.2 s | 9.6 s | 337 km/h |
-| KAIJU | Twin-turbo 6-cyl | AWD | 359 kW (481 hp) | 1560 kg | 3.1 s | 10.5 s | 324 km/h |
+| KAIJU | Twin-turbo 6-cyl | AWD | 417 kW (559 hp) | 1560 kg | 2.8 s | 9.3 s | 326 km/h |
 | ZIGZAG | 6-cyl | RWD | 256 kW (343 hp) | 1450 kg | 3.9 s | 14.7 s | 279 km/h |
 | MUSCLE MONSTER | Supercharged 8-cyl | RWD | 601 kW (806 hp) | 1980 kg | 3.2 s | 8.6 s | 338 km/h |
 | SCREAMER | 8-cyl, mid-engined | RWD | 457 kW (613 hp) | 1560 kg | 2.8 s | 8.6 s | 339 km/h |
