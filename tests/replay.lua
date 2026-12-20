@@ -146,22 +146,33 @@ function replay.start()
     end
   end
 
+  -- The hardest knock of a step a car, for its one sound.
+  local hardest = {}
+
   local function apply(e)
     local i = e.data.car
     local car = race.cars[i]
     if e.kind == "hit" then
       local wx, wy = car:toWorld(e.data.x or 0, e.data.y or 0)
-      car_view.hit(car, wx, wy, e.data.s or car_view.HIT_DEBRIS, e.data.wall)
+      local strength = e.data.s or car_view.HIT_DEBRIS
+      rm.replayHit(car, wx, wy, strength, e.data.wall)
+      hardest[car] = math.max(hardest[car] or 0, strength)
     elseif e.kind == "stagger" then
       markHit(car, i, e)
-      car_view.stagger(car, e.data.hit)
+      rm.onStagger(car, e.data.hit)
+      -- Older logs have no hits: the knock is the stagger's own, as a crash's is.
+      hardest[car] = math.max(hardest[car] or 0, (e.data.hit or 0) * car.spec.mass / 9000)
     elseif e.kind == "crash" then
       markHit(car, i, e)
       car.wreckHit = e.data.hit
       wrecked[i] = true
+      -- The banner, the jolt and the crash's own sound, as in the race.
+      rm.onCrash(car, e.data.hit or 0)
+      hardest[car] = nil
     else
       wrecked[i] = nil
       if e.kind == "respawn" then car_view.mend(car) end
+      rm.onRecover(car)
     end
   end
 
@@ -174,7 +185,9 @@ function replay.start()
         nextLook = nextLook + 1
       end
       table.sort(group, function(a, b) return LOOKS[a.kind] < LOOKS[b.kind] end)
+      hardest = {}
       for _, e in ipairs(group) do apply(e) end
+      for car, strength in pairs(hardest) do rm.replayImpact(car, strength) end
     end
   end
 

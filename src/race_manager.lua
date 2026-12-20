@@ -739,6 +739,20 @@ local function processImpacts()
   end
 end
 
+-- A hit a replay (tests/replay.lua) brings back from the log: the marks and
+-- the jolt the impacts above give it. The sound is the replay's to call, once
+-- a step for the hardest, as above.
+function rm.replayHit(car, wx, wy, strength, wall)
+  car_view.hit(car, wx, wy, strength, wall)
+  local view = viewOf(car)
+  if view then view.cam.trauma = math.min(1, view.cam.trauma + math.min(0.6, strength * 0.8)) end
+end
+
+function rm.replayImpact(car, strength)
+  local view = viewOf(car)
+  if view then audio.impact(strength, car.spec, view.index) end
+end
+
 -- A combo lost (src/sim/drift_score.lua) is said, once.
 local function updateDrift(view)
   local drift = view.car.drift
