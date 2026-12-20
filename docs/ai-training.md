@@ -121,16 +121,34 @@ in parts under 64 kB to the relay's `/api/racelogs` when it runs with
 `-racelogs-keep-gb`, and serves none of them back. The bots repo fetches them
 with `make pull-logs` (rsync over SSH) and makes rows with `make logdata`.
 
+## Learned drivers
+
+A bot file can carry a `model` instead of skill and tactics: a small network,
+`src/sim/net_driver.lua`, that reads the `observe` numbers and sets the
+hands. It races in the arena and the bots like any bot, so the referee checks
+it the same way:
+
+```json
+{ "name": "clone", "model": { "observe": 1, "mean": [...], "std": [...],
+  "layers": [ { "inputs": 60, "outputs": 64, "w": [...], "b": [...] }, ... ] } }
+```
+
+Inputs are scaled by `mean` and `std`, hidden layers are tanh, and the last
+layer has one output a hand: steer through tanh, the others through a
+sigmoid, with handbrake and boost held over a half. `w` is row by row. The
+game refuses a model trained on another `observe.VERSION`. A learned driver
+stuck for 3 s is put back on the road, as the AI is after its retries.
+
+The bots repo trains them (`make learn`, a LuaJIT trainer: no Python).
+
 ## What comes next
 
 1. **Fit skill to people.** From race logs: how late people brake, how far
    their line strays, their lap times on each track and level, and set
    rookie/pro/ace from that. `logdata` already gives the rows.
-2. **Learned drivers.** Imitation (predict what a person presses) or
-   reinforcement learning, trained offline, for example in Python with
-   PyTorch, on `dataset`/`logdata` rows. The arena is the environment for
-   reinforcement learning. Ship a model as a small network evaluated in plain
-   Lua, a driver like `AI`, with its weights in a data file: no library, works
-   on phones and in the browser, stays deterministic. Gate it like any bot.
+2. **Better learned drivers.** The driver and an imitation trainer are in
+   place (above); what's left is data and training: people's logs, then
+   reinforcement learning with the arena as the environment. Gate each like
+   any bot.
 3. **Bots outside the game.** A separate, light program that drives on the
    relay as an ordinary client, so the relay needs little or no change.
