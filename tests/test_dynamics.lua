@@ -382,7 +382,9 @@ h.describe("dynamics", function()
       print(string.format("        %-15s %s held %.2fs (sport %.2fs), %.0f m/s left",
         spec.name, spec.drive, arcade, sport, speed))
       h.assertBetween(arcade, spec.driftHold * 0.8, spec.driftHold * 1.2, "arcade hold")
-      h.assertBetween(sport, spec.driftHold * 0.55, arcade * 1.1, "sport hold")
+      -- SPORT's turn help keeps catching a handbrake slide (ecu.stability), so it
+      -- lets go a little straighter and holds a little shorter.
+      h.assertBetween(sport, spec.driftHold * 0.5, arcade * 1.1, "sport hold")
       h.assertTrue(speed > 15, "scrubbed the speed away: " .. speed)
     end)
 
@@ -577,18 +579,46 @@ h.describe("dynamics", function()
       h.assertTrue(sport[field] < arcade[field], "sport less " .. field .. " than arcade")
     end
     h.assertTrue(sport.tyreC > arcade.tyreC, "a sport slide keeps less grip past the peak")
-    h.assertEq(sport.drift, 0, "sport drift")
+    h.assertTrue(sport.drift > 0 and sport.drift < arcade.drift, "sport drift share")
     -- SPORT's gas holds a let-go handbrake slide, more mildly than ARCADE's.
     h.assertTrue(sport.hold > 0 and sport.hold < arcade.hold, "sport hold")
   end)
 
-  h.it("the handbrake locks the rear on SPORT and SIM instead of starting a drift", function()
-    for _, name in ipairs({ "sport", "sim" }) do
-      local s = sim(garage[1], name)
-      s.vx = 30
-      for _ = 1, 1 / DT do s:step(input({ steer = 1, handbrake = true })) end
-      h.assertEq(s.c.drift, 0, name .. " should lock the rear, not drift")
+  h.it("the handbrake locks the rear on SIM instead of starting a drift", function()
+    local s = sim(garage[1], "sim")
+    s.vx = 30
+    for _ = 1, 1 / DT do s:step(input({ steer = 1, handbrake = true })) end
+    h.assertEq(s.c.drift, 0, "sim should lock the rear, not drift")
+  end)
+
+  -- 4WD MONSTER's SPORT hairpin (2026-12-20): braking, then the handbrake held
+  -- on full lock and full gas swung the car past 70 degrees and back. A share
+  -- of the held drift, by the car's ECU map, keeps it at the car's own angle:
+  -- tame cars tighter, sharp and racing cars wider.
+  h.it("a held handbrake slide on SPORT holds at the car's angle, wider on sharper maps", function()
+    local modes = require("src.sim.modes")
+    local function slide(id)
+      local s = sim(garage.byId(id), "sport")
+      s.vx = 140 / 3.6
+      for _ = 1, 0.3 / DT do s:step(input({ brake = 1, steer = 0.75 })) end
+      local most = 0
+      for _ = 1, 2.5 / DT do
+        s:step(input({ throttle = 1, steer = 1, handbrake = true }))
+        most = math.max(most, math.abs(s.c.beta))
+      end
+      return math.deg(most), speedOf(s)
     end
+    local hatch = slide("hot_hatch")
+    local monster, speed = slide("4wd_monster")
+    local rocket = slide("rocket")
+    h.assertBetween(monster, 25, 55, "4WD MONSTER slide")
+    h.assertTrue(speed > 20, "carried through: " .. speed)
+    h.assertTrue(hatch < monster and monster < rocket, string.format("%.0f %.0f %.0f", hatch, monster, rocket))
+    for _, name in ipairs(modes.PRESET_NAMES) do
+      local drift = modes.PRESETS[name].sport.drift
+      h.assertTrue(drift > 0 and drift < 1, name .. " sport drift share")
+    end
+    h.assertTrue(modes.PRESETS.nanny.sport.drift > modes.PRESETS.race.sport.drift, "tame cars help more")
   end)
 
   h.it("the handbrake still stops an arcade car at low speed", function()

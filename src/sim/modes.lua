@@ -111,14 +111,14 @@ modes.PROFILES = {
   full  = profile({ tc = 1.0, abs = 1.0, esc = 1.6, steer = 1.0, caster = 0.85, slideDrop = 0.04,
     grip = REAL_GRIP, turn = 3, push = 0.4, carry = 0.5, brakeCarry = 0, dig = 0 }),
   -- SPORT is a faster, harder ARCADE: the same tyres, speed grip and quick
-  -- shifts, so the pace is there, but less of the help. Less turn pull, no
-  -- handbrake drift, a slide keeps less grip past the peak, and the car's
+  -- shifts, so the pace is there, but less of the help. Less turn pull, a
+  -- share of the handbrake drift (the car's ECU map says how much), a slide keeps less grip past the peak, and the car's
   -- electronics let the tail out further and push less on understeer (the
   -- ECU presets below). It is quick if you drive it well, not by itself.
   sport = profile({ tc = 0.8, abs = 1.0, esc = 0.55, steer = 0.9, caster = 0.75, offroad = 0.14, hold = 0.75,
     slideDrop = 0.05, downshift = 1,
     grip = ARCADE.grip, tyreC = 1.25, transfer = 0.85, keyRate = 1.5, speedGrip = ARCADE.speedGrip,
-    turn = 5, turnHold = 0.2, push = 0.4, carry = 0.75, brakeCarry = 0, brakeKick = 0.6,
+    turn = 5, turnHold = 0.2, push = 0.4, carry = 0.75, brakeCarry = 0, brakeKick = 0.6, drift = 0.5,
     brake = 1.15, shift = ARCADE.shift,
     vector = 0.3, rollRear = 0.2, brakePull = 0.1, driftCarry = 0.7 }),
   -- The car cards' bench (src/sim/car_stats.lua): SPORT as it was before it
@@ -151,7 +151,11 @@ modes.PROFILES = {
 --             drags the driven wheels (sport and sim; arcade always does)
 --   throttle  "soft", "linear" or "sharp": how quickly part pedal gives the power
 --   steering  how fast the wheel turns, against the car's own steering speed
+--   drift     how much of ARCADE's held handbrake drift the car gives (0..1):
+--             a share holds a handbrake slide at the car's own angle
+--             (driftAngle, power) instead of letting it swing round and back
 modes.ECU_FIELDS = {
+  drift = { min = 0, max = 1 },
   tc = { min = 0, max = 1 }, tcSlide = { min = 0, max = 1 }, esc = { min = 0, max = 2 },
   escSlide = { min = 2, max = 30 }, escUnder = { min = 0, max = 1 }, abs = { min = 0, max = 1 },
   blip = { bool = true }, throttle = { oneOf = { "soft", "linear", "sharp" } },
@@ -169,25 +173,25 @@ modes.THROTTLE = { soft = 1.35, linear = 1, sharp = 0.8 }
 modes.PRESETS = {
   nanny = {
     arcade = { tc = 0.9, esc = 0.7, escSlide = 3.5, escUnder = 0, tcSlide = 0, abs = 1 },
-    sport = { tc = 0.9, esc = 0.7, escSlide = 7, escUnder = 0.3, tcSlide = 0, abs = 1 },
+    sport = { tc = 0.9, esc = 0.7, escSlide = 7, escUnder = 0.3, tcSlide = 0, abs = 1, drift = 0.6 },
     bench = { tc = 0.9, esc = 0.65, escSlide = 5.5, escUnder = 1, tcSlide = 0, abs = 1 },
     sim = { tc = 0, esc = 0, abs = 1, throttle = "linear", steering = 1.1 },
   },
   road = {
     arcade = { tc = 0.9, esc = 0.7, escSlide = 6, escUnder = 0, tcSlide = 0.55, abs = 1 },
-    sport = { tc = 0.8, esc = 0.65, escSlide = 9, escUnder = 0.2, tcSlide = 0.25, abs = 1 },
+    sport = { tc = 0.8, esc = 0.65, escSlide = 9, escUnder = 0.2, tcSlide = 0.25, abs = 1, drift = 0.5 },
     bench = { tc = 0.8, esc = 0.55, escSlide = 7, escUnder = 0.7, tcSlide = 0.25, abs = 1 },
     sim = { tc = 0, esc = 0, abs = 1, throttle = "sharp", steering = 1.15 },
   },
   sharp = {
     arcade = { tc = 0.85, esc = 0.7, escSlide = 7.5, escUnder = 0, tcSlide = 0.7, abs = 1 },
-    sport = { tc = 0.6, esc = 0.62, escSlide = 11, escUnder = 0.1, tcSlide = 0.45, abs = 1 },
+    sport = { tc = 0.6, esc = 0.62, escSlide = 11, escUnder = 0.1, tcSlide = 0.45, abs = 1, drift = 0.4 },
     bench = { tc = 0.6, esc = 0.45, escSlide = 9, escUnder = 0.4, tcSlide = 0.45, abs = 1 },
     sim = { tc = 0, esc = 0, abs = 1, throttle = "sharp", steering = 1.15 },
   },
   race = {
     arcade = { tc = 0.85, esc = 0.7, escSlide = 7, escUnder = 0, tcSlide = 0.6, abs = 1 },
-    sport = { tc = 0.55, esc = 0.58, escSlide = 11, escUnder = 0, tcSlide = 0.5, abs = 1 },
+    sport = { tc = 0.55, esc = 0.58, escSlide = 11, escUnder = 0, tcSlide = 0.5, abs = 1, drift = 0.3 },
     bench = { tc = 0.55, esc = 0.4, escSlide = 9, escUnder = 0, tcSlide = 0.5, abs = 1 },
     sim = { tc = 0, esc = 0, abs = 0, throttle = "sharp", steering = 1.2 },
   },

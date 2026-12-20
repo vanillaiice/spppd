@@ -250,6 +250,7 @@ the engine behind the driver or past 280 W/kg, and the `formula` class `race`.
 | `blip` | true/false | The car rev-matches a manual downshift (a twin-clutch or automatic box), so it never drags the driven wheels. |
 | `throttle` | soft, linear, sharp | How much power part pedal gives. Only a person's pedal: never the AI's or AUTO GAS's. |
 | `steering` | 0.5-2 | How fast the wheel turns, against the car's own `steering.speed`. |
+| `drift` | 0-1 | Share of ARCADE's held handbrake drift (SPORT: nanny 0.6, road 0.5, sharp 0.4, race 0.3). More holds a handbrake slide steadier at the car's own angle; less lets it swing. |
 
 The AI drives each mode on the mode's own map, not the car's. The car card's
 CONTROL bar shows how forgiving the car is on the driver's mode, from EASY to

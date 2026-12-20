@@ -429,7 +429,7 @@ are what FULL (the AI) drives with; a player's car takes them from its ECU prese
 | `brakeCarry` (share of `carry` left on the brake) | 0 | 0 | 0 | 0 |
 | `brakeKick` (a brake tap kicks the tail out, below) | 1 | 0 | 0.6 | 0 |
 | `catchRate` (how fast a countersteered hold lets go) | 0.7 | 1 | 1 | 1 |
-| `drift` (handbrake starts a held drift) | 1 | 0 | 0 | 0 |
+| `drift` (share of the held handbrake drift; SPORT: the car's map) | 1 | 0 | 0.3-0.6 | 0 |
 | `hold` (the gas holds a let-go handbrake slide) | 1 | 0 | 0.75 | 0 |
 | `offroad` (loose-surface penalty forgiven) | 0.45 | 0 | 0.14 | 0 |
 | `brake`, `shift` multipliers | 1.25, 0.5 | 1, 1 | 1.15, 0.5 | 1, 1 |
@@ -441,7 +441,9 @@ are what FULL (the AI) drives with; a player's car takes them from its ECU prese
 
 SPORT is a faster, harder ARCADE (Dec 20 retune, after "sport feels like a slower
 arcade"): ARCADE's tyres, speed grip and quick shifts, so its pace is there, but less
-turn help, no handbrake drift, a slide that keeps less grip past the peak, and the
+turn help, a share of the handbrake drift by the car's ECU map (nanny 0.6, road 0.5,
+sharp 0.4, race 0.3, so a handbrake slide holds at the car's own angle instead of
+swinging round and back), a slide that keeps less grip past the peak, and the
 car's electronics letting the tail out further (see the presets in CARS.md). The AI
 drives ARCADE in SPORT races, the same tyres. SIM gets a share of ARCADE's grip and
 corner help, so it corners and drifts more easily than real tyres would let it. Its
