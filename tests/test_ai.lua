@@ -221,4 +221,36 @@ h.describe("AI learned driver", function()
     h.assertTrue(rows[1].distance > 50, "it went: " .. rows[1].distance .. " m")
     h.assertTrue(rows[2].time ~= nil, "the AI beside it still finished")
   end)
+
+  h.it("drives as the AI when the AI taught it, and as a person if not", function()
+    local m = model({ 5 })
+    h.assertTrue(NetDriver.check(m) == nil)
+    local seen = {}
+    for _, ai in ipairs({ false, true }) do
+      m.ai = ai or nil
+      local rows = arena.race({ track = "speedway", car = "smiley", laps = 1, seed = 1, bots = { arena.bot({ name = "net", model = m }) },
+        onStep = function(_, cars) seen[ai] = cars[1].input.ai end })
+      h.assertTrue(rows[1] ~= nil)
+    end
+    h.assertEq(seen[false], false)
+    h.assertEq(seen[true], true)
+    m.ai = "yes"
+    h.assertTrue(NetDriver.check(m) ~= nil, "ai is a boolean")
+  end)
+
+  h.it("DAgger: the teacher's hands are the label, the student's drive", function()
+    local dataset = require("tests.ai_dataset")
+    local car = { input = {} }
+    local student = { update = function(_, c) c.input.steer, c.input.throttle = -1, 0 end }
+    local teacher = { update = function(_, c) c.input.steer, c.input.throttle, c.input.brake = 0.5, 1, 0 end }
+    local rng = love.math.newRandomGenerator(3)
+    local alone = dataset.taught(student, teacher, rng, 0)
+    alone:update(car, {}, 1 / 120)
+    h.assertEq(alone.label[1], 0.5)
+    h.assertEq(alone.label[2], 1)
+    h.assertEq(car.input.steer, -1, "the student drove")
+    local always = dataset.taught(student, teacher, rng, 1)
+    always:update(car, {}, 1 / 120)
+    h.assertEq(car.input.steer, 0.5, "the teacher drove")
+  end)
 end)
