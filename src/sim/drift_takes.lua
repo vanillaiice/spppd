@@ -8,6 +8,7 @@ local takes = {}
 local BASE = {
   DRIFT_CARRY = 0, HOLD_INTO = 0, BOOST_BITE_DRIFT = 2.0, DRIFT_HANDBRAKE = 0.15, DRIFT_HANDBRAKE_GAS = 0,
   FEINT_CALM = 0.4, FEINT_HOLD = 0.35, FEINT_GAP = 0.3, HOLD_GRADE = 0, DRIFT_CARRY_HOLD = 0,
+  DRIFT_CARRY_SPREAD = 1,
 }
 local function take(changes)
   local out = {}
@@ -16,7 +17,7 @@ local function take(changes)
   return out
 end
 
-takes.ORDER = { "D", "C", "B+", "B", "A", "OLD" }
+takes.ORDER = { "E", "D", "C", "B+", "B", "A", "OLD" }
 takes.VALUES = {
   OLD = take({}),
   A = take({ DRIFT_CARRY = 3, BOOST_BITE_DRIFT = 0.5 }),
@@ -32,6 +33,10 @@ takes.VALUES = {
   -- C, but each car carries by its driftHold: TOFU most, HOT HATCH least.
   D = take({ DRIFT_CARRY = 3, BOOST_BITE_DRIFT = 0.5, HOLD_INTO = 2, DRIFT_HANDBRAKE = 0, DRIFT_HANDBRAKE_GAS = 0.5,
     FEINT_CALM = 0.1, FEINT_GAP = 0.45, HOLD_GRADE = 0.95, DRIFT_CARRY_HOLD = 3.1 }),
+  -- D with less carry and the cars closer together: APEX and TOFU move less
+  -- easily, MONSTER about the same, HOT HATCH more than in D.
+  E = take({ DRIFT_CARRY = 2.6, BOOST_BITE_DRIFT = 0.5, HOLD_INTO = 2, DRIFT_HANDBRAKE = 0, DRIFT_HANDBRAKE_GAS = 0.5,
+    FEINT_CALM = 0.1, FEINT_GAP = 0.45, HOLD_GRADE = 0.95, DRIFT_CARRY_HOLD = 3.1, DRIFT_CARRY_SPREAD = 0.5 }),
 }
 takes.current = "C" -- dynamics.K starts with its numbers
 

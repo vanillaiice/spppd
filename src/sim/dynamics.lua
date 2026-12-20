@@ -126,6 +126,9 @@ K.DRIFT_CARRY_SLIDE = math.rad(15)  -- rad: the slide it takes for all of it
 -- `driftHold` over this one's (3.1 is ROCKET and APEX). A car that holds a
 -- drift longer carries more of it round; 0 gives every car the same.
 K.DRIFT_CARRY_HOLD = 0
+-- How far apart that sets the cars: the ratio is raised to this power, so 0.5
+-- is its square root, and the cars sit closer together than 1 has them.
+K.DRIFT_CARRY_SPREAD = 1
 K.BOOST_LOOSE = 0.5         -- share of the grass and gravel drag left while boosting
 K.SLIDE_REFILL = 3          -- how many times faster the tank fills in a slide
 -- Hard cornering on the racing line reaches 18 degrees; a held drift sits past 25.
@@ -1431,7 +1434,9 @@ function dynamics.step(c, input, vx, vy, r, dt)
     local slid = min(1, c.slideAngle / K.DRIFT_CARRY_SLIDE)
     local fast = max(0, min(1, (speed - K.DRIFT_CARRY_FROM) / (K.DRIFT_CARRY_TO - K.DRIFT_CARRY_FROM)))
     carry = K.DRIFT_CARRY * assist.driftCarry * loose * fast * fast * (3 - 2 * fast) * slid * slid
-    if K.DRIFT_CARRY_HOLD > 0 then carry = carry * (spec.driftHold or 2) / K.DRIFT_CARRY_HOLD end
+    if K.DRIFT_CARRY_HOLD > 0 then
+      carry = carry * ((spec.driftHold or 2) / K.DRIFT_CARRY_HOLD) ^ K.DRIFT_CARRY_SPREAD
+    end
   end
   c.carryNow = carry
   -- The bite: a push across the direction of travel, towards the nose. It
