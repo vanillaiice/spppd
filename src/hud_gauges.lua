@@ -1,6 +1,7 @@
 -- The dash's gauges beyond speed, gear and revs: boost from a turbo or a blower,
 -- and the pedals. The BAR dash gets a column of sticks beside it, the ROUND dash
--- a boost dial (sticks for an engine with no boost). The revs stay in the dash.
+-- a boost dial (sticks for an engine with no boost). Pedal sticks wait for a
+-- pedal caught partway: keys and AUTO GAS never show one. The revs stay in the dash.
 local ui = require("src.ui")
 local colors = require("src.colors")
 local engine = require("src.sim.engine")
@@ -50,6 +51,16 @@ end
 local function pedals(car)
   local i = car.input or {}
   return i.throttle or 0, i.brake or 0
+end
+
+-- Whether the pedal sticks have anything to say: keys and AUTO GAS only ever
+-- read empty or full, so they stay hidden until a pedal is caught partway.
+local function pedalsShown(car)
+  if not car.hudPedals then
+    local t, br = pedals(car)
+    car.hudPedals = (t > 0.02 and t < 0.98) or (br > 0.02 and br < 0.98) or nil
+  end
+  return car.hudPedals
 end
 
 -- How much wider the dash is for them, in units.
@@ -135,7 +146,7 @@ local function drawDial(car, x, y, w, h, s, alpha)
   if forced then
     local d = h / 2 - 2 * s
     boostDial(car, x + w / 2, y + h / 2, d / 2, s)
-  else
+  elseif pedalsShown(car) then
     ui.panel(x, y + h / 4, w, h / 2, alpha)
     pedalPair(car, x, y + h / 4, w, h / 2, s)
   end
@@ -143,24 +154,31 @@ end
 
 -- BAR: sticks ------------------------------------------------------------------
 
-local function drawColumn(car, x, y, w, h, s)
+local function drawColumn(car, x, y, w, h, s, alpha)
   local spec = car.spec
   local t, br = pedals(car)
   local b, peak = boost(car)
+  local shown = pedalsShown(car)
+  local n = (shown and 2 or 0) + (b and 1 or 0)
+  if n == 0 then return end
+  local bw, gap = 6 * s, 3 * s
+  -- The boost stick alone gets a narrow panel against the dash.
+  if n == 1 then x, w = x + w - bw - 2 * gap, bw + 2 * gap end
+  ui.panel(x, y, w, h, alpha)
   local top = y + 5 * s
   local bh = y + h - 9 * s - top
-  local n = b and 3 or 2
-  local bw, gap = 6 * s, 3 * s
   local x0 = x + (w - (n * bw + (n - 1) * gap)) / 2
   local col = 0
   local function nextX() col = col + 1 return x0 + (col - 1) * (bw + gap) end
   local function label(text, sx) ui.text(text, sx, y + h - 7 * s, 4 * s, colors.muted, "center", bw) end
-  local tx = nextX()
-  vbar(tx, top, bw, bh, t, colors.sectorGreen)
-  label("T", tx)
-  local brx = nextX()
-  vbar(brx, top, bw, bh, br, colors.kerb)
-  label("B", brx)
+  if shown then
+    local tx = nextX()
+    vbar(tx, top, bw, bh, t, colors.sectorGreen)
+    label("T", tx)
+    local brx = nextX()
+    vbar(brx, top, bw, bh, br, colors.kerb)
+    label("B", brx)
+  end
   if b then
     local bx = nextX()
     -- Zero partway up: vacuum below it, boost above.
@@ -196,8 +214,7 @@ function gauges.draw(car, x, y, w, h, s, round, alpha)
   if round then
     drawDial(car, x, y, pw, h, s, alpha)
   else
-    ui.panel(x, y, pw, h, alpha)
-    drawColumn(car, x, y, pw, h, s)
+    drawColumn(car, x, y, pw, h, s, alpha)
   end
   return x + gw * s, y, w - gw * s, h
 end
