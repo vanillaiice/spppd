@@ -985,6 +985,59 @@ plans.zapper = {
   },
 }
 
+-- A big square-shouldered coupe: a long flat bonnet with a vent in the middle,
+-- angular lamps cut into the corners of a wide nose, flared arches, a cabin in
+-- the middle, and a tall wing on posts over a short boot with round lamps.
+plans.kaiju = {
+  corner = 0.18, axleShift = 0.1,
+  headlamp = { 0.92, 0.7 }, taillamp = { 0.99, 0.72 },
+  outline = {
+    { -1, 0.62 }, { -0.99, 0.8 }, { -0.95, 0.92 }, { -0.86, 0.97 }, { -0.76, 1 }, { -0.42, 1 },
+    { -0.34, 0.94 }, { 0.3, 0.94 }, { 0.38, 1 }, { 0.74, 1 }, { 0.84, 0.96 }, { 0.94, 0.88 },
+    { 0.985, 0.74 }, { 1, 0.5 }, { 1, 0 },
+  },
+  parts = {
+    -- Squared arches flared out past the doors.
+    { LIGHT, pair = { 0.74, 0.9, 0.4, 0.9, 0.38, 0.99, 0.74, 0.99 }, soft = 1 },
+    { LIGHT, pair = { -0.44, 0.9, -0.76, 0.9, -0.78, 0.99, -0.44, 0.99 }, soft = 1 },
+    { SHADE, pair = { 0.32, 0.88, -0.36, 0.88, -0.34, 0.94, 0.3, 0.94 } },
+    { SEAM, trace = { 0.32, 0.88, -0.36, 0.88 } },
+    -- The long bonnet: shut lines to the screen and a vent in the middle.
+    { SEAM, trace = { 0.95, 0.6, 0.44, 0.7 } },
+    { LIGHT, solo = { 0.88, -0.06, 0.88, -0.4, 0.46, -0.5, 0.44, -0.08 }, soft = 2 },
+    { SHADE, across = { 0.78, 0.16, 0.76, 0.22, 0.56, 0.26, 0.55, 0.14 }, soft = 2 },
+    { SEAM, trace = { 0.75, 0.05, 0.58, 0.07 }, width = 0.8 },
+    { SEAM, trace = { 0.75, 0.12, 0.58, 0.15 }, width = 0.8 },
+    -- Angular lamps in the nose corners, a wide grille between, and the dark
+    -- lip under it.
+    { TRIM, pair = { 0.995, 0.44, 0.975, 0.74, 0.9, 0.86, 0.88, 0.8, 0.95, 0.44 }, soft = 1 },
+    { FRONT_LENS, pair = { 0.985, 0.47, 0.965, 0.72, 0.905, 0.82, 0.89, 0.78, 0.958, 0.47 }, soft = 1 },
+    { BLACK, across = { 1.0, 0.38, 0.99, 0.4, 0.975, 0.38, 0.975, 0.06 }, soft = 1 },
+    { CHROME, across = { 0.985, 0.04, 0.985, 0.08 } },
+    -- Coupe glass: a wide screen, one long window a side, a steep rear screen.
+    { GLASS, across = { 0.36, 0.1, 0.33, 0.66, 0.1, 0.62, 0.12, 0.1 }, soft = 1 },
+    { SHEEN, solo = { 0.29, 0.48, 0.31, 0.16, 0.15, 0.1, 0.13, 0.38 } },
+    { GLASS, pair = { 0.3, 0.8, 0.1, 0.66, -0.3, 0.6, -0.42, 0.62, -0.38, 0.8 }, soft = 1 },
+    { SEAM, trace = { 0.08, 0.64, -0.3, 0.58 } },
+    { SEAM, trace = { -0.06, 0.84, -0.06, 0.94 } },
+    { LIGHT, solo = { 0.06, -0.1, 0.06, -0.48, -0.34, -0.46, -0.34, -0.1 } },
+    { GLASS, across = { -0.37, 0.1, -0.37, 0.58, -0.52, 0.54, -0.55, 0.1 }, soft = 1 },
+    { SHEEN, solo = { -0.4, 0.44, -0.4, 0.14, -0.5, 0.14, -0.51, 0.36 } },
+    -- The boot lid, then the wing on its posts, end plates and its shadow.
+    { SEAM, trace = { -0.6, 0.68, -0.96, 0.74 } },
+    { SEAM, across = { -0.7, 0.14, -0.7, 0.84, -0.8, 0.84, -0.8, 0.14 }, soft = 1 },
+    { SEAM, across = { -0.78, 0.06, -0.78, 0.9, -0.9, 0.9, -0.9, 0.06 } },
+    { LIGHT, across = { -0.79, 0.06, -0.79, 0.88, -0.88, 0.88, -0.88, 0.06 } },
+    { SEAM, trace = { -0.79, 0, -0.79, 0.88 }, width = 0.8 },
+    { TRIM, pair = { -0.77, 0.88, -0.77, 0.94, -0.91, 0.94, -0.91, 0.88 } },
+    -- Two round lamps each side, wrapping the tail corners.
+    { BLACK, across = { -0.985, 0.06, -0.98, 0.4, -0.995, 0.4, -1.0, 0.06 } },
+    { REAR_LENS, pair = { -0.99, 0.44, -0.982, 0.6, -0.965, 0.6, -0.97, 0.44 }, soft = 3 },
+    { REAR_LENS, pair = { -0.978, 0.66, -0.958, 0.84, -0.935, 0.82, -0.955, 0.66 }, soft = 3 },
+    { BLACK, pair = { 0.28, 0.93, 0.28, 1.05, 0.22, 1.05, 0.22, 0.93 }, soft = 1 },
+  },
+}
+
 for _, plan in pairs(plans) do
   for _, part in ipairs(plan.parts) do
     part.lens = part[1] == FRONT_LENS or part[1] == REAR_LENS
