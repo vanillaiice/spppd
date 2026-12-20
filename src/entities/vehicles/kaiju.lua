@@ -6,7 +6,7 @@ return {
   id = "kaiju",
   name = "KAIJU",
   class = "gt",
-  blurb = "Twin-turbo six. It slides, then the front pulls it straight.",
+  blurb = "Twin-turbo six, all wheel drive. Can you even keep up?!",
   chassis = {
     mass = 1560, weightFront = 0.55, cgHeight = 0.5, wheelbase = 2.665, track = 1.48,
     length = 4.6, width = 1.785,
