@@ -84,6 +84,39 @@ h.describe("race log", function()
     h.assertTrue(not header:find("playerName") and not header:find("driver"), "no names")
   end)
 
+  h.it("a crash and a stagger say where on the car the fence hit, for replays", function()
+    removeAll()
+    local rm = require("src.race_manager")
+    -- Only what's logged: the bits a stagger throws need the screen's particles.
+    local car_view = require("src.render.car_view")
+    local stagger = car_view.stagger
+    car_view.stagger = function() end
+    local hl, hw
+    local ok, why, path = pcall(logged, "full", 1, function(i, race)
+      local car = race.player
+      hl, hw = car.length / 2 / config.METER, car.width / 2 / config.METER
+      if i == 60 then
+        -- The fence's hardest contact, as src/world.lua leaves it: at the left front corner.
+        car.fenceX, car.fenceY = car:toWorld(car.length / 2 / config.METER, -car.width / 2 / config.METER)
+        rm.onStagger(car, 9)
+        rm.onCrash(car, 14)
+      end
+    end)
+    car_view.stagger = stagger
+    if not ok then error(why, 0) end
+    local log = assert(raceLog.read(path))
+    local seen = {}
+    for _, e in ipairs(log.events) do seen[e.kind] = e end
+    for _, kind in ipairs({ "stagger", "crash" }) do
+      local e = seen[kind]
+      h.assertTrue(e ~= nil, kind)
+      h.assertNear(e.data.x, hl, 0.02, kind .. " at the nose")
+      h.assertNear(e.data.y, -hw, 0.02, kind .. " on the left")
+    end
+    h.assertEq(seen.crash.data.hit, 14)
+    removeAll()
+  end)
+
   h.it("lite logs a quarter of the steps and leaves out the model's insides", function()
     removeAll()
     local _, path = logged("lite", 2)
@@ -179,6 +212,8 @@ h.describe("shared race logs", function()
 
   h.it("a shared race's lite log waits in the outbox, marked as shared", function()
     clearOutbox()
+    -- Other tests' logs may still be there in this shard.
+    removeAll()
     raceLog.SHARE_MIN_SECONDS = 1
     local started, path = sharedRace(2)
     raceLog.SHARE_MIN_SECONDS = minSeconds
