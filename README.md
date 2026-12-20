@@ -147,8 +147,9 @@ RACE or ELIMINATION (MODE on HOST A ROOM); quick match and ranked are RACE.
 - **Fences** bite: a hard hit wrecks the car, which costs you over a second and all your
   speed. Glancing off one is fine, and so is being shoved into one by another car.
 - **Handling** is set in race setup. Arcade is the default, with big grip and a held
-  drift on the handbrake. Sport keeps Arcade's grip and pace with less of its help: no
-  handbrake drift, less turn help and looser driver aids. Sim has real weight and brakes,
+  drift on the handbrake. Sport keeps Arcade's grip and pace with less of its help: a
+  looser handbrake drift (how loose depends on the car), less turn help and looser
+  driver aids. Sim has real weight and brakes,
   a little extra grip, and traction and stability control off.
   Each car brings its own aids on each one: a hot hatch forgives far more than a
   mid-engined supercar, and the car card's CONTROL bar says how much. Online, everyone

@@ -29,16 +29,7 @@ function ecu.stability(c, escMoment, pedal, yawRef, yawErr, beta, drift, loose)
     if yawRef * yawErr < 0 and slide == 0 and not c.plainArcade then
       moment = moment * max(assist.escUnder, min(1, c.hookGrip / (K.GUTTER_HOLD / 4)))
     end
-    -- It takes over from the turn help. In a handbrake slide off ARCADE's
-    -- drift, though, stability control stands mostly back (above), so the
-    -- turn help keeps its share where it pushes the same way and harder:
-    -- dropping both left nothing to catch the car, which swung past 70
-    -- degrees and back (4WD MONSTER's SPORT hairpin, 2026-12-20).
-    local esc = yawErr > 0 and -moment or moment
-    if drift == 0 and c.handbrakeHold > 0 and esc * escMoment > 0 and abs(escMoment) > abs(esc) then
-      esc = esc + (escMoment - esc) * c.handbrakeHold
-    end
-    escMoment = esc
+    escMoment = yawErr > 0 and -moment or moment
     -- Past the drift limit, turn the nose back towards the direction of travel.
     -- It hands back to plain stability control as the drift runs out, rather
     -- than all at once, or the yaw jolts as a released drift ends.
