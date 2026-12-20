@@ -987,7 +987,7 @@ plans.zapper = {
 
 -- A big square-shouldered coupe that looks built for a fight: wide angular
 -- lamps across the corners of a blunt nose over a deep mouth and a carbon lip,
--- vents behind the front wheels, a carbon duct in the bonnet, flared square
+-- vents behind the front wheels, a long flat bonnet, flared square
 -- arches, a tall carbon wing on posts, and four round lamps across the tail.
 plans.kaiju = {
   corner = 0.14, axleShift = 0.1,
@@ -1006,13 +1006,9 @@ plans.kaiju = {
     -- Vents cut into the front wings behind the wheels.
     { BLACK, pair = { 0.36, 0.84, 0.39, 0.95, 0.35, 0.95, 0.32, 0.84 } },
     { BLACK, pair = { 0.3, 0.84, 0.33, 0.95, 0.29, 0.95, 0.26, 0.84 } },
-    -- The long flat bonnet: shut lines to the screen, power bulge, and a carbon
-    -- duct in the middle of it.
+    -- The long flat bonnet: shut lines to the screen and a power bulge.
     { SEAM, trace = { 0.93, 0.62, 0.44, 0.72 } },
     { LIGHT, solo = { 0.88, -0.06, 0.88, -0.44, 0.46, -0.52, 0.44, -0.08 }, soft = 2 },
-    { CARBON, across = { 0.8, 0.13, 0.78, 0.24, 0.58, 0.3, 0.56, 0.17 }, soft = 1 },
-    { WEAVE, across = { 0.77, 0.1, 0.76, 0.18, 0.6, 0.23, 0.6, 0.12 } },
-    { BLACK, across = { 0.79, 0.1, 0.785, 0.12, 0.76, 0.13, 0.76, 0.06 } },
     -- A blunt nose: wide angular lamps across its corners, a deep mouth between
     -- them and a carbon lip sticking out under it.
     { CARBON, across = { 1.012, 0.04, 1.012, 0.86, 1.0, 0.9, 0.99, 0.04 } },
@@ -1056,9 +1052,9 @@ plans.zigzag = {
   corner = 0.3, axleShift = 0.05,
   headlamp = { 0.92, 0.66 }, taillamp = { 0.97, 0.66 },
   outline = {
-    { -1, 0.6 }, { -0.99, 0.8 }, { -0.95, 0.92 }, { -0.86, 0.99 }, { -0.66, 1 }, { -0.46, 0.98 },
-    { -0.3, 0.9 }, { 0.12, 0.87 }, { 0.32, 0.9 }, { 0.6, 0.91 }, { 0.8, 0.86 }, { 0.92, 0.76 },
-    { 0.98, 0.6 }, { 1, 0.4 }, { 1, 0 },
+    { -1, 0.5 }, { -0.985, 0.7 }, { -0.94, 0.84 }, { -0.86, 0.94 }, { -0.74, 0.99 }, { -0.58, 1 },
+    { -0.44, 0.97 }, { -0.3, 0.9 }, { 0.12, 0.87 }, { 0.32, 0.92 }, { 0.62, 0.94 }, { 0.82, 0.9 },
+    { 0.93, 0.78 }, { 0.98, 0.6 }, { 1, 0.4 }, { 1, 0 },
   },
   parts = {
     -- Fat hips stand out past the doors; the front wings are slimmer.
@@ -1083,12 +1079,15 @@ plans.zigzag = {
     { GLASS, pair = { 0.08, 0.74, -0.04, 0.62, -0.32, 0.54, -0.56, 0.52, -0.42, 0.66 }, soft = 1 },
     { SEAM, trace = { -0.04, 0.6, -0.4, 0.5 } },
     { LIGHT, pair = { -0.05, 0.5, -0.05, 0.14, -0.3, 0.14, -0.3, 0.44 }, soft = 3 },
-    { GLASS, across = { -0.33, 0.08, -0.32, 0.48, -0.5, 0.5, -0.7, 0.42, -0.8, 0.28, -0.82, 0.08 }, soft = 1 },
-    { SHEEN, solo = { -0.36, 0.36, -0.36, 0.12, -0.7, 0.12, -0.72, 0.26 } },
-    { SEAM, across = { -0.84, 0.04, -0.82, 0.4, -0.85, 0.46, -0.86, 0.04 } },
-    -- Long lamps climbing up the tail corners, a dark band between them.
-    { BLACK, across = { -0.985, 0.04, -0.98, 0.4, -0.995, 0.4, -1.0, 0.04 } },
-    { REAR_LENS, pair = { -0.995, 0.44, -0.985, 0.66, -0.95, 0.84, -0.84, 0.95, -0.82, 0.9, -0.92, 0.78, -0.955, 0.62, -0.965, 0.44 }, soft = 1 },
+    { GLASS, across = { -0.33, 0.08, -0.32, 0.48, -0.48, 0.5, -0.66, 0.44, -0.72, 0.36, -0.73, 0.08 }, soft = 1 },
+    { SHEEN, solo = { -0.36, 0.36, -0.36, 0.12, -0.62, 0.12, -0.64, 0.26 } },
+    -- A lip spoiler on the end of the hatch, then a short rounded deck.
+    { SEAM, across = { -0.75, 0.06, -0.75, 0.46, -0.8, 0.5, -0.81, 0.06 }, soft = 1 },
+    { LIGHT, across = { -0.74, 0.06, -0.74, 0.44, -0.77, 0.47, -0.78, 0.06 }, soft = 1 },
+    { SEAM, trace = { -0.84, 0.56, -0.95, 0.54 } },
+    -- Long lamps wrapping each tail corner, a dark band between them.
+    { BLACK, across = { -0.985, 0.04, -0.982, 0.46, -0.997, 0.46, -1.0, 0.04 } },
+    { REAR_LENS, pair = { -0.995, 0.48, -0.982, 0.68, -0.94, 0.82, -0.86, 0.92, -0.82, 0.88, -0.89, 0.8, -0.93, 0.68, -0.95, 0.48 }, soft = 1 },
     { BLACK, pair = { 0.14, 0.86, 0.14, 0.99, 0.08, 0.99, 0.08, 0.86 }, soft = 1 },
   },
 }
