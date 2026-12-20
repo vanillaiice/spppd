@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated 2026-12-06. The rules for using the server are in [TERMS.md](TERMS.md).
+Last updated 2026-12-20. The rules for using the server are in [TERMS.md](TERMS.md).
 
 This covers the official SPPPD online server at `spppd.xyz`, and the
 website at the same address, both run by vanillaiice. If you play through a server
@@ -11,8 +11,9 @@ Questions, or a request to see or delete what's held about you:
 
 ## In short
 
-- Racing offline sends nothing anywhere, and neither does the browser version. Your
-  settings, records and tracks stay on your device.
+- Racing offline sends nothing anywhere, and neither does the browser version, unless
+  you turn on SHARE RACE LOGS (below). Your settings, records and tracks stay on
+  your device.
 - When it starts, the downloaded game asks spppd.xyz for the newest version number
   and the supporters' boards along the fences. Those are plain downloads that send
   nothing about you.
@@ -28,6 +29,8 @@ Questions, or a request to see or delete what's held about you:
 - With a driver name, your best clean time-trial laps go on the public lap boards,
   with your name, car, setup and ghost. SEND MY LAPS on PROFILE turns it off.
 - Race ranked and your rating and ranked results are public, under your driver name.
+- SHARE RACE LOGS (SETTINGS, MORE) is off unless you turn it on. Then the game sends
+  how you drove your offline races, with no name or account, to teach the bots.
 - The website counts visits, downloads and browser plays with Umami, on the operator's own server.
   It sets no cookies and can't follow you to other sites.
 
@@ -85,6 +88,25 @@ and in the game.
 
 Reading a board or a ghost sends nothing but the game's version, like TRACKS ONLINE.
 The proxy logs the request like any page.
+
+### Shared race logs
+
+SHARE RACE LOGS (SETTINGS, MORE) is off unless you turn it on. When it's on, each
+offline race on a built-in track that runs 30 seconds or more is logged on your
+device, then sent between races to the same server, over HTTPS, to train the
+computer drivers to drive more like people. Online races, freestyle and city maps are
+never logged for sending, and the browser version can't send any. Turning it off
+deletes the logs still waiting on your device. The logs aren't public: only the
+operator reads them, to train the bots.
+
+| What | Why | Kept |
+| --- | --- | --- |
+| The race log: your steering, throttle, brakes and other buttons, where your car went and how fast, 30 times a second, where the other cars were, laps, crashes and finishes, the track, cars, handling mode and your game's driving settings (gearbox, touch, pad or keys, camera), the game's version and system (like "Android"), and when it started | To teach the bots how people drive | Until the space set aside for logs (5 GB) fills, then the oldest go first. They aren't in the backups |
+| A random ID your game made for itself (racelogs/install-id in its save folder) | To tell one player's logs from another's, so the bots learn from many people rather than a few | As long as the logs |
+| Your IP address | To stop one address sending more than 30 logs an hour | In memory only, never on disk, for an hour. A restart forgets it |
+
+No driver name, account, device ID or email is sent with a log. To have your logs
+deleted, write with the ID from that file.
 
 ### Ranked races
 

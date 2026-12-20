@@ -65,6 +65,17 @@
 		}
 	}
 
+	# Race logs players share from the game (SHARE RACE LOGS), for training the bots.
+	# Upload only, in parts under 64 KB; the relay counts them by the visitor's address.
+	handle /api/racelogs {
+		request_body {
+			max_size 64KB
+		}
+		reverse_proxy {$SPPPD_RELAY_STATUS:spppd-relay:8081} {
+			header_up X-Real-IP {client_ip}
+		}
+	}
+
 	root * /srv
 	encode zstd gzip
 

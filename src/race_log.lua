@@ -1,11 +1,15 @@
 -- The race logger: everything a race's drivers did and what their cars did
 -- with it, written to the save folder for replays, tuning, AI training and
--- drawings of a lap. Off unless switched on (raceLog.profile), and never sent
--- anywhere.
+-- drawings of a lap. Off unless switched on (raceLog.profile), or unless the
+-- player shares their races (SHARE RACE LOGS, src/log_share.lua), when a race's
+-- lite log waits in racelogs/outbox for sending.
 --
 -- Two profiles. "full" is for developing: every physics step of every person's
--- car, with the drift model's inner numbers. "lite" is the one players would
--- get: a quarter of the rate and no inner numbers.
+-- car, with the drift model's inner numbers. "lite" is the one players share:
+-- a quarter of the rate and no inner numbers.
+--
+-- The files are written on a thread of their own (src/race_log_writer.lua): a
+-- busy disk once held a race up for 12 s on the game's thread.
 --
 -- A log is a run of frames, each a little-endian uint32 length and that many
 -- bytes of zlib. Decompressed and joined they make lines of text:
@@ -35,6 +39,9 @@ raceLog.SWITCH = "racelog.on"     -- a file in the save folder that turns it on
 raceLog.KEEP_BYTES = 512 * 1024 * 1024  -- oldest logs go past this
 raceLog.FLUSH_SECONDS = 5
 raceLog.OTHER_HZ = 30
+raceLog.SHARE_DIR = "racelogs/outbox"
+raceLog.SHARE_KEEP_BYTES = 20 * 1024 * 1024  -- an outbox that can't send stops growing here
+raceLog.SHARE_MIN_SECONDS = 30               -- shorter races aren't worth sending
 
 local M = config.METER
 local DT = config.PHYSICS_DT
@@ -176,37 +183,118 @@ local function safeName(s)
   return (tostring(s or "x"):lower():gsub("[^%w]+", "_"):gsub("^_+", ""):gsub("_+$", ""))
 end
 
--- The logs, oldest first, with their sizes.
-function raceLog.list()
+-- The logs in dir (the logs folder unless given), oldest first, with their sizes.
+function raceLog.list(dir)
+  dir = dir or raceLog.DIR
   local out = {}
-  if not love.filesystem.getInfo(raceLog.DIR) then return out end
-  for _, file in ipairs(love.filesystem.getDirectoryItems(raceLog.DIR)) do
+  if not love.filesystem.getInfo(dir) then return out end
+  for _, file in ipairs(love.filesystem.getDirectoryItems(dir)) do
     if file:match("%.slog$") then
-      local info = love.filesystem.getInfo(raceLog.DIR .. "/" .. file)
-      out[#out + 1] = { name = file, path = raceLog.DIR .. "/" .. file, size = info and info.size or 0 }
+      local info = love.filesystem.getInfo(dir .. "/" .. file)
+      out[#out + 1] = { name = file, path = dir .. "/" .. file, size = info and info.size or 0 }
     end
   end
   table.sort(out, function(a, b) return a.name < b.name end)
   return out
 end
 
--- Drops the oldest logs until the rest fit in KEEP_BYTES.
-local function prune()
-  local files = raceLog.list()
+-- Drops the oldest logs in dir until the rest fit in keep bytes.
+local function prune(dir, keep)
+  local files = raceLog.list(dir)
   local total = 0
   for _, f in ipairs(files) do total = total + f.size end
   local i = 1
-  while total > raceLog.KEEP_BYTES and i < #files do
+  while total > keep and i < #files do
     love.filesystem.remove(files[i].path)
     total = total - files[i].size
     i = i + 1
   end
 end
 
+-- The writer thread, or nil where there are no threads (the browser), when the
+-- writing happens here as it did before.
+local writer -- { thread, jobs, answers }
+local closed = {}  -- paths closed and kept, for raceLog.closed
+local syncs = 0
+
+local function startWriter()
+  if writer ~= nil then return writer end
+  writer = false
+  if love.thread and love.system.getOS() ~= "Web" then
+    local ok, thread = pcall(love.thread.newThread, "src/race_log_writer.lua")
+    if ok and thread then
+      writer = { thread = thread, jobs = love.thread.newChannel(), answers = love.thread.newChannel() }
+      thread:start(writer.jobs, writer.answers)
+    end
+  end
+  return writer
+end
+
+-- Takes what the writer has said, without waiting.
+local function hear(answer)
+  if answer.op == "closed" and answer.kept then closed[#closed + 1] = answer.path end
+end
+
 local function writeFrame(text)
+  local w = startWriter()
+  if w then
+    w.jobs:push({ op = "write", path = log.path, text = text })
+    return
+  end
+  if log.broken then return end
   local packed = love.data.compress("string", "zlib", text)
   local ok = love.filesystem.append(log.path, love.data.pack("string", "<I4", #packed) .. packed)
   if not ok then log.broken = true end
+end
+
+local function close(path, drop)
+  local w = startWriter()
+  if w then
+    w.jobs:push({ op = "close", path = path, drop = drop or false })
+  elseif drop then
+    love.filesystem.remove(path)
+  else
+    closed[#closed + 1] = path
+  end
+end
+
+-- Waits until every log written so far is on disk.
+function raceLog.drain()
+  local w = writer
+  if not w then return end
+  if w.thread:getError() then return end
+  syncs = syncs + 1
+  w.jobs:push({ op = "sync", n = syncs })
+  while true do
+    local answer = w.answers:demand(5)
+    if not answer or (answer.op == "sync" and answer.n == syncs) then return end
+    hear(answer)
+  end
+end
+
+-- The logs finished and kept since the last call, as paths.
+function raceLog.closed()
+  local w = writer
+  if w then
+    while true do
+      local answer = w.answers:pop()
+      if not answer then break end
+      hear(answer)
+    end
+  end
+  local out = closed
+  closed = {}
+  return out
+end
+
+-- Before quitting: finishes the log, if any, and lets the writer finish too.
+function raceLog.shutdown(reason)
+  raceLog.finish(reason or "quit")
+  local w = writer
+  if not w then return end
+  w.jobs:push({ op = "quit" })
+  w.thread:wait()
+  writer = nil
 end
 
 local function flush()
@@ -217,24 +305,32 @@ local function flush()
 end
 
 -- Starts a log of a race: `who` lists the people's cars (slot order). `opts`
--- is what the race was started with.
+-- is what the race was started with. extra.share asks for a lite log to send,
+-- in the outbox, when no log is switched on for developing.
 function raceLog.begin(race, who, opts, extra)
   raceLog.finish()
   local profile = raceLog.profile()
+  local share = not profile and extra and extra.share or false
+  if share then profile = "lite" end
   if not profile or #who == 0 then return false end
-  love.filesystem.createDirectory(raceLog.DIR)
-  prune()
+  local dir = share and raceLog.SHARE_DIR or raceLog.DIR
+  love.filesystem.createDirectory(dir)
+  if share then
+    prune(dir, raceLog.SHARE_KEEP_BYTES)
+  else
+    prune(dir, raceLog.KEEP_BYTES)
+  end
 
   local entry = opts.entry
   local trackName = entry and entry.name or (opts.map and "map") or (race.kind and race.kind.lot and "lot") or "track"
   local spec = who[1].spec
   local stamp = os.date("%Y%m%d-%H%M%S")
   local base = string.format("%s-%s-%s", stamp, safeName(trackName), safeName(spec.id))
-  local path = raceLog.DIR .. "/" .. base .. ".slog"
+  local path = dir .. "/" .. base .. ".slog"
   local n = 1
   while love.filesystem.getInfo(path) do
     n = n + 1
-    path = string.format("%s/%s-%d.slog", raceLog.DIR, base, n)
+    path = string.format("%s/%s-%d.slog", dir, base, n)
   end
 
   local full = profile == "full"
@@ -251,6 +347,7 @@ function raceLog.begin(race, who, opts, extra)
   log = {
     path = path,
     profile = profile,
+    share = share,
     who = who,
     race = race,
     columns = columns,
@@ -284,6 +381,7 @@ function raceLog.begin(race, who, opts, extra)
     commit = gitCommit(),
     os = love.system.getOS(),
     started = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+    shared = share or nil,
     dt = DT,
     rate = 1 / (DT * log.every),
     otherRate = 1 / (DT * log.otherEvery),
@@ -366,14 +464,17 @@ function raceLog.mark(kind, slot)
   return true
 end
 
--- Ends the log, writing what's left. Returns its path.
+-- Ends the log, writing what's left. Returns its path. A log to share from a
+-- race too short to be worth sending is dropped, and nil returned.
 function raceLog.finish(reason)
   if not log then return nil end
   raceLog.event("end", nil, { reason = reason or "stop", t = log.race.time })
   flush()
   local path = log.path
+  local drop = log.share and (log.race.time or 0) < raceLog.SHARE_MIN_SECONDS
+  close(path, drop)
   log = nil
-  return path
+  return not drop and path or nil
 end
 
 function raceLog.path()
@@ -400,6 +501,7 @@ end
 -- A log, parsed: header, column names, rows per slot (arrays of numbers, in
 -- column order), others (tick, car, x, y, a, speed), events and marks.
 function raceLog.read(path)
+  raceLog.drain()
   local bytes = love.filesystem.read(path)
   if not bytes then
     local f = io.open(path, "rb")

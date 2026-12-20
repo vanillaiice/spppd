@@ -201,6 +201,8 @@ type analyticsView struct {
 	Week       int // unique IPs over the last 7 days
 	Window     int // and over every day the hashes are kept
 	WindowDays int
+	RaceLogs   int   // shared race logs kept, -1 when they're off
+	RaceLogMB  int64 // and their size
 }
 
 type dashboard struct {
@@ -367,7 +369,11 @@ func (d *dashboard) full(r *http.Request) pageData {
 func (d *dashboard) analytics() *analyticsView {
 	d.relay.FlushAnalytics()
 	now := d.now()
-	view := &analyticsView{WindowDays: d.analyticsDays}
+	view := &analyticsView{WindowDays: d.analyticsDays, RaceLogs: -1}
+	if d.relay.raceLogs != nil {
+		n, size := d.relay.raceLogs.Stats()
+		view.RaceLogs, view.RaceLogMB = n, size>>20
+	}
 	view.Days, _ = d.store.Days(14)
 	view.Week, _ = d.store.UniqueSince(dayOf(now.AddDate(0, 0, -6)))
 	view.Window, _ = d.store.UniqueSince(dayOf(now.AddDate(0, 0, -(d.analyticsDays - 1))))

@@ -331,7 +331,12 @@ local SCENES = {
     end
     menu.enter() settings.mode = "race" menu.go("setup")
   end,
-  settings = function() menu.enter() menu.go("settings") end,
+  -- SPPPD_TAB=5 opens on MORE.
+  settings = function()
+    menu.enter()
+    menu.go("settings")
+    menu.settingsTab = tonumber(os.getenv("SPPPD_TAB") or "") or menu.settingsTab
+  end,
   freesetup = function()
     menu.enter()
     settings.mode = "freestyle"
@@ -689,7 +694,12 @@ local SCENES = {
   phoneplay = function() phone() menu.enter() menu.go("play") end,
   phonemain = function() phone() menu.enter() end,
   phonesetup = function() phone() menu.enter() settings.mode = "race" menu.go("setup") end,
-  phonesettings = function() phone() menu.enter() menu.go("settings") end,
+  phonesettings = function()
+    phone()
+    menu.enter()
+    menu.go("settings")
+    menu.settingsTab = tonumber(os.getenv("SPPPD_TAB") or "") or menu.settingsTab
+  end,
   controls = function() menu.enter() menu.go("controls") end,
   phonecontrols = function() phone() menu.enter() menu.go("controls") end,
   buttons = function() menu.enter() menu.go("buttons") end,

@@ -22,6 +22,7 @@ local wheel = require("src.wheel")
 local modes = require("src.modes")
 local web = require("src.web")
 local net = require("src.net_http")
+local logShare = require("src.log_share")
 local online = require("src.tracks.online")
 local laps = require("src.laps")
 local rankings = require("src.rankings")
@@ -642,6 +643,17 @@ local function volumeRow()
   return row
 end
 
+-- SHARE RACE LOGS: off unless turned on. Turning it off deletes what's waiting.
+function menu.shareRow()
+  local function flip()
+    logShare.setOn(not settings.shareRaceLogs)
+    save()
+  end
+  return hinted({ label = "SHARE RACE LOGS", value = function() return settings.shareRaceLogs and "ON" or "OFF" end,
+    left = flip, right = flip, activate = flip, toggle = function() return settings.shareRaceLogs end },
+    "Sends how you drive offline races to the server, to teach the bots. No name or account. See PRIVACY.")
+end
+
 function menu.settingsTabs()
   local audioRows = {
     volumeRow(),
@@ -714,6 +726,7 @@ function menu.settingsTabs()
     { label = "CREDITS", activate = function() menu.go("credits") end },
     { label = "PRIVACY & TERMS", activate = function() love.system.openURL(config.PRIVACY_URL) end },
   }
+  if logShare.supported() then table.insert(more, 3, menu.shareRow()) end
   return {
     { label = "AUDIO", rows = audioRows }, { label = "VIEW", rows = view }, { label = "HUD", rows = hudRows },
     { label = "CONTROLS", rows = controls }, { label = "MORE", rows = more },

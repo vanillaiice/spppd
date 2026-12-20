@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **SHARE RACE LOGS** (SETTINGS, MORE) sends how you drive your offline races
+  to the server, to teach the bots to drive more like people. It's off
+  unless you turn it on, and sends no name or account: see PRIVACY.
+- **The race log no longer freezes a race.** It wrote to disk on the game's
+  own thread, and a busy disk could hold a race up for seconds.
+
 - **Every car has its own electronics on each handling mode.** A hot hatch
   or a family SUV catches every twitch, a sports car lets its tail out a
   little, a mid-engined or big-power car a lot more, and a racing car barely

@@ -64,6 +64,9 @@ local settings = {
   trackContact = "",
   -- A signed-in driver's best clean laps go on the server's lap boards.
   sendLaps = true,
+  -- SHARE RACE LOGS: offline races' driving goes to the server for the bots to
+  -- learn from (src/log_share.lua). Off unless the player turns it on.
+  shareRaceLogs = false,
   -- ONLINE opens BEFORE YOU RACE by itself until it's been read once.
   seenOnlineNotes = false,
 }

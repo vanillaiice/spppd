@@ -111,6 +111,14 @@ Each row is the view at one moment and the hands taken in the step after it.
 a person saw and did; other cars come from the log's 30 Hz record of them. A
 test checks that a log gives the same numbers as the race did.
 
+Players' logs come from SHARE RACE LOGS (off unless they turn it on,
+src/log_share.lua): lite logs of their offline races on built-in tracks, sent
+in parts under 64 kB to the relay's `/api/racelogs` when it runs with
+`-racelogs DIR` (server/racelogs.go). The relay keeps them as
+`DIR/<day>/<id>.slog` with a `.json` note beside each, up to
+`-racelogs-keep-gb`, and serves none of them back. The bots repo fetches them
+with `make pull-logs` (rsync over SSH) and makes rows with `make logdata`.
+
 ## What comes next
 
 1. **Fit skill to people.** From race logs: how late people brake, how far

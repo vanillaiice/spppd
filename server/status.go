@@ -55,6 +55,9 @@ func newStatusPage(relay *Relay, tracks *TrackServer, laps *LapServer, ranked *R
 	if laps != nil {
 		laps.handle(mux)
 	}
+	if relay.raceLogs != nil {
+		relay.raceLogs.handle(mux)
+	}
 	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Type", "application/json")

@@ -158,8 +158,9 @@ type Relay struct {
 	away       time.Duration // how long a seat waits for its driver, past the race timeout
 	cookieKey  []byte
 	maxPlayers int
-	maxRooms   int    // 0 for no limit beyond maxPlayers
-	web        string // what event|web answers, see web.go; "" for no track server
+	maxRooms   int            // 0 for no limit beyond maxPlayers
+	web        string         // what event|web answers, see web.go; "" for no track server
+	raceLogs   *RaceLogServer // shared race logs (racelogs.go), nil without -racelogs
 	events     []Event
 	eventSeq   uint64
 	total      Traffic
@@ -1052,6 +1053,8 @@ func main() {
 	boardsOn := flag.Bool("boards", false, "with -status, supporters' sponsor boards: added on the dashboard, served to the game at /api/boards")
 	tracksOn := flag.Bool("tracks", false, "with -status, run the track server: /api/tracks takes tracks players send in, which wait on the dashboard for approval")
 	webFlag := flag.String("web", "", "where games find /api/tracks, like https://spppd.xyz behind a proxy; empty with -tracks: plain http on the -status port, at the relay's host")
+	raceLogsDir := flag.String("racelogs", "", "with -status, keep the race logs players share at /api/racelogs in this folder, for training bots; empty for none")
+	raceLogsKeep := flag.Float64("racelogs-keep-gb", 5, "the shared race logs' cap in GB: past it, the oldest go")
 	analytics := flag.Bool("analytics", false, "count unique IPs (as keyed hashes), rooms, races and traffic")
 	analyticsDays := flag.Int("analytics-days", 30, "days to keep the hashed IPs behind the unique counts; daily totals are kept")
 	reserveNames := flag.String("reserve-names", defaultReservedNames, "a regular expression of driver names kept for whoever holds SPPPD_RESERVE_KEY, like the bots; empty reserves none")
@@ -1182,6 +1185,16 @@ func main() {
 		}
 		log.Print("Lap boards on, at /api/laps")
 	}
+	if *raceLogsDir != "" {
+		if *statusAddr == "" {
+			log.Fatalf("-racelogs needs -status, which serves /api/racelogs")
+		}
+		if relay.raceLogs, err = NewRaceLogServer(*raceLogsDir, int64(*raceLogsKeep*(1<<30)), relay.Note); err != nil {
+			log.Fatalf("Failed to set up the race logs: %v", err)
+		}
+		n, size := relay.raceLogs.Stats()
+		log.Printf("Shared race logs on, at /api/racelogs, into %s (%d kept, %s)", *raceLogsDir, n, formatBytes(uint64(size)))
+	}
 	var ranked *RankedServer
 	if *rankedOn && *statusAddr != "" {
 		ranked = NewRankedServer(relay, store, laps)
@@ -1189,7 +1202,7 @@ func main() {
 	} else if *rankedOn {
 		log.Print("Ranked races on, with no rankings over HTTP: that needs -status")
 	}
-	if relay.web, err = webAddress(*webFlag, *statusAddr, *tracksOn || *lapsOn || ranked != nil); err != nil {
+	if relay.web, err = webAddress(*webFlag, *statusAddr, *tracksOn || *lapsOn || ranked != nil || relay.raceLogs != nil); err != nil {
 		log.Fatal(err)
 	}
 	if relay.web != "" {

@@ -292,10 +292,12 @@ function rm.start(opts)
   end
   -- The only switch: rm.stop leaves it alone, so a restart doesn't cut the song.
   radio.tune(race.kind.radio and not opts.demo)
-  if not opts.demo and not opts.replay and raceLog.profile() then
+  local share = require("src.log_share").wants(opts)
+  if not opts.demo and not opts.replay and (raceLog.profile() or share) then
     local who = {}
     for i, view in ipairs(session.views) do who[i] = view.car end
     raceLog.begin(race, who, opts, {
+      share = share,
       trackHash = opts.entry and select(2, catalog.fingerprint(opts.entry.def)) or nil,
       settings = {
         tiers = { session.assist, session.split and settings.assists2 or nil },

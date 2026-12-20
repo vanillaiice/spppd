@@ -19,6 +19,7 @@ local config = {
   -- The lap boards: best clean time-trial laps on the built-in tracks, as JSON on
   -- the same server (server/laps.go), and their page.
   LAPS_API_PATH = "/api/laps",
+  RACELOGS_API_PATH = "/api/racelogs",
   LAPS_URL = "https://spppd.xyz/laps/",
   RANKINGS_API_PATH = "/api/rankings",
   DRIVERS_API_PATH = "/api/drivers/",

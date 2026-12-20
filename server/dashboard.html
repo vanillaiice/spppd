@@ -243,6 +243,7 @@ a { color: var(--accent); }
 <div class="stats">
   <div class="stat"><b>{{.Analytics.Week}}</b><span>unique IPs, last 7 days</span></div>
   <div class="stat"><b>{{.Analytics.Window}}</b><span>unique IPs, last {{.Analytics.WindowDays}} days</span></div>
+  {{if ge .Analytics.RaceLogs 0}}<div class="stat"><b>{{.Analytics.RaceLogs}}</b><span>race logs shared, {{.Analytics.RaceLogMB}} MB</span></div>{{end}}
 </div>
 {{if .Analytics.Days}}<div class="table" style="margin-top: 10px"><table>
   <tr><th>Day (UTC)</th><th class="num">Unique IPs</th><th class="num">Rooms</th><th class="num">Joins</th><th class="num">Races</th><th class="num">Racers</th><th class="num">Peak</th><th class="num">Refused</th><th class="num" title="Seats taken back after a lost connection">Back</th><th class="num" title="Drivers made">New drivers</th><th class="num">In</th><th class="num">Out</th></tr>

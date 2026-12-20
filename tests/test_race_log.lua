@@ -34,6 +34,7 @@ local function logged(profile, seconds, between)
   local path = raceLog.finish("test")
   race:destroy()
   raceLog.setProfile(nil)
+  raceLog.drain()
   return started, path
 end
 
@@ -123,5 +124,244 @@ h.describe("race log", function()
     love.filesystem.remove("test-log.csv")
     love.filesystem.remove("test-log.svg")
     removeAll()
+  end)
+end)
+
+-- SHARE RACE LOGS (src/log_share.lua): the outbox and the sending, with the
+-- network stood in for.
+local settings = require("src.settings")
+local net = require("src.net_http")
+local online = require("src.tracks.online")
+local share = require("src.log_share")
+
+local function clearOutbox()
+  for _, f in ipairs(raceLog.list(raceLog.SHARE_DIR)) do love.filesystem.remove(f.path) end
+  raceLog.closed()
+end
+
+-- Drives a race logged for sharing (no profile switched on unless given).
+local function sharedRace(seconds, profile)
+  raceLog.setProfile(profile or false)
+  local race, entry = newRace()
+  local started = raceLog.begin(race, { race.player }, { mode = "race", entry = entry, assist = "arcade", seed = 7 },
+    { share = true, settings = { gearbox = "auto" } })
+  for _ = 1, math.floor(seconds / DT) do
+    race:step(DT)
+    raceLog.step()
+  end
+  local path = raceLog.finish("test")
+  race:destroy()
+  raceLog.setProfile(nil)
+  raceLog.drain()
+  return started, path
+end
+
+-- Stands in for the server: answer(url, body, headers) gives the reply's code.
+local function standIn(answer)
+  local sent = {}
+  local real = { request = net.request, available = net.available, resolve = online.resolve }
+  net.available = function() return true end
+  online.resolve = function(done) done("https://example.test") end
+  net.request = function(url, done, method, body, kind, headers)
+    sent[#sent + 1] = { url = url, method = method, body = body, kind = kind, headers = headers }
+    local code = answer(url, body, headers)
+    if code >= 200 and code < 300 then done("{}", nil, code) else done(nil, "refused", code, "{}") end
+    return #sent
+  end
+  return sent, function()
+    net.request, net.available, online.resolve = real.request, real.available, real.resolve
+  end
+end
+
+h.describe("shared race logs", function()
+  local minSeconds = raceLog.SHARE_MIN_SECONDS
+  local wasOn = settings.shareRaceLogs
+
+  h.it("a shared race's lite log waits in the outbox, marked as shared", function()
+    clearOutbox()
+    raceLog.SHARE_MIN_SECONDS = 1
+    local started, path = sharedRace(2)
+    raceLog.SHARE_MIN_SECONDS = minSeconds
+    h.assertTrue(started, "logged with no profile switched on")
+    h.assertTrue(path and path:find(raceLog.SHARE_DIR, 1, true) == 1, "in the outbox: " .. tostring(path))
+    local log = assert(raceLog.read(path))
+    h.assertEq(log.header.profile, "lite")
+    h.assertEq(log.header.shared, true)
+    h.assertEq(log.index.rearGrip, nil, "no insides")
+    local closed = raceLog.closed()
+    h.assertEq(#closed, 1)
+    h.assertEq(closed[1], path, "reported once it's whole")
+    h.assertEq(#raceLog.list(), 0, "nothing in the developer's logs")
+    clearOutbox()
+  end)
+
+  h.it("a race too short to be worth sending is dropped", function()
+    clearOutbox()
+    local _, path = sharedRace(1)
+    h.assertEq(path, nil)
+    h.assertEq(#raceLog.list(raceLog.SHARE_DIR), 0)
+    h.assertEq(#raceLog.closed(), 0)
+  end)
+
+  h.it("a log switched on for developing stays the developer's", function()
+    clearOutbox()
+    removeAll()
+    raceLog.SHARE_MIN_SECONDS = 1
+    local _, path = sharedRace(2, "full")
+    raceLog.SHARE_MIN_SECONDS = minSeconds
+    h.assertTrue(path and path:find(raceLog.DIR .. "/", 1, true) == 1 and not path:find("outbox"), tostring(path))
+    h.assertEq(#raceLog.list(raceLog.SHARE_DIR), 0)
+    removeAll()
+    raceLog.closed()
+  end)
+
+  h.it("only offline races on built-in tracks, and only when it's on", function()
+    local avail = net.available
+    net.available = function() return true end
+    local entry = catalog.find("mirage")
+    settings.shareRaceLogs = false
+    h.assertEq(share.wants({ mode = "race", entry = entry }), false, "off by default")
+    settings.shareRaceLogs = true
+    h.assertEq(share.wants({ mode = "race", entry = entry }), true)
+    h.assertEq(share.wants({ mode = "trial", entry = entry }), true)
+    h.assertEq(share.wants({ mode = "race", entry = entry, online = true }), false, "online")
+    h.assertEq(share.wants({ mode = "freestyle", entry = entry }), false, "freestyle")
+    h.assertEq(share.wants({ mode = "freestyle", map = {} }), false, "a city map")
+    h.assertEq(share.wants({ mode = "race", entry = { builtin = false } }), false, "a player's own track")
+    h.assertEq(share.wants({ mode = "race", entry = entry, demo = true }), false, "the menu's demo")
+    net.available = function() return false end
+    h.assertEq(share.wants({ mode = "race", entry = entry }), false, "no HTTPS (the browser)")
+    net.available = avail
+    settings.shareRaceLogs = wasOn
+  end)
+
+  h.it("off by default", function()
+    local fresh = love.filesystem.load("src/settings.lua")()
+    h.assertEq(fresh.shareRaceLogs, false)
+  end)
+
+  local function waiting(name)
+    love.filesystem.createDirectory(raceLog.SHARE_DIR)
+    love.filesystem.write(raceLog.SHARE_DIR .. "/" .. name, "log " .. name)
+    return raceLog.SHARE_DIR .. "/" .. name
+  end
+
+  h.it("sends the outbox oldest first, one at a time, and deletes what's taken", function()
+    clearOutbox()
+    settings.shareRaceLogs = true
+    local a, b = waiting("20261220-100000-a.slog"), waiting("20261220-110000-b.slog")
+    local sent, restore = standIn(function() return 201 end)
+    share.reset()
+    share.update()
+    h.assertEq(#sent, 1, "one at a time")
+    h.assertEq(sent[1].body, "log 20261220-100000-a.slog", "oldest first")
+    h.assertTrue(sent[1].url:match("^https://example%.test/api/racelogs%?install=%x+&upload=%x+&part=1&parts=1$") ~= nil,
+      sent[1].url)
+    h.assertEq(sent[1].method, "POST")
+    h.assertEq(sent[1].kind, "application/octet-stream")
+    h.assertEq(sent[1].headers, nil, "no added headers: lua-https spoils big bodies with them")
+    local id = sent[1].url:match("install=(%x+)")
+    h.assertTrue(id and #id == 32 and id:match("^%x+$"), "a random install id")
+    h.assertEq(love.filesystem.getInfo(a), nil, "taken, so deleted")
+    share.update()
+    h.assertEq(#sent, 2)
+    h.assertEq(love.filesystem.getInfo(b), nil)
+    h.assertEq(sent[2].url:match("install=(%x+)"), id, "the same id every time")
+    share.update()
+    h.assertEq(#sent, 2, "nothing left")
+    restore()
+    settings.shareRaceLogs = wasOn
+  end)
+
+  h.it("sends a big log in parts under 64 kB, named by its hash", function()
+    clearOutbox()
+    settings.shareRaceLogs = true
+    local path = raceLog.SHARE_DIR .. "/20261220-120000-big.slog"
+    love.filesystem.createDirectory(raceLog.SHARE_DIR)
+    local noise = {}
+    for i = 1, 130 * 1024 do noise[i] = string.char(love.math.random(0, 255)) end
+    local bytes = table.concat(noise)
+    love.filesystem.write(path, bytes)
+    local got = {}
+    local sent, restore = standIn(function(url, body)
+      local part, parts = url:match("part=(%d+)&parts=(%d+)")
+      got[tonumber(part)] = body
+      return tonumber(part) < tonumber(parts) and 202 or 201
+    end)
+    share.reset()
+    share.update()
+    h.assertEq(#sent, 3, "130 kB in three parts")
+    local upload
+    for i, s in ipairs(sent) do
+      h.assertTrue(#s.body < 64 * 1024, "part " .. i .. " under 64 kB")
+      h.assertTrue(s.url:find("part=" .. i .. "&parts=3", 1, true) ~= nil, s.url)
+      local id = s.url:match("upload=(%x+)")
+      upload = upload or id
+      h.assertEq(id, upload, "one upload")
+    end
+    h.assertEq(table.concat(got), bytes, "the parts make the log")
+    local compat = require("src.compat")
+    local hash = compat.hash("sha256", bytes):gsub(".", function(c) return string.format("%02x", c:byte()) end)
+    h.assertEq(upload, hash:sub(1, 32), "named by its hash")
+    h.assertEq(love.filesystem.getInfo(path), nil, "taken, so deleted")
+    restore()
+    settings.shareRaceLogs = wasOn
+  end)
+
+  h.it("keeps a log when the server's busy or away, drops one it refuses for good", function()
+    clearOutbox()
+    settings.shareRaceLogs = true
+    local a = waiting("20261220-100000-a.slog")
+    local code = 503
+    local sent, restore = standIn(function() return code end)
+    share.reset()
+    share.update()
+    h.assertEq(#sent, 1)
+    h.assertTrue(love.filesystem.getInfo(a) ~= nil, "kept for later")
+    share.update()
+    h.assertEq(#sent, 1, "waits before trying again")
+    share.reset()
+    code = 429
+    share.update()
+    h.assertTrue(love.filesystem.getInfo(a) ~= nil, "too many: later")
+    for _, missing in ipairs({ 404, 405 }) do
+      share.reset()
+      code = missing
+      share.update()
+      h.assertTrue(love.filesystem.getInfo(a) ~= nil, missing .. ": a server that doesn't take logs yet keeps them waiting")
+    end
+    share.reset()
+    code = 400
+    share.update()
+    h.assertEq(love.filesystem.getInfo(a), nil, "refused for good: dropped")
+    restore()
+    settings.shareRaceLogs = wasOn
+  end)
+
+  h.it("sends nothing while it's off or during a logged race; turning it off empties the outbox", function()
+    clearOutbox()
+    local a = waiting("20261220-100000-a.slog")
+    local sent, restore = standIn(function() return 201 end)
+    settings.shareRaceLogs = false
+    share.reset()
+    share.update()
+    h.assertEq(#sent, 0, "off")
+    settings.shareRaceLogs = true
+    raceLog.setProfile("lite")
+    local race, entry = newRace()
+    raceLog.begin(race, { race.player }, { mode = "race", entry = entry, assist = "arcade" }, { settings = {} })
+    share.update()
+    h.assertEq(#sent, 0, "a race is on")
+    raceLog.finish("test")
+    race:destroy()
+    raceLog.setProfile(nil)
+    raceLog.drain()
+    removeAll()
+    share.setOn(false)
+    h.assertEq(love.filesystem.getInfo(a), nil, "turning it off deletes what waits")
+    h.assertEq(settings.shareRaceLogs, false)
+    restore()
+    settings.shareRaceLogs = wasOn
+    share.reset()
   end)
 end)

@@ -140,6 +140,7 @@ local network = require("src.network_manager")
 local cheats = require("src.cheats")
 local web = require("src.web")
 local net = require("src.net_http")
+local logShare = require("src.log_share")
 
 -- Slow phones take seconds over this, so it runs a step at a time between
 -- frames, with the splash on screen.
@@ -229,7 +230,7 @@ end
 
 -- Says goodbye, so nobody waits for the relay to notice.
 function love.quit()
-  require("src.race_log").finish("quit")
+  require("src.race_log").shutdown("quit")
   network.disconnect()
 end
 
@@ -244,6 +245,7 @@ function love.update(dt)
   if away then return end
   web.update(dt)
   net.update()
+  logShare.update()
   -- Menus only. It renders ahead anywhere but a race, where frames matter.
   if not loading then
     music.update(dt, state.screen == "menu" and settings.music, settings.music and state.screen ~= "race")
