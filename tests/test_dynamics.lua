@@ -761,7 +761,10 @@ h.describe("dynamics", function()
         return s.y
       end
       local plain, boosted = math.abs(across(false)), math.abs(across(true))
-      h.assertTrue(boosted < plain * 1.12, string.format("%s: %.2f m vs %.2f m", spec.name, boosted, plain))
+      -- Off boost ARCADE's traction control lets a rear-drive tail out a
+      -- little (`tcSlide`), which costs the plain run some of its speed.
+      local bound = spec.drive == "RWD" and 1.15 or 1.12
+      h.assertTrue(boosted < plain * bound, string.format("%s: %.2f m vs %.2f m", spec.name, boosted, plain))
     end
   end)
 

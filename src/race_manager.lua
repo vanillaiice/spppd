@@ -326,9 +326,9 @@ function rm.setStepper(fn)
 end
 
 -- TEMPORARY: says which drift take is on, and logs the switch.
-function rm.driftTake(name)
+function rm.take(name)
   raceLog.event("take", nil, { take = name })
-  if session then rm.setToast("DRIFT TAKE " .. name, colors.marshal, 1.5) end
+  if session then rm.setToast("TAKE " .. name, colors.marshal, 1.5) end
 end
 
 function rm.isRunning()

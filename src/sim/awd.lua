@@ -47,8 +47,8 @@ function awd.vector(c, vx, yaw, dt)
   local amount, moved, held = 0, 0, 0
   l.vector, r.vector = 0, 0
   local loose = max(c.drift, c.hold > 0 and 1 or 0)
-  if c.inputTorque > 0 and vx > 4 and c.throttle > 0 and c.brake == 0 and c.shiftTimer == 0 and not c.reverse
-      and c.handbrakeHold == 0 and c.burnout == 0 and c.burnLaunch == 0 then
+  if K.VECTOR_ON > 0 and c.inputTorque > 0 and vx > 4 and c.throttle > 0 and c.brake == 0 and c.shiftTimer == 0
+      and not c.reverse and c.handbrakeHold == 0 and c.burnout == 0 and c.burnLaunch == 0 then
     local grip = (w[1].maxForce + w[2].maxForce + l.maxForce + r.maxForce) / s.mass
     local limit = grip / vx * K.VECTOR_REACH
     local wanted = min(limit, max(-limit, vx * math.tan(c.steer) / s.wheelbase))
