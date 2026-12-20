@@ -70,7 +70,8 @@ they cover.
 
 | Command | What it runs | Needs |
 | --- | --- | --- |
-| `make test` | The Lua suites in `tests/test_*.lua` on every core, in about 25 seconds | Nothing |
+| `make test` | The Lua suites in `tests/test_*.lua` on every core, in about 40 seconds. The lap tests drive a fixed share of the garage on each track (every car still laps every way on several) | Nothing |
+| `make test-full` | The same with every car lapping every track every way, in about 90 seconds. Run it before merging a change to the driving or the cars | Nothing |
 | `make test-serial` | The same in one process, in order | Nothing |
 | `make test-visual` | `tests/flow.lua`: the real game through its real input handlers, on a hidden display with no sound | Xvfb |
 | `make test-server` | `go vet`, then the relay's tests with the race detector | Go |
