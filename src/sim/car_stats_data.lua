@@ -14,6 +14,8 @@ return {
     control = { arcade = 10, sport = 9.3, sim = 25.3 } },
   kaiju = { speed = 323.1, accel = 3.21, brake = 31.2, handling = 1.058, tires = 1.38,
     control = { arcade = 5.8, sport = 7.3, sim = 10.4 } },
+  zigzag = { speed = 278.8, accel = 4.01, brake = 31, handling = 1.124, tires = 1.383,
+    control = { arcade = 9.6, sport = 8.6, sim = 27.3 } },
   muscle_monster = { speed = 336.2, accel = 3.77, brake = 32.2, handling = 0.867, tires = 1.309,
     control = { arcade = 9.6, sport = 10.8, sim = 34.8 } },
   screamer = { speed = 338, accel = 3.2, brake = 27.4, handling = 1.02, tires = 1.39,

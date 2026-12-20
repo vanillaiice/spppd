@@ -38,7 +38,7 @@ whatever is left goes to my Toyota Supra fund.
 Race the AI, knock them out one a lap in elimination, set time trials and chase the
 best laps on the online lap boards, score drifts against the clock, race ranked
 online, play in freestyle's lot of cones and containers or cruise any circuit with no
-clock, build your own tracks, or race up to three friends online. There are 23 cars,
+clock, build your own tracks, or race up to three friends online. There are 24 cars,
 11 tracks and four times of day.
 
 Each major version has a codename: 5 is **COYOTE**, after the 5.0 litre V8.
@@ -183,6 +183,7 @@ RACE or ELIMINATION (MODE on HOST A ROOM); quick match and ranked are RACE.
 | ROCKET | Twin-turbo 6-cyl | RWD | 360 kW (482 hp) | 1350 kg | 2.7 s | 9.0 s | 322 km/h |
 | SIX SHOOTER | Turbo 6-cyl | RWD | 393 kW (528 hp) | 1510 kg | 3.2 s | 9.6 s | 337 km/h |
 | KAIJU | Twin-turbo 6-cyl | AWD | 359 kW (481 hp) | 1560 kg | 3.1 s | 10.5 s | 324 km/h |
+| ZIGZAG | 6-cyl | RWD | 256 kW (343 hp) | 1450 kg | 3.9 s | 14.7 s | 279 km/h |
 | MUSCLE MONSTER | Supercharged 8-cyl | RWD | 601 kW (806 hp) | 1980 kg | 3.2 s | 8.6 s | 338 km/h |
 | SCREAMER | 8-cyl, mid-engined | RWD | 457 kW (613 hp) | 1560 kg | 2.8 s | 8.6 s | 339 km/h |
 | SAMURAI | 8-cyl | AWD | 349 kW (469 hp) | 1950 kg | 3.6 s | 14.0 s | 272 km/h |

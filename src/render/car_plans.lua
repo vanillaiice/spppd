@@ -1038,6 +1038,48 @@ plans.kaiju = {
   },
 }
 
+-- A short wide coupe in curves: swollen front wings with long lamps swept back
+-- along their tops, a cabin set well back under a teardrop roof, fat hips, a
+-- hatch with a lip spoiler and long lamps wrapping the tail corners.
+plans.zigzag = {
+  corner = 0.4, axleShift = 0.05,
+  headlamp = { 0.9, 0.7 }, taillamp = { 0.98, 0.66 },
+  outline = {
+    { -1, 0.36 }, { -0.99, 0.6 }, { -0.96, 0.78 }, { -0.88, 0.92 }, { -0.74, 1 }, { -0.52, 1 },
+    { -0.34, 0.92 }, { 0.16, 0.9 }, { 0.36, 0.96 }, { 0.58, 0.98 }, { 0.76, 0.93 }, { 0.88, 0.83 },
+    { 0.955, 0.68 }, { 0.99, 0.46 }, { 1, 0 },
+  },
+  parts = {
+    -- Doors pinched in between swollen wings and fat hips.
+    { SHADE, pair = { 0.2, 0.84, -0.34, 0.84, -0.52, 0.92, -0.52, 1, -0.34, 0.92, 0.16, 0.9, 0.36, 0.96 } },
+    { LIGHT, pair = { -0.4, 0.86, -0.7, 0.88, -0.88, 0.82, -0.86, 0.92, -0.74, 0.99, -0.52, 0.99 }, soft = 2 },
+    { LIGHT, pair = { 0.28, 0.86, 0.56, 0.86, 0.68, 0.78, 0.72, 0.9, 0.58, 0.97, 0.38, 0.95 }, soft = 2 },
+    -- A clamshell bonnet, its shut line running over the wings.
+    { SEAM, trace = { 0.97, 0.5, 0.74, 0.62, 0.3, 0.7 } },
+    { LIGHT, solo = { 0.88, -0.06, 0.88, -0.34, 0.34, -0.44, 0.3, -0.08 }, soft = 2 },
+    -- Long lamps swept back along the tops of the wings, and a wide low mouth.
+    { TRIM, pair = { 0.985, 0.42, 0.955, 0.64, 0.86, 0.8, 0.66, 0.88, 0.64, 0.8, 0.82, 0.66, 0.93, 0.46 }, soft = 2 },
+    { FRONT_LENS, pair = { 0.975, 0.44, 0.945, 0.63, 0.86, 0.77, 0.69, 0.85, 0.68, 0.8, 0.83, 0.68, 0.93, 0.48 }, soft = 2 },
+    { BLACK, across = { 1.0, 0.3, 0.994, 0.36, 0.978, 0.32, 0.978, 0.06 }, soft = 1 },
+    -- A cabin set well back: a wide curved screen, side glass narrowing to a
+    -- point, a short roof and a hatch sloping down to the tail.
+    { GLASS, across = { 0.22, 0.08, 0.2, 0.48, 0.13, 0.66, 0.06, 0.72, -0.08, 0.6, -0.06, 0.08 }, soft = 1 },
+    { SHEEN, solo = { 0.17, 0.42, 0.18, 0.16, 0, 0.1, -0.02, 0.3 } },
+    { GLASS, pair = { 0.04, 0.76, -0.08, 0.64, -0.36, 0.58, -0.54, 0.62, -0.44, 0.72 }, soft = 1 },
+    { SEAM, trace = { -0.08, 0.62, -0.36, 0.56 } },
+    { LIGHT, pair = { -0.09, 0.5, -0.09, 0.16, -0.34, 0.18, -0.34, 0.46 }, soft = 3 },
+    { GLASS, across = { -0.37, 0.08, -0.36, 0.52, -0.5, 0.56, -0.64, 0.46, -0.7, 0.28, -0.71, 0.08 }, soft = 1 },
+    { SHEEN, solo = { -0.4, 0.4, -0.4, 0.14, -0.6, 0.12, -0.62, 0.28 } },
+    -- A lip spoiler across the hatch.
+    { SEAM, across = { -0.77, 0.06, -0.76, 0.6, -0.8, 0.7, -0.83, 0.64, -0.82, 0.06 }, soft = 1 },
+    { LIGHT, across = { -0.75, 0.06, -0.74, 0.58, -0.78, 0.66, -0.8, 0.6, -0.8, 0.06 }, soft = 1 },
+    -- Long lamps wrapping the tail corners and up the hips, a dark band between.
+    { BLACK, across = { -0.98, 0.06, -0.975, 0.3, -0.992, 0.3, -1.0, 0.06 } },
+    { REAR_LENS, pair = { -0.99, 0.34, -0.975, 0.58, -0.94, 0.76, -0.88, 0.88, -0.86, 0.84, -0.91, 0.72, -0.945, 0.56, -0.958, 0.34 }, soft = 1 },
+    { BLACK, pair = { 0.1, 0.89, 0.1, 1.02, 0.04, 1.02, 0.04, 0.89 }, soft = 1 },
+  },
+}
+
 for _, plan in pairs(plans) do
   for _, part in ipairs(plan.parts) do
     part.lens = part[1] == FRONT_LENS or part[1] == REAR_LENS
