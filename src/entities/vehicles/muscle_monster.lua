@@ -22,5 +22,6 @@ return {
   brakes = { brakeG = 1.25, handbrake = 0.62 },
   boost = { push = 0.45 },
   handling = { driftHold = 3.1, driftAngle = 1.05 },
+  ecu = { preset = "sharp" },
   looks = { body = "muscle_monster", color = { 0.55, 0.05, 0.08 }, exhaust = "split" },
 }

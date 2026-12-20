@@ -214,8 +214,46 @@ no rear intervention. Each works without the other, even in SIM. The tier's
 
 | Field | Default | Range | What it does |
 | --- | --- | --- | --- |
-| `driftHold` | 2 | 0.2-8 | Seconds the gas holds a drift once the handbrake is let go, on ARCADE. |
+| `driftHold` | 2 | 0.2-8 | Seconds the gas holds a drift once the handbrake is let go, on ARCADE, and how far a drift carries the car round. How far stability control lets the tail out is the `ecu` map's. |
 | `driftAngle` | 1 | 0.5-1.5 | How wide a held drift runs, on top of a little extra for more power for the weight. |
+
+### `ecu`
+
+The car's electronics on each handling mode: what a drive-mode button changes on
+a real car. The game's own rules for a mode (its grip, the turn help, the drift
+help) are the same for every car; these are the car's. A car picks a preset and
+may change any value on any mode:
+
+```lua
+ecu = { preset = "sharp", sport = { escSlide = 10 }, sim = { blip = true } },
+```
+
+| Preset | For | ARCADE | SPORT | SIM |
+| --- | --- | --- | --- | --- |
+| `nanny` | Hot hatches, family AWD, SUVs, off-roaders | Catches the tail at 3.5° | At 5.5°, pushes an understeering car round | No TC or ESC; ABS |
+| `road` | Front-engined sports cars, rally AWD, AWD supercars | At 6°, TC lets a rear-drive tail out a little | At 7° | Same, sharper throttle |
+| `sharp` | Mid- and rear-engined cars, big-power rear drive | At 7.5°, more tail on the gas | At 9°, lighter aids | Same, sharper throttle |
+| `race` | Single-seaters | At 7° | At 9°, lighter aids | No ABS either |
+
+Left out, the preset goes by the car: front and all-wheel drive get `nanny`
+(all-wheel drive past 280 W/kg gets `road`), rear drive `road`, or `sharp` with
+the engine behind the driver or past 280 W/kg, and the `formula` class `race`.
+
+| Field | Range | What it does |
+| --- | --- | --- |
+| `tc` | 0-1 | How much of the wheelspin traction control trims. |
+| `tcSlide` | 0-1 | Share of traction control a rear-drive car goes without in a corner until the tail is out a few degrees. |
+| `esc` | 0-2 | How hard stability control catches a slide. ARCADE keeps 0.7 on every preset: weaker, light cars snap. |
+| `escSlide` | 2-30 | Degrees the tail may get out before stability control catches it. The main difference between presets. |
+| `escUnder` | 0-1 | Share of stability control's push on an understeering car. |
+| `abs` | 0-1 | How much of a locking wheel's braking ABS lets off. |
+| `blip` | true/false | The car rev-matches a manual downshift (a twin-clutch or automatic box), so it never drags the driven wheels. |
+| `throttle` | soft, linear, sharp | How much power part pedal gives. Only a person's pedal: never the AI's or AUTO GAS's. |
+| `steering` | 0.5-2 | How fast the wheel turns, against the car's own `steering.speed`. |
+
+The AI drives each mode on the mode's own map, not the car's. The car card's
+CONTROL bar shows how forgiving the car is on the driver's mode, from EASY to
+EXPERT (`make car-stats` measures it with clumsy hands).
 
 ### `looks`
 
@@ -291,7 +329,7 @@ SPPPD_CAR and SPPPD_TRACK set what it opens with.
 - **CHASSIS to HANDLING:** every field of the car file except `looks`, the sound's
   fields included. A value the file leaves out shows what the spec works out, marked
   `~`.
-- **TIER:** the handling tier's numbers (`dynamics.ASSISTS`).
+- **TIER:** the handling mode's numbers (`dynamics.ASSISTS`, the profiles in `src/sim/modes.lua`). A car's own `ecu` values win over the profile's.
 - **CORE and ENGINE CORE:** the model's constants (`dynamics.K` and `engine.K`).
 
 On DRIVETRAIN, the right panel shows the current front share and signed

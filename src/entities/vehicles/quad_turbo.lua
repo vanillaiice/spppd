@@ -23,5 +23,6 @@ return {
   brakes = { brakeG = 1.45, handbrake = 0.63 },
   boost = { push = 0.45 },
   handling = { driftHold = 2.1 },
+  ecu = { preset = "road", sport = { blip = true }, sim = { blip = true } },
   looks = { body = "quad_turbo", color = { 0.09, 0.13, 0.42 }, exhaust = "quad" },
 }

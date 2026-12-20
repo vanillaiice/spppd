@@ -115,6 +115,10 @@ src/
   settings.lua      settings.lua and records.lua in the save folder
 
   sim/dynamics.lua        Four-wheel vehicle model in SI units (pure)
+  sim/modes.lua           Handling modes: the game's profiles and each car's ECU map
+  sim/ecu.lua             Stability control, traction control's share, throttle map
+  sim/helpers.lua         Arcade help: handbrake drift, hold, kicks, turn help
+  sim/constants.lua       The model's constants (dynamics.K)
   sim/wheels.lua          Shaft speeds, differentials, braking and combined tyre slip
   sim/awd.lua             Active centre coupling and powered rear vectoring
   sim/track.lua           Track geometry, racing line, barriers (pure)
@@ -396,17 +400,24 @@ revs, filtered accelerations, boost state, and per-wheel loads and slips.
 8. Aero drag, then the arcade push terms: carry, tow, launch and boost.
 9. Filter `ax`, `ay` for the next step's weight transfer.
 
-### Handling tiers
+### Handling modes
 
-Set in `dynamics.ASSISTS`. `steer` and `caster` are real effects. Everything from
-`grip` on is arcade tuning, and its neutral value leaves the physics alone.
+A mode is the game's profile for it (`src/sim/modes.lua`, also `dynamics.ASSISTS`),
+the same for every car, with the car's own ECU map on top (`ecu` in its file, see
+CARS.md). `modes.resolve(spec, mode)` puts the two together as `c.assist`; it falls
+through to the profile, so the physics bench tunes a profile live. The AI drives
+the profile's own electronics (`modes.forAI`); AUTO GAS gets the car's.
+
+The profiles. `steer` and `caster` are real effects. Everything from `grip` on is
+arcade tuning, and its neutral value leaves the physics alone. The electronics rows
+are what FULL (the AI) drives with; a player's car takes them from its ECU preset.
 
 | | ARCADE | FULL | SPORT | SIM |
 | --- | --- | --- | --- | --- |
 | Selectable | Yes, default | No | Yes | Yes |
-| `tc`, `abs`, `esc` | 0.9, 1, 0.7 | 1, 1, 1.6 | 0.8, 1, 0.55 | 0, 0, 0 |
-| `steer`, `caster` | 1, 0.85 | 1, 0.85 | 0.9, 0.75 | 0, 0.35 |
-| `grip` | 1.4 | 1.15 | 1.15 | 1.15 |
+| `tc`, `abs`, `esc` (car's map for players) | 0.9, 1, 0.7 | 1, 1, 1.6 | 0.8, 1, 0.55 | 0, 1, 0 |
+| `steer`, `caster` | 1, 0.85 | 1, 0.85 | 0.9, 0.75 | 0.75, 0.6 |
+| `grip` | 1.4 | 1.25 | 1.25 | 1.25 |
 | `tyreC` (lower keeps more grip past the peak) | 1.15 | 1.35 | 1.35 | 1.35 |
 | `transfer` (weight transfer felt) | 0.7 | 1 | 1 | 1 |
 | `keyRate` (keyboard steering speed) | 1.9 | 1 | 1 | 1 |
@@ -422,15 +433,24 @@ Set in `dynamics.ASSISTS`. `steer` and `caster` are real effects. Everything fro
 | `brake`, `shift` multipliers | 1.25, 0.5 | 1, 1 | 1, 1 | 1, 1 |
 | `tow` (slipstream pull, m/s²) | 0.9 | 0 | 0 | 0 |
 | `slideDrop` (grip a broken-away rear tyre loses) | 0.03 | 0.04 | 0.05 | 0.06 |
-| `downshift` (a manual downshift's bite, below) | 0 | 0 | 1 | 1 |
+| `downshift` (a manual downshift's bite, below; 0 on a car that blips) | 0 | 0 | 1 | 1 |
 | `vector` (brakes shared to the inside wheels) | 0.3 | 0 | 0.3 | 0 |
 | `rollRear` (sideways weight transfer moved rearwards off the gas) | 0.2 | 0 | 0.15 | 0 |
 
-SPORT and SIM get a share of ARCADE's grip and corner help, so every tier corners and
-drifts more easily than real tyres would let it. SIM takes only the grip and some carry:
-the turn help and the brake tap are driver aids. FULL shares their grip, as the AI
-drives it against them; its `esc` past 1 keeps the AI's rear-engined cars on that grip
-through quick changes of direction.
+SPORT and SIM get a share of ARCADE's grip and corner help, so every mode corners and
+drifts more easily than real tyres would let it. Their grip went from 1.15 to 1.25 in
+the drive-modes rework, closing part of the gap to ARCADE, so ARCADE's aids cost it
+time against a good SIM driver. SIM is a skilled driver in a road car: no traction or
+stability control and no turn help, but the steering is still held near the tyres'
+peak and ABS works (not on the racing cars). FULL shares their grip, as the AI drives
+it against them; its `esc` past 1 keeps the AI's rear-engined cars on that grip through
+quick changes of direction.
+
+The model's pieces: `sim/dynamics.lua` (tyres, loads, forces, the step),
+`sim/ecu.lua` (stability control, traction control's share, the throttle map),
+`sim/helpers.lua` (the arcade help: handbrake drift and its hold, kicks, turn help,
+the drift springs), `sim/constants.lua` (the shared `K`), `sim/wheels.lua` (shafts,
+ABS and TC per wheel), `sim/awd.lua`.
 
 `carry` gives back the power the side forces take out of the car sliding each tyre
 across the road, measured at the tyre. Measured at the middle of the car, a side force

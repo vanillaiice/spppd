@@ -22,5 +22,6 @@ return {
   steering = { speed = 460 },
   boost = { push = 0.52 },
   handling = { driftHold = 3.1 },
+  ecu = { preset = "sharp" },
   looks = { body = "wedge", color = { 0.86, 0.12, 0.1 }, exhaust = "quad" },
 }

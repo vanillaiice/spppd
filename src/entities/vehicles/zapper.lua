@@ -22,5 +22,6 @@ return {
   brakes = { brakeG = 1.38, handbrake = 0.58 },
   boost = { push = 0.36 },
   handling = { driftHold = 3 },
+  ecu = { preset = "nanny" },
   looks = { body = "zapper", color = { 0.38, 0.6, 0.82 } },
 }

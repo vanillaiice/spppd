@@ -170,7 +170,12 @@ local SECTIONS = {
 }
 schema.SECTIONS = SECTIONS
 
-local TOP = { id = true, name = true, class = true, blurb = true }
+local TOP = { id = true, name = true, class = true, blurb = true, ecu = true }
+
+-- The car's electronics on each mode (src/sim/modes.lua): a preset, and any
+-- values of its own on top, mode by mode:
+--   ecu = { preset = "road", sport = { escSlide = 9 }, sim = { blip = true } }
+local ECU_MODES = { arcade = true, sport = true, sim = true }
 
 local function contains(list, v)
   for _, x in ipairs(list) do
@@ -238,6 +243,35 @@ function schema.check(data)
     bad("class", "must be one of " .. table.concat(names, ", ") .. ", got " .. show(data.class))
   end
   if data.blurb ~= nil and type(data.blurb) ~= "string" then bad("blurb", "must be text") end
+
+  if data.ecu ~= nil then
+    local modes = require("src.sim.modes")
+    if type(data.ecu) ~= "table" then
+      bad("ecu", "must be a table")
+    else
+      for k, v in pairs(data.ecu) do
+        if k == "preset" then
+          if not contains(modes.PRESET_NAMES, v) then
+            bad("ecu.preset", "must be one of \"" .. table.concat(modes.PRESET_NAMES, "\", \"") .. "\", got " .. show(v))
+          end
+        elseif not ECU_MODES[k] then
+          bad("ecu." .. tostring(k), "isn't a mode: arcade, sport or sim")
+        elseif type(v) ~= "table" then
+          bad("ecu." .. k, "must be a table")
+        else
+          for field, x in pairs(v) do
+            local f = modes.ECU_FIELDS[field]
+            if not f then
+              bad("ecu." .. k .. "." .. tostring(field), "isn't an ECU setting")
+            else
+              local why = problem(f, x)
+              if why then bad("ecu." .. k .. "." .. field, why) end
+            end
+          end
+        end
+      end
+    end
+  end
 
   local known = {}
   for _, section in ipairs(SECTIONS) do
@@ -438,6 +472,16 @@ function schema.define(data, tune)
     error("car " .. show(who) .. ": " .. table.concat(errors, "; "), 2)
   end
   local spec = { id = data.id, name = data.name, class = data.class, blurb = data.blurb }
+  if data.ecu then
+    spec.ecuPreset = data.ecu.preset
+    spec.ecu = {}
+    for mode, map in pairs(data.ecu) do
+      if mode ~= "preset" then
+        spec.ecu[mode] = {}
+        for k, v in pairs(map) do spec.ecu[mode][k] = v end
+      end
+    end
+  end
   for _, section in ipairs(SECTIONS) do
     local given = data[section.name] or {}
     for _, f in ipairs(section.fields) do

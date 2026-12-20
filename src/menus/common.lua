@@ -144,8 +144,8 @@ end
 -- the measured number under it. Returns how tall it was.
 -- How many stats go across in w: all of them, or when their words don't fit,
 -- half as many, on two rows.
-local function statsColumns(spec, w, s)
-  local measured = carStats.of(spec)
+local function statsColumns(spec, w, s, mode)
+  local measured = carStats.of(spec, mode)
   local count = #carStats.ORDER
   local widest = 0
   for _, key in ipairs(carStats.ORDER) do
@@ -157,15 +157,16 @@ local function statsColumns(spec, w, s)
 end
 
 -- How tall the stats are in w.
-function common.statsHeight(spec, w, s)
-  local _, rows = statsColumns(spec, w, s)
+function common.statsHeight(spec, w, s, mode)
+  local _, rows = statsColumns(spec, w, s, mode)
   local rowH = theme.textSize("caption", s) * 2 + 12 * s
   return rows * rowH + (rows - 1) * 6 * s
 end
 
-function common.carStats(spec, x, y, w, s)
-  local measured = carStats.of(spec)
-  local columns = statsColumns(spec, w, s)
+-- CONTROL is the one for `mode`: the driver's arcade, sport or sim.
+function common.carStats(spec, x, y, w, s, mode)
+  local measured = carStats.of(spec, mode)
+  local columns = statsColumns(spec, w, s, mode)
   local gap = 6 * s
   local cell = (w - gap * (columns - 1)) / columns
   local segments, segGap = 10, 1 * s
@@ -193,7 +194,7 @@ function common.carCard(spec, color, x, y, w, h, s, opts)
   opts = opts or {}
   local pad = theme.gap("md", s)
   local innerW = w - 2 * pad
-  local statsH = common.statsHeight(spec, innerW, s)
+  local statsH = common.statsHeight(spec, innerW, s, opts.mode)
   local headH = theme.textSize("heading", s) + theme.textSize("caption", s) + 8 * s
   -- The car needs at least this much height, or the stats and then the blurb give way.
   local minCar = math.max(28 * s, h * 0.28)
@@ -248,7 +249,7 @@ function common.carCard(spec, color, x, y, w, h, s, opts)
   local size = perMetre * sprites.spanOf(spec)
   if size > 0 then common.car(spec, color, x + w / 2, carTop + rowH / 2, size, 0) end
 
-  if withStats then common.carStats(spec, x + pad, y + h - pad - statsH, innerW, s) end
+  if withStats then common.carStats(spec, x + pad, y + h - pad - statsH, innerW, s, opts.mode) end
 end
 
 -- A track's outline, fitted in a square size across, centred at cx, cy.

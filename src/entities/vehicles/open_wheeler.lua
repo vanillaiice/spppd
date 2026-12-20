@@ -23,5 +23,6 @@ return {
   steering = { speed = 480 },
   boost = { push = 0.6 },
   handling = { driftHold = 1.9, driftAngle = 0.9 },
+  ecu = { preset = "race", sport = { tc = 0.8, tcSlide = 0.2 } },
   looks = { body = "open_wheeler", color = { 0.8, 0.05, 0.08 }, exhaust = "center" },
 }

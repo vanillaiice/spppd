@@ -24,5 +24,6 @@ return {
   steering = { lock = 36 },
   boost = { push = 0.34 },
   handling = { driftHold = 1.6, driftAngle = 0.95 },
+  ecu = { preset = "nanny" },
   looks = { body = "baja_beast", color = { 0.85, 0.36, 0.07 }, exhaust = "split" },
 }

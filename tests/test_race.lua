@@ -167,70 +167,91 @@ h.describe("race", function()
     end)
   end
 
-  for _, entry in ipairs(catalog.builtin()) do
-    for _, assist in ipairs({ "arcade", "full" }) do
-      h.it("the AI laps " .. entry.name .. " in every car on " .. assist, function()
-        for _, spec in ipairs(garage) do
+  -- One test per car on each track, so the shards (bin/test-parallel) share
+  -- the laps out evenly and a failure names its car.
+  --
+  -- `make test` laps LAP_SHARE of the garage on each track, a different share
+  -- on each and for each kind of driver, so every car still laps every way on
+  -- several tracks; the same cars every run. `make test-full` (SPPPD_TEST_FULL)
+  -- laps every car everywhere: run it before merging a change to the driving.
+  local LAP_SHARE = 8
+  local full = os.getenv("SPPPD_TEST_FULL") == "1"
+  local function lapCars(trackIndex, variant)
+    if full then return garage end
+    local out = {}
+    for i, spec in ipairs(garage) do
+      local from = math.floor(trackIndex * #garage / #catalog.builtin()) + variant * 5
+      if (i + from) % #garage < LAP_SHARE then out[#out + 1] = spec end
+    end
+    return out
+  end
+
+  local function lapLine(entry, spec, r)
+    print(string.format("        %-10s %-15s lap %.1fs  off %.1fs  respawns %d  crashes %d",
+      entry.name, spec.name, r.last or -1, r.offSeconds, r.respawns, r.crashes))
+  end
+
+  for t, entry in ipairs(catalog.builtin()) do
+    for v, assist in ipairs({ "arcade", "full" }) do
+      for _, spec in ipairs(lapCars(t, v)) do
+        h.it("the AI laps " .. entry.name .. " in " .. spec.name .. " on " .. assist, function()
           local r = botLaps(entry, spec, 2, { assist = assist, skill = 0.98 })
-          print(string.format("        %-10s %-15s lap %.1fs  off %.1fs  respawns %d  crashes %d",
-            entry.name, spec.name, r.last or -1, r.offSeconds, r.respawns, r.crashes))
+          lapLine(entry, spec, r)
           h.assertTrue(r.finished, spec.name .. " did not finish, laps " .. r.laps)
           h.assertEq(r.respawns, 0, spec.name .. " needed respawns")
           h.assertTrue(r.offSeconds < 3, spec.name .. " spent too long off the road")
-        end
-      end)
+        end)
+      end
     end
 
-    h.it("a keyboard player can lap " .. entry.name .. " on default assists", function()
-      for _, spec in ipairs(garage) do
+    for _, spec in ipairs(lapCars(t, 3)) do
+      h.it("a keyboard player can lap " .. entry.name .. " in " .. spec.name .. " on default assists", function()
         local r = botLaps(entry, spec, 2, { digital = true, reaction = 0.05, skill = 0.9 })
-        print(string.format("        %-10s %-15s lap %.1fs  off %.1fs  respawns %d  crashes %d",
-          entry.name, spec.name, r.last or -1, r.offSeconds, r.respawns, r.crashes))
+        lapLine(entry, spec, r)
         h.assertTrue(r.finished, spec.name .. " did not finish, laps " .. r.laps)
         h.assertEq(r.respawns, 0, spec.name .. " needed respawns")
         -- A crude bang-bang bot, so some running wide is expected. The rule
         -- is that it's occasional: under a quarter of the race on the grass.
         h.assertTrue(r.offSeconds < r.time * 0.25,
           string.format("%s off the road for %.0f of %.0f s", spec.name, r.offSeconds, r.time))
-      end
-    end)
+      end)
+    end
 
-    h.it("a thumb on the stick can lap " .. entry.name .. " on auto gas", function()
-      input.clear()
-      touch.reset()
-      settings.touch, settings.autoGas, settings.touchSteer = "on", true, "stick"
-      local rest = touch.layout(1280, 720).rest
-      touch.pressed(1, rest.x, rest.y, 1280, 720)
-      for _, spec in ipairs(garage) do
-        local r = botLaps(entry, spec, 2, { thumb = thumbOn, reaction = 0.08, skill = 0.9 })
-        print(string.format("        %-10s %-15s lap %.1fs  off %.1fs  respawns %d  crashes %d",
-          entry.name, spec.name, r.last or -1, r.offSeconds, r.respawns, r.crashes))
+    for _, spec in ipairs(lapCars(t, 4)) do
+      h.it("a thumb on the stick can lap " .. entry.name .. " in " .. spec.name .. " on auto gas", function()
+        input.clear()
+        touch.reset()
+        settings.touch, settings.autoGas, settings.touchSteer = "on", true, "stick"
+        local rest = touch.layout(1280, 720).rest
+        touch.pressed(1, rest.x, rest.y, 1280, 720)
+        local ok, r = pcall(botLaps, entry, spec, 2, { thumb = thumbOn, reaction = 0.08, skill = 0.9 })
+        touch.reset()
+        settings.touch, settings.touchSteer = "auto", "buttons"
+        if not ok then error(r, 0) end
+        lapLine(entry, spec, r)
         h.assertTrue(r.finished, spec.name .. " did not finish, laps " .. r.laps)
         h.assertEq(r.respawns, 0, spec.name .. " needed respawns")
         h.assertTrue(r.offSeconds < r.time * 0.2,
           string.format("%s off the road for %.0f of %.0f s", spec.name, r.offSeconds, r.time))
-      end
-      touch.reset()
-      settings.touch, settings.touchSteer = "auto", "buttons"
-    end)
+      end)
+    end
 
-    h.it("a thumb on the buttons can lap " .. entry.name .. " on auto gas", function()
-      input.clear()
-      touch.reset()
-      settings.touch, settings.autoGas, settings.touchSteer = "on", true, "buttons"
-      for _, spec in ipairs(garage) do
-        local r = botLaps(entry, spec, 2, { thumb = buttonsOn, digital = true, reaction = 0.05, skill = 0.9 })
-        print(string.format("        %-10s %-15s lap %.1fs  off %.1fs  respawns %d  crashes %d",
-          entry.name, spec.name, r.last or -1, r.offSeconds, r.respawns, r.crashes))
+    for _, spec in ipairs(lapCars(t, 5)) do
+      h.it("a thumb on the buttons can lap " .. entry.name .. " in " .. spec.name .. " on auto gas", function()
+        input.clear()
         touch.reset()
+        settings.touch, settings.autoGas, settings.touchSteer = "on", true, "buttons"
+        local ok, r = pcall(botLaps, entry, spec, 2, { thumb = buttonsOn, digital = true, reaction = 0.05, skill = 0.9 })
+        touch.reset()
+        settings.touch, settings.touchSteer = "auto", "buttons"
+        if not ok then error(r, 0) end
+        lapLine(entry, spec, r)
         h.assertTrue(r.finished, spec.name .. " did not finish, laps " .. r.laps)
         h.assertEq(r.respawns, 0, spec.name .. " needed respawns")
         h.assertTrue(r.offSeconds < r.time * 0.25,
           string.format("%s off the road for %.0f of %.0f s", spec.name, r.offSeconds, r.time))
-      end
-      touch.reset()
-      settings.touch, settings.touchSteer = "auto", "buttons"
-    end)
+      end)
+    end
 
     h.it("draws its rivals' names by seed on " .. entry.name, function()
       local track = Track.new(entry.def)
@@ -770,7 +791,7 @@ h.describe("race", function()
     local track = Track.new(catalog.builtin()[1].def)
     local race = Race.new({ mode = "race", track = track, laps = 1, opponents = 2, seed = 3, assist = "easy" })
     h.assertEq(race.handling, "arcade")
-    h.assertEq(race.player.model.assist, dynamics.ASSISTS.arcade)
+    h.assertEq(race.player.model.assist.mode, "arcade")
     for i = 2, #race.cars do
       h.assertEq(race.cars[i].model.assist.grip, dynamics.ASSISTS.arcade.grip, "AI on arcade")
     end
@@ -1426,7 +1447,7 @@ h.describe("race", function()
     h.assertEq(race.player, car, "the same car in the race")
     h.assertEq(car.spec, spec)
     h.assertEq(car.model.spec, spec, "with the new car's tyres and engine")
-    h.assertEq(car.model.assist, tier, "on the same handling")
+    h.assertEq(car.model.assist.mode, tier.mode, "on the same handling")
     h.assertNear(car.length, spec.length * M, 1e-6)
     h.assertNear(car.width, spec.width * M, 1e-6)
     h.assertNear(car.body:getMass(), spec.mass, 1e-3)

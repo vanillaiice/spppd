@@ -29,5 +29,6 @@ return {
   brakes = { brakeG = 1.35, handbrake = 0.62 },
   boost = { push = 0.4 },
   handling = { driftHold = 2.3 },
+  ecu = { preset = "road" },
   looks = { body = "boxer", color = { 0.08, 0.34, 0.8 }, exhaust = "quad" },
 }

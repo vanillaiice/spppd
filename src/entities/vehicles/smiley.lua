@@ -23,5 +23,6 @@ return {
   brakes = { brakeG = 1.32, handbrake = 0.72 },
   boost = { push = 0.43 },
   handling = { driftHold = 3.4, driftAngle = 1.05 },
+  ecu = { preset = "road", arcade = { escSlide = 7 } },
   looks = { body = "smiley", color = { 0.78, 0.07, 0.1 }, exhaust = "corner" },
 }

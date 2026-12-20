@@ -76,7 +76,8 @@ local function drawCar(menu, row, value, x, y, w, h, s, driver)
   local _, color = menu.driverCar(driver or 1)
   -- The paint shows on the car being looked at; the others wear their own.
   if value ~= row.values[row.index()] then color = spec.color end
-  common.carCard(spec, color, x, y, w, h, s, { tag = menu.splitTag and menu.splitTag() or nil })
+  common.carCard(spec, color, x, y, w, h, s, { tag = menu.splitTag and menu.splitTag() or nil,
+    mode = menu.driverMode and menu.driverMode(driver or 1) })
 end
 
 -- A card that swipes through a row's choices. Returns nothing: the row's own

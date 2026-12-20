@@ -24,6 +24,7 @@
 local config = require("src.config")
 local json = require("src.lib.json")
 local dynamics = require("src.sim.dynamics")
+local modes = require("src.sim.modes")
 local engine = require("src.sim.engine")
 
 local raceLog = {}
@@ -272,9 +273,8 @@ function raceLog.begin(race, who, opts, extra)
   end
   local people = {}
   for s, car in ipairs(who) do
-    local tier
-    for id, table_ in pairs(dynamics.ASSISTS) do if table_ == car.model.assist then tier = id end end
-    people[s] = { car = car.spec.id, spec = plain(car.spec), tier = tier, assist = plain(car.model.assist) }
+    local tier = modes.of(car.model.assist)
+    people[s] = { car = car.spec.id, spec = plain(car.spec), tier = tier, assist = plain(modes.flat(car.model.assist)) }
   end
   local header = {
     format = raceLog.FORMAT,
