@@ -16,7 +16,7 @@ return {
   engine = {
     type = "inline", cylinders = 6, displacement = 2.6, aspiration = "turbo", boostBar = 1.2, turbos = 2,
     turboSize = 0.45, peakTorque = 525, redline = 8000,
-    whistle = 0.65, crackle = 0.2,
+    whistle = 0.8, blowoff = "flutter", crackle = 0.35,
   },
   drivetrain = {
     wheelInertia = 1.22,

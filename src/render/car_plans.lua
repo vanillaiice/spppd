@@ -985,56 +985,64 @@ plans.zapper = {
   },
 }
 
--- A big square-shouldered coupe: a long flat bonnet with a vent in the middle,
--- angular lamps cut into the corners of a wide nose, flared arches, a cabin in
--- the middle, and a tall wing on posts over a short boot with round lamps.
+-- A big square-shouldered coupe that looks built for a fight: wide angular
+-- lamps across the corners of a blunt nose over a deep mouth and a carbon lip,
+-- vents behind the front wheels, a carbon duct in the bonnet, flared square
+-- arches, a tall carbon wing on posts, and four round lamps across the tail.
 plans.kaiju = {
-  corner = 0.18, axleShift = 0.1,
-  headlamp = { 0.92, 0.7 }, taillamp = { 0.99, 0.72 },
+  corner = 0.14, axleShift = 0.1,
+  headlamp = { 0.92, 0.66 }, taillamp = { 0.99, 0.6 },
   outline = {
-    { -1, 0.62 }, { -0.99, 0.8 }, { -0.95, 0.92 }, { -0.86, 0.97 }, { -0.76, 1 }, { -0.42, 1 },
-    { -0.34, 0.94 }, { 0.3, 0.94 }, { 0.38, 1 }, { 0.74, 1 }, { 0.84, 0.96 }, { 0.94, 0.88 },
-    { 0.985, 0.74 }, { 1, 0.5 }, { 1, 0 },
+    { -1, 0.66 }, { -0.99, 0.84 }, { -0.95, 0.94 }, { -0.86, 0.98 }, { -0.78, 1 }, { -0.42, 1 },
+    { -0.36, 0.95 }, { 0.3, 0.95 }, { 0.36, 1 }, { 0.76, 1 }, { 0.86, 0.97 }, { 0.95, 0.9 },
+    { 0.99, 0.78 }, { 1, 0.5 }, { 1, 0 },
   },
   parts = {
-    -- Squared arches flared out past the doors.
-    { LIGHT, pair = { 0.74, 0.9, 0.4, 0.9, 0.38, 0.99, 0.74, 0.99 }, soft = 1 },
-    { LIGHT, pair = { -0.44, 0.9, -0.76, 0.9, -0.78, 0.99, -0.44, 0.99 }, soft = 1 },
-    { SHADE, pair = { 0.32, 0.88, -0.36, 0.88, -0.34, 0.94, 0.3, 0.94 } },
-    { SEAM, trace = { 0.32, 0.88, -0.36, 0.88 } },
-    -- The long bonnet: shut lines to the screen and a vent in the middle.
-    { SEAM, trace = { 0.95, 0.6, 0.44, 0.7 } },
-    { LIGHT, solo = { 0.88, -0.06, 0.88, -0.4, 0.46, -0.5, 0.44, -0.08 }, soft = 2 },
-    { SHADE, across = { 0.78, 0.16, 0.76, 0.22, 0.56, 0.26, 0.55, 0.14 }, soft = 2 },
-    { SEAM, trace = { 0.75, 0.05, 0.58, 0.07 }, width = 0.8 },
-    { SEAM, trace = { 0.75, 0.12, 0.58, 0.15 }, width = 0.8 },
-    -- Angular lamps in the nose corners, a wide grille between, and the dark
-    -- lip under it.
-    { TRIM, pair = { 0.995, 0.44, 0.975, 0.74, 0.9, 0.86, 0.88, 0.8, 0.95, 0.44 }, soft = 1 },
-    { FRONT_LENS, pair = { 0.985, 0.47, 0.965, 0.72, 0.905, 0.82, 0.89, 0.78, 0.958, 0.47 }, soft = 1 },
-    { BLACK, across = { 1.0, 0.38, 0.99, 0.4, 0.975, 0.38, 0.975, 0.06 }, soft = 1 },
-    { CHROME, across = { 0.985, 0.04, 0.985, 0.08 } },
+    -- Square arches flared out past the doors, the sill dark between them.
+    { LIGHT, pair = { 0.76, 0.9, 0.38, 0.9, 0.36, 0.99, 0.76, 0.99 } },
+    { LIGHT, pair = { -0.44, 0.9, -0.78, 0.9, -0.8, 0.99, -0.44, 0.99 } },
+    { SHADE, pair = { 0.3, 0.88, -0.38, 0.88, -0.36, 0.95, 0.3, 0.95 } },
+    { SEAM, trace = { 0.3, 0.88, -0.38, 0.88 } },
+    -- Vents cut into the front wings behind the wheels.
+    { BLACK, pair = { 0.36, 0.84, 0.39, 0.95, 0.35, 0.95, 0.32, 0.84 } },
+    { BLACK, pair = { 0.3, 0.84, 0.33, 0.95, 0.29, 0.95, 0.26, 0.84 } },
+    -- The long flat bonnet: shut lines to the screen, power bulge, and a carbon
+    -- duct in the middle of it.
+    { SEAM, trace = { 0.93, 0.62, 0.44, 0.72 } },
+    { LIGHT, solo = { 0.88, -0.06, 0.88, -0.44, 0.46, -0.52, 0.44, -0.08 }, soft = 2 },
+    { CARBON, across = { 0.8, 0.13, 0.78, 0.24, 0.58, 0.3, 0.56, 0.17 }, soft = 1 },
+    { WEAVE, across = { 0.77, 0.1, 0.76, 0.18, 0.6, 0.23, 0.6, 0.12 } },
+    { BLACK, across = { 0.79, 0.1, 0.785, 0.12, 0.76, 0.13, 0.76, 0.06 } },
+    -- A blunt nose: wide angular lamps across its corners, a deep mouth between
+    -- them and a carbon lip sticking out under it.
+    { CARBON, across = { 1.012, 0.04, 1.012, 0.86, 1.0, 0.9, 0.99, 0.04 } },
+    { BLACK, across = { 1.0, 0.04, 1.0, 0.5, 0.982, 0.48, 0.975, 0.04 } },
+    { TRIM, pair = { 0.998, 0.46, 0.99, 0.8, 0.95, 0.9, 0.8, 0.88, 0.82, 0.54, 0.9, 0.46 } },
+    { FRONT_LENS, pair = { 0.985, 0.5, 0.98, 0.68, 0.9, 0.68, 0.9, 0.5 }, soft = 3 },
+    { FRONT_LENS, pair = { 0.965, 0.7, 0.95, 0.86, 0.86, 0.85, 0.87, 0.7 }, soft = 3 },
+    { AMBER, pair = { 0.85, 0.56, 0.84, 0.84, 0.82, 0.84, 0.83, 0.56 } },
     -- Coupe glass: a wide screen, one long window a side, a steep rear screen.
     { GLASS, across = { 0.36, 0.1, 0.33, 0.66, 0.1, 0.62, 0.12, 0.1 }, soft = 1 },
     { SHEEN, solo = { 0.29, 0.48, 0.31, 0.16, 0.15, 0.1, 0.13, 0.38 } },
     { GLASS, pair = { 0.3, 0.8, 0.1, 0.66, -0.3, 0.6, -0.42, 0.62, -0.38, 0.8 }, soft = 1 },
     { SEAM, trace = { 0.08, 0.64, -0.3, 0.58 } },
-    { SEAM, trace = { -0.06, 0.84, -0.06, 0.94 } },
+    { SEAM, trace = { -0.06, 0.84, -0.06, 0.95 } },
     { LIGHT, solo = { 0.06, -0.1, 0.06, -0.48, -0.34, -0.46, -0.34, -0.1 } },
     { GLASS, across = { -0.37, 0.1, -0.37, 0.58, -0.52, 0.54, -0.55, 0.1 }, soft = 1 },
     { SHEEN, solo = { -0.4, 0.44, -0.4, 0.14, -0.5, 0.14, -0.51, 0.36 } },
-    -- The boot lid, then the wing on its posts, end plates and its shadow.
-    { SEAM, trace = { -0.6, 0.68, -0.96, 0.74 } },
-    { SEAM, across = { -0.7, 0.14, -0.7, 0.84, -0.8, 0.84, -0.8, 0.14 }, soft = 1 },
-    { SEAM, across = { -0.78, 0.06, -0.78, 0.9, -0.9, 0.9, -0.9, 0.06 } },
-    { LIGHT, across = { -0.79, 0.06, -0.79, 0.88, -0.88, 0.88, -0.88, 0.06 } },
-    { SEAM, trace = { -0.79, 0, -0.79, 0.88 }, width = 0.8 },
-    { TRIM, pair = { -0.77, 0.88, -0.77, 0.94, -0.91, 0.94, -0.91, 0.88 } },
-    -- Two round lamps each side, wrapping the tail corners.
-    { BLACK, across = { -0.985, 0.06, -0.98, 0.4, -0.995, 0.4, -1.0, 0.06 } },
-    { REAR_LENS, pair = { -0.99, 0.44, -0.982, 0.6, -0.965, 0.6, -0.97, 0.44 }, soft = 3 },
-    { REAR_LENS, pair = { -0.978, 0.66, -0.958, 0.84, -0.935, 0.82, -0.955, 0.66 }, soft = 3 },
-    { BLACK, pair = { 0.28, 0.93, 0.28, 1.05, 0.22, 1.05, 0.22, 0.93 }, soft = 1 },
+    -- The boot lid under a tall carbon wing on posts, end plates and its shadow.
+    { SEAM, trace = { -0.6, 0.7, -0.96, 0.76 } },
+    { SEAM, across = { -0.7, 0.06, -0.7, 0.9, -0.84, 0.9, -0.84, 0.06 }, soft = 1 },
+    { TRIM, pair = { -0.72, 0.3, -0.72, 0.36, -0.8, 0.36, -0.8, 0.3 } },
+    { CARBON, across = { -0.76, 0.06, -0.76, 0.92, -0.88, 0.92, -0.88, 0.06 } },
+    { WEAVE, across = { -0.77, 0.06, -0.77, 0.9, -0.8, 0.9, -0.8, 0.06 } },
+    { LIGHT, across = { -0.76, 0.06, -0.76, 0.92, -0.765, 0.92, -0.765, 0.06 } },
+    { BLACK, pair = { -0.74, 0.92, -0.74, 0.97, -0.9, 0.97, -0.9, 0.92 } },
+    -- Four round lamps across the tail, over a dark band.
+    { BLACK, across = { -0.9, 0.04, -0.9, 0.86, -0.97, 0.94, -0.995, 0.86, -1.0, 0.04 }, soft = 1 },
+    { REAR_LENS, pair = { -0.91, 0.24, -0.91, 0.46, -0.985, 0.46, -0.985, 0.24 }, soft = 3 },
+    { REAR_LENS, pair = { -0.91, 0.56, -0.91, 0.78, -0.975, 0.78, -0.98, 0.56 }, soft = 3 },
+    { BLACK, pair = { 0.26, 0.94, 0.26, 1.06, 0.2, 1.06, 0.2, 0.94 }, soft = 1 },
   },
 }
 

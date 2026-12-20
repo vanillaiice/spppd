@@ -24,5 +24,5 @@ return {
   boost = { push = 0.46 },
   handling = { driftHold = 3.2, driftAngle = 1.05 },
   ecu = { preset = "road" },
-  looks = { body = "zigzag", color = { 0.9, 0.62, 0.08 }, exhaust = "split" },
+  looks = { body = "zigzag", color = { 0.74, 0.04, 0.06 }, exhaust = "split" },
 }
