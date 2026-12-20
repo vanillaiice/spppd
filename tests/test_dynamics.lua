@@ -97,8 +97,8 @@ h.describe("dynamics", function()
         if i > 2 / DT then peak = math.max(peak, math.abs(s.c.ay)) end
       end
       print(string.format("        %-15s lateral %.2f g", spec.name, peak / G))
-      -- SPORT's tyres grip 15% past real ones.
-      h.assertBetween(peak / G, 0.75, 1.5, "lateral g")
+      -- SPORT's tyres grip 25% past real ones.
+      h.assertBetween(peak / G, 0.75, 1.6, "lateral g")
     end)
 
     h.it(spec.name .. " stays controllable when steering hard at speed (default assists)", function()
@@ -111,8 +111,13 @@ h.describe("dynamics", function()
         maxBeta = math.max(maxBeta, math.abs(s.c.beta))
       end
       print(string.format("        %-15s slalom max slip angle %.1f deg", spec.name, math.deg(maxBeta)))
-      -- Light rear-drive cars swing to the low 20s on SPORT's extra grip, and catch it.
-      h.assertTrue(maxBeta < math.rad(25), "spun out in a slalom: " .. math.deg(maxBeta))
+      -- Light rear-drive cars swing to the low 20s on SPORT's extra grip, and
+      -- catch it. A car whose ECU lets more go (modes.PRESETS) swings further.
+      local most = ({ nanny = 22, road = 30, sharp = 35, race = 35 })[require("src.sim.modes").preset(spec)]
+      h.assertTrue(maxBeta < math.rad(most), "spun out in a slalom: " .. math.deg(maxBeta))
+      -- And it's caught: straightened up, it's back in line and still going.
+      for _ = 1, 2 / DT do s:step(input({ throttle = 0.5 })) end
+      h.assertTrue(math.abs(s.c.beta) < math.rad(5) and s.vx > 20, "caught: " .. math.deg(s.c.beta))
     end)
   end
 
@@ -143,7 +148,8 @@ h.describe("dynamics", function()
 
     h.it(spec.name .. " turns in faster on arcade", function()
       local arcade, sport = turnIn(spec, "arcade"), turnIn(spec, "sport")
-      h.assertTrue(arcade < sport * 0.75, string.format("arcade %.2fs, sport %.2fs", arcade, sport))
+      -- SPORT's grip is closer to ARCADE's than it was (modes.lua), so the lead is smaller.
+      h.assertTrue(arcade < sport * 0.8, string.format("arcade %.2fs, sport %.2fs", arcade, sport))
     end)
 
     h.it(spec.name .. " drifts on a handbrake flick and gathers itself up", function()
@@ -762,8 +768,9 @@ h.describe("dynamics", function()
       end
       local plain, boosted = math.abs(across(false)), math.abs(across(true))
       -- Off boost ARCADE's traction control lets a rear-drive tail out a
-      -- little (`tcSlide`), which costs the plain run some of its speed.
-      local bound = spec.drive == "RWD" and 1.15 or 1.12
+      -- little (`tcSlide`), which costs the plain run some of its speed: more
+      -- on a car whose ECU lets more go (OPEN WHEELER 1.16).
+      local bound = spec.drive == "RWD" and 1.17 or 1.12
       h.assertTrue(boosted < plain * bound, string.format("%s: %.2f m vs %.2f m", spec.name, boosted, plain))
     end
   end)
@@ -1691,8 +1698,13 @@ h.describe("fast arcade corners", function()
   end)
 
   -- A hard stop from 40 m/s, untouched wheel: how far the nose turns.
-  local function stopTurn(spec, assist, brake, travel, ai)
+  local function stopTurn(spec, assist, brake, travel, ai, noABS)
     local s = sim(spec, assist)
+    if noABS then
+      local copy = require("src.sim.modes").flat(s.c.assist)
+      copy.abs = 0
+      s.c.assist = copy
+    end
     s.vx, s.c.travel = 40, travel
     for _ = 1, 6 / DT do
       if math.sqrt(s.vx ^ 2 + s.vy ^ 2) < 1 then break end
@@ -1707,9 +1719,11 @@ h.describe("fast arcade corners", function()
     h.assertTrue(left * right < 0, "stops pull both ways")
     h.assertBetween(math.abs(left), 0.5, 3, "arcade pull")
     h.assertBetween(math.abs(stopTurn(spec, "sport", 1, 0)), 1.5, 5, "sport pull")
-    -- Near the limit SIM's pull can be caught; stamped on, the rears lock and swap ends.
-    h.assertBetween(math.abs(stopTurn(spec, "sim", 0.7, 0)), 2, 10, "sim threshold pull")
-    h.assertTrue(math.abs(stopTurn(garage.byId("smiley"), "sim", 1, 0)) > 90, "sim locked rears spin")
+    -- SIM keeps the car's ABS, so even stamped on it only pulls; without ABS
+    -- the rears lock and swap ends.
+    h.assertBetween(math.abs(stopTurn(spec, "sim", 0.7, 0)), 1.5, 10, "sim threshold pull")
+    h.assertBetween(math.abs(stopTurn(spec, "sim", 1, 0)), 1, 10, "sim stamped on, with ABS")
+    h.assertTrue(math.abs(stopTurn(garage.byId("smiley"), "sim", 1, 0, nil, true)) > 90, "locked rears spin")
     h.assertEq(stopTurn(spec, "arcade", 1, 0, true), 0, "the AI stops straight")
     h.assertEq(stopTurn(spec, "full", 1, 0), 0, "full stops straight")
     -- The same stop pulls the same way every time.

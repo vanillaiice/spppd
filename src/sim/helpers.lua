@@ -118,7 +118,7 @@ end
 -- steering winds on, easing to the tier's `turnHold` once it's been still.
 function helpers.updateTurnIn(c, input, dt)
   local hold = c.assist.turnHold
-  if hold >= 1 or c.plainArcade then
+  if hold >= 1 or c.plainArcade or input.autoGas then
     c.turnIn = 1
     return
   end

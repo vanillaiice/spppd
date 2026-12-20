@@ -258,7 +258,7 @@ local function updateSteering(c, input, vx, vy, r, dt)
   local target = steerInput * maxAngle + travel * assist.caster * (1 - loose * 0.6)
   target = max(-lock, min(lock, target))
 
-  local rate = spec.steerSpeed / (1 + speed * 0.018)
+  local rate = spec.steerSpeed * assist.steering / (1 + speed * 0.018)
   local delta = target - c.steer
   local maxStep = rate * dt
   if abs(steerInput) < 0.01 then maxStep = maxStep * 1.6 end
@@ -320,7 +320,7 @@ end
 -- Turn "accelerate / brake" pedals into drive and brake demands, handling
 -- the shift into reverse when the car is stopped and the brake is held.
 local function resolvePedals(c, input, vx, dt)
-  local throttle, brake = input.throttle, input.brake
+  local throttle, brake = ecu.throttle(c, input, input.throttle), input.brake
   if input.autoGas then throttle = min(throttle, autoLift(c, vx, dt)) end
   -- At the lights the brake only holds the car, for a burnout: no backing up.
   if input.rev then
@@ -543,9 +543,15 @@ function dynamics.step(c, input, vx, vy, r, dt)
   c.unsettle = max(0, (c.unsettle or 0) - dt * K.UNSETTLE_FADE)
   updateBoost(c, input, speed, dt)
   updateDrift(c, input, vx, dt)
-  -- The AI, and a driver on AUTO GAS who has no throttle to drive the car's
-  -- character with, get the ARCADE help as it was: see `turnHold`.
-  c.plainArcade = (input.ai or input.autoGas) and true or false
+  -- The AI drives on its own map (modes.forAI), and its stability control
+  -- catches as the mode always did. A driver on AUTO GAS gets the car's map,
+  -- but all of the turn help (`turnHold`): there's no throttle to turn with.
+  if input.ai and not c.assist.ai then
+    c.assist = modes.forAI(c.assist); assist = c.assist
+  elseif c.assist.ai and not input.ai then
+    c.assist = modes.resolve(spec, c.assist.mode); assist = c.assist
+  end
+  c.plainArcade = input.ai and true or false
   updateSteering(c, input, vx, vy, r, dt)
   updateTurnIn(c, input, dt)
   K.updateEntries(c, input, speed, dt)
@@ -602,12 +608,14 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local drift = c.drift * assist.drift
   local loose = max(drift, holdShare(c))
   local held = holdShare(c) * assist.hold
-  if assist.esc > 0 and speed > 4 and vx > 0 then
+  if (assist.esc > 0 or assist.turn > 0 or drift > 0 or held > 0) and speed > 4 and vx > 0 then
     local yawLimit = (spec.grip * c.gripNow + c.hookGrip) * G / speed * 1.15
     local yawRef = max(-yawLimit, min(yawLimit, vx * math.tan(steer) / spec.wheelbase))
     local yawErr = r - yawRef
     escMoment = helpers.turnHelp(c, r, yawRef, speed, loose)
-    escMoment, pedal = ecu.stability(c, escMoment, pedal, yawRef, yawErr, beta, drift, loose)
+    if assist.esc > 0 then
+      escMoment, pedal = ecu.stability(c, escMoment, pedal, yawRef, yawErr, beta, drift, loose)
+    end
     escMoment = helpers.driftSprings(c, input, escMoment, yawErr, beta, betaRate, drift, held, entering)
     -- These are turning forces, not brakes as on a real car, so at walking pace
     -- a correction the tyres hold off pours energy into the car: it crabbed

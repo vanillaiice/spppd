@@ -16,7 +16,7 @@ local abs, min, max = math.abs, math.min, math.max
 function ecu.stability(c, escMoment, pedal, yawRef, yawErr, beta, drift, loose)
   local spec, assist = c.spec, c.assist
   -- A drift is allowed to run wide of what stability control would accept.
-  local allow = c.plainArcade and K.ESC_SLIDE or assist.escSlide
+  local allow = c.plainArcade and K.ESC_SLIDE or assist.escSlide or K.ESC_SLIDE
   local slide = max(0, c.slideAngle - (allow + (K.DRIFT_MAX_BETA - allow) * loose)) / 0.3
   local over = max(0, abs(yawErr) - 0.18 - loose * 2)
   if over > 0 or slide > 0 then
@@ -60,6 +60,14 @@ function ecu.traction(c)
     tc = tc * (1 - share * (1 - out))
   end
   return tc
+end
+
+-- The throttle map: part pedal gives more (sharp) or less (soft) than its
+-- share. A person's pedal only: the AI and AUTO GAS ask for what they mean.
+function ecu.throttle(c, input, throttle)
+  local map = c.assist.throttleMap
+  if map == 1 or input.ai or input.autoGas or throttle <= 0 or throttle >= 1 then return throttle end
+  return throttle ^ map
 end
 
 return ecu

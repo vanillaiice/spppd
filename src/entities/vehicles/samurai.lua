@@ -21,5 +21,6 @@ return {
   brakes = { brakeG = 1.25, handbrake = 0.47 },
   boost = { push = 0.31 },
   handling = { driftHold = 2.1 },
+  ecu = { preset = "nanny", sport = { blip = true }, sim = { blip = true } },
   looks = { body = "samurai", color = { 0.32, 0.36, 0.26 }, exhaust = "corner" },
 }

@@ -26,5 +26,6 @@ return {
   steering = { lock = 37, speed = 450 },
   boost = { push = 0.36 },
   handling = { driftHold = 1.8, driftAngle = 1 },
+  ecu = { preset = "nanny" },
   looks = { body = "buckaroo", color = { 0.42, 0.56, 0.62 }, exhaust = "corner" },
 }

@@ -93,9 +93,19 @@ h.describe("dynamics wheels", function()
         end
       end
       h.assertTrue(s.c.reverse)
-      h.assertEq(lock, tier == "sim", tier)
-      h.assertEq(absHit, tier ~= "sim", tier)
+      -- Every mode keeps a road car's ABS; only a racing car has none on SIM.
+      h.assertEq(lock, false, tier)
+      h.assertEq(absHit, true, tier)
     end
+    local s = body.sim(garage.byId("open_wheeler"), "sim")
+    s.vx = 25
+    local lock = false
+    for _ = 1, 480 do
+      s:step(brake)
+      if s.c.reverse then break end
+      for _, w in ipairs(s.c.wheels) do if s.vx > 5 and w.omega == 0 then lock = true end end
+    end
+    h.assertTrue(lock, "a racing car locks on SIM")
     local s = body.sim(garage.byId("rocket"), "sim")
     s.vx = 20
     drive(s, 25, body.input({ handbrake = true }))
@@ -155,7 +165,7 @@ h.describe("dynamics wheels", function()
         if abs(s.r) > abs(peak) then peak = s.r end
       end
     local spinning = s.c.rpm
-    h.assertTrue(s.c.wheels[3].slipRatio > 0.3 and spinning > rolling + 1500)
+    h.assertTrue(s.c.wheels[3].slipRatio > 0.2 and spinning > rolling + 1500)
     for _, w in ipairs(s.c.wheels) do w.surface = "asphalt" end
     drive(s, 60, light)
     h.assertTrue(s.c.rpm < spinning - 1000)

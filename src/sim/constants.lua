@@ -118,16 +118,11 @@ K.TURN_IN_TIME = 0.4
 K.TURN_IN_FADE = 0.4
 K.TURN_IN_RATE = 0.5
 K.TURN_IN_LIFT = 0.2
--- Stability control's catch comes in at a slide of ESC_SLIDE (rad), and on the
--- tiers with `escChar` sooner or later by the car: times its driftHold over
--- ESC_SLIDE_HOLD, raised to ESC_SLIDE_SPREAD. TOFU's tail gets out further
--- than HOT HATCH's before it's caught.
+-- Stability control's catch comes in at a slide of ESC_SLIDE (rad) for the AI
+-- and any map that doesn't say; each car's ECU map sets its own (`escSlide`).
 K.ESC_SLIDE = 0.11
-K.ESC_SLIDE_HOLD = 3.1
-K.ESC_SLIDE_SPREAD = 0.5
--- Traction control on a rear-drive car, on the tiers with `tcSlide`: that share
--- of it (times the car's driftHold over ESC_SLIDE_HOLD, to ESC_SLIDE_SPREAD)
--- stands back until the slide passes TC_SLIDE_FREE (rad), all of it back by
+-- Traction control on a rear-drive car, on maps with `tcSlide`: that share of
+-- it stands back until the slide passes TC_SLIDE_FREE (rad), all of it back by
 -- TC_SLIDE_FULL, so the tail steps out on the gas and is then caught.
 K.TC_SLIDE_FREE, K.TC_SLIDE_FULL = math.rad(4), math.rad(12)
 K.TC_SLIDE_AY = 0.6                 -- g of cornering it takes for all of it

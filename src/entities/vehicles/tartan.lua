@@ -25,5 +25,6 @@ return {
   brakes = { brakeG = 1.32, handbrake = 0.66 },
   boost = { push = 0.38 },
   handling = { driftHold = 1.2, driftAngle = 0.9 },
+  ecu = { preset = "nanny" },
   looks = { body = "tartan", color = { 0.85, 0.1, 0.07 }, exhaust = "split" },
 }

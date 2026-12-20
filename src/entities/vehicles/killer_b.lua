@@ -27,5 +27,6 @@ return {
   steering = { lock = 36, speed = 480 },
   boost = { push = 0.5 },
   handling = { driftHold = 2.6 },
+  ecu = { preset = "sharp" },
   looks = { body = "killer_b", color = { 0.95, 0.95, 0.93 }, exhaust = "center" },
 }

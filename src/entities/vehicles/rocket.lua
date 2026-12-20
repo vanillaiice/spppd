@@ -24,5 +24,6 @@ return {
   steering = { speed = 470 },
   boost = { push = 0.46 },
   handling = { driftHold = 3.1 },
+  ecu = { preset = "sharp" },
   looks = { body = "rocket", color = { 0.95, 0.72, 0.1 }, exhaust = "split" },
 }

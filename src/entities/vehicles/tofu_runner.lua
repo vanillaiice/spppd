@@ -21,5 +21,6 @@ return {
   brakes = { brakeG = 1.3, handbrake = 0.69 },
   boost = { push = 0.4 },
   handling = { driftHold = 4, driftAngle = 1.1 },
+  ecu = { preset = "road", arcade = { escSlide = 7.5 } },
   looks = { body = "tofu_runner", color = { 0.94, 0.94, 0.92 }, exhaust = "corner" },
 }

@@ -27,5 +27,6 @@ return {
   brakes = { handbrake = 0.6 },
   boost = { push = 0.39 },
   handling = { driftHold = 2.1 },
+  ecu = { preset = "road" },
   looks = { body = "4wd_monster", color = { 0.1, 0.25, 0.62 }, exhaust = "corner" },
 }

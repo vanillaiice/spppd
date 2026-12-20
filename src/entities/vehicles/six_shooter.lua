@@ -26,5 +26,6 @@ return {
   steering = { speed = 440 },
   boost = { push = 0.48 },
   handling = { driftHold = 3.4, driftAngle = 1.05 },
+  ecu = { preset = "road" },
   looks = { body = "six_shooter", color = { 0.96, 0.42, 0.06 }, exhaust = "corner" },
 }

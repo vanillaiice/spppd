@@ -22,5 +22,6 @@ return {
   brakes = { handbrake = 0.67 },
   boost = { push = 0.37 },
   handling = { driftHold = 1, driftAngle = 0.85 },
+  ecu = { preset = "nanny" },
   looks = { body = "hot_hatch", color = { 1, 0.47, 0.02 }, exhaust = "corner" },
 }

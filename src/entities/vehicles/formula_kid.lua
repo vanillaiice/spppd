@@ -24,5 +24,6 @@ return {
   steering = { speed = 380 },
   boost = { push = 0.65 },
   handling = { driftHold = 1.9 },
+  ecu = { preset = "race" },
   looks = { body = "formula_kid", color = { 0.08, 0.32, 0.78 }, exhaust = "center" },
 }

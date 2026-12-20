@@ -26,5 +26,6 @@ return {
   steering = { speed = 460 },
   boost = { push = 0.5 },
   handling = { driftHold = 2.8 },
+  ecu = { preset = "sharp", sport = { blip = true }, sim = { blip = true } },
   looks = { body = "screamer", color = { 0.07, 0.45, 0.55 }, exhaust = "quad" },
 }
