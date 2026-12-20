@@ -315,6 +315,9 @@ function love.keypressed(key, scancode, isRepeat)
     if key == "f7" and not isRepeat and require("src.race_log").profile() == "full" then
       rm.take(require("src.sim.takes").cycle())
     end
+    if key == "f6" and not isRepeat and require("src.race_log").profile() == "full" then
+      rm.take("CAMERA " .. require("src.sim.takes").cycleCamera())
+    end
     -- Any key but pause cuts the look over the field short.
     if key ~= input.keyFor("pause") and key ~= input.fixedKeyFor("pause") then rm.skipIntro() end
   end
