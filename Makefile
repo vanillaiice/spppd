@@ -1,4 +1,4 @@
-.PHONY: ai identity run run-log run-phone racelog drift-report swap racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-online test-online-visual listen fx physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-online test-online-visual listen fx physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -84,6 +84,8 @@ racelog:
 	$(LOVE) . --racelog list
 drift-report:
 	$(LOVE) . --racelog report "$(LOG)"
+racelog-events:
+	FILTER="$(FILTER)" $(LOVE) . --racelog events "$(LOG)"
 racelog-csv:
 	$(LOVE) . --racelog csv "$(LOG)" "$(OUT)"
 swap:

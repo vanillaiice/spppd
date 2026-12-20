@@ -23,7 +23,7 @@ local function race(opts)
   settings.car = (opts.spec or garage[3]).id
   rm.start({
     mode = opts.mode or "race", entry = opts.track and catalog.find(opts.track), spec = opts.spec or garage[3],
-    laps = 3, opponents = opts.opponents or 5, difficulty = opts.difficulty or "pro", time = opts.time or "day",
+    laps = opts.laps or 3, opponents = opts.opponents or 5, difficulty = opts.difficulty or "pro", time = opts.time or "day",
     startDelay = opts.startDelay or 0.2, seed = opts.seed or 3, assist = opts.assist or "sport", clock = opts.clock,
     intro = opts.intro,
   })
@@ -348,6 +348,16 @@ local SCENES = {
     settings.dashStyle = os.getenv("SPPPD_DASH") or settings.dashStyle
     race({ track = "mirage", time = os.getenv("SPPPD_TIME") or "day", spec = garage.byId(os.getenv("SPPPD_CAR") or "cyber"), opponents = 2 })
     autopilot()
+  end,
+  -- A lap of PROVING with the look over the field, the lights and five rivals,
+  -- on a sloppy autopilot: with SPPPD_RACELOG=full, a race log to check replays on.
+  lograce = function()
+    race({ track = "proving", laps = 1, opponents = 5, startDelay = require("src.config").START_DELAY, intro = true,
+      seed = 11 })
+    -- A sloppy hand, so it rubs the others and finds the fences.
+    local AI = require("src.ai_controller")
+    local r = rm.race()
+    r.player.driver = AI.new(r.track, r.player, { skill = 1, wobble = 0.3, tactics = { followGap = 0.2, sideMargin = 0 } })
   end,
   day = function() race({ track = "mirage", time = "day" }) autopilot() end,
   dusk = function() race({ track = "highlands", time = "dusk" }) autopilot() end,
