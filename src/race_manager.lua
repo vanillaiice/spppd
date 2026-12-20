@@ -48,7 +48,13 @@ local BLIP_GAP = 0.25  -- seconds between rev blips, braking down through the ge
 
 local session -- everything that belongs to the current race
 local raceLog = require("src.race_log")
-local takes = require("src.sim.takes")
+
+-- How much road the camera shows ahead at speed (picked 2026-12-20, AHEAD):
+-- seconds of it, how low the car sits in the view (share of the height below
+-- the middle), and how far the camera may pull back for it, as a share of its
+-- usual distance: on a phone much less, or the car is a speck. Not on half a
+-- screen.
+local LOOK = { seconds = 1.2, drop = 0.3, least = 0.6, leastPhone = 0.75 }
 
 -- Camera distance: how close it sits when slow, and how far it pulls back at
 -- top speed. Closer feels faster, further shows more road.
@@ -324,12 +330,6 @@ end
 -- Something else moves the cars each step: fn(dt) in place of the physics.
 function rm.setStepper(fn)
   if session then session.stepper = fn end
-end
-
--- TEMPORARY: says which drift take is on, and logs the switch.
-function rm.take(name)
-  raceLog.event("take", nil, { take = name })
-  if session then rm.setToast("TAKE " .. name, colors.marshal, 1.5) end
 end
 
 function rm.isRunning()
@@ -832,22 +832,21 @@ local function syncView(view, blend)
   local pullBack = framing.pullBack * (phone and PHONE_PULLBACK or 1)
   local close = base * framing.close * (phone and PHONE_ZOOM or 1)
   local targetZoom = close * (1 - pullBack * speedFade)
-  -- TEMPORARY (src/sim/takes.lua, F6): how low the car sits, and enough road
-  -- ahead to see a braking point coming, as far as the camera may pull back.
-  local look = takes.cameraValues()
-  local drop = look.drop
-  if look.seconds > 0 and not session.split then
-    local ahead = look.seconds * speed
-    local least = close * (phone and look.leastPhone or look.least)
+  -- Enough road ahead to see a braking point coming, as far as the camera may
+  -- pull back for it.
+  local drop = LOOK.drop
+  if not session.split then
+    local ahead = LOOK.seconds * speed
+    local least = close * (phone and LOOK.leastPhone or LOOK.least)
     local shown = sh / 2 + math.min(sh * drop, carDropCap(sh, targetZoom))
     if ahead > 0 then targetZoom = math.min(targetZoom, math.max(least, shown / (M * ahead))) end
   end
 
-  -- The camera breathes with the car: it falls back under power and leans
-  -- in under braking, and boost throws it back further.
+  -- The camera breathes with the car: it falls back under power, and boost
+  -- throws it back further. It doesn't lean in under braking: that took road
+  -- away just when it was needed.
   local model = car.model
-  local surge = math.max(-1, math.min(1, model.ax / 10))
-  if not look.lean then surge = math.max(0, surge) end
+  local surge = math.max(0, math.min(1, model.ax / 10))
   targetZoom = targetZoom * (1 - surge * (0.05 + speedFade * 0.025))
   if model.boostState == "active" then targetZoom = targetZoom * (phone and PHONE_BOOST or 0.86) end
   cam.zoom = cam.zoom + (targetZoom - cam.zoom) * blend * 1.1

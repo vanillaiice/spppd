@@ -160,7 +160,7 @@ K.TC_SLIDE_AY = 0.6                 -- g of cornering it takes for all of it
 -- drives the outside wheel harder so the car turns on the gas. It aims at the
 -- yaw the steering asks for, held to VECTOR_REACH times what the tyres can
 -- carry, so a car running wide at the limit still asks it for more.
-K.VECTOR_ON = 1             -- 0 switches it off (the OLD take in src/sim/takes.lua)
+K.VECTOR_ON = 1             -- 0 switches it off (as it was before 2026-12-20)
 K.VECTOR_REACH = 1.25
 K.VECTOR_DEAD = 0.01        -- rad/s of yaw error it lets be
 K.VECTOR_FULL = 0.08        -- rad/s of yaw error for all it has
