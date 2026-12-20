@@ -2,8 +2,14 @@
 -- `make replay LOG=<file>`, through `love . --visual replay` with SPPPD_LOG set.
 -- The cars are put where they were, step by step, so it's the race as driven,
 -- with the game's own camera, effects and engine sound, for watching or for
--- recording. It doesn't run the physics again: the damage comes from the log
--- instead (wrecks, staggers and the hard hits, where they landed).
+-- recording. It doesn't run the physics again: the rest comes from the log.
+--
+-- From the log: the look over the field and the lights (beeps and GO), laps,
+-- the finish and the results, places on the tower, wrecks, staggers and hits
+-- with their sparks, marks and sounds, rubbing and scraping. A log of FX 1 or
+-- later (header `fx`) also kept every banner, the lights' start, every hit and
+-- every car's place; an older one gets those worked out, and misses the
+-- lighter knocks and the scrapes it never wrote down.
 --
 --   Space pause   Left/Right 5 s back/on   1-4 speed (1/4, 1/2, 1, 2)
 --   C camera      Esc quit
@@ -21,6 +27,7 @@ local replay = {}
 local M = config.METER
 local SPEEDS = { 0.25, 0.5, 1, 2 }
 local BOOST = { [0] = "ready", [1] = "active", [2] = "cooldown" }
+local PHASES = { [0] = "countdown", [1] = "racing", [2] = "finished" }
 
 local function lerp(a, b, u) return a + (b - a) * u end
 local function lerpAngle(a, b, u)
@@ -45,10 +52,20 @@ end
 
 local jumped = false -- a seek: no in-between from where the cars were
 
--- The events that change how a car looks, and the order of those in one step:
--- the hits land first, as they do in the game (where the impacts are dealt
--- with before the car is drawn), so a wreck folds in where it hit.
-local LOOKS = { hit = 1, stagger = 2, crash = 2, recover = 3, respawn = 3 }
+local function place(car, x, y, a, vx, vy)
+  car.prevX, car.prevY, car.prevA = car.curX, car.curY, car.curA
+  car.curX, car.curY, car.curA = x * M, y * M, a
+  if jumped then car.prevX, car.prevY, car.prevA = car.curX, car.curY, car.curA end
+  car.body:setPosition(car.curX, car.curY)
+  car.body:setAngle(a)
+  local ca, sa = math.cos(a), math.sin(a)
+  car.body:setLinearVelocity((vx * ca - vy * sa) * M, (vx * sa + vy * ca) * M)
+end
+
+-- The events a replay acts on, and their order within one step: the hits land
+-- first, as in the game (the impacts are dealt with before the car is drawn),
+-- so a wreck folds in where it hit; banners last, over what made them.
+local ORDER = { hit = 1, rub = 1, stagger = 2, crash = 2, recover = 3, respawn = 3, lap = 4, finish = 4, toast = 5 }
 
 -- Where a hit landed when an older log didn't say: the side the car was
 -- shoved from, by how its speed changed over the hit (rows of a person's car).
@@ -73,16 +90,6 @@ local function guessPoint(car, rows, I, tick)
   return lx / scale, ly / scale
 end
 
-local function place(car, x, y, a, vx, vy)
-  car.prevX, car.prevY, car.prevA = car.curX, car.curY, car.curA
-  car.curX, car.curY, car.curA = x * M, y * M, a
-  if jumped then car.prevX, car.prevY, car.prevA = car.curX, car.curY, car.curA end
-  car.body:setPosition(car.curX, car.curY)
-  car.body:setAngle(a)
-  local ca, sa = math.cos(a), math.sin(a)
-  car.body:setLinearVelocity((vx * ca - vy * sa) * M, (vx * sa + vy * ca) * M)
-end
-
 function replay.start()
   local path = os.getenv("SPPPD_LOG")
   assert(path and path ~= "", "set SPPPD_LOG to a race log (make replay does)")
@@ -92,12 +99,39 @@ function replay.start()
   assert(entry, "replays need a track that's here: " .. tostring(h.track.name))
   local spec = assert(garage.byId(h.people[1].car), "no car " .. tostring(h.people[1].car))
   settings.car = spec.id
+  local I = log.index
+  local fx = (h.fx or 0) >= 1
+
+  -- The people's steps by slot (by the race's car index below).
+  local seats = {}
+  for i, info in ipairs(h.cars) do
+    if info.slot and log.rows[info.slot] then seats[i] = log.rows[info.slot] end
+  end
+  local first = seats[1] and seats[1][1] or nil
+
+  -- The start: when the lights began and when it went green. An older log
+  -- didn't note the lights: they began a countdown before the green.
+  local startDelay = h.startDelay or config.START_DELAY
+  local goTick
+  for _, row in ipairs(seats[1] or {}) do
+    if row[I.phase] >= 1 then goTick = row[I.tick] break end
+  end
+  local firstTick = first and first[I.tick] or 0
+  goTick = goTick or firstTick
+  local lightsTick
+  for _, e in ipairs(log.events) do
+    if e.kind == "lights" then lightsTick = e.tick break end
+  end
+  lightsTick = lightsTick or math.max(firstTick, goTick - math.floor(startDelay / h.dt + 0.5))
+  -- A look over the field ran first when the lights waited for it.
+  local hadIntro
+  if h.intro ~= nil then hadIntro = h.intro else hadIntro = (lightsTick - firstTick) * h.dt > 0.5 end
 
   local people = #h.people
   rm.start({
     mode = h.mode or "race", entry = entry, spec = spec, laps = h.laps or 3, opponents = math.max(0, #h.cars - people),
-    difficulty = h.difficulty or "pro", time = h.time or "day", seed = h.seed, startDelay = 0.01,
-    assist = h.people[1].tier, replay = true,
+    difficulty = h.difficulty or "pro", time = h.time or "day", seed = h.seed, startDelay = startDelay,
+    assist = h.people[1].tier, replay = true, intro = hadIntro or nil,
   })
   state.screen = "race"
   local race = rm.race()
@@ -106,35 +140,34 @@ function replay.start()
     local car = race.cars[i]
     local want = garage.byId(info.car)
     if car and want and car.spec.id ~= want.id then race:swapCar(car, want, want.color) end
+    -- Rivals by the names they raced under (logs from FX 1 keep them).
+    if car and not info.slot and info.name and info.name ~= "AI" then car.name = info.name end
   end
   for _, car in ipairs(race.cars) do car.driver = nil end
+  -- The log's banners are the ones shown; the hooks below would make their own.
+  rm.setReplayToasts(fx)
 
-  -- The people's steps by slot, and the rest by the race's car index.
-  local I = log.index
+  -- Every car's record at OTHER_HZ, by the race's car index.
   local others = {}
   for _, o in ipairs(log.others) do
     local list = others[o[2]] or {}
     others[o[2]] = list
-    list[#list + 1] = { tick = o[1], x = o[3], y = o[4], a = o[5], speed = o[6] }
+    list[#list + 1] = { tick = o[1], x = o[3], y = o[4], a = o[5], speed = o[6], place = o[7], distance = o[8],
+      lap = o[9], flags = o[10], finish = o[11] }
   end
-  local seats = {}
-  for i, info in ipairs(h.cars) do
-    if info.slot and log.rows[info.slot] then seats[i] = log.rows[info.slot] end
-  end
-  local first = seats[1] and seats[1][1] or nil
   local lastTick = 0
   for _, rows in pairs(seats) do lastTick = math.max(lastTick, rows[#rows][I.tick]) end
   for _, list in pairs(others) do lastTick = math.max(lastTick, list[#list].tick) end
 
-  local tick, speedIndex, paused = first and first[I.tick] or 0, 3, false
+  local tick, speedIndex, paused = firstTick, 3, false
 
-  -- Damage, by event, in the order they happened.
-  local looks = {}
+  local events = {}
   for _, e in ipairs(log.events) do
-    if LOOKS[e.kind] and e.data.car and race.cars[e.data.car] then looks[#looks + 1] = e end
+    local car = e.data.car
+    if ORDER[e.kind] and (e.kind == "toast" or (car and race.cars[car])) then events[#events + 1] = e end
   end
-  local nextLook = 1
-  local wrecked = {} -- by car index, from crash and recover: the cars without rows
+  local nextEvent = 1
+  local wrecked = {} -- by car index, from crash and recover: an older log's other cars
 
   local function markHit(car, i, e)
     local lx, ly = e.data.x, e.data.y
@@ -146,76 +179,116 @@ function replay.start()
     end
   end
 
+  local function finish(car, d)
+    car.finished = not d.timedOut
+    car.timedOut = d.timedOut or nil
+    car.place = d.place or car.place
+    car.finishTime = d.time or car.finishTime
+  end
+
   -- The hardest knock of a step a car, for its one sound.
   local hardest = {}
 
   local function apply(e)
-    local i = e.data.car
-    local car = race.cars[i]
-    if e.kind == "hit" then
-      local wx, wy = car:toWorld(e.data.x or 0, e.data.y or 0)
-      local strength = e.data.s or car_view.HIT_DEBRIS
-      rm.replayHit(car, wx, wy, strength, e.data.wall)
+    local d, i = e.data, e.data.car
+    local car = i and race.cars[i]
+    if e.kind == "toast" then
+      if fx then rm.replayToast(d) end
+    elseif e.kind == "hit" then
+      local wx, wy = car:toWorld(d.x or 0, d.y or 0)
+      local strength = d.s or car_view.HIT_DEBRIS
+      rm.replayHit(car, wx, wy, strength, d.wall)
+      -- Sparks once a contact: two cars share theirs.
+      if d.nx and (not d.with or d.with > i) then
+        rm.replaySparks(wx, wy, d.nx, d.ny, math.min(2.5, strength * 3))
+      end
       hardest[car] = math.max(hardest[car] or 0, strength)
+    elseif e.kind == "rub" then
+      rm.replaySparks(d.x * M, d.y * M, d.nx, d.ny, d.s)
     elseif e.kind == "stagger" then
       markHit(car, i, e)
-      rm.onStagger(car, e.data.hit)
+      rm.onStagger(car, d.hit)
       -- Older logs have no hits: the knock is the stagger's own, as a crash's is.
-      hardest[car] = math.max(hardest[car] or 0, (e.data.hit or 0) * car.spec.mass / 9000)
+      if not fx then hardest[car] = math.max(hardest[car] or 0, (d.hit or 0) * car.spec.mass / 9000) end
     elseif e.kind == "crash" then
       markHit(car, i, e)
-      car.wreckHit = e.data.hit
+      car.wreckHit = d.hit
       wrecked[i] = true
       -- The banner, the jolt and the crash's own sound, as in the race.
-      rm.onCrash(car, e.data.hit or 0)
+      rm.onCrash(car, d.hit or 0)
       hardest[car] = nil
-    else
+    elseif e.kind == "recover" or e.kind == "respawn" then
       wrecked[i] = nil
       if e.kind == "respawn" then car_view.mend(car) end
       rm.onRecover(car)
+    elseif e.kind == "lap" then
+      rm.replayLap(car, d.time or 0, d.clean)
+    elseif e.kind == "finish" then
+      finish(car, d)
     end
   end
 
-  -- Every event up to this tick, the hits of a step before what they caused.
+  -- Every event up to this tick, a step's in the order above.
   local function catchUp()
-    while nextLook <= #looks and looks[nextLook].tick <= tick do
-      local at, group = looks[nextLook].tick, {}
-      while nextLook <= #looks and looks[nextLook].tick == at do
-        group[#group + 1] = looks[nextLook]
-        nextLook = nextLook + 1
+    while nextEvent <= #events and events[nextEvent].tick <= tick do
+      local at, group = events[nextEvent].tick, {}
+      while nextEvent <= #events and events[nextEvent].tick == at do
+        group[#group + 1] = events[nextEvent]
+        nextEvent = nextEvent + 1
       end
-      table.sort(group, function(a, b) return LOOKS[a.kind] < LOOKS[b.kind] end)
+      table.sort(group, function(a, b) return ORDER[a.kind] < ORDER[b.kind] end)
       hardest = {}
       for _, e in ipairs(group) do apply(e) end
       for car, strength in pairs(hardest) do rm.replayImpact(car, strength) end
     end
   end
 
-  -- After a seek: every car whole, and wrecked or not as the log has it there,
-  -- without throwing the bits of every hit on the way.
+  -- After a seek: every car whole, wrecked and finished or not as the log has
+  -- it there, without the sounds and bits of everything on the way.
   local function rewind()
-    nextLook = 1
+    nextEvent = 1
     wrecked = {}
-    while nextLook <= #looks and looks[nextLook].tick <= tick do
-      local e = looks[nextLook]
-      if e.kind == "crash" then
-        wrecked[e.data.car] = true
-        race.cars[e.data.car].wreckHit = e.data.hit
-      elseif LOOKS[e.kind] == 3 then
-        wrecked[e.data.car] = nil
-      end
-      nextLook = nextLook + 1
-    end
     for _, car in ipairs(race.cars) do
-      car.wreck = nil
+      car.wreck, car.finished, car.timedOut = nil, false, nil
       car_view.mend(car)
       if car.fx then car.fx.wrecked = false end
     end
+    while nextEvent <= #events and events[nextEvent].tick <= tick do
+      local e = events[nextEvent]
+      local i = e.data.car
+      if e.kind == "crash" then
+        wrecked[i] = true
+        race.cars[i].wreckHit = e.data.hit
+      elseif e.kind == "recover" or e.kind == "respawn" then
+        wrecked[i] = nil
+      elseif e.kind == "finish" then
+        finish(race.cars[i], e.data)
+      end
+      nextEvent = nextEvent + 1
+    end
+  end
+
+  local phase = "countdown"
+
+  -- Where the race stands: the lights, then racing, then the flag.
+  local function startPhase()
+    local rows = seats[1]
+    local now = rows and PHASES[rows[locate(rows, tick, 1)][I.phase]] or "racing"
+    if now == "countdown" then
+      race.timer = tick < lightsTick and 0 or math.min(startDelay, (tick - lightsTick) * h.dt)
+      -- The look over the field gives way when the lights began.
+      if tick >= lightsTick and rm.inIntro() then rm.skipIntro() end
+    else
+      if rm.inIntro() then rm.skipIntro() end
+      race.timer = startDelay
+      if phase == "countdown" and not jumped then race.justStarted = true end
+    end
+    race.phase, phase = now, now
   end
 
   local function stepper(dt)
     if not paused then tick = math.min(lastTick, tick + SPEEDS[speedIndex] * dt / h.dt) end
-    race.phase = "racing"
+    startPhase()
     for i, car in ipairs(race.cars) do
       local rows = seats[i]
       if rows then
@@ -236,6 +309,8 @@ function replay.start()
         car.input.throttle, car.input.brake, car.input.steer = a[I.throttle], a[I.brake], a[I.steer]
         car.input.handbrake, car.input.boost = a[I.handbrake] == 1, a[I.boost] == 1
         car.lapsDone = a[I.lap]
+        car.offTrack = a[I.offTrack] == 1
+        if I.scrape then rm.replayScrape(car, a[I.scrape] == 1) end
         -- Tyre marks where the tail slid.
         local slide = math.min(1, math.abs(a[I.beta]) / 0.3)
         for w = 1, 4 do
@@ -245,23 +320,38 @@ function replay.start()
           wheel.vx, wheel.vy = a[I.vx], a[I.vy]
         end
         if car == race.player then race.time = lerp(a[I.t], b[I.t], u) end
-      elseif others[i] then
-        local list = others[i]
+      end
+      local list = others[i]
+      if list then
         local k, u = locate(list, tick, "tick")
         local a, b = list[k], list[math.min(#list, k + 1)]
-        local speed = lerp(a.speed, b.speed, u)
-        place(car, lerp(a.x, b.x, u), lerp(a.y, b.y, u), lerpAngle(a.a, b.a, u), speed, 0)
-        car.model.gear = car.model.gear or 1
+        if not rows then
+          local speed = lerp(a.speed, b.speed, u)
+          place(car, lerp(a.x, b.x, u), lerp(a.y, b.y, u), lerpAngle(a.a, b.a, u), speed, 0)
+          car.model.gear = car.model.gear or 1
+        end
+        -- Places, gaps and flags for the tower, from a log that kept them.
+        if a.place then
+          car.place = a.place
+          car.distance = lerp(a.distance, b.distance, u) * M
+          if not rows then car.lapsDone = a.lap end
+          car.finished = a.flags % 4 >= 2
+          car.finishTime = a.finish > 0 and a.finish or nil
+          car.timedOut = a.flags % 16 >= 8 or nil
+          if a.flags % 8 >= 4 then car.outAt = car.outAt or race.time else car.outAt = nil end
+        end
       end
     end
     if jumped then rewind() else catchUp() end
-    -- Wrecked as the log says: a person's rows say it each step, the others' events.
+    -- Wrecked as the log says: a person's rows say it each step, the others'
+    -- record or, in an older log, their events.
     for i, car in ipairs(race.cars) do
-      local rows = seats[i]
+      local rows, list = seats[i], others[i]
       local on
       if rows and I.wreck then
-        local k = locate(rows, tick, 1)
-        on = rows[k][I.wreck] == 1
+        on = rows[locate(rows, tick, 1)][I.wreck] == 1
+      elseif list and list[1].flags then
+        on = list[locate(list, tick, "tick")].flags % 2 == 1
       else
         on = wrecked[i] == true
       end
@@ -307,7 +397,8 @@ function replay.start()
       keypressed(key, scancode, isRepeat)
     end
   end
-  print(string.format("replay: %s, %s on %s, %.0f s", path, spec.id, entry.name, lastTick * h.dt))
+  print(string.format("replay: %s, %s on %s, %.0f s%s", path, spec.id, entry.name, lastTick * h.dt,
+    fx and "" or " (an older log: no light knocks, scrapes or banners of its own)"))
 end
 
 return replay

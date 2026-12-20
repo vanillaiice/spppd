@@ -407,10 +407,32 @@ local function swap(path)
   require("tests.swap").main(logs)
 end
 
-local commands = { list = list, report = report, csv = csv, svg = svg, bench = bench, swap = swap }
+-- The events, counted by kind, then each (FILTER: only those kinds, a,b).
+local function events(path)
+  local log = load(path)
+  local counts, kinds = {}, {}
+  for _, e in ipairs(log.events) do
+    if not counts[e.kind] then kinds[#kinds + 1] = e.kind end
+    counts[e.kind] = (counts[e.kind] or 0) + 1
+  end
+  table.sort(kinds)
+  for _, kind in ipairs(kinds) do print(string.format("%-10s %d", kind, counts[kind])) end
+  local filter = os.getenv("FILTER")
+  if not filter or filter == "" then return end
+  local want = {}
+  for kind in filter:gmatch("[^,]+") do want[kind] = true end
+  local json = require("src.lib.json")
+  for _, e in ipairs(log.events) do
+    if want[e.kind] then
+      print(string.format("%8.2f s  %-8s %s", e.tick * log.header.dt, e.kind, json.encode(e.data)))
+    end
+  end
+end
+
+local commands = { list = list, report = report, csv = csv, svg = svg, bench = bench, swap = swap, events = events }
 
 return function(command, a, b)
   local run = commands[command or "list"]
-  if not run then error("unknown command " .. tostring(command) .. ": list, report, csv, svg, swap") end
+  if not run then error("unknown command " .. tostring(command) .. ": list, report, csv, svg, swap, events") end
   run(a ~= "" and a or nil, b ~= "" and b or nil)
 end

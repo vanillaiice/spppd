@@ -299,6 +299,7 @@ function rm.start(opts)
     for i, view in ipairs(session.views) do who[i] = view.car end
     raceLog.begin(race, who, opts, {
       share = share,
+      intro = session.intro ~= nil,
       trackHash = opts.entry and select(2, catalog.fingerprint(opts.entry.def)) or nil,
       settings = {
         tiers = { session.assist, session.split and settings.assists2 or nil },
@@ -396,6 +397,7 @@ end
 local function endIntro()
   session.intro = nil
   session.race.held = false
+  raceLog.event("lights")
 end
 
 -- Any key, button or tap during the look over the field cuts to the lights.
@@ -462,7 +464,17 @@ function rm.swapCar(index, spec, color, livery)
 end
 
 -- On one driver's half, or on everyone's when it's news for all.
-function rm.setToast(text, color, seconds, size, view)
+-- A colour's name in src/colors.lua, for the log.
+local colorNames
+local function colorName(color)
+  if not colorNames then
+    colorNames = {}
+    for name, c in pairs(colors) do if type(c) == "table" then colorNames[c] = name end end
+  end
+  return colorNames[color]
+end
+
+local function showToast(text, color, seconds, size, view)
   local toast = { text = text, color = color, time = seconds or 2.5, size = size }
   if view then
     view.toast = toast
@@ -471,6 +483,14 @@ function rm.setToast(text, color, seconds, size, view)
   for _, each in ipairs(session.views) do
     each.toast = { text = toast.text, color = toast.color, time = toast.time, size = toast.size }
   end
+end
+
+function rm.setToast(text, color, seconds, size, view)
+  -- A replay of a log that kept its banners shows those, not its own.
+  if session and session.replayToasts then return end
+  raceLog.event("toast", nil, { text = text, color = colorName(color), t = seconds, size = size,
+    view = view and view.index or nil })
+  showToast(text, color, seconds, size, view)
 end
 
 -- The players' views, P1 first. Nil with no race.
@@ -683,8 +703,28 @@ local function rubSparks()
       local slide = math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2) / M
       if slide > RUB_SPEED then
         car.rubAt = clock
-        vfx.scrape(rub.x, rub.y, rub.nx, rub.ny, math.min(1, slide / 15) * 0.5)
+        local size = math.min(1, slide / 15) * 0.5
+        vfx.scrape(rub.x, rub.y, rub.nx, rub.ny, size)
+        raceLog.event("rub", car, { x = round2(rub.x / M), y = round2(rub.y / M), nx = round2(rub.nx), ny = round2(rub.ny),
+          s = round2(size) })
       end
+    end
+  end
+end
+
+-- The hits of a step, a car's hardest each, for replays: where on the car,
+-- how hard, which way the sparks go, and the other car if it was one. A shared
+-- (lite) log keeps only those that break something.
+local function logHits(logged)
+  local full = raceLog.full()
+  for car, hit in pairs(logged) do
+    if full or hit.strength >= car_view.HIT_DEBRIS then
+      local e = hit.e
+      local lx, ly = car:toLocal(e.x, e.y)
+      local with
+      for i, c in ipairs(session.race.cars) do if c == hit.other then with = i end end
+      raceLog.event("hit", car, { s = round2(hit.strength), x = round2(lx), y = round2(ly),
+        nx = round2(e.nx), ny = round2(e.ny), wall = e.barrier or false, with = with })
     end
   end
 end
@@ -695,6 +735,7 @@ local function processImpacts()
   local views = session.views
   -- One crash is several contacts: only the hardest of them is the sound of it.
   local hardest = {}
+  local logged = {}
   for _, e in ipairs(events) do
     local strength = e.impulse / 9000
     if e.prop then
@@ -707,13 +748,10 @@ local function processImpacts()
       end
     elseif strength > 0.02 then
       vfx.scrape(e.x, e.y, e.nx, e.ny, math.min(2.5, strength * 3))
-      -- The hits that break something, where they landed, for replays.
-      if strength >= car_view.HIT_DEBRIS then
-        for _, car in ipairs({ e.carA or false, e.carB or false }) do
-          if car then
-            local lx, ly = car:toLocal(e.x, e.y)
-            raceLog.event("hit", car, { s = round2(strength), x = round2(lx), y = round2(ly), wall = e.barrier or false })
-          end
+      -- The step's hardest hit a car, for replays.
+      for _, car in ipairs({ e.carA or false, e.carB or false }) do
+        if car and (not logged[car] or strength > logged[car].strength) then
+          logged[car] = { strength = strength, e = e, other = car == e.carA and e.carB or e.carA }
         end
       end
       if e.carA then car_view.hit(e.carA, e.x, e.y, strength, e.barrier) end
@@ -730,6 +768,7 @@ local function processImpacts()
       end
     end
   end
+  if raceLog.active() then logHits(logged) end
   for i, view in ipairs(views) do
     local car = view.car
     if hardest[i] then audio.impact(hardest[i], car.spec, i) end
@@ -751,6 +790,49 @@ end
 function rm.replayImpact(car, strength)
   local view = viewOf(car)
   if view then audio.impact(strength, car.spec, view.index) end
+end
+
+-- Sparks from a hit or a rub, as the impacts above throw them (world position,
+-- normal, size).
+function rm.replaySparks(x, y, nx, ny, size)
+  vfx.scrape(x, y, nx, ny, size)
+end
+
+-- Rubbing a wall, as the impacts above keep it, for the scrape's sound.
+function rm.replayScrape(car, on)
+  car.scraping = on and 1 or math.max(0, (car.scraping or 0) - DT * SCRAPE_FADE)
+end
+
+-- A banner the log kept: shown as it was, colour and all.
+function rm.replayToast(data)
+  local view = data.view and session.views[data.view] or nil
+  showToast(data.text or "", colors[data.color or ""] or colors.paint, data.t, data.size, view)
+end
+
+-- A replay with its own banners turns the ones the hooks would make off.
+function rm.setReplayToasts(on)
+  if session then session.replayToasts = on end
+end
+
+-- A lap in a replay: the sound, and for a log without banners the lap's own.
+function rm.replayLap(car, time, clean)
+  local view = viewOf(car)
+  local race = session.race
+  if not view or (not race.kind.records and not race.kind.lapTimes) then return end
+  if not race.kind.laps or car.lapsDone < race.laps then audio.play("lap", 0.5) end
+  if session.replayToasts then return end
+  if race.kind.records then
+    if not clean then
+      showToast("LAP NOT COUNTED", colors.kerb)
+    elseif not session.bestLap or time < session.bestLap then
+      session.bestLap = time
+      showToast("NEW BEST  " .. hud.formatTime(time), colors.sectorPurple)
+    else
+      showToast(string.format("%s  +%.3f", hud.formatTime(time), time - session.bestLap), colors.paint)
+    end
+  elseif race.kind.lapTimes and car.lapsDone < race.laps then
+    showToast(string.format("LAP %d  %s", car.lapsDone, hud.formatTime(time)), colors.paint, 2, nil, view)
+  end
 end
 
 -- A combo lost (src/sim/drift_score.lua) is said, once.

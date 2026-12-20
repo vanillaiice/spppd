@@ -18,7 +18,8 @@
 --   H <json>                    the header: game, track, cars, settings, tuning
 --   C <stream> <name>,<name>…   the columns of a stream
 --   P <slot>,<value>,…          a person's car, a step (slot 1 is P1)
---   O <tick>,<car>,x,y,a,speed  every car, at OTHER_HZ (car is the race's index)
+--   O <tick>,<car>,x,y,a,speed,place,distance,lap,flags,finish  every car, at OTHER_HZ
+--                                    (car is the race's index; flags 1 wreck, 2 finished, 4 out, 8 timed out)
 --   E <tick> <kind> <json>      something happened: lap, crash, finish…
 --   M <tick> <slot> <good|bad>  the driver marked the moment (F9/F10, R3/D-pad left)
 --
@@ -34,6 +35,7 @@ local engine = require("src.sim.engine")
 local raceLog = {}
 
 raceLog.FORMAT = 1
+raceLog.FX = 1
 raceLog.DIR = "racelogs"
 raceLog.SWITCH = "racelog.on"     -- a file in the save folder that turns it on
 raceLog.KEEP_BYTES = 512 * 1024 * 1024  -- oldest logs go past this
@@ -80,6 +82,8 @@ local COLUMNS = {
   { "lateral", function(car) return (car.lateral or 0) / M end, "%.2f" },
   { "offTrack", function(car) return flag(car.offTrack) end, "%d" },
   { "wreck", function(car) return flag(car.wreck) end, "%d" },
+  -- Rubbing a wall this step: the scrape's sound in a replay.
+  { "scrape", function(car) return flag(car.scraping == 1) end, "%d" },
   -- What the model made of it.
   { "wheel", function(_, c) return c.steer end, "%.4f" },
   { "steerIn", function(_, c) return c.steerInput end, "%.3f" },
@@ -365,7 +369,8 @@ function raceLog.begin(race, who, opts, extra)
   for i, car in ipairs(race.cars) do
     local slot
     for s, c in ipairs(who) do if c == car then slot = s end end
-    cars[i] = { index = i, car = car.spec.id, name = slot and ("P" .. slot) or "AI", slot = slot,
+    -- The rivals' made-up names, for a replay's tower; never a person's.
+    cars[i] = { index = i, car = car.spec.id, name = slot and ("P" .. slot) or (car.remote and "AI") or car.name, slot = slot,
       remote = car.remote and true or nil }
   end
   local people = {}
@@ -391,18 +396,23 @@ function raceLog.begin(race, who, opts, extra)
     laps = race.laps,
     time = opts.time,
     difficulty = opts.difficulty,
-    seed = opts.seed,
+    seed = race.seed or opts.seed,
     online = opts.online and true or false,
     cars = cars,
     people = people,
     settings = extra and extra.settings,
+    -- What a replay needs to show the race as it looked: FX 1 logs every
+    -- hit, rub and banner, the lights, and each car's place.
+    fx = raceLog.FX,
+    startDelay = race.startDelay,
+    intro = extra and extra.intro or false,
     K = plain(dynamics.K),
     engineK = plain(engine.K or {}),
   }
   log.lines[1] = "#SPPPDLOG " .. raceLog.FORMAT
   log.lines[2] = "H " .. json.encode(header)
   log.lines[3] = "C P slot," .. table.concat(names, ",")
-  log.lines[4] = "C O tick,car,x,y,a,speed"
+  log.lines[4] = "C O tick,car,x,y,a,speed,place,distance,lap,flags,finish"
   log.header = header
   flush()
   return true
@@ -431,8 +441,12 @@ function raceLog.step()
   if log.tick % log.otherEvery == 0 then
     for i, car in ipairs(race.cars) do
       if car.body and not car.body:isDestroyed() then
-        lines[#lines + 1] = string.format("O %d,%d,%.2f,%.2f,%.3f,%.2f", log.tick, i, car.curX / M, car.curY / M,
-          car.curA, car:getSpeed())
+        -- Flags: 1 wrecked, 2 finished, 4 out or retired, 8 timed out.
+        local flags = (car.wreck and 1 or 0) + (car.finished and 2 or 0) + ((car.outAt or car.retired) and 4 or 0)
+          + (car.timedOut and 8 or 0)
+        lines[#lines + 1] = string.format("O %d,%d,%.2f,%.2f,%.3f,%.2f,%d,%.1f,%d,%d,%.3f", log.tick, i, car.curX / M,
+          car.curY / M, car.curA, car:getSpeed(), car.place or 0, (car.distance or 0) / M, car.lapsDone or 0, flags,
+          car.finishTime or 0)
       end
     end
   end
@@ -445,6 +459,10 @@ local function slotOf(car)
   for s, c in ipairs(log.who) do if c == car then return s end end
   return nil
 end
+
+-- Whether a log is being written, and at full detail.
+function raceLog.active() return log ~= nil end
+function raceLog.full() return log ~= nil and log.profile == "full" end
 
 -- Something happened. `car` may be any car in the race; data is a small table.
 function raceLog.event(kind, car, data)
