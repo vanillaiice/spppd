@@ -1,4 +1,4 @@
-.PHONY: identity run run-log run-phone racelog drift-report swap racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-online test-online-visual listen fx physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: ai identity run run-log run-phone racelog drift-report swap racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-online test-online-visual listen fx physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -93,6 +93,12 @@ racelog-art:
 replay:
 	log="$(LOG)"; [ -n "$$log" ] || log=$$(ls -1 "$(racelog_dir)"/*.slog | tail -n 1); \
 	SPPPD_LOG="$$log" $(LOVE) . --visual replay
+
+# The AI's referee and tuner: races AI drivers with no window, on every core.
+# make ai ARGS="duel ace pro", "league rookie,pro,ace,new.json", "tune ...",
+# "dataset --out ai.csv", "logdata --out people.csv", "levels". See docs/ai-training.md.
+ai:
+	$(LOVE) . --ai $(ARGS)
 
 # The car effects on the lot, set off and tuned by hand. See tests/fx_bench.lua.
 fx:

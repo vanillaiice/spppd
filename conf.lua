@@ -56,6 +56,12 @@ function love.conf(t)
     t.modules.window = false
     t.modules.graphics = false
     t.modules.audio = false
+  elseif hasArg("--ai") then
+    -- Races with nobody watching. The game's own save folder, for its race logs.
+    t.window = nil
+    t.modules.window = false
+    t.modules.graphics = false
+    t.modules.audio = false
   elseif hasArg("--racelog") then
     -- Reads the player's own race logs, so the game's own save folder; no window.
     t.window = nil

@@ -1125,6 +1125,11 @@ Only tests use them, to prove a person with those limits can lap every track.
 
 A player who takes the flag gets an AI driver with `skill = 0.7` for the cool-down.
 
+How it races, apart from how good it is, is data: `AI.TACTICS` (braking, the
+steering point, trail braking, following gaps, defending), overridden per driver
+by `opts.tactics`. `src/sim/arena.lua` races drivers against each other with no
+window, and `make ai` referees and tunes them; see `docs/ai-training.md`.
+
 ---
 
 ## 9. Race rules

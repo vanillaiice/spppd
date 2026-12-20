@@ -93,6 +93,20 @@ for i, a in ipairs(arg or {}) do
     end
     return
   end
+  -- `love . --ai <command> ...` races AI drivers with no window, to measure and
+  -- tune them (tests/ai_arena.lua, docs/ai-training.md): make ai ARGS=...
+  if a == "--ai" then
+    local rest = {}
+    for j = i + 1, #arg do rest[#rest + 1] = arg[j] end
+    function love.errorhandler(msg)
+      print(debug.traceback(tostring(msg), 2))
+    end
+    function love.load()
+      local ok = require("tests.ai_arena")(rest)
+      love.event.quit(ok == false and 1 or 0)
+    end
+    return
+  end
   if a == "--test" then
     function love.load(args)
       local filter
