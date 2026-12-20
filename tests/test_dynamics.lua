@@ -68,12 +68,12 @@ h.describe("dynamics", function()
 
   for _, spec in ipairs(garage) do
     h.it(spec.name .. " has believable performance", function()
-      local t100 = launch(spec, "sport", 100 / 3.6, 30)
+      local t100 = launch(spec, "sim", 100 / 3.6, 30)
       local top = 0
-      local s = sim(spec, "sport")
+      local s = sim(spec, "sim")
       for _ = 1, 60 / DT do s:step(input({ throttle = 1 })) top = math.max(top, s.vx) end
 
-      local b = sim(spec, "sport")
+      local b = sim(spec, "sim")
       b.vx = 100 / 3.6
       local dist = 0
       while b.vx > 0.5 and dist < 200 do
@@ -88,7 +88,7 @@ h.describe("dynamics", function()
     end)
 
     h.it(spec.name .. " holds a steady corner near 1 g", function()
-      local s = sim(spec, "sport")
+      local s = sim(spec, "sim")
       s.vx = 30
       local peak = 0
       for i = 1, 6 / DT do
@@ -97,7 +97,7 @@ h.describe("dynamics", function()
         if i > 2 / DT then peak = math.max(peak, math.abs(s.c.ay)) end
       end
       print(string.format("        %-15s lateral %.2f g", spec.name, peak / G))
-      -- SPORT's tyres grip 25% past real ones.
+      -- SIM's tyres grip 25% past real ones.
       h.assertBetween(peak / G, 0.75, 1.6, "lateral g")
     end)
 
@@ -111,9 +111,9 @@ h.describe("dynamics", function()
         maxBeta = math.max(maxBeta, math.abs(s.c.beta))
       end
       print(string.format("        %-15s slalom max slip angle %.1f deg", spec.name, math.deg(maxBeta)))
-      -- Light rear-drive cars swing to the low 20s on SPORT's extra grip, and
+      -- Light rear-drive cars swing to the 30s on SPORT's arcade grip, and
       -- catch it. A car whose ECU lets more go (modes.PRESETS) swings further.
-      local most = ({ nanny = 22, road = 30, sharp = 35, race = 35 })[require("src.sim.modes").preset(spec)]
+      local most = ({ nanny = 22, road = 36, sharp = 40, race = 35 })[require("src.sim.modes").preset(spec)]
       h.assertTrue(maxBeta < math.rad(most), "spun out in a slalom: " .. math.deg(maxBeta))
       -- And it's caught: straightened up, it's back in line and still going.
       for _ = 1, 2 / DT do s:step(input({ throttle = 0.5 })) end
@@ -122,7 +122,7 @@ h.describe("dynamics", function()
   end
 
   for _, spec in ipairs(garage) do
-    h.it(spec.name .. " corners harder and carries more speed on arcade", function()
+    h.it(spec.name .. " corners hardest on arcade, nearly as hard on sport, and carries most on arcade", function()
       local g = function(assist)
         local s = sim(spec, assist)
         s.vx = 30
@@ -134,22 +134,26 @@ h.describe("dynamics", function()
         end
         return peak / G
       end
-      local arcade, sport = g("arcade"), g("sport")
+      local arcade, sport, simG = g("arcade"), g("sport"), g("sim")
       local carry = cornerCarry(spec, "arcade")
-      print(string.format("        %-15s %.2f g (sport %.2f)  keeps %.0f%% through a corner",
-        spec.name, arcade, sport, carry * 100))
-      -- SPORT has a share of ARCADE's grip, so the gap is narrower than the tiers'.
-      h.assertTrue(arcade >= sport * 1.15, "arcade should out-grip sport")
+      print(string.format("        %-15s %.2f g (sport %.2f, sim %.2f)  keeps %.0f%% through a corner",
+        spec.name, arcade, sport, simG, carry * 100))
+      -- SPORT runs on ARCADE's tyres with less help; SIM has a share of them.
+      h.assertTrue(arcade >= sport, "arcade should grip at least as hard as sport")
+      h.assertTrue(sport >= arcade * 0.88, "sport should have arcade's pace in a corner")
+      h.assertTrue(arcade >= simG * 1.15, "arcade should out-grip sim")
       -- Grippy for an arcade game, short of glued: the light and winged cars top it.
       h.assertBetween(arcade, 1.15, 1.85, "arcade lateral g")
       h.assertTrue(carry >= 0.85, "lost too much speed in a corner: " .. carry)
       h.assertTrue(carry > cornerCarry(spec, "sport"), "arcade should carry more speed than sport")
+      h.assertTrue(cornerCarry(spec, "sport") > cornerCarry(spec, "sim"), "sport should carry more speed than sim")
     end)
 
-    h.it(spec.name .. " turns in faster on arcade", function()
-      local arcade, sport = turnIn(spec, "arcade"), turnIn(spec, "sport")
-      -- SPORT's grip is closer to ARCADE's than it was (modes.lua), so the lead is smaller.
-      h.assertTrue(arcade < sport * 0.8, string.format("arcade %.2fs, sport %.2fs", arcade, sport))
+    h.it(spec.name .. " turns in fastest on arcade", function()
+      local arcade, sport, simT = turnIn(spec, "arcade"), turnIn(spec, "sport"), turnIn(spec, "sim")
+      h.assertTrue(arcade <= sport and sport < simT,
+        string.format("arcade %.2fs, sport %.2fs, sim %.2fs", arcade, sport, simT))
+      h.assertTrue(arcade < simT * 0.8, string.format("arcade %.2fs, sim %.2fs", arcade, simT))
     end)
 
     h.it(spec.name .. " drifts on a handbrake flick and gathers itself up", function()
@@ -549,27 +553,37 @@ h.describe("dynamics", function()
     h.assertTrue(launched(garage[1], 0.72, 0) < 0.5, "the car stays put without gas")
   end)
 
-  h.it("SPORT and SIM keep the realistic physics, with a share of ARCADE's grip", function()
-    local arcade = dynamics.ASSISTS.arcade
+  h.it("SIM keeps the realistic physics, with a share of ARCADE's grip", function()
+    local arcade, assist = dynamics.ASSISTS.arcade, dynamics.ASSISTS.sim
+    for _, field in ipairs({ "transfer", "keyRate", "brake", "shift" }) do
+      h.assertEq(assist[field], 1, "sim " .. field)
+    end
+    for _, field in ipairs({ "grip", "carry" }) do
+      h.assertTrue(assist[field] < arcade[field], "sim less " .. field .. " than arcade")
+    end
+    h.assertTrue(assist.grip > 1, "sim grips a little more than real tyres")
+    h.assertEq(assist.turn, 0, "sim turn help")
+    h.assertEq(assist.brakeKick, 0, "sim brake kick")
+    h.assertEq(assist.hold, 0, "sim hold")
+    h.assertEq(assist.drift, 0, "sim drift")
+  end)
+
+  h.it("SPORT is ARCADE's pace with less of its help", function()
+    local arcade, sport = dynamics.ASSISTS.arcade, dynamics.ASSISTS.sport
+    for _, field in ipairs({ "grip", "speedGrip", "shift" }) do
+      h.assertEq(sport[field], arcade[field], "sport " .. field)
+    end
+    for _, field in ipairs({ "turn", "turnHold", "carry", "brakeKick", "brake", "keyRate", "offroad" }) do
+      h.assertTrue(sport[field] < arcade[field], "sport less " .. field .. " than arcade")
+    end
+    h.assertTrue(sport.tyreC > arcade.tyreC, "a sport slide keeps less grip past the peak")
+    h.assertEq(sport.drift, 0, "sport drift")
+    -- SPORT's gas holds a let-go handbrake slide, more mildly than ARCADE's.
+    h.assertTrue(sport.hold > 0 and sport.hold < arcade.hold, "sport hold")
+  end)
+
+  h.it("the handbrake locks the rear on SPORT and SIM instead of starting a drift", function()
     for _, name in ipairs({ "sport", "sim" }) do
-      local assist = dynamics.ASSISTS[name]
-      for _, field in ipairs({ "transfer", "keyRate", "brake", "shift" }) do
-        h.assertEq(assist[field], 1, name .. " " .. field)
-      end
-      h.assertEq(assist.drift, 0, name .. " drift")
-      for _, field in ipairs({ "grip", "turn", "carry", "brakeKick" }) do
-        h.assertTrue(assist[field] < arcade[field], name .. " less " .. field .. " than arcade")
-      end
-      h.assertTrue(assist.grip > 1, name .. " grips a little more than real tyres")
-      if name == "sim" then
-        h.assertEq(assist.turn, 0, "sim turn help")
-        h.assertEq(assist.brakeKick, 0, "sim brake kick")
-      end
-      -- SPORT's gas holds a let-go handbrake slide, more mildly than ARCADE's.
-      if name == "sim" then h.assertEq(assist.hold, 0, "sim hold") end
-      if name == "sport" then
-        h.assertTrue(assist.hold > 0 and assist.hold < dynamics.ASSISTS.arcade.hold, "sport hold")
-      end
       local s = sim(garage[1], name)
       s.vx = 30
       for _ = 1, 1 / DT do s:step(input({ steer = 1, handbrake = true })) end
@@ -973,9 +987,21 @@ h.describe("car character", function()
 
   -- The rear wheels' drive, the one carrying more load first, over the last
   -- half second of a steady part-throttle corner.
+  -- On fixed handling (SIM's tyres and the electronics SPORT had before it took
+  -- ARCADE's), so a retune of a mode doesn't move what this measures.
+  local function diffBench(spec)
+    local modes = require("src.sim.modes")
+    local t = modes.flat(modes.resolve(spec, "sim"))
+    for k, v in pairs({ tc = 0.6, abs = 1, esc = 0.45, escSlide = math.rad(9), escUnder = 0.4, tcSlide = 0.45,
+      steer = 0.9, caster = 0.75, hold = 0.75, slideDrop = 0.05, turn = 3, push = 0.4, carry = 0.5,
+      brakeKick = 0.6, vector = 0.3, rollRear = 0.15, brakePull = 0.15, driftCarry = 0.6,
+      throttleMap = 1, steering = 1 }) do t[k] = v end
+    return t
+  end
   local function rearDrive(spec, assist, throttle)
     -- Held in first, under the limiter: this is about the diff, not the gearbox.
-    local s = sim(spec, assist)
+    local s = sim(spec, "sim")
+    s.c.assist = diffBench(spec)
     s.vx, s.c.gear = 12, 1
     local outside, inside = 0, 0
     for i = 1, 2.5 / DT do
@@ -992,8 +1018,8 @@ h.describe("car character", function()
   h.it("a limited-slip diff sends the drive to the loaded outside wheel on the gas", function()
     local spec = garage.byId("muscle_monster")
     h.assertEq(spec.diff, "lsd")
-    local outside, inside = rearDrive(spec, "sport", 0.35)
-    local evenOut, evenIn = rearDrive(variant(spec, { diff = "even" }), "sport", 0.35)
+    local outside, inside = rearDrive(spec, "diff", 0.35)
+    local evenOut, evenIn = rearDrive(variant(spec, { diff = "even" }), "diff", 0.35)
     print(string.format("        lsd %.0f / %.0f N, even %.0f / %.0f N", outside, inside, evenOut, evenIn))
     h.assertTrue(outside > inside * 1.2, "outside wheel gets more")
     h.assertTrue(outside / inside > evenOut / evenIn + 0.1, "more than an even split gives it")
@@ -1001,8 +1027,8 @@ h.describe("car character", function()
 
   h.it("off the gas a limited-slip diff shares evenly, so a lift stays calm", function()
     local spec = garage.byId("muscle_monster")
-    local outside, inside = rearDrive(spec, "sport", 0)
-    local evenOut, evenIn = rearDrive(variant(spec, { diff = "even" }), "sport", 0)
+    local outside, inside = rearDrive(spec, "diff", 0)
+    local evenOut, evenIn = rearDrive(variant(spec, { diff = "even" }), "diff", 0)
     h.assertNear(outside, evenOut, math.abs(evenOut) * 0.02 + 1, "outside")
     h.assertNear(inside, evenIn, math.abs(evenIn) * 0.02 + 1, "inside")
   end)
@@ -1380,7 +1406,8 @@ h.describe("kicks", function()
     for _, spec in ipairs(garage) do
       local arcade = dynamics.ASSISTS.arcade
       h.assertEq(dynamics.tierGrip(arcade, 20), arcade.grip, "no change at 72 km/h")
-      h.assertEq(dynamics.tierGrip(dynamics.ASSISTS.sport, 60), dynamics.ASSISTS.sport.grip, "SPORT is left as it was")
+      h.assertEq(dynamics.tierGrip(dynamics.ASSISTS.sim, 60), dynamics.ASSISTS.sim.grip, "SIM is left as it was")
+      h.assertTrue(dynamics.tierGrip(dynamics.ASSISTS.sport, 60) > dynamics.ASSISTS.sport.grip, "SPORT has it too")
       local _, radius = heldTurn(spec, "arcade", 180, { throttle = 0.6 })
       local flat = spec.grip * arcade.grip * G
       -- Without it the radius is v^2 over the tyres' grip, about 130-200 m here.

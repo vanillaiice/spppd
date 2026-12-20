@@ -94,7 +94,10 @@ h.describe("ECU maps", function()
     end
     local spec = garage.byId("rocket")
     h.assertTrue(modes.resolve(spec, "sim").throttleMap < 1, "a sharp map on sim")
-    h.assertTrue(pull(spec, "sim") > pull(spec, "sport") + 0.05, "sharp gives more at part pedal")
+    local linear = {}
+    for k, v in pairs(spec) do linear[k] = v end
+    linear.ecu = { sim = { throttle = "linear" } }
+    h.assertTrue(pull(spec, "sim") > pull(linear, "sim") + 0.05, "sharp gives more at part pedal")
     local ai = body.sim(spec, "sim")
     h.assertEq(require("src.sim.ecu").throttle(ai.c, { ai = true }, 0.4), 0.4, "the AI's pedal as it is")
     h.assertEq(require("src.sim.ecu").throttle(ai.c, { autoGas = true }, 0.4), 0.4, "AUTO GAS's as it is")

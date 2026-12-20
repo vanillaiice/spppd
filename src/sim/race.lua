@@ -219,8 +219,8 @@ function Race:spawnOpponents(opts, playerSlot)
     local car = Car.new(spec, x, y, angle, {
       name = names[i],
       color = AI_COLORS[(i - 1) % #AI_COLORS + 1],
-      -- Match the extra grip of an ARCADE player.
-      assist = self.handling == "arcade" and "arcade" or "full",
+      -- Match the tyres of an ARCADE or SPORT player.
+      assist = (self.handling == "arcade" or self.handling == "sport") and "arcade" or "full",
     })
     -- Better starters are further up the grid.
     local skill = diff.skill + diff.spread * (grid <= playerSlot / 2 and 1 or -1)
