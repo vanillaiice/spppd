@@ -54,8 +54,8 @@ local RULE_HINTS = {
 }
 local ASSIST_HINTS = {
   arcade = "Big grip and easy drifts. Hold the handbrake to slide.",
-  sport = "Realistic grip, with driver aids as a safety net.",
-  sim = "No aids. The car does exactly what you ask.",
+  sport = "Realistic grip, with each car's own driver aids as a safety net.",
+  sim = "No traction or stability control. ABS stays on, except on racing cars.",
 }
 local QUALITY = { "high", "low" }
 local VOLUMES = { 0, 0.2, 0.4, 0.6, 0.8, 1 }
@@ -157,6 +157,10 @@ local function driverCar(i)
 end
 
 menu.driverCar = driverCar
+-- Driver i's handling: arcade, sport or sim.
+function menu.driverMode(i)
+  return settings[DRIVER_KEYS[i].assists]
+end
 menu.paintColor = currentColor
 menu.PAINTS = PAINTS
 

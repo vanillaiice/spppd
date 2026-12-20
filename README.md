@@ -148,7 +148,9 @@ RACE or ELIMINATION (MODE on HOST A ROOM); quick match and ranked are RACE.
   speed. Glancing off one is fine, and so is being shoved into one by another car.
 - **Handling** is set in race setup. Arcade is the default, with big grip and a held
   drift on the handbrake. Sport has real weight and brakes, a little extra grip and
-  driver aids, and Sim keeps the extra grip with no aids at all. Online, everyone
+  driver aids, and Sim keeps the extra grip with traction and stability control off.
+  Each car brings its own aids on each one: a hot hatch forgives far more than a
+  mid-engined supercar, and the car card's CONTROL bar says how much. Online, everyone
   drives with their own handling and gearbox, and you can set both on the ONLINE
   screen.
 - **Boost** fills on its own, and three times faster while the car is sliding. Lit,
@@ -179,7 +181,7 @@ RACE or ELIMINATION (MODE on HOST A ROOM); quick match and ranked are RACE.
 | ROCKET | Twin-turbo 6-cyl | RWD | 360 kW (482 hp) | 1350 kg | 2.7 s | 9.0 s | 322 km/h |
 | SIX SHOOTER | Turbo 6-cyl | RWD | 393 kW (528 hp) | 1510 kg | 3.2 s | 9.6 s | 337 km/h |
 | MUSCLE MONSTER | Supercharged 8-cyl | RWD | 601 kW (806 hp) | 1980 kg | 3.2 s | 8.6 s | 338 km/h |
-| SCREAMER | 8-cyl, mid-engined | RWD | 457 kW (613 hp) | 1560 kg | 2.8 s | 8.5 s | 339 km/h |
+| SCREAMER | 8-cyl, mid-engined | RWD | 457 kW (613 hp) | 1560 kg | 2.8 s | 8.6 s | 339 km/h |
 | SAMURAI | 8-cyl | AWD | 349 kW (469 hp) | 1950 kg | 3.6 s | 14.0 s | 272 km/h |
 | BIG BULL | Twin-turbo 8-cyl | AWD | 453 kW (607 hp) | 2250 kg | 3.3 s | 12.0 s | 301 km/h |
 | CYBER | Tri-motor electric | AWD | 774 kW (1038 hp) | 2160 kg | 2.5 s | 6.7 s | 327 km/h |

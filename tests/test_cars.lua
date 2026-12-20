@@ -10,12 +10,19 @@ h.describe("car stats", function()
       h.assertTrue(shipped ~= nil, spec.name .. " has no shipped stats")
       local now = stats.round(stats.measure(spec))
       for _, key in ipairs(stats.ORDER) do
-        h.assertNear(shipped[key], now[key], math.abs(now[key]) * 0.005 + 1e-9, spec.name .. " " .. key)
+        if key == "control" then
+          for _, mode in ipairs(stats.MODES) do
+            h.assertNear(shipped.control[mode], now.control[mode], math.abs(now.control[mode]) * 0.005 + 0.051,
+              spec.name .. " control on " .. mode)
+          end
+        else
+          h.assertNear(shipped[key], now[key], math.abs(now[key]) * 0.005 + 1e-9, spec.name .. " " .. key)
+        end
       end
     end
   end)
 
-  h.it("give every car all five, each scored 0..1", function()
+  h.it("give every car all six, each scored 0..1", function()
     for _, spec in ipairs(garage) do
       local s = stats.of(spec)
       for _, key in ipairs(stats.ORDER) do
@@ -33,6 +40,33 @@ h.describe("car stats", function()
     h.assertTrue(quad.accel.value < hatch.accel.value, "and gets to 100 sooner")
     local tofu, bull = stats.of(garage.byId("tofu_runner")), stats.of(garage.byId("big_bull"))
     h.assertTrue(tofu.handling.score > bull.handling.score, "TOFU RUNNER handles better than BIG BULL")
+  end)
+
+  -- Each car's ECU map sets how much it forgives (src/sim/modes.lua).
+  h.it("rate a hot hatch easier to control than a mid-engined exotic, and every mode harder than the last", function()
+    for _, mode in ipairs(stats.MODES) do
+      local hatch = stats.of(garage.byId("hot_hatch"), mode).control
+      for _, id in ipairs({ "screamer", "wedge", "rocket", "open_wheeler" }) do
+        h.assertTrue(stats.of(garage.byId(id), mode).control.value > hatch.value + 2, id .. " on " .. mode)
+      end
+    end
+    h.assertEq(stats.of(garage.byId("hot_hatch"), "arcade").control.text, "EASY")
+    h.assertEq(stats.of(garage.byId("open_wheeler"), "sim").control.text, "EXPERT")
+    -- All-wheel drive forgives more than rear drive, on every mode.
+    local function mean(drive, mode)
+      local sum, n = 0, 0
+      for _, spec in ipairs(garage) do
+        if spec.drive == drive then sum, n = sum + stats.of(spec, mode).control.value, n + 1 end
+      end
+      return sum / n
+    end
+    local last = 0
+    for _, mode in ipairs(stats.MODES) do
+      h.assertTrue(mean("AWD", mode) < mean("RWD", mode) - 2, "AWD easier on " .. mode)
+      local all = (mean("AWD", mode) + mean("RWD", mode) + mean("FWD", mode)) / 3
+      h.assertTrue(all > last, mode .. " harder than the mode before")
+      last = all
+    end
   end)
 end)
 

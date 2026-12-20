@@ -1,5 +1,7 @@
 -- Each car's SPEED, ACCEL, BRAKE, HANDLING and TIRES, measured by driving it
 -- through the real dynamics on SPORT, the realistic tier, rather than typed in.
+-- And its CONTROL on each mode: how easy it is to keep pointing the right way,
+-- from clumsy hands through its own ECU map (src/sim/modes.lua).
 --
 -- Measuring the garage takes about half a second with the JIT off, as it is on a
 -- phone, so the numbers ship in car_stats_data.lua, written by `make car-stats`.
@@ -21,13 +23,18 @@ stats.RANGES = {
   brake = { 50, 28 },        -- 100-0 km/h, m
   handling = { 0.76, 1.04 }, -- slalom at 90 km/h: mean yaw rate, rad/s
   tires = { 0.95, 1.3 },     -- steady cornering, g
+  control = { 30, 4 },       -- clumsy hands: the mean worst slide, degrees
 }
-stats.ORDER = { "speed", "accel", "brake", "handling", "tires" }
-stats.LABELS = { speed = "SPEED", accel = "ACCEL", brake = "BRAKE", handling = "HANDLING", tires = "TIRES" }
+stats.ORDER = { "speed", "accel", "brake", "handling", "tires", "control" }
+stats.LABELS = { speed = "SPEED", accel = "ACCEL", brake = "BRAKE", handling = "HANDLING", tires = "TIRES",
+  control = "CONTROL" }
+stats.MODES = { "arcade", "sport", "sim" }
+-- How CONTROL reads: under each bound, that word.
+stats.CONTROL_WORDS = { { 8, "EASY" }, { 13, "MEDIUM" }, { 22, "HARD" }, { math.huge, "EXPERT" } }
 
 -- A free body under the tyre model: just the car, no track or walls.
-local function body(spec)
-  local s = { c = dynamics.new(spec, TIER), vx = 0, vy = 0, r = 0 }
+local function body(spec, mode)
+  local s = { c = dynamics.new(spec, mode or TIER), vx = 0, vy = 0, r = 0 }
   function s.step(input)
     local fx, fy, mz = dynamics.step(s.c, input, s.vx, s.vy, s.r, DT)
     s.vx = s.vx + (fx / spec.mass + s.r * s.vy) * DT
@@ -101,21 +108,66 @@ local function cornering(spec)
   return peak / G
 end
 
+-- Clumsy hands, on a pad: the worst slide each of these gets the car into, up
+-- to 60 degrees (a spin), averaged. Floored out of a slow corner, a lift in a
+-- fast one, a flat-out slalom, a hairpin braked into on full lock and then
+-- floored, and a trail-braked fast corner.
+local CLUMSY = {
+  { 15, 3, function(_) return 1, 0, 0.8 end },
+  { 25, 3, function(t) return t < 2 and 0.5 or 0, 0, 0.6 end },
+  { 35, 4, function(t) return 1, 0, (t % 1.2 < 0.6) and 1 or -1 end },
+  { 26, 3, function(t) if t < 0.5 then return 0, 1, 1 end return 1, 0, 1 end },
+  { 38, 2.5, function(t) if t < 1 then return 0, 0.8, 0.6 end return 0.4, 0, 0.6 end },
+}
+function stats.control(spec, mode)
+  local sum = 0
+  for _, run in ipairs(CLUMSY) do
+    local s = body(spec, mode)
+    s.vx = run[1]
+    local worst, t = 0, 0
+    while t < run[2] do
+      s.step(pedals(run[3](t)))
+      t = t + DT
+      worst = math.max(worst, math.abs(s.c.beta))
+    end
+    sum = sum + math.min(60, math.deg(worst))
+  end
+  return sum / #CLUMSY
+end
+
 -- The raw numbers for one car, measured now.
 function stats.measure(spec)
   local top, t100 = straight(spec)
-  return { speed = top, accel = t100, brake = stopping(spec), handling = slalom(spec), tires = cornering(spec) }
+  local control = {}
+  for _, mode in ipairs(stats.MODES) do control[mode] = stats.control(spec, mode) end
+  return { speed = top, accel = t100, brake = stopping(spec), handling = slalom(spec), tires = cornering(spec),
+    control = control }
 end
 
 -- Rounded as the data file keeps them.
-local DIGITS = { speed = 1, accel = 2, brake = 1, handling = 3, tires = 3 }
+local DIGITS = { speed = 1, accel = 2, brake = 1, handling = 3, tires = 3, control = 1 }
+local function round(value, digits)
+  local f = 10 ^ digits
+  return math.floor(value * f + 0.5) / f
+end
 function stats.round(raw)
   local out = {}
   for _, key in ipairs(stats.ORDER) do
-    local f = 10 ^ DIGITS[key]
-    out[key] = math.floor(raw[key] * f + 0.5) / f
+    if key == "control" then
+      out.control = {}
+      for _, mode in ipairs(stats.MODES) do out.control[mode] = round(raw.control[mode], DIGITS.control) end
+    else
+      out[key] = round(raw[key], DIGITS[key])
+    end
   end
   return out
+end
+
+-- The word for a CONTROL number.
+function stats.controlWord(value)
+  for _, step in ipairs(stats.CONTROL_WORDS) do
+    if value < step[1] then return step[2] end
+  end
 end
 
 local function score(key, value)
@@ -128,23 +180,33 @@ stats.shipped = ok and type(shipped) == "table" and shipped or {}
 local cache = {}
 
 -- { speed = { value, score, text }, ... } with score 0..1, from the shipped
--- numbers, or measured once for a car they don't have.
-function stats.of(spec)
-  local done = cache[spec]
+-- numbers, or measured once for a car they don't have. CONTROL is the one for
+-- `mode` (arcade unless it's given).
+function stats.of(spec, mode)
+  mode = mode == "sport" and "sport" or mode == "sim" and "sim" or "arcade"
+  local byMode = cache[spec]
+  if not byMode then byMode = {}; cache[spec] = byMode end
+  local done = byMode[mode]
   if done then return done end
-  local raw = stats.shipped[spec.id] or stats.round(stats.measure(spec))
+  local raw = stats.shipped[spec.id]
+  if not raw then
+    raw = byMode.raw or stats.round(stats.measure(spec))
+    byMode.raw = raw
+  end
   local texts = {
     speed = string.format("%.0f KM/H", raw.speed),
     accel = string.format("%.1f S", raw.accel),
     brake = string.format("%.0f M", raw.brake),
     tires = string.format("%.2f G", raw.tires),
+    control = stats.controlWord(raw.control[mode]),
   }
   done = {}
   for _, key in ipairs(stats.ORDER) do
-    local s = score(key, raw[key])
-    done[key] = { value = raw[key], score = s, text = texts[key] or string.format("%d/10", math.floor(s * 10 + 0.5)) }
+    local value = key == "control" and raw.control[mode] or raw[key]
+    local s = score(key, value)
+    done[key] = { value = value, score = s, text = texts[key] or string.format("%d/10", math.floor(s * 10 + 0.5)) }
   end
-  cache[spec] = done
+  byMode[mode] = done
   return done
 end
 
@@ -156,9 +218,11 @@ function stats.file(garage)
   }
   for _, spec in ipairs(garage) do
     local r = stats.round(stats.measure(spec))
-    lines[#lines + 1] = string.format("  %s = { speed = %s, accel = %s, brake = %s, handling = %s, tires = %s },",
+    lines[#lines + 1] = string.format("  %s = { speed = %s, accel = %s, brake = %s, handling = %s, tires = %s,",
       spec.id:match("^[%a_][%w_]*$") and spec.id or string.format("[%q]", spec.id),
       r.speed, r.accel, r.brake, r.handling, r.tires)
+    lines[#lines + 1] = string.format("    control = { arcade = %s, sport = %s, sim = %s } },",
+      r.control.arcade, r.control.sport, r.control.sim)
   end
   lines[#lines + 1] = "}"
   return table.concat(lines, "\n") .. "\n"

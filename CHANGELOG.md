@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Every car has its own electronics on each handling mode.** A hot hatch
+  or a family SUV catches every twitch, a sports car lets its tail out a
+  little, a mid-engined or big-power car a lot more, and a racing car barely
+  holds your hand. All-wheel drive forgives the most. The car card has a new
+  CONTROL bar that says how easy the car is on your handling mode, from EASY
+  to EXPERT.
+- **SIM is a skilled driver in a road car.** Traction and stability control
+  are off, but ABS stays on (not on the racing cars), the steering is held
+  near the tyres' grip, and part throttle answers sooner.
+- **SPORT and SIM grip more** (1.25, was 1.15), closer to ARCADE's.
+
 ## 5.3.2 COYOTE (2026-12-18)
 
 It races 5.0 online.

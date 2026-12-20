@@ -96,6 +96,13 @@ return {
     driftHold = 2,          -- s the gas holds a drift after the handbrake (ARCADE)
     driftAngle = 1,         -- how wide a held drift runs
   },
+  -- The car's electronics on each mode: a preset, and any of its values
+  -- changed mode by mode (see CARS.md). Left out, the preset goes by the drive,
+  -- the engine's place and the power.
+  ecu = {
+    preset = "road",        -- nanny, road, sharp or race
+    sport = { escSlide = 8 },  -- tc, tcSlide, esc, escSlide, escUnder, abs, blip, throttle, steering
+  },
   looks = {
     body = "4wd_monster",   -- which car's drawing it wears; see CARS.md
     color = { 0.8, 0.1, 0.1 },
