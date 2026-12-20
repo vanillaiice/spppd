@@ -114,6 +114,30 @@ var blockedNames = func() []string {
 	return out
 }()
 
+// Names kept by default for the server's own bots: BOT-VEGA and the like.
+const defaultReservedNames = `^BOT[-_]`
+
+// Digits read as the letters they look like, for matching reserved names, so
+// B0T-X is as kept as BOT-X. Unlike lookAlikes, - and _ stay.
+var digitsAsLetters = strings.NewReplacer("0", "O", "1", "I", "3", "E", "4", "A", "5", "S", "7", "T", "8", "B")
+
+// reservedName says whether a clean name is kept by -reserve-names.
+func (r *Relay) reservedName(name string) bool {
+	return r.reserved != nil && (r.reserved.MatchString(name) || r.reserved.MatchString(digitsAsLetters.Replace(name)))
+}
+
+// mayTake says whether this request may take the name: any name that isn't
+// reserved, and a reserved one with a proof made with the reserve key over
+// "reserve|COOKIE|NAME". A relay without a key lets nobody take one.
+func (r *Relay) mayTake(name, cookie, proof string) bool {
+	if !r.reservedName(name) {
+		return true
+	}
+	return len(r.reserveKey) > 0 && proofMatches(r.reserveKey, "reserve|"+cookie+"|"+name, proof)
+}
+
+const reservedMessage = "That name is kept for the server"
+
 // cleanName checks a name a player picked, and gives it in capitals.
 func cleanName(raw string) (string, error) {
 	name := strings.ToUpper(raw)
@@ -326,7 +350,8 @@ func (r *Relay) driverRequest(parts []string, size int, addr *net.UDPAddr) {
 	intent := parts[1]
 	switch intent {
 	case "signup":
-		r.signUp(field(parts, 4), field(parts, 5), field(parts, 6), field(parts, 7), addr)
+		// A reserved name's proof, if any, comes after the label.
+		r.signUp(field(parts, 4), field(parts, 5), field(parts, 6), field(parts, 7), cookie, field(parts, 8), addr)
 	case "recover":
 		r.recover(field(parts, 4), field(parts, 5), field(parts, 6), field(parts, 7), cookie, addr)
 	default:
@@ -336,7 +361,7 @@ func (r *Relay) driverRequest(parts []string, size int, addr *net.UDPAddr) {
 
 // signUp makes a driver. Asked again with the same name and keys, because the
 // answer was lost, it answers again.
-func (r *Relay) signUp(rawName, keyText, recoveryText, label string, addr *net.UDPAddr) {
+func (r *Relay) signUp(rawName, keyText, recoveryText, label, cookie, reserveProof string, addr *net.UDPAddr) {
 	key, okKey := decodeKey(keyText)
 	recovery, okRecovery := decodeKey(recoveryText)
 	if !okKey || !okRecovery {
@@ -345,6 +370,10 @@ func (r *Relay) signUp(rawName, keyText, recoveryText, label string, addr *net.U
 	name, err := cleanName(rawName)
 	if err != nil {
 		r.deny("signup", err.Error(), addr)
+		return
+	}
+	if !r.mayTake(name, cookie, reserveProof) {
+		r.deny("signup", reservedMessage, addr)
 		return
 	}
 	if id, taken := r.names[name]; taken {
@@ -464,6 +493,10 @@ func (r *Relay) driverAction(intent, id, proof string, parts []string, cookie st
 		name, err := cleanName(field(parts, 6))
 		if err != nil {
 			r.deny(intent, err.Error(), addr)
+			return
+		}
+		if name != account.Name && !r.mayTake(name, cookie, field(parts, 7)) {
+			r.deny(intent, reservedMessage, addr)
 			return
 		}
 		if name == account.Name {

@@ -1125,6 +1125,11 @@ Only tests use them, to prove a person with those limits can lap every track.
 
 A player who takes the flag gets an AI driver with `skill = 0.7` for the cool-down.
 
+How it races, apart from how good it is, is data: `AI.TACTICS` (braking, the
+steering point, trail braking, following gaps, defending), overridden per driver
+by `opts.tactics`. `src/sim/arena.lua` races drivers against each other with no
+window, and `make ai` referees and tunes them; see `docs/ai-training.md`.
+
 ---
 
 ## 9. Race rules
@@ -2578,6 +2583,13 @@ Names are 3 to 12 of `A–Z 0–9 - _`, in capitals, unique. The relay refuses a
 reserved list, `DRIVER` and a number (what the dashboard renames someone to), and the
 words in `blocked_names.txt` anywhere in the name once look-alikes are folded. The game
 checks only the shape.
+
+Each server can also keep names for itself: `-reserve-names` is a regular expression,
+`^BOT[-_]` by default (names for bots run by the server's owner), and empty keeps none. It's matched
+against the name and against it with digits read as letters, so `B0T-X` is kept too.
+Only a sign-up or rename that proves it holds `SPPPD_RESERVE_KEY` may take one: one more
+field on the end, the HMAC of `reserve|COOKIE|NAME` with that key, cut like any proof.
+Without the key set, nobody may. Names already taken before a pattern was added stay.
 
 The relay holds every driver and key in memory (`accounts`, `names`), so checking a
 proof never touches the disk. Changes are made in memory under the lock and handed to

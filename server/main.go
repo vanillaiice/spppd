@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -194,8 +195,13 @@ type Relay struct {
 	recoversByIP     map[string]*hourCount
 	recoversByDriver map[string]*hourCount
 
-	ranked bool                   // ranked races on (-ranked)
-	pairs  map[[2]int][]time.Time // counted ranked races between two drivers, in the last day
+	ranked bool // ranked races on (-ranked)
+	// Driver names nobody may take without the reserve key (-reserve-names,
+	// SPPPD_RESERVE_KEY): BOT- names for the server's own bots, so a person can't
+	// pass for one. Nil reserves nothing.
+	reserved   *regexp.Regexp
+	reserveKey []byte
+	pairs      map[[2]int][]time.Time // counted ranked races between two drivers, in the last day
 }
 
 func NewRelay(send Sender) *Relay {
@@ -216,6 +222,7 @@ func NewRelay(send Sender) *Relay {
 		cooldown:   make(map[string]coolDown),
 		avoid:      make(map[pairKey]time.Time),
 		fillTime:   15 * time.Second,
+		reserved:   regexp.MustCompile(defaultReservedNames),
 		accounts:   make(map[int]*Account),
 		names:      make(map[string]int),
 		nextDriver: firstDriverID,
@@ -1029,6 +1036,7 @@ func main() {
 	webFlag := flag.String("web", "", "where games find /api/tracks, like https://spppd.xyz behind a proxy; empty with -tracks: plain http on the -status port, at the relay's host")
 	analytics := flag.Bool("analytics", false, "count unique IPs (as keyed hashes), rooms, races and traffic")
 	analyticsDays := flag.Int("analytics-days", 30, "days to keep the hashed IPs behind the unique counts; daily totals are kept")
+	reserveNames := flag.String("reserve-names", defaultReservedNames, "a regular expression of driver names kept for whoever holds SPPPD_RESERVE_KEY, like the bots; empty reserves none")
 	adminUser := flag.String("admin-user", envOr("SPPPD_ADMIN_USER", "admin"), "dashboard user made from SPPPD_ADMIN_PASSWORD when there are no users yet")
 	flag.Usage = usage
 	flag.Parse()
@@ -1088,6 +1096,14 @@ func main() {
 	relay.maxRooms = *rooms
 	relay.fillTime = *quickFill
 	relay.ranked = *rankedOn
+	if *reserveNames == "" {
+		relay.reserved = nil
+	} else if relay.reserved, err = regexp.Compile(*reserveNames); err != nil {
+		log.Fatalf("-reserve-names: %v", err)
+	}
+	if key := os.Getenv("SPPPD_RESERVE_KEY"); key != "" {
+		relay.reserveKey = []byte(key)
+	}
 	if err := relay.AttachStore(store); err != nil {
 		log.Fatalf("Failed to load bans: %v", err)
 	}

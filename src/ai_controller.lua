@@ -10,23 +10,38 @@ local M = config.METER
 local abs, min, max, atan, cos, sin = math.abs, math.min, math.max, math.atan, math.cos, math.sin
 local REV_AIM = 0.68  -- throttle that settles the revs in the middle of the launch window
 local MAX_PLAN_ACCEL = 9  -- m/s^2; past this the tyres can't deliver it out of a corner
-local AI_GRIP_SHARE = 0.985  -- of the grip a car really holds in a steady corner
-local TRAIL_BRAKE = 0.35  -- the most brake with the wheel wound on
--- Traffic, in metres and seconds (see traffic).
-local START_HOLD = 70     -- each driver keeps its grid lane this far
-local START_FADE = 110    -- and eases onto the line over this much more
+
+-- How a driver races, apart from how good it is: the numbers the tuner
+-- (tests/ai_arena.lua) may change. A driver takes these unless its
+-- `opts.tactics` says otherwise. Distances in metres, times in seconds.
+AI.TACTICS = {
+  gripShare = 0.985,  -- of the grip a car really holds in a steady corner
+  brakeG = 0.72,      -- of the tyres' grip, braking in a straight line
+  trailBrake = 0.35,  -- the most brake with the wheel wound on
+  lookGain = 0.62,    -- the steering point: this many metres per m/s ahead
+  lookBase = 5,       -- plus this
+  throttleGain = 0.45, brakeGain = 0.3,  -- pedal per m/s off the target speed
+  offLineSlow = 0.97, -- of the target speed in a bend, off the racing line
+  -- Traffic (see traffic).
+  startHold = 70,     -- each driver keeps its grid lane this far
+  startFade = 110,    -- and eases onto the line over this much more
+  sideMargin = 0.7,   -- of air kept beside a car alongside
+  followGap = 1.5,    -- bumper to bumper, stopped
+  headway = 0.15,     -- more following gap for each m/s
+  defendAfter = 0.9,  -- on the bumper this long before moving over
+  defendStep = 2.4,   -- how far over
+  defendHold = 2.5,   -- held this long
+  defendRest = 3,     -- then left alone this long
+  squeezeLift = 3,    -- m/s under a car that leaves no room, to drop in behind it
+}
+AI.TACTIC_NAMES = {}
+for name in pairs(AI.TACTICS) do AI.TACTIC_NAMES[#AI.TACTIC_NAMES + 1] = name end
+table.sort(AI.TACTIC_NAMES)
+
 local EDGE_MARGIN = 1.2   -- from a car's middle to the edge of the road
-local SIDE_MARGIN = 0.7   -- of air kept beside a car alongside
 local SIDE_LOOK = 0.4     -- how far ahead a neighbour's drift across is read
-local FOLLOW_GAP = 1.5    -- bumper to bumper, stopped
-local HEADWAY = 0.15      -- more following gap for each m/s
 local BUMPER_RANGE = 6    -- a car this close behind is on the bumper
-local DEFEND_AFTER = 0.9  -- on the bumper this long before moving over
-local DEFEND_STEP = 2.4   -- how far over
-local DEFEND_HOLD = 2.5   -- held this long
-local DEFEND_REST = 3     -- then left alone this long
 local DEFEND_SCAN = 160   -- how far ahead the bend to cover is looked for
-local SQUEEZE_LIFT = 3    -- m/s under a car that leaves no room, to drop in behind it
 local SQUEEZE_LOOK = 1    -- how far ahead the room running out is seen
 
 function AI.new(track, car, opts)
@@ -36,6 +51,17 @@ function AI.new(track, car, opts)
   self.skill = opts.skill or 1.0
   self.digital = opts.digital or false  -- behave like a keyboard player
   self.reaction = opts.reaction or 0
+  -- A slow wander of the hands, as a share of full lock: how far a person's
+  -- steering strays from where they mean it. Needs `opts.rng`.
+  self.wobble = opts.wobble or 0
+  self.wobbleNow, self.wobbleT = 0, 0
+  local t = {}
+  for name, v in pairs(AI.TACTICS) do t[name] = v end
+  for name, v in pairs(opts.tactics or {}) do
+    if t[name] == nil then error("unknown AI tactic " .. tostring(name)) end
+    t[name] = v
+  end
+  self.t = t
   self.offset = 0
   self.speedCap = math.huge
   self.pressure, self.defendT, self.coolT = 0, 0, 0
@@ -55,14 +81,14 @@ function AI.new(track, car, opts)
   local handling = car.model.assist
   -- A car's corners depend on more than its tyres (axle balance, diff, aero),
   -- so plan from what it really holds.
-  local mu = dynamics.cornerGrip(spec, car.assist) * AI_GRIP_SHARE * self.skill
+  local mu = dynamics.cornerGrip(spec, car.assist) * t.gripShare * self.skill
   self.profile = track:speedProfile({
     mu = mu,
     vmax = top,
-    brake = (opts.brakeG or 0.72) * spec.grip * handling.grip * config.GRAVITY,
+    brake = (opts.brakeG or t.brakeG) * spec.grip * handling.grip * config.GRAVITY,
     accel = accel,
     -- What the AI brakes with at full lock (see update).
-    trail = TRAIL_BRAKE,
+    trail = t.trailBrake,
   })
   return self
 end
@@ -126,7 +152,7 @@ end
 -- the side with room, or followed at a gap until there is room. With someone
 -- on its bumper it moves over once, to cover the inside of the next bend.
 function AI:traffic(car, race, aim, dt)
-  local track = self.track
+  local track, t = self.track, self.t
   local lats = lineLat(track)
   local length = track.length / M
   local half = track.samples[car.trackIndex or 1].w / 2 / M
@@ -137,7 +163,7 @@ function AI:traffic(car, race, aim, dt)
 
   if not self.startLat then self.startLat, self.startS = myLat, (car.distance or 0) / M end
   local gone = (car.distance or 0) / M - self.startS
-  local hold = max(0, min(1, 1 - (gone - START_HOLD) / START_FADE))
+  local hold = max(0, min(1, 1 - (gone - t.startHold) / t.startFade))
   local want = lineAim + (self.startLat - lineAim) * hold
 
   self.defendT = max(0, self.defendT - dt)
@@ -156,7 +182,7 @@ function AI:traffic(car, race, aim, dt)
       local ds = oS - myS
       if ds > length / 2 then ds = ds - length elseif ds < -length / 2 then ds = ds + length end
       local reach = (car.spec.length + other.spec.length) / 2
-      local wide = myHalf + halfAcross(track, other) + SIDE_MARGIN
+      local wide = myHalf + halfAcross(track, other) + t.sideMargin
       local dLat = oLat - myLat
       -- Beside: overlapping, or near it and off to one side rather than in line.
       local beside = ds > -reach - 1 and ds < reach + 1
@@ -176,17 +202,17 @@ function AI:traffic(car, race, aim, dt)
       elseif ds > 0 then
         local gap = ds - reach
         local closing = myV - oV
-        local t = closing > 0.1 and min(1.2, gap / closing) or 1.2
+        local within = closing > 0.1 and min(1.2, gap / closing) or 1.2
         if closing > -2 and gap < 6 + myV * 0.9 + max(0, closing) * 1.5 then
-          local their = oLat + oVl * t
-          local mine = myLat + myVl * min(t, 0.5)
+          local their = oLat + oVl * within
+          local mine = myLat + myVl * min(within, 0.5)
           -- In the way where the car is going: a side to pass on is wanted.
           if abs(their - want) < wide and (not block or gap < blockGap) then
-            block, blockGap, blockLat, blockWide, blockSoon = other, gap, their, wide, t < 1.5
+            block, blockGap, blockLat, blockWide, blockSoon = other, gap, their, wide, within < 1.5
           end
           -- In the way where the car is now: hold back until it isn't.
-          if abs(their - mine) < wide - SIDE_MARGIN * 0.5 then
-            cap = min(cap, max(0, oV + (gap - FOLLOW_GAP - oV * HEADWAY) * 0.8))
+          if abs(their - mine) < wide - t.sideMargin * 0.5 then
+            cap = min(cap, max(0, oV + (gap - t.followGap - oV * t.headway) * 0.8))
           end
         end
       elseif ds > -reach - BUMPER_RANGE and abs(dLat) < wide and oV - myV > -1.5 then
@@ -196,11 +222,11 @@ function AI:traffic(car, race, aim, dt)
   end
 
   if pressed then self.pressure = self.pressure + dt else self.pressure = max(0, self.pressure - dt * 2) end
-  if self.pressure > DEFEND_AFTER and self.defendT <= 0 and self.coolT <= 0 then
+  if self.pressure > t.defendAfter and self.defendT <= 0 and self.coolT <= 0 then
     local side = self:insideAhead(car.trackIndex or 1)
     if side == 0 then side = myLat > 0 and -1 or 1 end
-    self.defendLat = max(-edge, min(edge, myLat + side * DEFEND_STEP))
-    self.defendT, self.coolT, self.pressure = DEFEND_HOLD, DEFEND_HOLD + DEFEND_REST, 0
+    self.defendLat = max(-edge, min(edge, myLat + side * t.defendStep))
+    self.defendT, self.coolT, self.pressure = t.defendHold, t.defendHold + t.defendRest, 0
     want = self.defendLat
   end
 
@@ -228,7 +254,7 @@ function AI:traffic(car, race, aim, dt)
       if by then
         local other, ds, oV, reach = by[1], by[2], by[3], by[4]
         local yields = getmetatable(other.driver) == AI and ds > 0 or ds > -reach * 0.6
-        if yields then cap = min(cap, max(0, oV - SQUEEZE_LIFT)) end
+        if yields then cap = min(cap, max(0, oV - t.squeezeLift)) end
       end
     end
   end
@@ -278,7 +304,7 @@ end
 
 function AI:update(car, race, dt)
   local input = car.input
-  local track = self.track
+  local track, t = self.track, self.t
   local samples, n = track.samples, track.count
   local index = car.trackIndex or 1
 
@@ -294,7 +320,7 @@ function AI:update(car, race, dt)
   if self.reverseTime <= 0 and car:getSpeed() > 6 then self.retries = 0 end
 
   local speed = car:getSpeed()
-  local look = max(9, min(46, speed * 0.62 + 5))
+  local look = max(9, min(46, speed * t.lookGain + t.lookBase))
   local steps = math.floor(look / config.SAMPLE_SPACING + 0.5)
   local aim = (index + steps - 1) % n + 1
   local target = samples[aim]
@@ -332,12 +358,12 @@ function AI:update(car, race, dt)
   end
   vt = vt * self.skill
   -- Off the line a bend is tighter; a straight is the same anywhere.
-  if abs(self.offset) > 0.5 and vt < self.top * 0.9 then vt = vt * 0.97 end
+  if abs(self.offset) > 0.5 and vt < self.top * 0.9 then vt = vt * t.offLineSlow end
   vt = min(vt, self.speedCap)
 
   local err = vt - speed
-  local throttle = max(0, min(1, err * 0.45 + 0.1))
-  local brake = max(0, min(1, -err * 0.3))
+  local throttle = max(0, min(1, err * t.throttleGain + 0.1))
+  local brake = max(0, min(1, -err * t.brakeGain))
   if brake > 0.05 then throttle = 0 end
 
   -- Back off on loose ground and when the car is already sliding.
@@ -348,13 +374,24 @@ function AI:update(car, race, dt)
   if model.slideAngle > 0.14 then throttle = min(throttle, 0.2) end
   -- With the wheel wound on, hard braking takes the grip the corner needs and
   -- swings the tail out: brake gently there, as a driver trail-braking would.
-  if abs(steer) > 0.9 then brake = min(brake, TRAIL_BRAKE) end
+  if abs(steer) > 0.9 then brake = min(brake, t.trailBrake) end
 
   -- Being pointed the wrong way needs more than the racing line can offer. Off
   -- the brake, or gas and brake together would hold it in a burnout.
   if fx < 0 and speed < 8 then
     steer = fy >= 0 and 1 or -1
     throttle, brake = 0.5, 0
+  end
+
+  if self.wobble > 0 and self.rng then
+    -- A new stray every 0.4 s or so, eased into.
+    self.wobbleT = self.wobbleT - dt
+    if self.wobbleT <= 0 then
+      self.wobbleT = 0.25 + self.rng:random() * 0.3
+      self.wobbleAim = (self.rng:random() * 2 - 1) * self.wobble
+    end
+    self.wobbleNow = self.wobbleNow + ((self.wobbleAim or 0) - self.wobbleNow) * min(1, dt * 6)
+    steer = max(-1, min(1, steer + self.wobbleNow))
   end
 
   if self.digital then
