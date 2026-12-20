@@ -11,6 +11,8 @@ local FILES = {
   "boxer",
   "rocket",
   "six_shooter",
+  "kaiju",
+  "zigzag",
   "muscle_monster",
   "screamer",
   "samurai",

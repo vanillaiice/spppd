@@ -17,17 +17,17 @@ schema.BODIES = {
   "hot_hatch", "4wd_monster", "rocket", "muscle_monster", "samurai", "big_bull", "cyber",
   "wedge", "quad_turbo", "baja_beast", "open_wheeler", "formula_kid", "smiley",
   "tofu_runner", "apex", "six_shooter", "boxer", "tartan", "screamer", "killer_b",
-  "buckaroo", "zapper",
+  "buckaroo", "zapper", "kaiju", "zigzag",
 }
 schema.DRIVES = { "RWD", "FWD", "AWD" }
 -- The classes the garage is sorted into, in the order it shows them, and the
 -- name each goes by on the car card.
 schema.CLASSES = {
-  "hot_hatch", "awd", "rwd", "american", "suv", "electric", "supercar", "offroad",
+  "hot_hatch", "awd", "rwd", "gt", "american", "suv", "electric", "supercar", "offroad",
   "formula", "lightweight", "exotic",
 }
 schema.CLASS_NAMES = {
-  hot_hatch = "HOT HATCH", awd = "AWD MONSTER", rwd = "RWD ROCKET", american = "AMERICAN",
+  hot_hatch = "HOT HATCH", awd = "AWD MONSTER", rwd = "RWD ROCKET", gt = "GT", american = "AMERICAN",
   suv = "FAST SUV", electric = "ELECTRIC", supercar = "SUPERCAR", offroad = "OFF ROAD",
   formula = "FORMULA", lightweight = "CORNER DEMON", exotic = "EXOTIC",
 }
