@@ -13,6 +13,7 @@ import site from '../site.config';
       <div><dt>Drivers online</dt><dd data-players></dd></div>
       <div><dt>Races running</dt><dd data-races></dd></div>
       <div><dt>Looking for a race</dt><dd data-looking></dd></div>
+      <div><dt>Bots online</dt><dd data-bots></dd></div>
     </dl>
     <p class="error" data-error hidden></p>
     <p class="muted">Updated every 15 seconds.</p>
@@ -22,7 +23,7 @@ import site from '../site.config';
 </Page>
 
 <script>
-  type Status = { up: boolean; players: number; races: number; looking?: number };
+  type Status = { up: boolean; players: number; races: number; looking?: number; bots?: number };
 
   const card = document.getElementById('official')!;
   const part = (name: string) => card.querySelector<HTMLElement>(`[data-${name}]`)!;
@@ -42,6 +43,10 @@ import site from '../site.config';
     // A relay from before quick match doesn't say.
     part('looking').parentElement!.hidden = s.looking === undefined;
     part('looking').textContent = String(s.looking ?? 0);
+    // The server's own bots, racing or looking, apart from the people above;
+    // a relay from before them doesn't say.
+    part('bots').parentElement!.hidden = s.bots === undefined;
+    part('bots').textContent = String(s.bots ?? 0);
   }
 
   async function refresh() {
