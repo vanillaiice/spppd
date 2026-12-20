@@ -9,7 +9,10 @@
 -- `skill` is pace, the share of the planned corner speed it drives at.
 -- `reaction` holds each decision this long, in seconds, and `wobble` strays
 -- the steering by up to this share of full lock: a person's limits. `tactics`
--- override AI.TACTICS: how it races. See docs/ai-training.md.
+-- override AI.TACTICS: how it races. A bot with a `model` is a learned
+-- driver instead (src/sim/net_driver.lua): the network drives, and skill and
+-- tactics aren't used. See docs/ai-training.md.
+local NetDriver = require("src.sim.net_driver")
 local Race = require("src.sim.race")
 local AI = require("src.ai_controller")
 local Track = require("src.sim.track")
@@ -31,7 +34,7 @@ end
 -- The racing line at full pace: what the AI's plan alone is worth.
 arena.PRESETS.line = { name = "line", skill = 1 }
 
-local SKILL_KEYS = { name = true, skill = true, reaction = true, wobble = true, tactics = true }
+local SKILL_KEYS = { name = true, skill = true, reaction = true, wobble = true, tactics = true, model = true }
 
 -- A bot from a table, checked, with the defaults filled in.
 function arena.bot(t)
@@ -43,13 +46,27 @@ function arena.bot(t)
     if AI.TACTICS[k] == nil then error("unknown AI tactic " .. tostring(k)) end
     tactics[k] = v
   end
+  if t.model ~= nil then
+    local why = NetDriver.check(t.model)
+    if why then error("bot " .. tostring(t.name or "bot") .. "'s model: " .. why) end
+  end
   return {
     name = t.name or "bot",
     skill = t.skill or 1,
     reaction = t.reaction or 0,
     wobble = t.wobble or 0,
     tactics = tactics,
+    model = t.model,
   }
+end
+
+-- The driver `bot` puts in `car`: its network if it has one, the AI if not.
+function arena.driver(bot, track, car, rng)
+  if bot.model then return NetDriver.new(bot.model, track, car) end
+  return AI.new(track, car, {
+    skill = bot.skill, reaction = bot.reaction, wobble = bot.wobble, tactics = bot.tactics,
+    rng = rng, revPhase = rng:random(),
+  })
 end
 
 -- Built tracks, kept: building one costs more than a lap.
@@ -106,10 +123,7 @@ function arena.race(opts)
     local car = byGrid[g]
     if car.spec ~= spec then race:swapCar(car, spec, car.color) end
     local rng = love.math.newRandomGenerator((opts.seed or 1) * 7919 + g)
-    car.driver = AI.new(track, car, {
-      skill = bot.skill, reaction = bot.reaction, wobble = bot.wobble, tactics = bot.tactics,
-      rng = rng, revPhase = rng:random(),
-    })
+    car.driver = arena.driver(bot, track, car, rng)
     car.name = bot.name
     cars[g] = car
     rows[g] = { grid = g, wrecks = 0, contacts = 0, off = 0, respawns = 0 }

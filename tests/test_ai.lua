@@ -8,6 +8,7 @@ local sepCMA = require("tests.sep_cmaes")
 local Race = require("src.sim.race")
 local garage = require("src.entities.garage")
 local raceLog = require("src.race_log")
+local NetDriver = require("src.sim.net_driver")
 local catalog = require("src.tracks.catalog")
 local config = require("src.config")
 
@@ -157,5 +158,67 @@ h.describe("AI observation", function()
     for i = 1, observe.SIZE do
       h.assertNear(fromLog[i], live[i], i > carsFrom and 0.05 or 0.01, observe.NAMES[i])
     end
+  end)
+end)
+
+-- A model of `sizes` (after the inputs), its weights from `fill(layer, i)`.
+local function model(sizes, fill, bias)
+  local m = { observe = observe.VERSION, mean = {}, std = {}, layers = {} }
+  for i = 1, observe.SIZE do m.mean[i], m.std[i] = 0, 1 end
+  local width = observe.SIZE
+  for l, outputs in ipairs(sizes) do
+    local layer = { inputs = width, outputs = outputs, w = {}, b = {} }
+    for i = 1, width * outputs do layer.w[i] = fill and fill(l, i) or 0 end
+    for o = 1, outputs do layer.b[o] = bias and bias(l, o) or 0 end
+    m.layers[l] = layer
+    width = outputs
+  end
+  return m
+end
+
+h.describe("AI learned driver", function()
+  h.it("refuses a model that doesn't fit the game", function()
+    h.assertEq(NetDriver.check(model({ 5 })), nil)
+    h.assertEq(NetDriver.check(model({ 16, 5 })), nil)
+    local old = model({ 5 })
+    old.observe = observe.VERSION + 1
+    h.assertTrue(NetDriver.check(old) ~= nil, "another observe version")
+    h.assertTrue(NetDriver.check(model({ 4 })) ~= nil, "a hand short")
+    local torn = model({ 8, 5 })
+    table.remove(torn.layers[2].w)
+    h.assertTrue(NetDriver.check(torn) ~= nil, "weights short")
+    h.assertTrue(not pcall(arena.bot, { name = "x", model = old }), "the arena refuses it too")
+  end)
+
+  h.it("computes a layer as written: inputs scaled, tanh between, raw at the end", function()
+    local m = model({ 2, 5 }, function(l, i) return ((l * 31 + i * 17) % 13 - 6) / 20 end, function(l, o) return o / 10 - l / 5 end)
+    for i = 1, observe.SIZE do m.mean[i], m.std[i] = i / 100, 1 + i / 50 end
+    local obs = {}
+    for i = 1, observe.SIZE do obs[i] = math.sin(i) end
+    local hidden = {}
+    for o = 1, 2 do
+      local sum = m.layers[1].b[o]
+      for i = 1, observe.SIZE do sum = sum + m.layers[1].w[(o - 1) * observe.SIZE + i] * (obs[i] - m.mean[i]) / m.std[i] end
+      hidden[o] = math.tanh(sum)
+    end
+    local out = NetDriver.forward(m, obs)
+    for o = 1, 5 do
+      local want = m.layers[2].b[o] + m.layers[2].w[(o - 1) * 2 + 1] * hidden[1] + m.layers[2].w[(o - 1) * 2 + 2] * hidden[2]
+      h.assertNear(out[o], want, 1e-12)
+    end
+    local steer, throttle, brake, handbrake, boost = NetDriver.hands({ 0, 3, -3, 1, -1 })
+    h.assertEq(steer, 0)
+    h.assertBetween(throttle, 0.9, 1)
+    h.assertBetween(brake, 0, 0.1)
+    h.assertTrue(handbrake and not boost)
+  end)
+
+  h.it("drives in the arena from a bot file's model", function()
+    -- Flat out and straight ahead: all it knows.
+    local m = model({ 5 }, nil, function(_, o) return o == 2 and 4 or (o == 1 and 0 or -4) end)
+    local bot = arena.bot({ name = "net", model = m })
+    local rows = arena.race({ track = "speedway", car = "smiley", laps = 1, seed = 1, bots = { bot, arena.bot(arena.PRESETS.pro) } })
+    h.assertTrue(rows[1].distance > 50, "it went: " .. rows[1].distance .. " m")
+    h.assertTrue(rows[2].time ~= nil, "the AI beside it still finished")
   end)
 end)
