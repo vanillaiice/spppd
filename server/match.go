@@ -401,18 +401,21 @@ func (r *Relay) queue(mode string, features int, proto string, addr *net.UDPAddr
 		room = &Room{Code: code, Proto: proto, Since: r.now(), Kind: mode, Race: r.pickRace(old), Old: old}
 		r.rooms[code] = room
 		r.fill(room)
-		if r.tally != nil {
-			r.tally.Rooms++
-		}
-	} else if r.tally != nil {
-		r.tally.Joins++
 	}
+	made := len(room.members()) == 0
 	slot := 1
 	for room.Seats[slot-1] != nil {
 		slot++
 	}
 	client := r.seat(room, slot, addr, token)
 	client.Features, client.Account = features, account
+	r.countSeat(client, func(t *Tally) {
+		if made {
+			t.Rooms++
+		} else {
+			t.Joins++
+		}
+	})
 	r.filled(room)
 	r.event("[%s] %v joined room %q in seat %d", strings.ToUpper(mode), addr, room.Code, slot)
 	r.announce(room)

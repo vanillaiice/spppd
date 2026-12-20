@@ -126,6 +126,24 @@ func (r *Relay) reservedName(name string) bool {
 	return r.reserved != nil && (r.reserved.MatchString(name) || r.reserved.MatchString(digitsAsLetters.Replace(name)))
 }
 
+// isBot says whether a driver is one of the server's own bots: signed in under
+// a name the relay keeps, which only the reserve key can take. Analytics and the
+// status page leave bots out, so they count only people.
+func (r *Relay) isBot(account *Account) bool {
+	return account != nil && r.reservedName(account.Name)
+}
+
+// people counts the drivers on the relay who aren't bots. Callers hold the lock.
+func (r *Relay) people() int {
+	n := 0
+	for _, client := range r.clients {
+		if !r.isBot(client.Account) {
+			n++
+		}
+	}
+	return n
+}
+
 // mayTake says whether this request may take the name: any name that isn't
 // reserved, and a reserved one with a proof made with the reserve key over
 // "reserve|COOKIE|NAME". A relay without a key lets nobody take one.
@@ -403,7 +421,7 @@ func (r *Relay) signUp(rawName, keyText, recoveryText, label, cookie, reservePro
 	saved, first := *account, *account.Keys[0]
 	saved.Keys = []*DeviceKey{&first}
 	r.write(func(s *Store) error { return s.AddDriver(&saved) })
-	if r.tally != nil {
+	if r.tally != nil && !r.isBot(account) {
 		r.tally.Signups++
 	}
 	r.event("[DRIVER] %s signed up as %d from %v", name, account.ID, addr)

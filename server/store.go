@@ -497,6 +497,9 @@ func (s *Store) WriteTally(t *Tally) error {
 	}
 	fresh := 0
 	for hash := range t.Visitors {
+		if _, bot := t.BotIPs[hash]; bot {
+			continue
+		}
 		res, err := tx.Exec(`INSERT OR IGNORE INTO visitors (day, ip_hash) VALUES (?, ?)`, t.Day, hash[:])
 		if err != nil {
 			return err
