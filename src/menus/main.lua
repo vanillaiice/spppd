@@ -10,6 +10,7 @@ local settings = require("src.settings")
 local web = require("src.web")
 local live = require("src.live")
 local config = require("src.config")
+local setup = require("src.menus.setup")
 
 local M = { quitting = false }
 
@@ -131,6 +132,14 @@ function M.draw(menu, w, h, s)
       find(rows, label).activate()
       return
     end
+  end
+  -- Q and E (L1 and R1) step through the tiles in reading order, as the other
+  -- screens' panels.
+  if not M.quitting then
+    local tiles = { "main/QUICK RACE" }
+    for _, label in ipairs(present) do tiles[#tiles + 1] = "main/" .. label end
+    for _, label in ipairs(foot) do tiles[#tiles + 1] = "main/" .. label end
+    setup.jumpIslands("main", tiles)
   end
   common.version(w - kit.width("caption", s, "v" .. config.versionName()) - theme.gap("lg", s),
     h - theme.textSize("caption", s) - 2 * s, s)

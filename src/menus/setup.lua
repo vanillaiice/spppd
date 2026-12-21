@@ -97,12 +97,12 @@ local lastRow = {}
 -- picker to the next, in the order they read: on a pad the cards and the rows
 -- keep left and right for their choices, so the arrows alone can't cross over.
 -- islands: focus ids in reading order, rows being { rows = ids }.
-local function jumpIslands(id, islands)
+function M.jumpIslands(id, islands)
   local current
   for i, island in ipairs(islands) do
     if island.rows then
       for _, rowId in ipairs(island.rows) do
-        if ui.focusId == rowId then current = i lastRow[id] = rowId end
+        if ui.focusId == rowId then current = i lastRow[id .. "#" .. i] = rowId end
       end
     elseif ui.focusId == island then
       current = i
@@ -115,20 +115,20 @@ local function jumpIslands(id, islands)
   local target = islands[i]
   if target.rows then
     local keep
-    for _, rowId in ipairs(target.rows) do if rowId == lastRow[id] then keep = rowId end end
+    for _, rowId in ipairs(target.rows) do if rowId == lastRow[id .. "#" .. i] then keep = rowId end end
     target = keep or target.rows[1]
   end
   ui.setFocus(target)
   ui.played = "click"
 end
 
--- What the help bar says, with a pad's L1 and R1 added while it's driving.
-local function helpText(menu, given)
+-- What the help bar says, with the panel keys added while a pad or the keys drive.
+function M.helpText(menu, given)
   if given ~= nil and given ~= true then return given end
+  if ui.usingMouse then return given end
   local family = menu.padFamily and menu.padFamily()
-  if not family or ui.usingMouse then return given end
-  local switch = menu.buttonName("leftshoulder", family) .. " " .. menu.buttonName("rightshoulder", family)
-    .. ": NEXT PANEL"
+  local switch = (family and (menu.buttonName("leftshoulder", family) .. " "
+    .. menu.buttonName("rightshoulder", family)) or "Q E") .. ": NEXT PANEL"
   return ui.hint and ui.hint ~= "" and (ui.hint .. "   " .. switch) or switch
 end
 
@@ -138,7 +138,7 @@ end
 function M.drawPicker(menu, w, h, s, opts)
   local rows = opts.rows
   local bx, by, bw, bh = common.frame(opts.id, w, h, s, { title = opts.title,
-    help = helpText(menu, opts.help or true), back = opts.back })
+    help = M.helpText(menu, opts.help or true), back = opts.back })
   local trackRow = opts.track ~= false and find(rows, opts.track or "TRACK")
   local carRow = opts.car ~= false and find(rows, opts.car or "CAR")
   local goRow = find(rows, opts.go or "START")
@@ -198,7 +198,7 @@ function M.drawPicker(menu, w, h, s, opts)
     carCard(bx, carY, leftW, by + bh - carY)
     trackCard(rx, by, rw, bh - goH - gap)
     go(rx, by + bh - goH, rw)
-    jumpIslands(opts.id, islands(rowsIsland or false, carId or false, trackId or false, goId or false))
+    M.jumpIslands(opts.id, islands(rowsIsland or false, carId or false, trackId or false, goId or false))
     return
   end
 
@@ -216,7 +216,7 @@ function M.drawPicker(menu, w, h, s, opts)
   -- The rows, and START under them where a thumb finds it.
   common.rows(opts.id, rest, rx, by, rw, bh - goH - gap, s)
   go(rx, by + bh - goH, rw)
-  jumpIslands(opts.id, islands(trackId or false, carId or false, rowsIsland or false, goId or false))
+  M.jumpIslands(opts.id, islands(trackId or false, carId or false, rowsIsland or false, goId or false))
 end
 
 function M.draw(menu, w, h, s)

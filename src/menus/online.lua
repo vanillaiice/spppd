@@ -58,7 +58,7 @@ end
 -- The ways in and the car, before connecting.
 local function drawIdle(menu, rows, w, h, s)
   local failed = network.status == "error"
-  local bx, by, bw, bh, out = common.frame("online", w, h, s, { title = "ONLINE", help = true,
+  local bx, by, bw, bh, out = common.frame("online", w, h, s, { title = "ONLINE", help = setup.helpText(menu, true),
     actions = { { id = "notes", icon = "info", hint = "What to know before racing online." } } })
   if out.action == "notes" then M.openNotes() end
   local gap = theme.gap("md", s)
@@ -117,6 +117,17 @@ local function drawIdle(menu, rows, w, h, s)
   local rest = {}
   for _, label in ipairs({ "PAINT", "HANDLING", "GEARBOX" }) do rest[#rest + 1] = find(rows, label) end
   common.rows("online", rest, rx, by + cardH + gap, rw, bh - cardH - gap, s)
+
+  -- L1/R1 (Q/E) between the ways in, the car and its rows: the car's
+  -- carousel keeps left and right, so the arrows alone can't cross it.
+  local ways = { "online/QUICK MATCH", "online/RANKED", "online/HOST A ROOM", "online/ROOM CODE" }
+  if not join.disabled then ways[#ways + 1] = "online/JOIN A ROOM" end
+  ways[#ways + 1], ways[#ways + 2] = "online/RANKINGS", "online/PROFILE"
+  local rowIds = {}
+  for _, row in ipairs(rest) do
+    if not row.disabled then rowIds[#rowIds + 1] = common.rowId("online", row) end
+  end
+  setup.jumpIslands("online", { { rows = ways }, "online/car", #rowIds > 0 and { rows = rowIds } or nil })
 end
 
 -- Who's in the room and what they're racing for.
