@@ -177,8 +177,13 @@ local NAV_KEYS = {
   ["return"] = "ok", kpenter = "ok", space = "ok",
   escape = "back", backspace = "back",
   -- A screen's tabs.
-  q = "prevTab", e = "nextTab", pageup = "prevTab", pagedown = "nextTab",
+  q = "prevTab", e = "nextTab", pageup = "prevTab", pagedown = "nextTab", tab = "nextTab",
 }
+
+-- Shift tapped on its own (nothing pressed while it's down) is the next panel too,
+-- for the hand off the mouse; held with Tab it turns Tab round.
+local shiftTap, shiftHeld = false, {}
+local SHIFTS = { lshift = true, rshift = true }
 
 local PAD_NAV = {
   dpup = "up", dpdown = "down", dpleft = "left", dpright = "right",
@@ -206,11 +211,23 @@ function ui.keypressed(key)
     end
     return
   end
+  shiftTap = SHIFTS[key] and true or false
+  if SHIFTS[key] then shiftHeld[key] = true end
   local nav = NAV_KEYS[key]
+  if key == "tab" and (shiftHeld.lshift or shiftHeld.rshift) then nav = "prevTab" end
   if nav then
     ui.nav[nav] = true
     ui.usingMouse = false
   end
+end
+
+function ui.keyreleased(key)
+  shiftHeld[key] = nil
+  if SHIFTS[key] and shiftTap and not ui.editing then
+    ui.nav.nextTab = true
+    ui.usingMouse = false
+  end
+  shiftTap = false
 end
 
 function ui.gamepadpressed(button)
