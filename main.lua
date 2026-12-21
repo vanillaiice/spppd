@@ -332,7 +332,6 @@ function love.keypressed(key, scancode, isRepeat)
 end
 
 function love.keyreleased(key)
-  if state.screen ~= "editor" then ui.keyreleased(key) end
   input.release(key)
 end
 

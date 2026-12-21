@@ -118,7 +118,7 @@ local function drawIdle(menu, rows, w, h, s)
   for _, label in ipairs({ "PAINT", "HANDLING", "GEARBOX" }) do rest[#rest + 1] = find(rows, label) end
   common.rows("online", rest, rx, by + cardH + gap, rw, bh - cardH - gap, s)
 
-  -- L1/R1 (Q/E, Tab) between the ways in, the car and its rows: the car's
+  -- L1/R1 (Q/E) between the ways in, the car and its rows: the car's
   -- carousel keeps left and right, so the arrows alone can't cross it.
   local ways = { "online/QUICK MATCH", "online/RANKED", "online/HOST A ROOM", "online/ROOM CODE" }
   if not join.disabled then ways[#ways + 1] = "online/JOIN A ROOM" end

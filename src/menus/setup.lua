@@ -93,7 +93,7 @@ end
 -- The last row a list had the focus on, so jumping back to the rows lands there.
 local lastRow = {}
 
--- L1 and R1 (Q and E, page up and down, Tab and Shift+Tab) jump the focus from one part of the
+-- L1 and R1 (Q and E, page up and down) jump the focus from one part of the
 -- picker to the next, in the order they read: on a pad the cards and the rows
 -- keep left and right for their choices, so the arrows alone can't cross over.
 -- islands: focus ids in reading order, rows being { rows = ids }.

@@ -177,12 +177,8 @@ local NAV_KEYS = {
   ["return"] = "ok", kpenter = "ok", space = "ok",
   escape = "back", backspace = "back",
   -- A screen's tabs.
-  q = "prevTab", e = "nextTab", pageup = "prevTab", pagedown = "nextTab", tab = "nextTab",
+  q = "prevTab", e = "nextTab", pageup = "prevTab", pagedown = "nextTab",
 }
-
--- Shift held with Tab turns Tab round.
-local shiftHeld = {}
-local SHIFTS = { lshift = true, rshift = true }
 
 local PAD_NAV = {
   dpup = "up", dpdown = "down", dpleft = "left", dpright = "right",
@@ -210,17 +206,11 @@ function ui.keypressed(key)
     end
     return
   end
-  if SHIFTS[key] then shiftHeld[key] = true end
   local nav = NAV_KEYS[key]
-  if key == "tab" and (shiftHeld.lshift or shiftHeld.rshift) then nav = "prevTab" end
   if nav then
     ui.nav[nav] = true
     ui.usingMouse = false
   end
-end
-
-function ui.keyreleased(key)
-  shiftHeld[key] = nil
 end
 
 function ui.gamepadpressed(button)
