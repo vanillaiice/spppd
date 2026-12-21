@@ -98,7 +98,9 @@ end
 -- seed, and bots, in grid order, pole first. Returns a row a bot, in that
 -- order: place, time (nil unless it finished), best lap, wrecks, contacts
 -- (touching another car, counted once a touch), seconds off the road, and
--- respawns. `opts.onStep(race, cars)` is called after every step.
+-- respawns. `opts.onStep(race, cars)` is called after every step, and
+-- `opts.driver(bot, track, car, rng, g)`, when given, seats a driver in place
+-- of arena.driver.
 function arena.race(opts)
   local track = arena.track(opts.track)
   local laps = opts.laps or 1
@@ -123,7 +125,7 @@ function arena.race(opts)
     local car = byGrid[g]
     if car.spec ~= spec then race:swapCar(car, spec, car.color) end
     local rng = love.math.newRandomGenerator((opts.seed or 1) * 7919 + g)
-    car.driver = arena.driver(bot, track, car, rng)
+    car.driver = (opts.driver or arena.driver)(bot, track, car, rng, g)
     car.name = bot.name
     cars[g] = car
     rows[g] = { grid = g, wrecks = 0, contacts = 0, off = 0, respawns = 0 }

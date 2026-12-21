@@ -33,6 +33,12 @@ A **bot** is a driver as data, a preset name (`rookie`, `pro`, `ace` from
 `make ai ARGS=levels` lists the presets, and every tactic with its default
 and the range the tuner may move it in.
 
+The game's AI plans every bend on the grip a car holds at 108 km/h. Arcade
+and sport grip harder the faster the car goes, so on those tiers a good
+person outruns even `line`. The `speedGrip` tactic (0 by default, so the
+game's own AI is unchanged) has the plan count on that share of the extra
+grip, and with `gripShare` past 1 it gets a bot to a fast person's pace.
+
 ## The arena
 
 `src/sim/arena.lua` runs whole races between bots with nobody watching. Every
@@ -139,7 +145,20 @@ sigmoid, with handbrake and boost held over a half. `w` is row by row. The
 game refuses a model trained on another `observe.VERSION`. A learned driver
 stuck for 3 s is put back on the road, as the AI is after its retries.
 
-The bots repo trains them (`make learn`, a LuaJIT trainer: no Python).
+A model with `"ai": true` was taught by the game's AI, so it drives the car as
+the AI does: the game gives the AI its own map (`modes.forAI`), with no brake
+pull and none of the hold help people get, and the AI's hands only fit that
+car. Without it a model drives as a person.
+
+Imitation alone leaves the road and has never seen the way back. DAgger fixes
+that: `dataset <model> ... --teacher ace [--mix 0.3 --stretch 1.5]` lets a
+model drive while the teacher labels every moment with what it would do
+there, and takes the wheel itself for a `--mix` share of the time, in
+stretches. Only the model's rows are written. Training on every round's rows
+so far, round after round, teaches it the way back.
+
+The bots repo trains them (`make learn`, `make dagger`: a LuaJIT trainer, no
+Python).
 
 ## What comes next
 

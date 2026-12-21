@@ -7,7 +7,9 @@
 --
 --   { observe = 1,                       -- observe.VERSION it was trained on
 --     mean = { ... }, std = { ... },     -- observe.SIZE each: inputs are (x - mean) / std
---     layers = { { inputs = 60, outputs = 64, w = { ... }, b = { ... } }, ... } }
+--     layers = { { inputs = 60, outputs = 64, w = { ... }, b = { ... } }, ... },
+--     ai = true }                        -- optional: taught by the AI, so it
+--                                        -- drives the car as the AI does
 --
 -- `w` is row by row, an output's weights after another's. Hidden layers are
 -- tanh. The last has one output a hand, in observe.ACTIONS order: steer
@@ -46,6 +48,7 @@ function NetDriver.check(model)
     width = outputs
   end
   if width ~= #observe.ACTIONS then return "the last layer needs " .. #observe.ACTIONS .. " outputs, one a hand" end
+  if model.ai ~= nil and type(model.ai) ~= "boolean" then return "ai is true or false" end
   return nil
 end
 
@@ -95,8 +98,9 @@ end
 function NetDriver:update(car, race, dt)
   local input = car.input
   input.shiftUp, input.shiftDown = false, false
-  -- Learned from people's hands, so the dynamics treat it as a person.
-  input.ai = false
+  -- Learned from people's hands, the dynamics treat it as a person; learned
+  -- from the AI's (`ai`), as the AI, on the car the AI's hands were for.
+  input.ai = self.model.ai == true
   local obs = observe.car(race, car, self.obs)
   local steer, throttle, brake, handbrake, boost = NetDriver.hands(NetDriver.forward(self.model, obs, self.scratch))
   input.steer = max(-1, min(1, steer))
