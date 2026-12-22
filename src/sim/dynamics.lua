@@ -195,6 +195,30 @@ function dynamics.tierGrip(assist, speed)
   return assist.grip * min(K.SPEED_GRIP_MAX, 1 + assist.speedGrip * (over / K.SPEED_GRIP_SPAN) ^ 2)
 end
 
+-- What a car put back on the road keeps: the car itself, what the driver has
+-- earned or is still holding, and the distance driven, which picks each hard
+-- stop's pull.
+local KEPT = { spec = true, assist = true, wheels = true, maxPower = true,
+  boostTank = true, boostState = true, boostHeld = true, travel = true }
+
+-- Back to standing still, as new: everything about the run up to here (the slide,
+-- the knock, the revs, the hands behind a kick) is over. The one place that
+-- says what outlives a respawn; anything the model gains later is cleared
+-- unless it's named in KEPT.
+function dynamics.reset(c)
+  local fresh = dynamics.new(c.spec, c.assist.mode)
+  for k in pairs(c) do
+    if not KEPT[k] and fresh[k] == nil then c[k] = nil end
+  end
+  for k, v in pairs(fresh) do
+    if not KEPT[k] then c[k] = v end
+  end
+  for i, w in ipairs(c.wheels) do
+    for k in pairs(w) do w[k] = nil end
+    for k, v in pairs(fresh.wheels[i]) do w[k] = v end
+  end
+end
+
 -- Steering --------------------------------------------------------------
 
 -- The steering angle a full input asks for at this speed. With assists on

@@ -201,14 +201,7 @@ function Car:teleport(x, y, angle, ghostTime)
   body:setAngularVelocity(0)
   self.prevX, self.prevY, self.prevA = x, y, angle
   self.curX, self.curY, self.curA = x, y, angle
-  self.model.ax, self.model.ay = 0, 0
-  dynamics.resetWheels(self.model)
-  self.model.steer = 0
-  self.model.drift = 0
-  self.model.hold, self.model.holdArmed, self.model.holdTime = 0, false, 0
-  self.model.slipstream = 0
-  self.model.gear = 1
-  self.model.reverse = false
+  dynamics.reset(self.model)
   self.fenceImpulse, self.fenceHit = 0, 0
   if ghostTime then self:ghost(ghostTime) end
 end

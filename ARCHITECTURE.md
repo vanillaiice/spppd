@@ -365,7 +365,8 @@ A car is one dynamic Box2D body plus a `dynamics` model:
 `dynamics.step` with the body-frame velocity, rotates the result into world space and
 applies it. A remote car stops after the surface check: its motion comes from packets.
 
-`Car:teleport` zeroes the body and part of the model. With `ghostTime`, the car also
+`Car:teleport` stops the body and calls `dynamics.reset`, which puts the whole model
+back to new but for a short list (`KEPT`: the boost tank and button, the distance driven). With `ghostTime`, the car also
 ignores other cars for that long by masking `CATEGORY_CAR`, and `car_view` flickers it.
 
 ### `world`
