@@ -1975,7 +1975,8 @@ and its own pace note, start lights, toasts and WRONG WAY. The tower and the min
 sit on the seam, the minimap marking both drivers with their paint. A faint chip with
 the driver's name and a stripe of their paint floats over each of the two cars, in both
 halves. `markDrivers` in `race_manager` projects the cars through each view's camera
-for it. A driver home
+for it. One driver at the screen gets the same chip, reading YOU, whenever there are
+other cars in the race, until the finish. A driver home
 first gets their banner, then their result and WAITING FOR THE OTHER DRIVER. The
 results say which of the two came home ahead.
 

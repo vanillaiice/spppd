@@ -745,10 +745,11 @@ local function drawWaiting(race, view, sw, sh, s)
 end
 
 -- A small chip over each driver's car, so each can tell P1 from P2 at a glance,
--- in their own half and the other's. Faint, and drawn under the rest of the HUD.
+-- in their own half and the other's. One driver alone at the screen gets theirs,
+-- YOU, to find themselves in a field. Faint, and drawn under the rest of the HUD.
 local MARK_ALPHA = 0.75
 
-local function drawMarks(view, s)
+function hud.drawMarks(view, s)
   for _, mark in ipairs(view.marks or {}) do
     local car = mark.car
     local size = 5 * s
@@ -779,7 +780,7 @@ function hud.drawView(sw, sh, race, ctx, view, fullW, fullH)
     return
   end
   local left = view.index == 1
-  drawMarks(view, s)
+  hud.drawMarks(view, s)
   drawPlayerTag(race, view, sw, s)
   if race.kind.drift then drawDrift(view, sw, sh, s, race, true) end
   drawDash(car, sw, sh, s, left)

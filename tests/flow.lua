@@ -234,6 +234,9 @@ local function steps()
   end)
   step(120, function()
     expect(rm.race().phase == "racing", "lights out")
+    local marks = rm.views()[1].marks
+    expect(#rm.race().cars > 1 and marks and #marks == 1 and marks[1].car == rm.race().player
+      and marks[1].car.name == "YOU", "the YOU tag floats over the player's car, among others")
     local car = rm.race().player
     expect(car.model.boostState == "ready", "a boost press at the lights is ignored")
     expect(car.model.boostTank == car.spec.boostTime, "and the tank is full")
@@ -699,6 +702,7 @@ local function steps()
   step(3, function()
     local car = rm.race().player
     expect(rm.race().phase == "countdown" and car.spec == garage.byId(settings.car), "RESTART keeps the new car")
+    expect(#rm.race().cars == 1 and not rm.views()[1].marks, "no YOU tag with nobody else about")
     press("escape")
   end)
   step(2, function()

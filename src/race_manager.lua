@@ -1441,8 +1441,8 @@ function rm.drawScene(sw, sh)
   end
 end
 
--- Where each driver's car is in this view, in its own pixels, for the P1 and P2
--- chips. The same transform withCamera applies, done by hand.
+-- Where each driver's car is in this view, in its own pixels, for the YOU, P1 and
+-- P2 chips. The same transform withCamera applies, done by hand.
 local CAR_REACH = 2.6 * M  -- from a car's middle to past its nose or tail
 
 local function markDrivers(view, sw, sh)
@@ -1469,6 +1469,14 @@ function rm.draw(sw, sh)
     return
   end
   if not session.split then
+    -- With nobody else on the road there's no telling the cars apart to do. Drawn
+    -- on the whole window, as the scene is, and not in the safe area.
+    local view = session.views[1]
+    view.marks = nil
+    if #session.race.cars > 1 and not view.finishClock then
+      markDrivers(view, sw, sh)
+      hud.drawMarks(view, ui.scale(sw, sh))
+    end
     -- Inside the safe area, so a camera notch doesn't cover the HUD or a button.
     ui.inSafeArea(sw, sh, function(w, h) hud.draw(w, h, session.race, session, session.views[1]) end)
     return
