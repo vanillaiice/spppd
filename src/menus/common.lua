@@ -219,11 +219,11 @@ function common.carCard(spec, color, x, y, w, h, s, opts)
       if headH + n * lineH + 4 * s + below <= h then room = n break end
     end
     if room > 0 then
-      local _, lines = font:getWrap(spec.blurb, innerW)
+      local _, lines = font:getWrap(t.blurb(spec), innerW)
       for i = 1, math.min(room, #lines) do blurbLines[i] = lines[i] end
       if #lines > room then
         local last = blurbLines[room]
-        while #last > 0 and font:getWidth(last .. "...") > innerW do last = last:sub(1, -2) end
+        while #last > 0 and font:getWidth(last .. "...") > innerW do last = last:gsub("[^\128-\191][\128-\191]*$", "") end
         blurbLines[room] = last:gsub("[%s%p]+$", "") .. "..."
       end
       headH = headH + room * lineH + 4 * s
@@ -233,10 +233,10 @@ function common.carCard(spec, color, x, y, w, h, s, opts)
   local top = y + pad
   kit.text("heading", s, spec.name, x + pad, top, "text")
   local ly = top + theme.textSize("heading", s) + 4 * s
-  local facts = string.format("%.0f KW  .  %s  .  %.0f KG", dynamics.peakPower(spec) / 1000, spec.drive, spec.mass)
+  local facts = string.format("%.0f KW  .  %s  .  %.0f KG", dynamics.peakPower(spec) / 1000, t("drive." .. spec.drive), spec.mass)
   kit.text("caption", s, facts, x + pad, ly, "accent")
   -- Its class on the right, when there's room beside the numbers.
-  local class = schema.CLASS_NAMES[spec.class]
+  local class = t.has("carClass." .. spec.class) and t("carClass." .. spec.class)
   if class and font:getWidth(facts) + font:getWidth(class) + 2 * pad <= innerW then
     kit.text("caption", s, class, x, ly, "dim", "right", w - pad)
   end

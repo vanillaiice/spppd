@@ -4,7 +4,8 @@
 -- * The game can't see the browser window, so the page writes its size into the
 --   save folder as viewport.txt, and the window follows it here. Everything else
 --   reads love.graphics.getDimensions each frame, so nothing more is needed after
---   a resize. A phone's browser gets touch controls and big menus.
+--   a resize. A phone's browser gets touch controls and big menus. The browser's
+--   language comes the same way.
 -- * love.js keeps the save folder in IndexedDB but only copies it there as the page
 --   closes, which a phone often never says it's doing. So every write here asks the
 --   page to copy it now, once the writes have stopped for a moment.
@@ -60,10 +61,11 @@ function web.update(dt)
   end
   local ok, text = pcall(love.filesystem.read, "viewport.txt")
   if not ok or not text or text == size then return end
-  local w, h, phone = text:match("^(%d+) (%d+) ?(%d?)")
+  local w, h, phone, locale = text:match("^(%d+) (%d+) ?(%d?) ?([%a%-]*)")
   w, h = tonumber(w), tonumber(h)
   if not w or w < 100 or h < 100 then return end
   size = text
+  if locale ~= "" then require("src.language").setDevice({ locale }) end
   if phone == "1" and not ui.mobile then
     ui.mobile = true
     touch.active = true

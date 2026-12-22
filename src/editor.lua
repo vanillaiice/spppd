@@ -310,7 +310,7 @@ end
 local function importText(text, from)
   local def, why = share.import(text)
   if not def then
-    say(t("editor.noTrackIn", { file = from, why = why or "?" }))
+    say(t("editor.noTrackIn", { file = from, why = why and t.said(why) or "?" }))
     return false
   end
   local name = catalog.uniqueName(def.title)

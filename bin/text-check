@@ -24,7 +24,7 @@ done
 # Scenes from tests/visual.lua. The ones with a number are drawn after that many
 # frames instead of 12: a finish has to happen first.
 desktop="menu quit play setup trialsetup freesetup splitsetup settings keys keyswait pad wheel buttons
-  online onlinenotes room profile profiledriver tracks board rankings mytracks changelog credits
+  onlinemenu onlinenotes room profile profiledriver tracks board rankings mytracks changelog credits
   editor editorimport editorsend editornew editoropen editorleave editormap start intro trial drift elimination
   pause freepause splitpause citypause results:50 rankedresults:50 driftend:120 knockedout:150 finish:180 splitfinish:80"
 phone="phonemain phoneplay phonesetup phonetrialsetup phonesettings phonetiltcontrols phonebuttons

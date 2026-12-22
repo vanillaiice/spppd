@@ -24,6 +24,7 @@ end
 
 -- Prints str in a type role. align and w as love.graphics.printf.
 function kit.text(role, s, str, x, y, color, align, w)
+  if (theme.type[role] or theme.type.body).face == "pixel" then str = t.plain(str) end
   love.graphics.setFont(kit.font(role, s))
   set(color or "text")
   if align then

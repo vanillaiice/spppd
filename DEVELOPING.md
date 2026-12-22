@@ -74,7 +74,7 @@ they cover.
 | `make test-full` | The same with every car lapping every track every way, in about 90 seconds. Run it before merging a change to the driving or the cars | Nothing |
 | `make test-serial` | The same in one process, in order | Nothing |
 | `make test-visual` | `tests/flow.lua`: the real game through its real input handlers, on a hidden display with no sound | Xvfb |
-| `make text-check` | Every screen drawn at desktop, small window and phone sizes, hidden, listing text that wraps, is cut off or lands on other text, in about 50 seconds. Then the same with every line longer, as a translation might be: those are only warnings. `ARGS=pause` for the scenes with that in their name, `ARGS=--unseen` for the lines no scene shows | Xvfb |
+| `make text-check` | Every screen drawn at desktop, small window and phone sizes, hidden, listing text that wraps, is cut off or lands on other text, in every language, and English left in the others, in about 50 seconds. Then the same with every line longer, as a translation might be: those are only warnings. `ARGS=pause` for the scenes with that in their name, `ARGS=--unseen` for the lines no scene shows | Xvfb |
 | `make test-server` | `go vet`, then the relay's tests with the race detector | Go |
 | `make test-online` | Up to five clients racing through a real relay on this machine, with packet loss | Go |
 | `make test-online-visual` | `tests/flow_online.lua`: the real game hosting and joining against bots, hidden and silent | Go, Xvfb |

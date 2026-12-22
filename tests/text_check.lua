@@ -47,7 +47,14 @@ local function editor()
   end
   return "editor.", function(line) require("src.editor").say(line) end, said
 end
-local MESSAGES = { editor = editor, trial = toasts, touch = toasts, online = online, phoneonline = online, profile = account,
+-- What can end a race's connection, over the road.
+local function lost()
+  local rm = require("src.race_manager")
+  return "", function(line) rm.setToast(text.upper(line), nil, 5) end,
+    { ["net.lost"] = true, ["net.roomClosed"] = true, ["server.votedOut"] = true, ["server.removed"] = true,
+      ["server.banned"] = true, ["server.placeGone"] = true }
+end
+local MESSAGES = { start = lost, editor = editor, trial = toasts, touch = toasts, onlinemenu = online, phoneonline = online, profile = account,
   phoneprofile = account }
 
 function check.start(args)
@@ -72,16 +79,33 @@ function check.start(args)
   love.math.setRandomSeed(7)
   local ready = false
   visual.done = function() ready = true end
+  -- A language with English left in it: a drawn line that has its own words there.
+  local english, names = {}, {}
+  for _, spec in ipairs(require("src.entities.garage")) do names[spec.name] = true end
+  for key, line in pairs(text.lines("en")) do
+    if type(line) == "string" and line:find("%a%a%a") then english[line] = english[line] or key end
+  end
   visual.start({ "--visual", scene, "", os.getenv("SPPPD_FRAMES") or "12" })
 
   local w, h = love.graphics.getDimensions()
-  local reported, found = {}, {}
+  local reported, found, drawn = {}, {}, {}
+  local stillEnglish
   local function report(words)
+    if words ~= "en" and words ~= "longer" then stillEnglish(words, drawn) end
     for _, item in ipairs(found) do
       local line = table.concat({ "TEXT", words, scene, w .. "x" .. h, watch.describe(item) }, "|")
       if not reported[line] then
         reported[line] = true
         print(line)
+      end
+    end
+  end
+  function stillEnglish(language, texts)
+    local lines = text.lines(language)
+    for _, item in ipairs(texts) do
+      local key = not names[item.str] and english[item.str]
+      if key and lines[key] and lines[key] ~= item.str and not watch.isLine(item.str) then
+        found[#found + 1] = { problem = "english", str = item.str, key = key }
       end
     end
   end
@@ -106,6 +130,9 @@ function check.start(args)
     for _, v in ipairs(variants) do
       text.use(v.language)
       text.alter = v.alter
+      -- Named as the race began, in the language before.
+      local race = rm.race()
+      if race and race.player and race.player.name ~= "P1" then race.player.name = text("hud.you") end
       frames(3)
       report(v.words)
       if state.screen == "menu" then
@@ -127,6 +154,7 @@ function check.start(args)
             report(v.words)
           end
         end
+        show("")
       end
     end
     local keys = {}
@@ -142,7 +170,7 @@ function check.start(args)
   love.draw = function()
     watch.begin()
     draw()
-    found = watch.finish()
+    found, drawn = watch.finish()
     if ready then run() end
   end
 end

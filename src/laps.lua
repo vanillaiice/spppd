@@ -107,7 +107,7 @@ local function reply(body, err, refusal, fallback)
   if not ok or type(data) ~= "table" then data = {} end
   if body then return data, nil end
   if err == "no https" then return nil, t("web.noBoards") end
-  return nil, type(data.error) == "string" and data.error or fallback
+  return nil, type(data.error) == "string" and t.said(data.error) or fallback
 end
 
 -- Sends a lap that qualifies. done(answer) with the server's {best, place, of,

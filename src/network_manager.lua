@@ -932,13 +932,13 @@ local function handleEvent(data)
     end
   elseif kind == "error" then
     -- Refused a seat, or my own seat back. A race goes on alone either way.
-    connectionLost(rest ~= "" and rest or t("net.refused"))
+    connectionLost(rest ~= "" and t.said(rest) or t("net.refused"))
   elseif kind == "closed" then
     if rest == network.NOT_STARTED and network.match and network.round == 0 then
       network.findAnother()
       return
     end
-    connectionLost(rest ~= "" and rest or t("net.roomClosed"))
+    connectionLost(rest ~= "" and t.said(rest) or t("net.roomClosed"))
   end
 end
 

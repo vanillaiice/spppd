@@ -40,6 +40,7 @@ return {
     start = "START",
 
     -- SETTINGS
+    language = "LANGUAGE",
     volume = "VOLUME",
     music = "MUSIC",
     song = "SONG",
@@ -165,6 +166,7 @@ return {
   hint = {
     players = "P1: {p1}.  P2: {p2}.",
     noPad = "Plug in a pad for the second driver.",
+    language = "The game's language. AUTO is your device's.",
     clock = "How long the run lasts. Each length keeps its own best score.",
     knockoutLaps = "One a car to knock out: the last one running wins.",
     lapBoard = "The best CLEAN laps here, from drivers everywhere. Pick one to race its ghost.",
@@ -205,6 +207,7 @@ return {
   -- Choices ------------------------------------------------------------------
   on = "ON",
   off = "OFF",
+  language = { auto = "AUTO" },
   time = { day = "DAY", dusk = "DUSK", night = "NIGHT", midnight = "MIDNIGHT" },
   difficulty = { rookie = "ROOKIE", pro = "PRO", ace = "ACE" },
   handling = { arcade = "ARCADE", sport = "SPORT", sim = "SIM" },
@@ -274,6 +277,23 @@ return {
     freestyle = { name = "FREESTYLE", sub = "DRIFT AND ROAM, NO TIMER" },
   },
 
+  -- A car's card: which wheels are driven, and its class.
+  drive = { AWD = "AWD", RWD = "RWD", FWD = "FWD" },
+  carClass = {
+    hot_hatch = "HOT HATCH",
+    awd = "AWD MONSTER",
+    rwd = "RWD ROCKET",
+    gt = "GT",
+    american = "AMERICAN",
+    suv = "FAST SUV",
+    electric = "ELECTRIC",
+    supercar = "SUPERCAR",
+    offroad = "OFF ROAD",
+    formula = "FORMULA",
+    lightweight = "CORNER DEMON",
+    exotic = "EXOTIC",
+  },
+
   -- Keys, buttons and wheels ----------------------------------------------------
   -- What can be put on a key or a button. Before a comma is enough on its own.
   action = {
@@ -295,6 +315,16 @@ return {
   },
   -- Keys that aren't a letter or a number, by the name LÖVE has for them.
   key = {
+    up = "UP",
+    down = "DOWN",
+    left = "LEFT",
+    right = "RIGHT",
+    space = "SPACE",
+    tab = "TAB",
+    delete = "DELETE",
+    insert = "INSERT",
+    home = "HOME",
+    ["end"] = "END",
     lshift = "L SHIFT",
     rshift = "R SHIFT",
     lctrl = "L CTRL",
@@ -605,7 +635,7 @@ return {
     rankedNeedsName = "Ranked needs a driver name. Pick one, then RANKED again.",
     nameShape = "Names are 3 to 12 letters, numbers, - or _",
     renamedByServer = "The server changed your name to {name}",
-    cantReach = "Can't reach the server. Check the address on the ONLINE screen.",
+    cantReach = "Can't reach the server. Check SERVER in SETTINGS, MORE.",
     deleted = "Driver deleted",
     signedOut = "Signed out of this device",
     noDriver = "That driver doesn't exist any more",

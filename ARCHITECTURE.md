@@ -2006,8 +2006,18 @@ t("laps", { n = 3 })                   -- { one = "{n} LAP", many = "{n} LAPS" }
   alone.
 - **Ask as it's drawn**, not as a file loads, so a change of language shows at once.
   `t.group("time")` is a table that looks its lines up as they're read.
-- **Not in there:** car names and blurbs (each car's own file), track and driver names,
-  the changelog, sponsors, and what the server says.
+- **Not in there:** car names, track and driver names, the changelog and sponsors,
+  which are the same in every language. A car's blurb is in its own file in English, and
+  under `blurb.<car id>` in the other languages (`t.blurb`).
+- **What the server says** comes in English. `src/text/server.lua` has those sentences
+  word for word, and `t.said` finds the one it got and gives the language's own
+  (`server.<name>`), so the server needn't know who speaks what. One that isn't there
+  shows in English. `tests/test_text.lua` checks the list against `server/*.go`.
+- **Which language** is `settings.language`: `auto`, the default, is the first of the
+  device's that there's a file for (`src/language.lua`). Tests and the visual scenes are
+  in English; `SPPPD_LANG=fr` draws a scene in French.
+- **Accents on capitals** are left off in the pixel font (`t.plain`), which has no room
+  above a capital and shrinks the letter. Write them in the file anyway: Barlow has them.
 - **The simulation doesn't load it.** `src/sim/` also runs in plain LuaJIT, so
   `Track:validate` gives keys and the editor puts them into words.
 - **Another language** is a file beside `en.lua` with the same keys, its name in
@@ -3130,7 +3140,7 @@ the browser lacks, and what stands in:
 | A save folder or clipboard the player can reach | The editor hides IMPORT, EXPORT and COPY CODE |
 
 `web/bridge.js` talks to the game through lines the game prints that start
-`SPPPD_WEB|`. It writes the browser window's size, and whether it's a touch screen,
+`SPPPD_WEB|`. It writes the browser window's size, whether it's a touch screen, and its language
 into the save folder as `viewport.txt`, and `web.lua` follows it: a touch screen gets
 the phone's menus and touch controls. love.js keeps the save folder in IndexedDB but
 copies it there only on `beforeunload`, which a phone often never sends, so `web.lua`

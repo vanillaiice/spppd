@@ -101,6 +101,7 @@ function ui.fontFace(face, size)
 end
 
 function ui.text(str, x, y, size, color, align, width)
+  str = t.plain(str)
   love.graphics.setFont(ui.font(size))
   love.graphics.setColor(color or colors.paint)
   if align then

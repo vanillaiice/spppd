@@ -2,6 +2,7 @@
 -- running behind it. Every screen is just a list of rows.
 local ui = require("src.ui")
 local t = require("src.text")
+local language = require("src.language")
 local state = require("src.state")
 local colors = require("src.colors")
 local config = require("src.config")
@@ -641,6 +642,10 @@ function menu.shareRow()
     t("hint.shareRaceLogs"))
 end
 
+-- Each language by its own name, whichever the game is in.
+local LANGUAGES = { "auto", unpack(t.LANGUAGES) }
+local LANGUAGE_NAMES = setmetatable({}, { __index = function(_, k) return k == "auto" and t("language.auto") or t.NAMES[k] end })
+
 function menu.settingsTabs()
   local audioRows = {
     volumeRow(),
@@ -704,6 +709,10 @@ function menu.settingsTabs()
   end
   if ui.mobile then controls[#controls + 1] = { id = "buttonList", activate = function() menu.go("buttons") end } end
   local more = {
+    hinted(stepper("language", function() return settings.language end, function(v)
+      settings.language = v
+      language.apply()
+    end, LANGUAGES, LANGUAGE_NAMES), t("hint.language")),
     hinted(serverRow(), t("hint.server")),
     hinted(codeRow(), t("hint.code")),
     { id = "changelog", activate = function()
@@ -713,7 +722,7 @@ function menu.settingsTabs()
     { id = "credits", activate = function() menu.go("credits") end },
     { id = "privacyTerms", activate = function() love.system.openURL(config.PRIVACY_URL) end },
   }
-  if logShare.supported() then table.insert(more, 3, menu.shareRow()) end
+  if logShare.supported() then table.insert(more, 4, menu.shareRow()) end
   return {
     { id = "audio", rows = audioRows }, { id = "view", rows = view }, { id = "hud", rows = hudRows },
     { id = "controls", rows = controls }, { id = "more", rows = more },
@@ -2094,7 +2103,7 @@ end
 function menu.ratingLine()
   local rated = network.rated
   if not rated then return t("results.ratingLater"), colors.muted end
-  if rated.note then return t("results.notRatedWhy", { why = t.upper(rated.note) }), colors.muted end
+  if rated.note then return t("results.notRatedWhy", { why = t.upper(t.said(rated.note)) }), colors.muted end
   local mine = rated.seats[network.slot]
   if not mine then return t("results.notRated"), colors.muted end
   local figures = { rating = string.format("%d", mine.rating), change = string.format("%+d", mine.delta) }

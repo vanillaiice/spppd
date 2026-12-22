@@ -7,6 +7,7 @@ local settings = {
   camera = "chase",
   zoom = "near",
   units = "kmh",
+  language = "auto",  -- the device's, or "en", "fr": see src/language.lua
   gearbox = "auto",
   volume = 0.8,
   radioVolume = 0.6,

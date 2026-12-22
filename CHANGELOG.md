@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The game speaks French.** It follows your device's language, or pick one with
+  LANGUAGE (SETTINGS, MORE).
 - **Full steering turns as hard as the car can.** All the way over used to
   push the front tyres well past their grip, so a key, a button or a full
   stick turned less than half of one in slow corners. They now turn about a

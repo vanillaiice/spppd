@@ -178,8 +178,13 @@ end
 local function drawTrialPanel(race, ctx, s)
   local x, y = 8 * s, 8 * s
   local rowH, size = 11 * s, 6 * s
-  local w = 118 * s
   local car = race.player
+  -- Each rule keeps its own best, so say whose this is: small, after the label.
+  local rule = race.rules == "open" and t("rules.open") or t("rules.clean")
+  local ruleX = 7 * s + ui.font(size):getWidth(t("hud.best"))
+  -- Wide enough for the longest label and a time.
+  local label = math.max(ruleX + ui.font(4 * s):getWidth(rule), 4 * s + ui.font(size):getWidth(t("hud.last")))
+  local w = math.max(118 * s, label + 5 * s + ui.font(size):getWidth("0:00.000") + 4 * s)
   -- A lap off the board, being chased: whose, and the time to beat.
   local chase = ctx.boardGhost
   ui.panel(x, y, w, rowH * (chase and 4 or 3), 0.8)
@@ -189,8 +194,7 @@ local function drawTrialPanel(race, ctx, s)
   ui.text(t("hud.last"), x + 4 * s, y + rowH + 3 * s, size, colors.muted)
   ui.text(hud.formatTime(car.lastLap), x, y + rowH + 3 * s, size, colors.paint, "right", w - 4 * s)
   ui.text(t("hud.best"), x + 4 * s, y + rowH * 2 + 3 * s, size, colors.muted)
-  -- Each rule keeps its own best, so say whose this is.
-  ui.text(race.rules == "open" and t("rules.open") or t("rules.clean"), x + 31 * s, y + rowH * 2 + 4 * s, 4 * s, colors.muted)
+  ui.text(rule, x + ruleX, y + rowH * 2 + 4 * s, 4 * s, colors.muted)
   ui.text(hud.formatTime(ctx.bestLap), x, y + rowH * 2 + 3 * s, size, colors.sectorPurple, "right", w - 4 * s)
   if chase then
     ui.text(chase.name, x + 4 * s, y + rowH * 3 + 3 * s, size, colors.marshal, "left", w - 8 * s)

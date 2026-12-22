@@ -15,6 +15,7 @@ out, and turns it into the spec that the physics, sound and drawing read.
    leave out takes its default.
 3. Add the id to `FILES` in `src/entities/garage.lua`. The garage shows the cars class
    by class, so where it goes in `FILES` only orders it among its own class.
+   Its blurb in French goes in `src/text/fr.lua`, under `blurb`.
 4. Run `make car-stats` to measure the race setup's bars, then `make test`.
 
 A mistake in a file stops the game at load with one message that names the car and

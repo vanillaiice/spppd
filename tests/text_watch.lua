@@ -125,6 +125,19 @@ function watch.begin()
   watch.texts, watch.on = {}, true
 end
 
+-- Whether str is, as it stands, a line in the language the game is in.
+local spoken = {}
+function watch.isLine(str)
+  local language = text.language
+  if not spoken[language] then
+    spoken[language] = {}
+    for _, line in pairs(text.lines(language)) do
+      if type(line) == "string" then spoken[language][line] = true end
+    end
+  end
+  return spoken[language][str] or false
+end
+
 -- The key a drawn text came from, or of the longest line in it; nil for a name.
 function watch.key(str)
   if keyOf[str] then return keyOf[str] end
@@ -172,6 +185,7 @@ local function quoted(str)
 end
 
 function watch.describe(item)
+  if item.problem == "english" then return 'in English  "' .. item.str .. '" (' .. item.key .. ")" end
   local str = quoted(item.str)
   if item.problem == "over" then return "overlaps    " .. str .. " and " .. quoted(item.other) end
   if item.problem == "off" then return "cut off     " .. str .. string.format(": %d past the edge", item.past) end

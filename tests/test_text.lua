@@ -57,7 +57,7 @@ h.describe("text", function()
       end
       for _, prefix in ipairs(prefixes) do used = used or key:sub(1, #prefix) == prefix end
       -- By a mode's id, and by LÖVE's names for keys.
-      if key:match("^mode%.") or key:match("^key%.") then used = true end
+      if key:match("^mode%.") or key:match("^key%.") or key:match("^server%.") then used = true end
       if not used then unused[#unused + 1] = key end
     end
     table.sort(unused)
@@ -98,12 +98,76 @@ h.describe("text", function()
           end
         end
       end
+      -- A car's blurb is in English in the car's own file.
+      for _, spec in ipairs(language ~= "en" and require("src.entities.garage") or {}) do
+        if not lines["blurb." .. spec.id] then wrong[#wrong + 1] = "blurb." .. spec.id .. " is missing" end
+      end
       for key in pairs(lines) do
-        if not en[key] then wrong[#wrong + 1] = key .. " isn't in en.lua" end
+        if not en[key] and not key:match("^blurb%.") then wrong[#wrong + 1] = key .. " isn't in en.lua" end
       end
       table.sort(wrong)
       h.assertEq(table.concat(wrong, "; "), "", language)
     end
+  end)
+
+  h.it("has the server's sentences word for word", function()
+    local server = require("src.text.server")
+    local code = {}
+    for _, dir in ipairs({ "server", "src/tracks", "src/maps" }) do
+      for _, name in ipairs(love.filesystem.getDirectoryItems(dir)) do
+        if name:match("%.go$") and not name:match("_test%.go$") or name:match("%.lua$") and name ~= "manifest.lua" then
+          code[name] = love.filesystem.read(dir .. "/" .. name)
+        end
+      end
+    end
+    local all = {}
+    for _, source in pairs(code) do all[#all + 1] = source end
+    all = table.concat(all, "\n")
+    local wrong, known = {}, {}
+    for name, line in pairs(server) do
+      known[line] = true
+      for part in (line .. "{}"):gmatch("(.-){%w*}") do
+        -- What follows a number may be put together from a word: "minutes".
+        if part:match("%a%a %a") and not all:find(part:gsub("^ ", ""), 1, true) then wrong[#wrong + 1] = name end
+      end
+    end
+    table.sort(wrong)
+    h.assertEq(table.concat(wrong, ", "), "", "not in the code")
+    -- And the other way: a new refusal wants a line in every language. Race logs
+    -- are sent quietly, and nobody sees what comes back.
+    local missing = {}
+    for name, source in pairs(code) do
+      if name:match("%.go$") and name ~= "racelogs.go" and name ~= "dashboard.go" then
+        for call, line in source:gmatch('(r?%.?%w+)%([^\n"]*"([A-Z][^"\n]+)"') do
+          if (call:match("refuse$") or call:match("deny$")) and not known[line] and not line:find("%%") then
+            missing[#missing + 1] = line
+          end
+        end
+      end
+    end
+    h.assertEq(table.concat(missing, "; "), "", "not in src/text/server.lua")
+  end)
+
+  h.it("puts what the server says in the game's language", function()
+    h.assertEq(text.said("That room is full"), "That room is full")
+    text.use("fr")
+    local fr = text.lines("fr")
+    h.assertEq(text.said("That room is full"), fr["server.roomFull"])
+    h.assertEq(text.said("You can rename again in 12 days"), (fr["server.renameLater"]:gsub("{n}", "12")))
+    h.assertEq(text.said("Not a track the game can open (too long)"),
+      (fr["server.cantOpenTrack"]:gsub("{why}", fr["server.tooLong"])))
+    h.assertEq(text.said("Something new"), "Something new")
+    text.use("en")
+  end)
+
+  h.it("follows the device unless a language is picked", function()
+    h.assertEq(text.pick("auto", { "fr_CA", "en_US" }), "fr")
+    h.assertEq(text.pick("auto", { "de-DE", "fr" }), "fr")
+    h.assertEq(text.pick("auto", { "en_GB", "fr_FR" }), "en")
+    h.assertEq(text.pick("auto", { "de_DE" }), "en")
+    h.assertEq(text.pick("auto", {}), "en")
+    h.assertEq(text.pick("en", { "fr_FR" }), "en")
+    h.assertEq(text.pick("klingon", { "fr_FR" }), "fr", "a language this version hasn't got")
   end)
 
   h.it("only uses letters the fonts have", function()
@@ -137,5 +201,13 @@ h.describe("text", function()
     h.assertEq(text.ordinal(1) .. text.ordinal(2) .. text.ordinal(3) .. text.ordinal(11) .. text.ordinal(22)
       .. text.ordinal(113), "1ST2ND3RD11TH22ND113TH")
     h.assertEq(text.upper("Déjà ÷ œuf"), "DÉJÀ ÷ ŒUF")
+    h.assertEq(text.plain("ÉPINGLE à DROITE, CÔTE, é"), "EPINGLE à DROITE, COTE, é")
+    h.assertEq(text.cut("DÉJÀ VU", 7), "DÉJÀ VU")
+    h.assertEq(text.cut("DÉJÀ VU", 6), "DÉJÀ..")
+    text.use("fr")
+    h.assertEq(text.ordinal(1) .. text.ordinal(2) .. text.ordinal(11), "1ER2E11E")
+    h.assertTrue(text("laps", { n = 0 }):find("TOUR$"), "French counts none as one")
+    h.assertTrue(text("main.quitTitle"):find("\194\160?", 1, true), "a space that can't break")
+    text.use("en")
   end)
 end)

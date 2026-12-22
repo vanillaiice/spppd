@@ -146,7 +146,7 @@ local function profile(signedIn)
   account.profile = signedIn and { since = "2026-11-07", devices = 2 } or nil
   menu.enter()
   menu.showCode = signedIn
-  if signedIn then account.message = "Copied. Keep it somewhere safe." end
+  if signedIn then account.message = require("src.text")("account.copied") end
   menu.go("profile")
 end
 
@@ -739,7 +739,7 @@ local SCENES = {
     settings.seenOnlineNotes = true
     menu.enter() settings.mode = "race" menu.go("online")
   end,
-  online = function() settings.seenOnlineNotes = true menu.enter() menu.go("online") end,
+  onlinemenu = function() settings.seenOnlineNotes = true menu.enter() menu.go("online") end,
   onlinenotes = function() menu.enter() menu.go("online") end,
   phoneonlinenotes = function() phone() menu.enter() menu.go("online") end,
   -- A hosted room with someone in it still getting the track. Nothing is sent.
@@ -910,6 +910,8 @@ function visual.start(args)
     if a == "--visual" then scene, out, frames = args[i + 1], args[i + 2], tonumber(args[i + 3]) end
   end
   waitFrames = frames or waitFrames
+  -- SPPPD_LANG=fr for a scene in French.
+  require("src.text").use(os.getenv("SPPPD_LANG") or "en")
   -- SPPPD_NEWER=4.5.0 shows the main menu's notice of a newer version.
   require("src.live").newer = os.getenv("SPPPD_NEWER")
   local size = os.getenv("SPPPD_SIZE")

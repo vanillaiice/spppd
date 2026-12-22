@@ -159,7 +159,7 @@ function online.send(def, author, contact, done)
       elseif err == "no https" then
         done(false, t("web.noSending"))
       else
-        done(false, type(data.error) == "string" and data.error or t("web.couldntReach", { host = host }))
+        done(false, type(data.error) == "string" and t.said(data.error) or t("web.couldntReach", { host = host }))
       end
     end)
   end)

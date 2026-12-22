@@ -560,9 +560,7 @@ local function sendLap(time, frames)
         colors.sectorGreen, 2.5)
     elseif not answer and why then
       -- The server's reasons are sentences; a toast has room for a line.
-      local text = t.upper(why)
-      if #text > 34 then text = text:sub(1, 32) .. ".." end
-      rm.setToast(text, colors.kerb, 3)
+      rm.setToast(t.cut(t.upper(why), 34), colors.kerb, 3)
     end
   end)
 end

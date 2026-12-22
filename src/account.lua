@@ -290,7 +290,7 @@ local function onAnswer(data)
     end
   elseif kind == "denied" then
     local message = rest:match("^[^|]*|(.*)$")
-    finish(message and message ~= "" and message or t("account.saidNo"))
+    finish(message and message ~= "" and t.said(message) or t("account.saidNo"))
   end
 end
 

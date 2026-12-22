@@ -236,7 +236,9 @@ function love.load(args)
       return
     end
   end
-  -- Not in the tests and measurements above, which keep to what's in the game.
+  -- Not in the tests and measurements above, which keep to what's in the game, in
+  -- English.
+  require("src.language").start()
   require("src.live").start()
 end
 
