@@ -3119,7 +3119,9 @@ The version lives in `config.lua`, and `Makefile` and `android/prepare.sh` read 
 there. `VERSION_CODE` beside it is the Android version code, major * 10000 +
 minor * 100 + patch; a test checks the two agree. F-Droid builds each new `v*` tag
 from source and offers it only if the code went up, and shows
-`fastlane/metadata/android/en-US/changelogs/<VERSION_CODE>.txt` as its notes. There is no CI.
+`fastlane/metadata/android/en-US/changelogs/<VERSION_CODE>.txt` as its notes, or the
+`fr-FR` one in French; a test wants both, and that the listing fits the store's limits.
+There is no CI.
 
 ### The browser version
 

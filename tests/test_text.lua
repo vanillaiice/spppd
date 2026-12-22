@@ -170,6 +170,27 @@ h.describe("text", function()
     h.assertEq(text.pick("klingon", { "fr_FR" }), "fr", "a language this version hasn't got")
   end)
 
+  h.it("fits the store, in every language it's listed in", function()
+    local dir = "fastlane/metadata/android/"
+    local LIMITS = { ["title.txt"] = 30, ["short_description.txt"] = 80, ["full_description.txt"] = 4000 }
+    for _, note in ipairs(love.filesystem.getDirectoryItems(dir .. "en-US/changelogs")) do
+      LIMITS["changelogs/" .. note] = 500
+    end
+    local wrong = {}
+    for _, locale in ipairs(love.filesystem.getDirectoryItems(dir)) do
+      for name, limit in pairs(LIMITS) do
+        local words = love.filesystem.read(dir .. locale .. "/" .. name)
+        if not words then
+          wrong[#wrong + 1] = locale .. "/" .. name .. " is missing"
+        else
+          local _, letters = words:gsub("%s+$", ""):gsub("[^\128-\191]", "")
+          if letters > limit then wrong[#wrong + 1] = locale .. "/" .. name .. " has " .. letters .. " of " .. limit end
+        end
+      end
+    end
+    h.assertEq(table.concat(wrong, ", "), "")
+  end)
+
   h.it("only uses letters the fonts have", function()
     local FACES = require("src.ui.theme").FACES
     for face, path in pairs(FACES) do
