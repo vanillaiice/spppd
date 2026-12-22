@@ -91,9 +91,10 @@ K.TURBO_LAG_MIN, K.TURBO_LAG_SPAN = 0.1, 0.25  -- s, smallest turbo and what the
 K.KNEE_MIN, K.KNEE_SPAN = 0.8, 0.4             -- the low end's rpm, scaled, smallest to biggest
 K.KNEE_TO = 0.4                              -- the turbo curve's points up to here move with it
 -- Engine braking: friction and pumping, so it grows with the engine's size: this
--- many Nm at the crank from a 2-litre engine at its redline. A rotary's litres count double, as its rotors
--- fire every turn, and a race engine's light internals spin far more freely. An
--- electric motor's regeneration holds the car back like a 2-litre engine.
+-- many Nm at the crank from a 2-litre engine at its redline. A rotary's litres
+-- count double, as its rotors fire every turn, and a race engine's light
+-- internals spin far more freely. An electric motor's regeneration holds the car
+-- back like a 2-litre engine.
 K.ENGINE_BRAKE, K.BRAKE_LITRES, K.BRAKE_POWER, K.RACE_BRAKE = 48, 2, 0.3, 0.5
 K.BRAKE_PEDAL = 0.1                          -- throttle by which the engine has stopped holding back
 -- How quickly an engine revs free, against a stock flywheel's: a light one snaps

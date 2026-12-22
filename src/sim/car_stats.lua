@@ -21,8 +21,8 @@ local TIER = "bench"
 stats.RANGES = {
   speed = { 180, 380 },      -- top speed, km/h
   accel = { 8.5, 2.0 },      -- 0-100 km/h, s
-  brake = { 50, 28 },        -- 100-0 km/h, m
-  handling = { 0.76, 1.04 }, -- slalom at 90 km/h: mean yaw rate, rad/s
+  brake = { 47, 26 },        -- 100-0 km/h, m
+  handling = { 0.79, 1.08 }, -- slalom at 90 km/h: mean yaw rate, rad/s
   tires = { 0.95, 1.3 },     -- steady cornering, g
   control = { 30, 4 },       -- clumsy hands: the mean worst slide, degrees
 }

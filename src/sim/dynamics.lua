@@ -223,12 +223,12 @@ end
 -- Steering --------------------------------------------------------------
 
 -- The steering angle a full input asks for at this speed. With assists on
--- that is the angle that puts the front tyres right at peak grip. The tyres'
+-- that is the angle that puts the front tyres at their peak grip. The tyres'
 -- own pull (`caster`) already points the wheels most of the way along the
 -- corner, so only the rest of it is asked for here: with both axles slipping
 -- alike, the front slip that leaves is
 --   (limit - (1 - caster) * follow) / caster
--- and this is the limit that makes it 0.9 of the peak.
+-- and this is the limit that makes it K.STEER_PEAK of the peak.
 function dynamics.steerLimit(c, speed)
   local spec = c.spec
   local lock = spec.steerLock
@@ -237,7 +237,7 @@ function dynamics.steerLimit(c, speed)
     local grip = spec.grip * dynamics.tierGrip(c.assist, speed) * (c.roadGrip or 1) + (c.hookGrip or 0)
     local follow = atan(spec.wheelbase * grip * G / (speed * speed))
     local caster = c.assist.caster
-    limit = min(lock, (1 - caster) * follow + caster * 0.9 * c.peakSlip)
+    limit = min(lock, (1 - caster) * follow + caster * K.STEER_PEAK * c.peakSlip)
   end
   return lock + (limit - lock) * c.assist.steer
 end

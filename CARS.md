@@ -193,7 +193,7 @@ no rear intervention. Each works without the other, even in SIM. The tier's
 | Field | Default | Range | What it does |
 | --- | --- | --- | --- |
 | `brakeG` | 1.35 | 0.5-3 | Peak brake force as a multiple of the car's weight. |
-| `bias` | 0.64 | 0.3-0.9 | Share of the braking on the front axle. |
+| `bias` | 0.64 | 0.3-0.9 | Share of the braking on the front axle. A nose-heavy car stops shortest at 0.75-0.8, a mid- or rear-engined one at 0.6-0.65. Too far back wastes the front tyres; too far forward locks them early. |
 | `handbrake` | 0.65 | 0-1.5 | Force on the rear wheels, as a multiple of the car's weight. |
 
 ### `steering`

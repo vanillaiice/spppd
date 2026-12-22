@@ -7,7 +7,12 @@ local K = {}
 K.MIN_SLIP_SPEED = 2.0
 K.LOAD_SENSITIVITY = 0.09
 K.LOAD_LAG = 0.07
-K.KEY_STEER_RATE = 9.0      -- units/s at a standstill
+-- Where full steering puts the front tyres, against their peak slip angle. Their grip
+-- is nearly flat past it, so a little over costs nothing in a steady corner, and
+-- it leaves room to turn in: held right at the peak, the wheels follow the tail as
+-- it comes round and braking into a corner no longer tightens the line.
+K.STEER_PEAK = 1.3
+K.KEY_STEER_RATE = 7.0      -- units/s at a standstill
 K.KEY_STEER_FADE = 22       -- speed (m/s) at which that rate halves
 K.KEY_STEER_RELEASE = 9.0
 -- AUTO GAS eases off in a hard turn, as a driver would: held flat, the car
