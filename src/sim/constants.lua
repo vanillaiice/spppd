@@ -7,7 +7,7 @@ local K = {}
 K.MIN_SLIP_SPEED = 2.0
 K.LOAD_SENSITIVITY = 0.09
 K.LOAD_LAG = 0.07
-K.KEY_STEER_RATE = 7.0      -- units/s at a standstill
+K.KEY_STEER_RATE = 9.0      -- units/s at a standstill
 K.KEY_STEER_FADE = 22       -- speed (m/s) at which that rate halves
 K.KEY_STEER_RELEASE = 9.0
 -- AUTO GAS eases off in a hard turn, as a driver would: held flat, the car

@@ -813,9 +813,95 @@ h.describe("dynamics", function()
       local plain, boosted = math.abs(across(false)), math.abs(across(true))
       -- Off boost ARCADE's traction control lets a rear-drive tail out a
       -- little (`tcSlide`), which costs the plain run some of its speed: more
-      -- on a car whose ECU lets more go (OPEN WHEELER 1.16).
-      local bound = spec.drive == "RWD" and 1.17 or 1.12
+      -- on a car whose ECU lets more go (OPEN WHEELER 1.18).
+      local bound = spec.drive == "RWD" and 1.2 or 1.12
       h.assertTrue(boosted < plain * bound, string.format("%s: %.2f m vs %.2f m", spec.name, boosted, plain))
+    end
+  end)
+
+  -- A key or a full stick is all there is on most players' hands, so all of the
+  -- steering has to be about the most the car will turn, not well past it.
+  h.it("full steering turns about as hard as any less of it", function()
+    local function hold(spec, mode, speed, steer)
+      local s = sim(spec, mode)
+      s.vx = speed
+      for g, ratio in ipairs(spec.gears) do
+        s.c.gear = g
+        if speed / spec.wheelRadius * ratio * spec.finalDrive * 9.55 < spec.redline * 0.6 then break end
+      end
+      local lateral, slip, n = 0, 0, 0
+      for i = 1, 3 / DT do
+        local gas = math.max(0, math.min(1, (speed - speedOf(s)) * 0.5 + 0.25))
+        s:step(input({ throttle = gas, steer = math.min(steer, i * DT * 2), manual = true }))
+        if i > 2 / DT then
+          lateral, n = lateral + math.abs(s.r) * speedOf(s), n + 1
+          slip = slip + math.abs(s.c.wheels[1].alpha) / s.c.wheels[1].peakSlip
+        end
+      end
+      return lateral / n, slip / n
+    end
+    for _, spec in ipairs(garage) do
+      for mode, most in pairs({ arcade = 1.2, sport = 1.5 }) do
+        for _, speed in ipairs({ 12, 20, 30 }) do
+          local full, slip = hold(spec, mode, speed, 1)
+          local label = string.format("%s %s at %d m/s", spec.name, mode, speed)
+          for _, steer in ipairs({ 0.4, 0.6, 0.8 }) do
+            -- Near the peak at 20 m/s SPORT's stability control leans in, which
+            -- costs a heavy car up to 13%.
+            h.assertTrue(full > hold(spec, mode, speed, steer) * (mode == "sport" and 0.85 or 0.9), label .. " turns harder on " .. steer)
+          end
+          h.assertTrue(slip < most, string.format("%s: fronts at %.2f of their peak slip", label, slip))
+        end
+      end
+    end
+  end)
+
+  h.it("steering and stability control know grass from tarmac, and a wing from none", function()
+    local function road(id, ground, speed)
+      local s = sim(garage.byId(id), "sim")
+      surface(s, ground)
+      s.vx = speed
+      s:step(input())
+      return s.c.roadGrip, dynamics.steerLimit(s.c, speed)
+    end
+    local tar, tarLimit = road("hot_hatch", "asphalt", 20)
+    local grass, grassLimit = road("hot_hatch", "grass", 20)
+    h.assertNear(tar, 1, 0.02, "tarmac")
+    h.assertNear(grass / tar, dynamics.SURFACES.grass.grip, 0.001, "grass on SIM")
+    h.assertTrue(grassLimit < tarLimit, "and less steering to ask it with")
+    h.assertTrue(road("open_wheeler", "asphalt", 60) > 1.4, "OPEN WHEELER's wings at 216 km/h")
+  end)
+
+  -- A respawn is a new start: nothing of the run up to it is left, and whatever
+  -- the model gains later has to be named in dynamics.lua to outlive one.
+  h.it("a car put back on the road starts as new, with what it earned", function()
+    for _, mode in ipairs({ "arcade", "sport", "sim" }) do
+      local spec = garage.byId("rocket")
+      local s = sim(spec, mode)
+      s.vx = 40
+      for i = 1, 2 / DT do
+        s:step(input({ throttle = 1, steer = 0.8, handbrake = i < 60, boost = i > 100, brake = i > 200 and 1 or 0 }))
+      end
+      dynamics.unsettle(s.c, 1)
+      local tank, travel, wheels = s.c.boostTank, s.c.travel, s.c.wheels
+      h.assertTrue(tank < spec.boostTime and travel > 0)
+      dynamics.reset(s.c)
+      h.assertEq(s.c.boostTank, tank, "the tank")
+      h.assertEq(s.c.travel, travel, "the distance")
+      h.assertTrue(s.c.wheels == wheels, "the same wheels")
+      local fresh = dynamics.new(spec, mode)
+      local kept = { boostTank = true, boostState = true, boostHeld = true, travel = true, wheels = true }
+      local function same(a, b, where)
+        for k, v in pairs(a) do
+          if type(v) ~= "table" and not (where == "" and kept[k]) then h.assertEq(v, b[k], mode .. " " .. where .. k) end
+        end
+      end
+      same(s.c, fresh, "")
+      same(fresh, s.c, "")
+      for i = 1, 4 do
+        same(wheels[i], fresh.wheels[i], "wheel ")
+        same(fresh.wheels[i], wheels[i], "wheel ")
+      end
     end
   end)
 

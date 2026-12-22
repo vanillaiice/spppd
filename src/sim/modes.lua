@@ -90,7 +90,7 @@ modes.LIST = { "arcade", "sport", "sim" }
 
 local ARCADE = {
   tc = 0.9, abs = 1.0, esc = 0.7, steer = 1.0, caster = 0.85,
-  grip = 1.4, tyreC = 1.15, transfer = 0.7, keyRate = 1.9, turn = 8, carry = 0.9,
+  grip = 1.4, tyreC = 1.15, transfer = 0.7, keyRate = 2.1, turn = 8, carry = 0.9,
   drift = 1, hold = 1, offroad = 0.45, brake = 1.25, shift = 0.5, tow = 0.9,
   slideDrop = 0.03, push = 0.4, brakeCarry = 0, brakeKick = 1, catchRate = 0.7, vector = 0.3, rollRear = 0.2,
   speedGrip = 0.8, holdGrace = 0.12, holdSupport = 0.2, awdSteer = 1, rollReturn = 2 / 3,
@@ -117,7 +117,7 @@ modes.PROFILES = {
   -- ECU presets below). It is quick if you drive it well, not by itself.
   sport = profile({ tc = 0.8, abs = 1.0, esc = 0.55, steer = 0.9, caster = 0.75, offroad = 0.14, hold = 0.75,
     slideDrop = 0.05, downshift = 1,
-    grip = ARCADE.grip, tyreC = 1.25, transfer = 0.85, keyRate = 1.5, speedGrip = ARCADE.speedGrip,
+    grip = ARCADE.grip, tyreC = 1.25, transfer = 0.85, keyRate = 1.7, speedGrip = ARCADE.speedGrip,
     turn = 5, turnHold = 0.2, push = 0.4, carry = 0.75, brakeCarry = 0, brakeKick = 0.6, drift = 0.5,
     brake = 1.15, shift = ARCADE.shift,
     vector = 0.3, rollRear = 0.2, brakePull = 0.1, driftCarry = 0.7 }),

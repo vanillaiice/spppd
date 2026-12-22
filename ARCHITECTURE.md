@@ -423,7 +423,7 @@ are what FULL (the AI) drives with; a player's car takes them from its ECU prese
 | `speedGrip` (grip added with speed) | 0.8 | 0 | 0.8 | 0 |
 | `tyreC` (lower keeps more grip past the peak) | 1.15 | 1.35 | 1.25 | 1.35 |
 | `transfer` (weight transfer felt) | 0.7 | 1 | 0.85 | 1 |
-| `keyRate` (keyboard steering speed) | 1.9 | 1 | 1.5 | 1 |
+| `keyRate` (keyboard steering speed) | 2.1 | 1 | 1.7 | 1 |
 | `turn` (yaw pull towards the steering) | 8 | 3 | 5 | 0 |
 | `turnHold` (turn help left mid-corner) | 0.35 | 1 | 0.2 | 1 |
 | `push` (turn help held to what the fronts carry) | 0.4 | 0.4 | 0.4 | 0 |
@@ -515,13 +515,21 @@ corner.
 `dynamics.steerLimit` gives the angle a full input asks for at this speed:
 
 ```
-turnIn = atan(wheelbase × grip × g / speed²) + 0.9 × peakSlip
+follow = atan(wheelbase × grip × g / speed²)
+turnIn = (1 - caster) × follow + caster × 0.9 × peakSlip
 limit  = lock + (min(lock, turnIn) - lock) × assist.steer
 ```
 
+The caster term below already points the wheels most of the way along the corner, so
+the limit asks only for the rest. (Until 5.4 it asked for all of `follow` and all of
+the peak slip on top: full input ran the fronts to 2.7 times their peak at 12 m/s, and
+turned less than half input.) `grip` is what the car has here: times `c.roadGrip`, the
+share its four surfaces leave it, plus its downforce. Stability control's yaw limit
+counts the same.
+
 So with assists on, full input is the angle that holds the front tyres near peak
 grip, and on SIM it's full lock. Keyboard steering is all-or-nothing, so it winds on at
-`7 × keyRate / (1 + speed/22)` units/s and releases at 9. Analogue input passes
+`9 × keyRate / (1 + speed/22)` units/s and releases at 9. Analogue input passes
 straight through.
 
 For a player driving AWD on ARCADE, `awdSteer` progressively reduces the angle

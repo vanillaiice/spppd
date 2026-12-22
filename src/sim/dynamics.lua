@@ -222,15 +222,21 @@ end
 -- Steering --------------------------------------------------------------
 
 -- The steering angle a full input asks for at this speed. With assists on
--- that is the angle that puts the front tyres right at peak grip.
+-- that is the angle that puts the front tyres right at peak grip. The tyres'
+-- own pull (`caster`) already points the wheels most of the way along the
+-- corner, so only the rest of it is asked for here: with both axles slipping
+-- alike, the front slip that leaves is
+--   (limit - (1 - caster) * follow) / caster
+-- and this is the limit that makes it 0.9 of the peak.
 function dynamics.steerLimit(c, speed)
   local spec = c.spec
   local lock = spec.steerLock
   local limit = lock
   if speed > 3 then
-    local grip = spec.grip * dynamics.tierGrip(c.assist, speed) + (c.hookGrip or 0)
-    local turnIn = atan(spec.wheelbase * grip * G / (speed * speed)) + c.peakSlip * 0.9
-    limit = min(lock, turnIn)
+    local grip = spec.grip * dynamics.tierGrip(c.assist, speed) * (c.roadGrip or 1) + (c.hookGrip or 0)
+    local follow = atan(spec.wheelbase * grip * G / (speed * speed))
+    local caster = c.assist.caster
+    limit = min(lock, (1 - caster) * follow + caster * 0.9 * c.peakSlip)
   end
   return lock + (limit - lock) * c.assist.steer
 end
@@ -548,6 +554,26 @@ function K.brakePull(c, input, brakeInput, speed, dt)
   return c.pull * wander * fade * amount * brakeInput * c.spec.mass * G * c.spec.track / 2
 end
 
+-- What the car can corner on here, as a share of its tyres' grip on dry tarmac
+-- with no wings: what its wheels stand on, and its downforce. The steering limit
+-- and stability control go by it, or they'd ask for more than there is on grass
+-- and less than a winged car has at speed.
+function K.roadGrip(c, speed)
+  local spec, wheels, sum = c.spec, c.wheels, 0
+  for i = 1, 4 do
+    local w = wheels[i]
+    local surface = dynamics.SURFACES[w.surface] or dynamics.SURFACES.asphalt
+    -- w.road: the grip its surface leaves the wheel, as a share of tarmac's.
+    w.road = surface.grip
+    if surface.loose then
+      local grip = surface.grip * (spec.looseGrip or 1)
+      w.road = grip + (1 - grip) * c.assist.offroad
+    end
+    sum = sum + w.road
+  end
+  return sum / 4 * (1 + 0.5 * 1.2 * spec.liftArea * speed * speed / (spec.mass * G))
+end
+
 function dynamics.step(c, input, vx, vy, r, dt)
   local spec = c.spec
   local assist = c.assist
@@ -563,6 +589,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
     if w.hookX then hooked = hooked + sqrt(w.hookX * w.hookX + w.hookY * w.hookY) end
   end
   c.hookGrip = hooked * K.GUTTER_HOLD / 4
+  c.roadGrip = K.roadGrip(c, speed)
   K.kerbStrikes(c, speed, dt)
   c.unsettle = max(0, (c.unsettle or 0) - dt * K.UNSETTLE_FADE)
   updateBoost(c, input, speed, dt)
@@ -633,7 +660,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local loose = max(drift, holdShare(c))
   local held = holdShare(c) * assist.hold
   if (assist.esc > 0 or assist.turn > 0 or drift > 0 or held > 0) and speed > 4 and vx > 0 then
-    local yawLimit = (spec.grip * c.gripNow + c.hookGrip) * G / speed * 1.15
+    local yawLimit = (spec.grip * c.gripNow * c.roadGrip + c.hookGrip) * G / speed * 1.15
     local yawRef = max(-yawLimit, min(yawLimit, vx * math.tan(steer) / spec.wheelbase))
     local yawErr = r - yawRef
     escMoment = helpers.turnHelp(c, r, yawRef, speed, loose)
@@ -717,14 +744,12 @@ function dynamics.step(c, input, vx, vy, r, dt)
     local tierGrip = c.gripNow
     -- Speed grip leans on the rear (see K.SPEED_GRIP_REAR).
     if i > 2 then tierGrip = assist.grip + (tierGrip - assist.grip) * K.SPEED_GRIP_REAR end
-    local grip = w.grip * tierGrip * surface.grip
+    local grip = w.grip * tierGrip * w.road
     if w.bump > 0 then grip = grip * (1 - K.KERB_STRIKE_GRIP * w.bump) end
     if c.unsettle > 0 then grip = grip * (1 - K.UNSETTLE_GRIP * c.unsettle) end
     local roll, drag = surface.roll, surface.drag
     if surface.loose then
-      if spec.looseGrip then grip = grip * spec.looseGrip end
       local forgiven = assist.offroad
-      grip = grip + (w.grip * tierGrip - grip) * forgiven
       local penalty = (1 - forgiven) * spec.looseDrag
       if boosting then penalty = penalty * K.BOOST_LOOSE end
       roll = K.ASPHALT_ROLL + (roll - K.ASPHALT_ROLL) * penalty
