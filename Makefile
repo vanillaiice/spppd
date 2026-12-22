@@ -1,4 +1,4 @@
-.PHONY: ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-online test-online-visual listen fx text text-check shading physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server bench-server test-online test-online-visual listen fx text text-check shading physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -138,6 +138,22 @@ sound-report:
 
 test-server:
 	cd server && go vet ./... && go test -race ./...
+
+# The relay under load on this machine: how late updates reach the other drivers,
+# how many never do, and what it costs in CPU, memory and disk. BASE=master runs
+# that ref's relay through the same load, turn about, and shows both. ARGS goes to
+# the bench: ARGS="-only stall", ARGS=-list. See server/bench.
+bench-server:
+	cd server && go build -o ../dist/relay-new . && go build -o ../dist/relay-bench ./bench
+ifdef BASE
+	rm -rf dist/bench-base && mkdir -p dist/bench-base
+	git archive $(BASE) server | tar -x -C dist/bench-base
+	cd dist/bench-base/server && go build -o ../../relay-base .
+	rm -rf dist/bench-base
+	./dist/relay-bench -relay dist/relay-new -base dist/relay-base -rounds 3 $(ARGS)
+else
+	./dist/relay-bench -relay dist/relay-new $(ARGS)
+endif
 
 # Two clients racing through a real relay on this machine.
 test-online:
