@@ -1,6 +1,7 @@
 -- The running race as the player sees it: owns the session, drives the
 -- simulation at a fixed rate and draws each frame.
 local config = require("src.config")
+local t = require("src.text")
 local speedCues = require("src.speed_cues")
 local speedLines = require("src.render.speed_lines")
 local Race = require("src.sim.race")
@@ -207,7 +208,7 @@ function rm.start(opts)
     online = opts.online,
     rules = opts.rules,
     player2 = player2,
-    playerName = player2 and opts.playerName or nil,
+    playerName = player2 and opts.playerName or t("hud.you"),
     lot = modes.has(opts.mode, "lot") and not opts.demo,
     map = cityMap,
     manualGearbox = settings.gearbox == "manual",
@@ -327,7 +328,7 @@ end
 function rm.mark(kind, slot)
   if not session or session.demo or not raceLog.mark(kind, slot) then return false end
   local view = session.views[slot or 1]
-  rm.setToast(kind == "good" and "MARKED GOOD" or "MARKED BAD", kind == "good" and colors.sectorGreen or colors.kerb, 0.8,
+  rm.setToast(kind == "good" and t("race.markedGood") or t("race.markedBad"), kind == "good" and colors.sectorGreen or colors.kerb, 0.8,
     nil, view)
   return true
 end
@@ -555,11 +556,11 @@ local function sendLap(time, frames)
   laps.post(lap, function(answer, why)
     if session ~= sentFrom then return end
     if answer and answer.best and tonumber(answer.place) then
-      rm.setToast(string.format("LAP BOARD  %d OF %d", answer.place, tonumber(answer.of) or answer.place),
+      rm.setToast(t("race.lapBoard", { place = answer.place, of = tonumber(answer.of) or answer.place }),
         colors.sectorGreen, 2.5)
     elseif not answer and why then
       -- The server's reasons are sentences; a toast has room for a line.
-      local text = string.upper(why)
+      local text = t.upper(why)
       if #text > 34 then text = text:sub(1, 32) .. ".." end
       rm.setToast(text, colors.kerb, 3)
     end
@@ -585,7 +586,7 @@ function rm.onLap(car, time, clean)
         isRecord = settings.submitLap(entry.name, session.opts.spec.id, time, session.ghostFrames, race.rules)
       end
       if isRecord then
-        rm.setToast("NEW BEST  " .. hud.formatTime(time), colors.sectorPurple)
+        rm.setToast(t("race.newBest", { time = hud.formatTime(time) }), colors.sectorPurple)
         session.bestLap = time
         if not session.boardGhost then
           session.ghost, session.ghostRate = session.ghostFrames, settings.GHOST_HZ
@@ -596,12 +597,12 @@ function rm.onLap(car, time, clean)
         rm.setToast(string.format("%s  +%.3f", hud.formatTime(time), delta), colors.paint)
       end
     else
-      rm.setToast("LAP NOT COUNTED", colors.kerb)
+      rm.setToast(t("race.lapNotCounted"), colors.kerb)
     end
     session.ghostFrames = {}
   elseif race.kind.lapTimes and car.lapsDone < race.laps then
     local best = car.bestLap == time
-    rm.setToast(string.format("LAP %d  %s", car.lapsDone, hud.formatTime(time)), best and colors.sectorGreen or colors.paint, 2,
+    rm.setToast(t("race.lapTime", { lap = car.lapsDone, time = hud.formatTime(time) }), best and colors.sectorGreen or colors.paint, 2,
       nil, view)
   end
 end
@@ -619,19 +620,19 @@ function rm.onCrash(car, hit)
   raceLog.event("crash", car, { hit = hit, x = at.x, y = at.y })
   local view = viewOf(car)
   if not view or session.demo then return end
-  rm.setToast("CRASHED", colors.kerb, Race.WRECK_TIME + 0.3, nil, view)
+  rm.setToast(t("race.crashed"), colors.kerb, Race.WRECK_TIME + 0.3, nil, view)
   view.cam.trauma = 1
   audio.impact(math.max(CRASH_SOUND, hit * car.spec.mass / 9000), car.spec, view.index)
 end
 
 -- Clean rules say the moment a lap is lost, not just at the line.
-local SPOILED = { off = "OFF TRACK", cut = "SHORTCUT", reset = "RESET", wreck = "CRASHED" }
+local SPOILED = { off = "race.voidOff", cut = "race.voidCut", reset = "race.voidReset", wreck = "race.voidWreck" }
 
 function rm.onSpoil(car, reason)
   raceLog.event("spoil", car, { reason = reason })
   if not session or car ~= session.race.player or session.demo then return end
   if not session.race.kind.records then return end
-  rm.setToast(SPOILED[reason] .. " - LAP VOID", colors.kerb, reason == "wreck" and Race.WRECK_TIME + 0.3 or 2)
+  rm.setToast(t(SPOILED[reason]), colors.kerb, reason == "wreck" and Race.WRECK_TIME + 0.3 or 2)
 end
 
 -- Someone's out. A driver here gets the banner; everyone else is told who.
@@ -639,7 +640,7 @@ function rm.onKnockOut(car)
   raceLog.event("out", car)
   if not session or session.demo then return end
   for _, view in ipairs(session.views) do
-    if view.car ~= car then rm.setToast(car.name .. " IS OUT", colors.kerb, 2.5, nil, view) end
+    if view.car ~= car then rm.setToast(t("race.isOut", { name = car.name }), colors.kerb, 2.5, nil, view) end
   end
 end
 
@@ -824,15 +825,15 @@ function rm.replayLap(car, time, clean)
   if session.replayToasts then return end
   if race.kind.records then
     if not clean then
-      showToast("LAP NOT COUNTED", colors.kerb)
+      showToast(t("race.lapNotCounted"), colors.kerb)
     elseif not session.bestLap or time < session.bestLap then
       session.bestLap = time
-      showToast("NEW BEST  " .. hud.formatTime(time), colors.sectorPurple)
+      showToast(t("race.newBest", { time = hud.formatTime(time) }), colors.sectorPurple)
     else
       showToast(string.format("%s  +%.3f", hud.formatTime(time), time - session.bestLap), colors.paint)
     end
   elseif race.kind.lapTimes and car.lapsDone < race.laps then
-    showToast(string.format("LAP %d  %s", car.lapsDone, hud.formatTime(time)), colors.paint, 2, nil, view)
+    showToast(t("race.lapTime", { lap = car.lapsDone, time = hud.formatTime(time) }), colors.paint, 2, nil, view)
   end
 end
 
@@ -841,7 +842,7 @@ local function updateDrift(view)
   local drift = view.car.drift
   if not drift then return end
   if view.driftLost and drift.lost > view.driftLost then
-    rm.setToast("COMBO LOST", colors.kerb, 1.2, nil, view)
+    rm.setToast(t("race.comboLost"), colors.kerb, 1.2, nil, view)
   end
   view.driftLost = drift.lost
 end
@@ -1117,41 +1118,41 @@ local function updateOnline(dt)
   for _, slot in ipairs(network.takeDepartures()) do
     local car = carInSeat(race, slot)
     if car and race:peerLeft(car) and not network.lost then
-      rm.setToast(car.name .. " LEFT THE RACE", colors.kerb, 4)
+      rm.setToast(t("race.leftTheRace", { name = car.name }), colors.kerb, 4)
     end
   end
   -- Connections that dropped and came back. The race goes on through all of it.
   for _, n in ipairs(network.takeNotices()) do
     if n.kind == "away" then
-      rm.setToast("CONNECTION LOST  GETTING BACK IN", colors.marshal, 4)
+      rm.setToast(t("race.connectionLost"), colors.marshal, 4)
     elseif n.kind == "back" then
-      rm.setToast("BACK ONLINE", colors.marshal, 3)
+      rm.setToast(t("race.backOnline"), colors.marshal, 3)
     elseif n.kind == "race" then
       local setup = network.setup
-      rm.setToast("NEXT RACE: " .. (setup and setup.title or "NEW TRACK"), colors.marshal, 4)
+      rm.setToast(t("race.nextRace", { track = setup and setup.title or t("race.newTrack") }), colors.marshal, 4)
     elseif n.kind == "vote" then
       -- Everyone hears, the driver it's about too, so a vote is never a surprise.
       local car = carInSeat(race, n.slot)
-      local who = n.slot == network.slot and "YOU" or (car and car.name) or ("P" .. n.slot)
-      rm.setToast(string.format("%s MAY BE VOTED OUT (%d/2)", who, n.count), colors.kerb, 4)
+      local key = n.slot == network.slot and "race.voteAgainstYou" or "race.voteAgainst"
+      rm.setToast(t(key, { name = car and car.name or ("P" .. n.slot), votes = n.count }), colors.kerb, 4)
     else
       local car = carInSeat(race, n.slot)
       if car and not car.finished then
-        rm.setToast(car.name .. (n.kind == "peerAway" and " LOST CONNECTION" or " IS BACK"), colors.marshal, 3)
+        rm.setToast(t(n.kind == "peerAway" and "race.peerAway" or "race.peerBack", { name = car.name }), colors.marshal, 3)
       end
     end
   end
   -- Why the others vanished, which isn't that they all left.
   if network.lost and not session.lostShown then
     session.lostShown = true
-    rm.setToast(network.lost:upper(), colors.kerb, 5)
+    rm.setToast(t.upper(network.lost), colors.kerb, 5)
   end
 
   local player = race.player
   if race.flagFell and not session.flagShown then
     session.flagShown = true
     if not player.finished then
-      rm.setToast(string.format("FLAG IS OUT  %d SECONDS LEFT", race.FINISH_GRACE), colors.marshal, 4)
+      rm.setToast(t("race.flagOut", { n = race.FINISH_GRACE }), colors.marshal, 4)
     end
   end
 end
@@ -1236,9 +1237,9 @@ function rm.update(dt)
         for _, view in ipairs(session.views) do
           local launch = view.car.model.launch
           if launch >= 0.85 then
-            rm.setToast("PERFECT START", colors.sectorGreen, 1.6, nil, view)
+            rm.setToast(t("race.perfectStart"), colors.sectorGreen, 1.6, nil, view)
           elseif launch >= 0.25 then
-            rm.setToast("GOOD START", colors.marshal, 1.6, nil, view)
+            rm.setToast(t("race.goodStart"), colors.marshal, 1.6, nil, view)
           end
         end
       end
@@ -1269,7 +1270,7 @@ function rm.update(dt)
   wreckage.update(dt)
 
   local song = radio.update()
-  if song then rm.setToast("ON AIR  " .. song, colors.marshal, 3) end
+  if song then rm.setToast(t("race.onAir", { song = song }), colors.marshal, 3) end
   for _, view in ipairs(session.views) do
     if view.toast then view.toast.time = view.toast.time - dt end
   end

@@ -64,11 +64,11 @@ h.describe("account", function()
     local clipboard = ""
     love.system.getClipboardText = function() return clipboard end
     love.system.setClipboardText = function(text) clipboard = text end
-    local function row(label)
+    local function row(id)
       for _, r in ipairs(menu.profileRows()) do
-        if r.label == label then return r end
+        if r.id == id then return r end
       end
-      error("no row " .. label)
+      error("no row " .. id)
     end
     local ok, err = pcall(withAccount, "test.invalid", "test-account.lua", function()
       love.filesystem.write(account.FILE, "return " .. settings.serialize({
@@ -77,18 +77,18 @@ h.describe("account", function()
       }))
       account.load()
       local code = account.recoveryCode()
-      row("COPY RECOVERY CODE").activate()
+      row("copyRecoveryCode").activate()
       h.assertEq(clipboard, code)
       -- Another device: no driver, and the code copied with a line break after it.
       love.filesystem.remove(account.FILE)
       account.load()
       clipboard = code .. "\n"
-      row("I HAVE A RECOVERY CODE").activate()
+      row("iHaveARecoveryCode").activate()
       h.assertEq(ui.editing.value, code)
       ui.editing = nil
       -- Anything else on the clipboard leaves the field empty, to type or paste into.
       clipboard = "hello there"
-      row("I HAVE A RECOVERY CODE").activate()
+      row("iHaveARecoveryCode").activate()
       h.assertEq(ui.editing.value, "")
       ui.textinput(" " .. code:lower() .. " ")
       h.assertEq(ui.editing.value, code:lower())

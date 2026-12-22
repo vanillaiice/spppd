@@ -203,7 +203,7 @@ h.describe("tilt", function()
     h.assertTrue(touch.layout(SW, SH).divide ~= nil, "the arrows are back")
     local function steerRow()
       for _, row in ipairs(menu.rows("controls")) do
-        if row.label == "TOUCH STEERING" then return row end
+        if row.id == "touchSteering" then return row end
       end
     end
     h.assertEq(#steerRow().values, 2)
@@ -345,21 +345,21 @@ h.describe("wheel", function()
     local w = fakeStick("wheel-1", { axes = { 0, 1 } })
     plugIn(w)
     menu.go("wheel")
-    local function row(label)
+    local function row(id)
       for _, r in ipairs(menu.rows("wheel")) do
-        if r.label == label then return r end
+        if r.id == id then return r end
       end
     end
-    h.assertEq(row("DEVICE").value(), "TEST WHEEL")
-    h.assertEq(row("STEERING").value(), "NOT SET")
-    row("STEERING").activate()
-    h.assertEq(row("STEERING").value(), "TURN IT RIGHT")
+    h.assertEq(row("device").value(), "TEST WHEEL")
+    h.assertEq(row("steering").value(), "NOT SET")
+    row("steering").activate()
+    h.assertEq(row("steering").value(), "TURN IT RIGHT")
     w.axes[1] = -0.5
     menu.update(1 / 60)
     h.assertTrue(not menu.capturing(), "taken")
     h.assertEq(settings.wheel.steer.sign, -1)
     w.axes[1] = -0.25
-    h.assertEq(row("STEERING").value(), "AXIS 1  50% R")
+    h.assertEq(row("steering").value(), "AXIS 1  50% R")
     settings.wheel = {}
     settings.load()
     h.assertEq(settings.wheel.steer.axis, 1, "kept")
@@ -373,7 +373,7 @@ h.describe("wheel", function()
     local before = ui.mobile
     local function has()
       for _, r in ipairs(menu.rows("controls")) do
-        if r.label == "WHEEL" then return true end
+        if r.id == "wheel" then return true end
       end
       return false
     end

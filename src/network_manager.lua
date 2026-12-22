@@ -15,6 +15,7 @@
 local hasSocket, socket = pcall(require, "socket")
 if not hasSocket then socket = nil end
 local config = require("src.config")
+local t = require("src.text")
 local compat = require("src.compat")
 local catalog = require("src.tracks.catalog")
 local wire = require("src.tracks.wire")
@@ -361,37 +362,37 @@ end
 
 function network.statusText()
   if network.status == "connecting" then
-    return network.role == "queue" and "Looking for a race..." or "Connecting..."
+    return network.role == "queue" and t("net.lookingForRace") or t("net.connecting")
   end
-  if network.backSince then return "Lost the server. Getting back in..." end
+  if network.backSince then return t("net.gettingBack") end
   if network.status == "lobby" and network.match then
     local match = network.match
     if network.download then
-      return string.format("Getting the track: %d%%", 100 * network.download.got / network.download.count)
+      return t("net.gettingTrack", { percent = math.floor(100 * network.download.got / network.download.count) })
     end
     if not match.startAt then
-      return string.format("Looking for drivers  %s  %d online", clockText(now() - (network.queuedAt or now())),
-        match.online)
+      return t("net.lookingForDrivers", { time = clockText(now() - (network.queuedAt or now())),
+        online = match.online })
     end
     local left = match.startAt - now()
-    if left > 0 then return "Starts in " .. clockText(left) end
-    return "Starting when everyone has the track..."
+    if left > 0 then return t("net.startsIn", { time = clockText(left) }) end
+    return t("net.startsWithTrack")
   end
   if network.status == "lobby" then
     if network.download then
-      return string.format("Getting the track: %d%%", 100 * network.download.got / network.download.count)
+      return t("net.gettingTrack", { percent = math.floor(100 * network.download.got / network.download.count) })
     end
-    if not next(network.peers) then return "Waiting for drivers. Room code: " .. network.roomCode end
+    if not next(network.peers) then return t("net.waitingForDrivers", { code = network.roomCode }) end
     if network.isLeader() then
-      if network.canStart() then return "Everyone's here. Start when you're ready." end
+      if network.canStart() then return t("net.everyoneHere") end
       if network.roomFeatures() < (network.setup and network.setup.needs or 0) then
-        return "Someone's game is too old for this race. They need to update, or pick RACE."
+        return t("net.tooOld")
       end
-      return "Drivers are getting the track..."
+      return t("net.driversGettingTrack")
     end
-    return "Waiting for the host to start."
+    return t("net.waitingForHost")
   end
-  if network.status == "loading" then return "Starting..." end
+  if network.status == "loading" then return t("net.starting") end
   if network.status == "error" then return network.message end
   return ""
 end
@@ -698,7 +699,7 @@ end
 function network.changeRace(race)
   if not network.canChangeRace() then return false end
   local setup = raceSetup(race)
-  if not setup then return false, "That track is too big to share" end
+  if not setup then return false, t("net.trackTooBig") end
   network.def, network.setup = race.def, setup
   network.vote = 0
   return true
@@ -712,14 +713,14 @@ function network.connect(host, port, role, code, me, race, mode)
   if race then
     local setup = raceSetup(race)
     if not setup then
-      network.fail("That track is too big to share")
+      network.fail(t("net.trackTooBig"))
       return
     end
     network.def, network.setup = race.def, setup
   end
 
   if not socket then
-    network.fail("Online play needs the downloaded game")
+    network.fail(t("net.needsDownload"))
     return
   end
   network.role = role
@@ -743,7 +744,7 @@ function network.connect(host, port, role, code, me, race, mode)
     end
     if not ok then
       if udp then udp:close() end
-      network.fail("Can't reach " .. tostring(host) .. ": " .. tostring(err))
+      network.fail(t("net.cantReach", { host = tostring(host), why = tostring(err) }))
       return
     end
     network.udp = udp
@@ -893,7 +894,7 @@ local function onMatch(rest)
   if not previous or previous.track ~= match.track then
     local entry = matchEntry(match.track)
     if not entry then
-      network.fail("Update the game to race on this track")
+      network.fail(t("net.updateForTrack"))
       return
     end
     network.matchHash = select(2, catalog.fingerprint(entry.def))
@@ -931,13 +932,13 @@ local function handleEvent(data)
     end
   elseif kind == "error" then
     -- Refused a seat, or my own seat back. A race goes on alone either way.
-    connectionLost(rest ~= "" and rest or "The server refused the connection")
+    connectionLost(rest ~= "" and rest or t("net.refused"))
   elseif kind == "closed" then
     if rest == network.NOT_STARTED and network.match and network.round == 0 then
       network.findAnother()
       return
     end
-    connectionLost(rest ~= "" and rest or "The server closed the room")
+    connectionLost(rest ~= "" and rest or t("net.roomClosed"))
   end
 end
 
@@ -945,7 +946,7 @@ end
 
 local function adoptSetup(setup)
   if (setup.needs or 0) > network.FEATURES then
-    network.fail("The host's race needs a newer version of the game")
+    network.fail(t("net.hostNewer"))
     return false
   end
   local current = network.setup
@@ -961,7 +962,7 @@ local function adoptSetup(setup)
     network.download = nil
     if not entry then
       if setup.chunks < 1 or setup.chunks > MAX_CHUNKS then
-        network.fail("That track is too big to share")
+        network.fail(t("net.trackTooBig"))
         return false
       end
       network.download = { hash = setup.hash, count = setup.chunks, got = 0, parts = {} }
@@ -1015,7 +1016,7 @@ local function onChunk(rest)
   local digest = love.data.encode("string", "hex", compat.hash("md5", text)):sub(1, 16)
   local def = digest == hash and wire.decode(text)
   if not def then
-    network.fail("The host's track didn't arrive in one piece")
+    network.fail(t("net.trackBroken"))
     return
   end
   network.def = def
@@ -1175,8 +1176,8 @@ function network.update(dt)
   local silent = now() - network.lastHeard
   if network.status == "connecting" then
     if silent > TIMEOUT then
-      network.fail(network.role == "queue" and "No answer from the server. It may not have quick match yet."
-        or "No answer from the server. Check the address.")
+      network.fail(network.role == "queue" and t("net.noAnswerQuick")
+        or t("net.noAnswer"))
     end
   elseif network.token then
     -- The relay keeps the seat a while, so try to get back into it: the phone
@@ -1184,13 +1185,13 @@ function network.update(dt)
     if not network.backSince and silent > RETRY_AFTER then startBack() end
     if network.backSince then
       if now() - network.backSince > BACK_LIMIT then
-        connectionLost("Lost the connection to the server")
+        connectionLost(t("net.lost"))
       elseif now() >= network.resocketAt then
         resocket()
       end
     end
   elseif silent > TIMEOUT then
-    connectionLost("Lost the connection to the server")
+    connectionLost(t("net.lost"))
   end
 end
 

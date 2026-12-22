@@ -27,11 +27,9 @@ stats.RANGES = {
   control = { 30, 4 },       -- clumsy hands: the mean worst slide, degrees
 }
 stats.ORDER = { "speed", "accel", "brake", "handling", "tires", "control" }
-stats.LABELS = { speed = "SPEED", accel = "ACCEL", brake = "BRAKE", handling = "HANDLING", tires = "TIRES",
-  control = "CONTROL" }
 stats.MODES = { "arcade", "sport", "sim" }
--- How CONTROL reads: under each bound, that word.
-stats.CONTROL_WORDS = { { 8, "EASY" }, { 13, "MEDIUM" }, { 22, "HARD" }, { math.huge, "EXPERT" } }
+-- How CONTROL reads: under each bound, that word ("control" in src/text).
+stats.CONTROL_WORDS = { { 8, "easy" }, { 13, "medium" }, { 22, "hard" }, { math.huge, "expert" } }
 
 -- A free body under the tyre model: just the car, no track or walls.
 local function body(spec, mode)

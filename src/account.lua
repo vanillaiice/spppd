@@ -12,6 +12,7 @@
 local hasSocket, socket = pcall(require, "socket")
 if not hasSocket then socket = nil end
 local bit = require("src.lib.bit")
+local t = require("src.text")
 local settings = require("src.settings")
 local compat = require("src.compat")
 local net = require("src.net_http")
@@ -142,7 +143,7 @@ account.randomBytes = randomBytes
 -- The shape the server takes. It also refuses some names this doesn't know about.
 function account.nameProblem(name)
   if #name < NAME_MIN or #name > NAME_MAX or not name:match("^[%w_%-]+$") then
-    return "Names are 3 to 12 letters, numbers, - or _"
+    return t("account.nameShape")
   end
   return nil
 end
@@ -210,7 +211,7 @@ function account.renamedTo(name)
   if not driver or driver.name == name then return end
   driver.name = name
   save()
-  account.message = "The server changed your name to " .. name
+  account.message = t("account.renamedByServer", { name = name })
 end
 
 -- Requests ----------------------------------------------------------------------
@@ -250,7 +251,7 @@ local function request(intent, fields, onDriver)
     if udp then udp:settimeout(0) end
     if not udp or not udp:setpeername(ip, port) then
       if udp then udp:close() end
-      finish("Can't reach the server. Check the address on the ONLINE screen.")
+      finish(t("account.cantReach"))
       return
     end
     account.udp = udp
@@ -279,17 +280,17 @@ local function onAnswer(data)
     local intent = busy.intent
     setDriver(nil)
     if intent == "forget" then
-      finish("Driver deleted")
+      finish(t("account.deleted"))
     elseif intent == "signout" then
-      finish("Signed out of this device")
+      finish(t("account.signedOut"))
     elseif kind == "nodriver" then
-      finish("That driver doesn't exist any more")
+      finish(t("account.noDriver"))
     else
-      finish("This device isn't signed in any more. Use your recovery code")
+      finish(t("account.notSignedIn"))
     end
   elseif kind == "denied" then
     local message = rest:match("^[^|]*|(.*)$")
-    finish(message and message ~= "" and message or "The server said no")
+    finish(message and message ~= "" and message or t("account.saidNo"))
   end
 end
 
@@ -303,7 +304,7 @@ function account.update(dt)
   end
   if not account.busy then return end
   if love.timer.getTime() - busy.since > TIMEOUT then
-    finish("No answer from the server. It may not have drivers yet.")
+    finish(t("account.noAnswer"))
     return
   end
   busy.resend = busy.resend - dt
@@ -330,14 +331,14 @@ function account.signUp(name)
   local label = love.system.getOS()
   request("signup", function() return { name, key, recovery, label } end, function(id, given)
     setDriver({ id = id, name = given, key = key, recovery = recovery })
-    account.message = "You're " .. given .. ". Keep your recovery code somewhere safe"
+    account.message = t("account.youAre", { name = given })
   end)
 end
 
 function account.recover(code)
   local id, raw = account.readCode(code)
   if not id then
-    account.message = "That isn't a recovery code. It looks like 1042-ABCDE-..."
+    account.message = t("account.notACode")
     return
   end
   local key = account.base64url(randomBytes(KEY_BYTES))
@@ -346,7 +347,7 @@ function account.recover(code)
     return { tostring(id), key, love.system.getOS(), account.proofOf(raw, "recover|" .. cookie .. "|" .. key) }
   end, function(given, name)
     setDriver({ id = given, name = name, key = key, recovery = recovery })
-    account.message = "Signed in as " .. name
+    account.message = t("account.signedIn", { name = name })
   end)
 end
 
@@ -373,7 +374,7 @@ function account.rename(name)
     local driver = account.driver()
     driver.name = given
     save()
-    account.message = "You're " .. given .. " now"
+    account.message = t("account.renamed", { name = given })
   end)
 end
 

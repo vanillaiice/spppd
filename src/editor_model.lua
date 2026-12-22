@@ -1,6 +1,7 @@
 -- Track editing without any drawing: a document of spline nodes plus undo.
 -- Keeping this apart from the screen code means it can be tested directly.
 local Track = require("src.sim.track")
+local t = require("src.text")
 local config = require("src.config")
 local map = require("src.maps.map")
 local props = require("src.sim.props")
@@ -309,8 +310,9 @@ end
 -- Returns a built Track and any problems. A failed build is reported, never thrown.
 function model.build(doc)
   local ok, track = pcall(Track.new, model.definition(doc))
-  if not ok then return nil, { "This layout can't be built" } end
+  if not ok then return nil, { t("editor.cantBuild") } end
   local issues, stats = track:validate()
+  for i, issue in ipairs(issues) do issues[i] = t(issue.key, issue) end
   return track, issues, stats
 end
 

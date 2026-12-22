@@ -10,6 +10,8 @@ local schema = require("src.entities.vehicles.schema")
 local minimap = require("src.minimap")
 local config = require("src.config")
 
+local t = require("src.text")
+
 local common = {}
 
 local function resolve(v)
@@ -53,7 +55,7 @@ end
 -- What the kit needs to draw a menu row (see the row builders in src/menu.lua).
 function common.spec(row)
   local hint = resolve(row.hint)
-  local base = { label = row.label, hint = hint, disabled = row.disabled }
+  local base = { label = t.label(row), hint = hint, disabled = row.disabled }
   if row.slider then
     base.kind, base.get, base.set = "slider", row.slider.get, row.slider.set
     base.min, base.max, base.format = row.slider.min, row.slider.max, row.slider.format
@@ -140,6 +142,11 @@ function common.car(spec, color, cx, cy, size, spin)
   love.graphics.draw(sprite.detail, cx, cy, spin or 0, scale, scale, sprite.ox, sprite.oy)
 end
 
+-- A stat's figure, or for CONTROL its word.
+local function statText(key, stat)
+  return key == "control" and t("control." .. stat.text) or stat.text
+end
+
 -- SPEED, ACCEL, BRAKE, HANDLING and TIRES side by side: a ten-step bar each, with
 -- the measured number under it. Returns how tall it was.
 -- How many stats go across in w: all of them, or when their words don't fit,
@@ -149,7 +156,7 @@ local function statsColumns(spec, w, s, mode)
   local count = #carStats.ORDER
   local widest = 0
   for _, key in ipairs(carStats.ORDER) do
-    widest = math.max(widest, kit.width("caption", s, carStats.LABELS[key]), kit.width("caption", s, measured[key].text))
+    widest = math.max(widest, kit.width("caption", s, t("stat." .. key)), kit.width("caption", s, statText(key, measured[key])))
   end
   local gap = 6 * s
   if (w - gap * (count - 1)) / count >= widest + 2 * s then return count, 1 end
@@ -177,13 +184,13 @@ function common.carStats(spec, x, y, w, s, mode)
     local cx = x + ((i - 1) % columns) * (cell + gap)
     local cy = y + math.floor((i - 1) / columns) * (rowH + gap)
     local stat = measured[key]
-    kit.text("caption", s, carStats.LABELS[key], cx, cy, "dim")
+    kit.text("caption", s, t("stat." .. key), cx, cy, "dim")
     local lit = math.max(1, math.floor(stat.score * segments + 0.5))
     for j = 1, segments do
       theme.set(j <= lit and "accent" or "line")
       love.graphics.rectangle("fill", cx + (j - 1) * (segW + segGap), cy + capH + 3 * s, segW, 4 * s)
     end
-    kit.text("caption", s, stat.text, cx, cy + capH + 10 * s, "text")
+    kit.text("caption", s, statText(key, stat), cx, cy + capH + 10 * s, "text")
   end
   return common.statsHeight(spec, w, s)
 end

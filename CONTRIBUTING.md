@@ -114,6 +114,8 @@ Before a pull request:
 
 - Run `make test`. For changes to `server/`, run `make test-server` too, and for
   online play, `make test-online`. See [DEVELOPING.md](DEVELOPING.md#tests) for the rest.
+- Words the game shows go in `src/text/en.lua`, not in the code. See
+  [ARCHITECTURE.md](ARCHITECTURE.md#text).
 - Add what changed for players to [the changelog](CHANGELOG.md), under Unreleased, in
   players' words. If how the game works changed, update ARCHITECTURE.md.
 - Code is under the [GPL-3.0](LICENSE), and the relay in `server/` under the

@@ -1,6 +1,7 @@
 -- The ranked board and drivers' standings, read over HTTPS from the relay's web
 -- side (server/ranked.go), as the lap boards are.
 local config = require("src.config")
+local t = require("src.text")
 local laps = require("src.laps")
 
 local rankings = {}
@@ -45,26 +46,16 @@ function rankings.driver(who, done)
       rating = count(data.rating), rank = count(data.rank) or 0, races = count(data.races) or 0,
       placement = count(data.placement) or 5, wins = count(data.wins) or 0, podiums = count(data.podiums) or 0,
     }
-    if not standing.rating then return done(nil, "The server's answer can't be read") end
+    if not standing.rating then return done(nil, t("rankings.unreadable")) end
     done(standing)
   end)
 end
 
-local function ordinal(n)
-  local tens, ones = n % 100, n % 10
-  local suffix = "TH"
-  if tens < 11 or tens > 13 then
-    suffix = ({ "ST", "ND", "RD" })[ones] or "TH"
-  end
-  return n .. suffix
-end
-rankings.ordinal = ordinal
-
 -- A standing in a few words: "1032, 12TH", or "PLACING 2/5".
 function rankings.describe(s)
   if not s then return "" end
-  if s.races < s.placement then return string.format("PLACING %d/%d", s.races, s.placement) end
-  if s.rank > 0 then return string.format("%d, %s", s.rating, ordinal(s.rank)) end
+  if s.races < s.placement then return t("rankings.placing", { done = s.races, of = s.placement }) end
+  if s.rank > 0 then return t("rankings.standing", { rating = s.rating, place = t.ordinal(s.rank) }) end
   return tostring(s.rating)
 end
 

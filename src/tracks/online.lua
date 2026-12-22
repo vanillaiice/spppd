@@ -2,6 +2,7 @@
 -- into the saved tracks. Each track in the list carries its full code, which goes
 -- through share.import like a pasted one, so it's held to the same limits.
 local config = require("src.config")
+local t = require("src.text")
 local settings = require("src.settings")
 local json = require("src.lib.json")
 local net = require("src.net_http")
@@ -95,11 +96,11 @@ function online.resolve(done)
   local host, port = settings.serverAddress()
   return net.askWeb(host, port, function(answer, why)
     if why == "no https" then
-      done(nil, "This version can't fetch tracks")
+      done(nil, t("web.noTracks"))
     elseif not answer then
       done("https://" .. urlHost(host))  -- not kept: the relay may only be down
     elseif answer == "" then
-      done(nil, host .. " has no tracks")
+      done(nil, t("web.hasNoTracks", { host = host }))
     else
       bases[server] = online.webBase(answer, host) or ("https://" .. urlHost(host))
       done(bases[server])
@@ -125,7 +126,7 @@ function online.fetch()
       if tracks then
         online.tracks, online.status = tracks, "ready"
       else
-        failed(err == "no https" and "This version can't fetch tracks" or ("Couldn't reach " .. host))
+        failed(err == "no https" and t("web.noTracks") or t("web.couldntReach", { host = host }))
       end
     end)
   end)
@@ -146,7 +147,7 @@ function online.send(def, author, contact, done)
   local asking = online.resolve(function(base, why)
     if not base then return done(false, why) end
     if base:match("^http://") and not net.isLocal(online.hostOf(base)) then
-      return done(false, host .. " has no HTTPS, so tracks can't be sent to it from here")
+      return done(false, t("web.noHttps", { host = host }))
     end
     local body = json.encode({ track = share.export(def), author = author or "", contact = contact or "" })
     id = net.post(base .. config.TRACKS_API_PATH, body, function(reply, err, _, refusal)
@@ -154,11 +155,11 @@ function online.send(def, author, contact, done)
       if not ok or type(data) ~= "table" then data = {} end
       if reply then
         -- The server's own thanks are worded for its web page.
-        done(true, "Sent. It shows in TRACKS ONLINE once it's been checked")
+        done(true, t("web.sent"))
       elseif err == "no https" then
-        done(false, "This version can't send tracks")
+        done(false, t("web.noSending"))
       else
-        done(false, type(data.error) == "string" and data.error or ("Couldn't reach " .. host))
+        done(false, type(data.error) == "string" and data.error or t("web.couldntReach", { host = host }))
       end
     end)
   end)

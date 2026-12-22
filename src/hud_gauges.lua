@@ -3,6 +3,7 @@
 -- a boost dial (sticks for an engine with no boost). Pedal sticks wait for a
 -- pedal caught partway: keys and AUTO GAS never show one. The revs stay in the dash.
 local ui = require("src.ui")
+local t = require("src.text")
 local colors = require("src.colors")
 local engine = require("src.sim.engine")
 
@@ -120,7 +121,7 @@ local function boostDial(car, cx, cy, r, s)
     local inner = math.abs(v) < 0.01 and 8 or 6
     love.graphics.line(cx + c * (r - inner * s), cy + sn * (r - inner * s), cx + c * (r - 2 * s), cy + sn * (r - 2 * s))
   end
-  ui.text("BOOST", cx - r, cy - r * 0.45, 4 * s, colors.muted, "center", 2 * r)
+  ui.text(t("hud.boost"), cx - r, cy - r * 0.45, 4 * s, colors.muted, "center", 2 * r)
   ui.text(string.format("%+.1f", b), cx - r, cy + r * 0.42, 4 * s, b > 0 and colors.marshal or colors.paint, "center", 2 * r)
   if car.spec.sequential then
     -- The second turbo's lamp, under the needle's hub.

@@ -11,6 +11,8 @@ local hud = require("src.hud")
 local online = require("src.tracks.online")
 local changelog = require("src.changelog")
 
+local t = require("src.text")
+
 local M = {}
 
 -- A message the menu says for a moment (menu.say), over the screen.
@@ -49,53 +51,53 @@ M.listScreen = listScreen
 function M.settings(menu, w, h, s)
   local tabs = menu.settingsTabs()
   local labels = {}
-  for i, tab in ipairs(tabs) do labels[i] = tab.label end
+  for i, tab in ipairs(tabs) do labels[i] = t("settings." .. tab.id) end
   menu.settingsTab = math.max(1, math.min(#tabs, menu.settingsTab or 1))
-  local bx, by, bw, bh, out = common.frame("settings", w, h, s, { title = "SETTINGS", tabs = labels,
+  local bx, by, bw, bh, out = common.frame("settings", w, h, s, { title = t("settings.title"), tabs = labels,
     tab = menu.settingsTab, help = true })
   if out.tab then menu.settingsTab = out.tab end
   local tab = tabs[menu.settingsTab]
   local cw = math.min(bw, 560 * s)
-  common.rows("settings/" .. tab.label, tab.rows, bx + (bw - cw) / 2, by, cw, bh, s)
+  common.rows("settings/" .. tab.id, tab.rows, bx + (bw - cw) / 2, by, cw, bh, s)
   toast(menu, w, s)
 end
 
 function M.keys(menu, w, h, s)
-  local title, color = menu.remapTitle("KEYBOARD")
+  local title, color = menu.remapTitle(t("row.keyboard"))
   listScreen(menu, w, h, s, { id = "keys", title = title, titleColor = color, rows = menu.rows("keys"),
-    help = "Pick an action, then press the key for it. What had that key gets this one's." })
+    help = t("hint.keys") })
 end
 
 function M.pad(menu, w, h, s)
-  local title, color = menu.remapTitle("PAD")
+  local title, color = menu.remapTitle(t("row.pad"))
   listScreen(menu, w, h, s, { id = "pad", title = title, titleColor = color, rows = menu.rows("pad"),
-    help = "Pick an action, then press the button for it." })
+    help = t("hint.pad") })
 end
 
 function M.wheel(menu, w, h, s)
-  local title, color = menu.remapTitle("WHEEL")
+  local title, color = menu.remapTitle(t("row.wheel"))
   listScreen(menu, w, h, s, { id = "wheel", title = title, titleColor = color, rows = menu.rows("wheel"),
-    help = "Pick a row, then turn the wheel, press the pedal or press the button for it." })
+    help = t("hint.wheelRows") })
 end
 
 function M.buttons(menu, w, h, s)
   local rows = {}
   for _, r in ipairs(menu.buttonRows()) do rows[#rows + 1] = { label = r[1], value = r[2], disabled = true } end
-  listScreen(menu, w, h, s, { id = "buttons", title = "BUTTON LIST", rows = rows })
+  listScreen(menu, w, h, s, { id = "buttons", title = t("row.buttonList"), rows = rows })
 end
 
 -- PROFILE: its rows, and what the server said or a driver is for beside them.
 function M.profile(menu, w, h, s)
-  listScreen(menu, w, h, s, { id = "profile", title = "PROFILE", rows = menu.rows("profile"), share = 0.5,
+  listScreen(menu, w, h, s, { id = "profile", title = t("account.title"), rows = menu.rows("profile"), share = 0.5,
     preview = function(_, x, y, pw, ph)
-      local ix, iy, iw = kit.card(x, y, pw, ph, s, "DRIVER")
+      local ix, iy, iw = kit.card(x, y, pw, ph, s, t("account.driver"))
       kit.text("body", s, menu.profileText(), ix, iy, "text", "left", iw)
     end })
 end
 
 -- TRACKS ONLINE and MY TRACKS -------------------------------------------------------
 
-local THEME_NAMES = { meadow = "MEADOW", desert = "DESERT", marina = "MARINA", riviera = "RIVIERA", moor = "MOOR", forest = "FOREST", woods = "WOODS", lake = "LAKE", quay = "QUAY", coast = "COAST" }
+local THEME_NAMES = t.group("scenery")
 
 local function trackPreview(row, x, y, w, h, s)
   local track = row.track
@@ -106,26 +108,26 @@ local function trackPreview(row, x, y, w, h, s)
   common.trackCard(x, y, w, h, s, track.title, function(cx, cy, size)
     common.outlinePoints(track.outline or {}, cx, cy, size, s)
   end, {
-    { "BY " .. (track.author or "?"), track.metres and string.format("%.2f KM", track.metres / 1000) or nil },
+    { t("setup.by", { author = track.author or "?" }), track.metres and string.format("%.2f KM", track.metres / 1000) or nil },
     { detail ~= "" and detail or nil, nil },
-    { track.hint or "GET SAVES IT TO YOUR TRACKS", nil },
+    { track.hint or t("tracks.getHint"), nil },
   })
 end
 
 function M.tracks(menu, w, h, s)
-  listScreen(menu, w, h, s, { id = "tracks", title = "TRACKS ONLINE", rows = menu.rows("tracks"),
+  listScreen(menu, w, h, s, { id = "tracks", title = t("tracks.title"), rows = menu.rows("tracks"),
     status = online.status == "error" and online.message or nil,
     preview = function(row, x, y, pw, ph) trackPreview(row, x, y, pw, ph, s) end })
 end
 
 function M.mytracks(menu, w, h, s)
-  listScreen(menu, w, h, s, { id = "mytracks", title = "MY TRACKS", rows = menu.rows("mytracks"),
+  listScreen(menu, w, h, s, { id = "mytracks", title = t("tracks.mine"), rows = menu.rows("mytracks"),
     preview = function(row, x, y, pw, ph) trackPreview(row, x, y, pw, ph, s) end })
 end
 
 -- LAP BOARD and RANKINGS -------------------------------------------------------------
 
-local SETUP_NAMES = { arcade = "ARCADE", sport = "SPORT", sim = "SIM", auto = "AUTO", manual = "MANUAL" }
+local HANDLINGS, GEARBOXES = t.group("handling"), t.group("gearbox")
 
 local function lapPreview(row, x, y, w, h, s)
   local lap = row.lap
@@ -138,22 +140,22 @@ local function lapPreview(row, x, y, w, h, s)
   local tx = ix + 66 * s
   kit.text("label", s, spec and spec.name or string.upper(lap.car), tx, iy, "text")
   local ly = iy + theme.textSize("label", s) + 4 * s
-  kit.text("caption", s, (SETUP_NAMES[lap.handling] or "") .. "  " .. (SETUP_NAMES[lap.gearbox] or ""), tx, ly, "dim")
+  kit.text("caption", s, (HANDLINGS[lap.handling] or "") .. "  " .. (GEARBOXES[lap.gearbox] or ""), tx, ly, "dim")
   if lap.date then kit.text("caption", s, lap.date, tx, ly + theme.textSize("caption", s) + 3 * s, "dim") end
-  kit.text("caption", s, ui.mobile and "TAP TO RACE THIS GHOST" or "PRESS TO RACE THIS GHOST", ix,
+  kit.text("caption", s, ui.mobile and t("board.tapToRace") or t("board.pressToRace"), ix,
     y + ch - theme.gap("md", s) - theme.textSize("caption", s), "dim", "left", iw)
 end
 
 function M.board(menu, w, h, s)
   local board = menu.boardState()
-  listScreen(menu, w, h, s, { id = "board", title = "LAP BOARD  " .. (board.title or ""), rows = menu.rows("board"),
+  listScreen(menu, w, h, s, { id = "board", title = t("board.title", { track = board.title or "" }), rows = menu.rows("board"),
     status = board.status == "error" and board.message or nil,
     preview = function(row, x, y, pw, ph) lapPreview(row, x, y, pw, ph, s) end })
 end
 
 function M.rankings(menu, w, h, s)
   local ranks = menu.ranksState()
-  listScreen(menu, w, h, s, { id = "rankings", title = "RANKINGS", rows = menu.rows("rankings"),
+  listScreen(menu, w, h, s, { id = "rankings", title = t("rankings.title"), rows = menu.rows("rankings"),
     status = ranks.status == "error" and ranks.message or nil })
 end
 
@@ -188,7 +190,7 @@ local function wrap(width, s)
 end
 
 function M.changelog(menu, w, h, s)
-  local bx, by, bw, bh = common.frame("changelog", w, h, s, { title = "CHANGELOG" })
+  local bx, by, bw, bh = common.frame("changelog", w, h, s, { title = t("changelog.title") })
   local cw = math.min(bw - 2 * theme.gap("md", s), 640 * s)
   local cx = bx + (bw - cw) / 2
   local text = wrap(cw - 8 * s, s)
@@ -212,14 +214,14 @@ function M.changelog(menu, w, h, s)
 end
 
 function M.credits(_, w, h, s)
-  local bx, by, bw, bh = common.frame("credits", w, h, s, { title = "CREDITS" })
+  local bx, by, bw, bh = common.frame("credits", w, h, s, { title = t("credits.title") })
   local cw = math.min(bw, 420 * s)
   local ch = math.min(bh, 150 * s)
   local ix, iy, iw = kit.card(bx + (bw - cw) / 2, by, cw, ch, s, "SPPPD")
   local lines = {
-    { "label", "Created by VANILLAIICE", "text" },
-    { "body", "Fonts: Press Start 2P by CodeMan38, Barlow by Jeremy Tribby", "dim" },
-    { "body", "Built with LOVE", "dim" },
+    { "label", t("credits.by"), "text" },
+    { "body", t("credits.fonts"), "dim" },
+    { "body", t("credits.engine"), "dim" },
   }
   for _, l in ipairs(lines) do
     kit.text(l[1], s, l[2], ix, iy, l[3], "left", iw)

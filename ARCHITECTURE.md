@@ -177,6 +177,8 @@ src/
   menu.lua, splash.lua    Menu rows, what they do, and the router
   menus/*.lua             Each menu screen drawn with the kit, and TOUCH LAYOUT
   menus/art.lua           The main menu tiles' moving pictures, drawn live
+  text/en.lua             Everything the game says, by key
+  text/init.lua           Looks lines up, fills their blanks, counts, capitals
   editor.lua              Track editor screen
   editor_model.lua        Track editing with no drawing
   tracks/manifest.lua     The ten built-in track definitions
@@ -1939,8 +1941,7 @@ down, left and right move the focus to the nearest widget that way, measured on 
 frame's rectangles. A widget can keep directions for itself: a row with choices keeps
 left and right to change its value. With keys or a pad the focus starts on the
 screen's `default`; after a finger or a mouse the first key only shows where it is.
-Focus is by id: `ui.setFocus("main/RACE")`, and a menu row's id is `<list>/<label>` (or
-its `id`). The focus is drawn for keys and pads only. A mouse hovering moves it, and a
+Focus is by id: `ui.setFocus("main/quickRace")`, and a menu row's is `<list>/<id>`. The focus is drawn for keys and pads only. A mouse hovering moves it, and a
 tap sets it, so the help bar shows the hint of whatever was last touched. The shoulder
 buttons, Q/E and Page Up/Down change tabs from anywhere. On the race picker
 (`setup.lua`: setup, HOST A ROOM, CHANGE CAR/TRACK), which has no tabs, they jump the
@@ -1959,7 +1960,7 @@ and no focus. A screen draws its own widgets blocked, then a `kit.sheet` over th
 editor's tool panel:
 
 ```lua
-{ label = "LAPS", value = function() ... end, left = fn, right = fn,
+{ id = "laps", value = function() ... end, left = fn, right = fn,
   activate = fn, disabled = bool }
 ```
 
@@ -1988,6 +1989,29 @@ dialogs are sheets too. Pause is one solid panel over a darkened race: PAUSED wi
 track and mode across the top, the map, car (both, two at a screen) and figures
 (`overlays.pauseFacts`) on the left, and the buttons on the right, or under it all on
 a tall screen. When the rows need two columns, the panel takes the width.
+
+### Text
+
+Everything the game says is in `src/text/en.lua`, in groups by where it shows, and the
+code asks for it by key:
+
+```lua
+local t = require("src.text")
+t("race.isOut", { name = car.name })   -- "{name} IS OUT"
+t("laps", { n = 3 })                   -- { one = "{n} LAP", many = "{n} LAPS" }
+```
+
+- **Change the words, not the keys.** A row is found by its `id`, by the code, the focus
+  and the tests, and its label is `row.<id>`. So any line can be reworded in `en.lua`
+  alone.
+- **Ask as it's drawn**, not as a file loads, so a change of language shows at once.
+  `t.group("time")` is a table that looks its lines up as they're read.
+- **Not in there:** car names and blurbs (each car's own file), track and driver names,
+  the changelog, sponsors, and what the server says.
+- **The simulation doesn't load it.** `src/sim/` also runs in plain LuaJIT, so
+  `Track:validate` gives keys and the editor puts them into words.
+- `tests/test_text.lua` checks that every line asked for is there, none is unused, each
+  language has all of them with the same blanks, and the fonts have every letter.
 
 ### HUD
 

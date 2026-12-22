@@ -50,8 +50,8 @@ h.describe("car stats", function()
         h.assertTrue(stats.of(garage.byId(id), mode).control.value > hatch.value + 2, id .. " on " .. mode)
       end
     end
-    h.assertEq(stats.of(garage.byId("hot_hatch"), "arcade").control.text, "EASY")
-    h.assertEq(stats.of(garage.byId("open_wheeler"), "sim").control.text, "EXPERT")
+    h.assertEq(stats.of(garage.byId("hot_hatch"), "arcade").control.text, "easy")
+    h.assertEq(stats.of(garage.byId("open_wheeler"), "sim").control.text, "expert")
     -- All-wheel drive forgives more than rear drive, on every mode.
     local function mean(drive, mode)
       local sum, n = 0, 0

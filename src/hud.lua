@@ -1,6 +1,7 @@
 -- Race HUD, laid out like a broadcast timing screen: the tower top left,
 -- the dash bottom right, and everything else out of the way of the road.
 local ui = require("src.ui")
+local t = require("src.text")
 local colors = require("src.colors")
 local settings = require("src.settings")
 local minimap = require("src.minimap")
@@ -68,8 +69,8 @@ end
 
 local function speedText(car)
   local v = car:getSpeed()
-  if settings.units == "mph" then return math.floor(v * 2.237 + 0.5), "MPH" end
-  return math.floor(v * 3.6 + 0.5), "KM/H"
+  if settings.units == "mph" then return math.floor(v * 2.237 + 0.5), t("units.mph") end
+  return math.floor(v * 3.6 + 0.5), t("units.kmh")
 end
 
 hud.TOWER_W = 118
@@ -136,7 +137,7 @@ local function drawTower(race, s, x, y, focus, compact)
   ui.panel(x, y, w, rowH * (#shown + 1), 0.8)
   local lap = race:currentLap(focus)
   flash(colors.marshal, (pulse(race, focus, "lap", lap)), x, y, w, rowH)
-  ui.text("LAP " .. lap .. "/" .. race.laps, x + 4 * s, y + 3 * s, size, colors.marshal)
+  ui.text(t("hud.lap", { lap = lap, laps = race.laps }), x + 4 * s, y + 3 * s, size, colors.marshal)
   ui.text(hud.formatTime(race.time - focus.lapStart):sub(1, 7), x, y + 3 * s, size, colors.paint, "right", w - 4 * s)
   y = y + rowH
 
@@ -157,9 +158,9 @@ local function drawTower(race, s, x, y, focus, compact)
     love.graphics.rectangle("fill", x + 2 * s, ry + 2 * s, 2 * s, rowH - 4 * s)
     local gap
     if car == leader then
-      gap = "LEAD"
+      gap = t("hud.lead")
     elseif car.retired or car.outAt then
-      gap = "OUT"
+      gap = t("hud.out")
     elseif car.finished and car.finishTime and leader.finishTime then
       gap = string.format("+%.1f", car.finishTime - leader.finishTime)
     else
@@ -183,13 +184,13 @@ local function drawTrialPanel(race, ctx, s)
   local chase = ctx.boardGhost
   ui.panel(x, y, w, rowH * (chase and 4 or 3), 0.8)
   local current = race.phase == "racing" and race.time - car.lapStart or 0
-  ui.text("NOW", x + 4 * s, y + 3 * s, size, colors.muted)
+  ui.text(t("hud.now"), x + 4 * s, y + 3 * s, size, colors.muted)
   ui.text(hud.formatTime(current), x, y + 3 * s, size, car.lapClean and colors.paint or colors.kerb, "right", w - 4 * s)
-  ui.text("LAST", x + 4 * s, y + rowH + 3 * s, size, colors.muted)
+  ui.text(t("hud.last"), x + 4 * s, y + rowH + 3 * s, size, colors.muted)
   ui.text(hud.formatTime(car.lastLap), x, y + rowH + 3 * s, size, colors.paint, "right", w - 4 * s)
-  ui.text("BEST", x + 4 * s, y + rowH * 2 + 3 * s, size, colors.muted)
+  ui.text(t("hud.best"), x + 4 * s, y + rowH * 2 + 3 * s, size, colors.muted)
   -- Each rule keeps its own best, so say whose this is.
-  ui.text(race.rules == "open" and "OPEN" or "CLEAN", x + 31 * s, y + rowH * 2 + 4 * s, 4 * s, colors.muted)
+  ui.text(race.rules == "open" and t("rules.open") or t("rules.clean"), x + 31 * s, y + rowH * 2 + 4 * s, 4 * s, colors.muted)
   ui.text(hud.formatTime(ctx.bestLap), x, y + rowH * 2 + 3 * s, size, colors.sectorPurple, "right", w - 4 * s)
   if chase then
     ui.text(chase.name, x + 4 * s, y + rowH * 3 + 3 * s, size, colors.marshal, "left", w - 8 * s)
@@ -216,13 +217,13 @@ local function drawDrift(view, sw, sh, s, race, split)
   if clock then
     local left = math.max(0, clock - (race.phase == "countdown" and 0 or race.time))
     local c = left < 10 and colors.kerb or colors.marshal
-    ui.text("TIME", x + 4 * s, y + 3 * s, 6 * s, colors.muted)
+    ui.text(t("hud.time"), x + 4 * s, y + 3 * s, 6 * s, colors.muted)
     ui.text(string.format("%d:%02d", math.floor(left / 60), math.floor(left % 60)), x, y + 3 * s, 6 * s, c,
       "right", w - 4 * s)
     y = y + 11 * s
   end
   ui.text(string.format("%d", math.floor(drift.total)), x + 4 * s, y + 3 * s, 14 * s, colors.paint)
-  ui.text("DRIFT SCORE", x + 4 * s, y + 19 * s, 6 * s, colors.muted)
+  ui.text(t("hud.driftScore"), x + 4 * s, y + 19 * s, 6 * s, colors.muted)
   if building then
     local c = drift.chain > 1 and colors.sectorPurple or colors.marshal
     ui.text(string.format("+%d", math.floor(drift.combo)), x + 4 * s, y + 30 * s, 6 * s, c)
@@ -298,7 +299,7 @@ local function drawRound(car, x, y, d, s, alpha)
   local speedY = math.floor(cy - big * 0.8)
   ui.text(tostring(speed), x, speedY, big, colors.paint, "center", d)
   ui.text(unit, x, speedY + big + 2 * s, small, colors.muted, "center", d)
-  ui.text(gauges.rpmText(car) .. " RPM", x, speedY + big + small + 4 * s, small, colors.paint, "center", d)
+  ui.text(t("hud.rpm", { rpm = gauges.rpmText(car) }), x, speedY + big + small + 4 * s, small, colors.paint, "center", d)
   local gear = model.reverse and "R" or tostring(model.gear)
   local size = crisp(9 * s)
   local box = size + 2 * math.floor(2 * s + 0.5)
@@ -392,7 +393,7 @@ local function drawSlipstream(car, sw, sh, s, left)
   local c = colors.marshal
   love.graphics.setColor(c[1], c[2], c[3], alpha)
   love.graphics.rectangle("fill", x + 4 * s, y + h - 3 * s, (w - 8 * s) * amount, 2 * s)
-  ui.text("SLIPSTREAM", x + 4 * s, y + 2 * s, 5 * s, { c[1], c[2], c[3], alpha })
+  ui.text(t("hud.slipstream"), x + 4 * s, y + 2 * s, 5 * s, { c[1], c[2], c[3], alpha })
 end
 
 -- Five pods of red lights, one on with each beep; lights out, and GO. The
@@ -453,11 +454,11 @@ local function drawStartLights(race, sw, sh, s, y)
     love.graphics.translate(sw / 2, top + h + 22 * s)
     love.graphics.setColor(c[1], c[2], c[3], fade)
     love.graphics.rectangle("fill", -30 * s, -14 * s, 60 * s, 28 * s, 4 * s)
-    ui.text("GO", -sw / 2, -8 * s, 16 * s, { 0.04, 0.06, 0.05, fade }, "center", sw)
+    ui.text(t("hud.go"), -sw / 2, -8 * s, 16 * s, { 0.04, 0.06, 0.05, fade }, "center", sw)
     love.graphics.pop()
   else
     ui.panel((sw - 200 * s) / 2, top + h + 3 * s, 200 * s, 12 * s, 0.8 * shown)
-    ui.text(race.holding and "WAITING FOR THE OTHER DRIVERS" or "HOLD THE REVS ON THE WHITE BAR",
+    ui.text(race.holding and t("hud.waitingForDrivers") or t("hud.holdRevs"),
       0, top + h + 6 * s, 6 * s, colors.paint, "center", sw)
   end
 end
@@ -477,7 +478,7 @@ local function drawPaceNote(view, sw, sh, s)
   local pace = view.pace
   if not pace then return end
   local w, h = 58 * s, 26 * s
-  local label = pace.degrees and (pace.degrees >= 150 and "HAIRPIN" or "TURN")
+  local label = pace.degrees and (pace.degrees >= 150 and t("hud.hairpin") or t("hud.turn"))
   if label then
     local big, small = ui.font(8 * s), ui.font(5 * s)
     local degreesW = big:getWidth(tostring(pace.degrees)) + 8 * s * 0.55
@@ -506,7 +507,7 @@ local function drawPaceNote(view, sw, sh, s)
     tipX + ay * 3.5 * s, tipY - ax * 3.5 * s)
 
   ui.text(tostring(pace.grade), x + 27 * s, y + 5 * s, 8 * s, colors.paint)
-  ui.text(pace.brake and "BRAKE" or "LIFT", x + 27 * s, y + 16 * s, 5 * s, c)
+  ui.text(pace.brake and t("hud.brake") or t("hud.lift"), x + 27 * s, y + 16 * s, 5 * s, c)
   if label then
     love.graphics.setColor(colors.muted)
     love.graphics.rectangle("fill", x + 57 * s, y + 5 * s, 1 * s, 16 * s)
@@ -529,14 +530,12 @@ local function drawToast(view, sw, sh, s)
   ui.text(t.text, 0, y, size, { c[1], c[2], c[3], alpha }, "center", sw)
 end
 
-local ORDINALS = { "1ST", "2ND", "3RD", "4TH", "5TH", "6TH" }
-
 -- "P2" is a seat online, so a place reads as a place.
 function hud.finishHeading(place, timedOut, out)
-  if out then return "OUT IN " .. (ORDINALS[place] or place), colors.kerb end
-  if timedOut then return "DID NOT FINISH", colors.kerb end
-  if place == 1 then return "YOU WIN", colors.marshal end
-  return "FINISHED " .. (ORDINALS[place] or place), colors.paint
+  if out then return t("results.outIn", { place = t.ordinal(place) }), colors.kerb end
+  if timedOut then return t("results.didNotFinish"), colors.kerb end
+  if place == 1 then return t("results.youWin"), colors.marshal end
+  return t("results.finished", { place = t.ordinal(place) }), colors.paint
 end
 
 -- A drift score with its thousands marked: "12,345 POINTS".
@@ -547,12 +546,12 @@ function hud.points(n)
     text, done = text:gsub("^(%d+)(%d%d%d)", "%1,%2")
     if done == 0 then break end
   end
-  return text .. " POINTS"
+  return t("results.points", { points = text })
 end
 
 -- When a knocked-out car went: "OUT AFTER LAP 2".
 function hud.outText(car)
-  return "OUT AFTER LAP " .. (car.outLap or 0)
+  return t("results.outAfterLap", { lap = car.outLap or 0 })
 end
 
 -- The results' heading with two at a screen: whichever of them came home ahead.
@@ -561,9 +560,9 @@ function hud.splitHeading(players)
   for _, car in ipairs(players) do
     if not car.timedOut and (not best or car.place < best.place) then best = car end
   end
-  if not best then return "DID NOT FINISH", colors.kerb end
-  if best.place == 1 then return best.name .. " WINS", colors.marshal end
-  return best.name .. " FINISHES AHEAD", colors.paint
+  if not best then return t("results.didNotFinish"), colors.kerb end
+  if best.place == 1 then return t("results.wins", { name = best.name }), colors.marshal end
+  return t("results.finishesAhead", { name = best.name }), colors.paint
 end
 
 -- Two rows of chequers across the width, drifting along like a waved flag.
@@ -608,8 +607,9 @@ local function drawFinishBanner(car, clock, sw, sh, s)
   local heading, c = hud.finishHeading(car.place, car.timedOut, car.outAt)
   local under = car.outAt and hud.outText(car) or hud.formatTime(car.finishTime)
   if car.drift then
-    heading, c = "TIME UP", car.driftRecord and colors.sectorPurple or colors.marshal
-    under = hud.points(car.drift.total) .. (car.driftRecord and "  NEW BEST" or "")
+    heading, c = t("results.timeUp"), car.driftRecord and colors.sectorPurple or colors.marshal
+    under = hud.points(car.drift.total)
+    if car.driftRecord then under = t("results.pointsNewBest", { points = under }) end
   end
   ui.text(heading, 0, y + 6 * s, 20 * s, { c[1], c[2], c[3], alpha }, "center", sw)
   local m = colors.muted
@@ -619,7 +619,7 @@ end
 local function drawWrongWay(car, sw, sh, s)
   if not car.wrongWay then return end
   local pulse = math.sin(love.timer.getTime() * 8) > 0
-  if pulse then ui.text("WRONG WAY", 0, sh * 0.34, 12 * s, colors.kerb, "center", sw) end
+  if pulse then ui.text(t("hud.wrongWay"), 0, sh * 0.34, 12 * s, colors.kerb, "center", sw) end
 end
 
 local function drawDriving(sw, sh, race, ctx, view, s)
@@ -699,9 +699,9 @@ function hud.draw(sw, sh, race, ctx, view)
     if touch.shown() then
       -- Beside the dash, out of the way of the buttons.
       local x, y, _, h = hud.dashBox(sw, sh, s)
-      ui.text(love.timer.getFPS() .. " FPS", x - 68 * s, y + h - 6 * s, 6 * s, colors.muted, "right", 64 * s)
+      ui.text(t("hud.fps", { fps = love.timer.getFPS() }), x - 68 * s, y + h - 6 * s, 6 * s, colors.muted, "right", 64 * s)
     else
-      ui.text(love.timer.getFPS() .. " FPS", sw - 72 * s, 8 * s, 6 * s, colors.muted, "right", 64 * s)
+      ui.text(t("hud.fps", { fps = love.timer.getFPS() }), sw - 72 * s, 8 * s, 6 * s, colors.muted, "right", 64 * s)
     end
   end
 end
@@ -711,10 +711,6 @@ end
 -- A half is half as wide, so the HUD comes down a size from the window's.
 function hud.splitScale(sw, sh)
   return math.max(1, math.floor(ui.scale(sw, sh) * 0.75 * 2) / 2)
-end
-
-local function ordinal(place)
-  return ORDINALS[place] or tostring(place)
 end
 
 -- Whose half this is, top outside corner: name, place, lap.
@@ -728,8 +724,8 @@ local function drawPlayerTag(race, view, sw, s)
   love.graphics.rectangle("fill", x + 2 * s, y + 2 * s, 2 * s, h - 4 * s)
   ui.text(car.name, x + 7 * s, y + 4 * s, 7 * s, colors.marshal)
   if race.kind.standings then
-    ui.text(ordinal(car.place), x, y + 4 * s, 7 * s, colors.paint, "right", w - 4 * s)
-    ui.text("LAP " .. race:currentLap(car) .. "/" .. race.laps, x + 7 * s, y + 18 * s, 5 * s, colors.muted)
+    ui.text(t.ordinal(car.place), x, y + 4 * s, 7 * s, colors.paint, "right", w - 4 * s)
+    ui.text(t("hud.lap", { lap = race:currentLap(car), laps = race.laps }), x + 7 * s, y + 18 * s, 5 * s, colors.muted)
   end
 end
 
@@ -737,11 +733,11 @@ end
 local function drawWaiting(race, view, sw, sh, s)
   local car = view.car
   local heading, c = hud.finishHeading(car.place, car.timedOut, car.outAt)
-  if not race.kind.standings then heading, c = "FINISHED", colors.paint end
+  if not race.kind.standings then heading, c = t("results.justFinished"), colors.paint end
   local y = sh * 0.3
   ui.panel(0, y - 8 * s, sw, 40 * s, 0.75)
   ui.text(heading, 0, y, 12 * s, c, "center", sw)
-  ui.text("WAITING FOR THE OTHER DRIVER", 0, y + 18 * s, 5 * s, colors.muted, "center", sw)
+  ui.text(t("hud.waitingForDriver"), 0, y + 18 * s, 5 * s, colors.muted, "center", sw)
 end
 
 -- A small chip over each driver's car, so each can tell P1 from P2 at a glance,
@@ -819,7 +815,7 @@ function hud.drawShared(sw, sh, race, ctx)
   drawStartLights(race, sw, sh, s, sh * 0.32)
 
   if settings.showFps then
-    ui.text(love.timer.getFPS() .. " FPS", mid - 32 * s, sh - 10 * s, 5 * s, colors.muted, "center", 64 * s)
+    ui.text(t("hud.fps", { fps = love.timer.getFPS() }), mid - 32 * s, sh - 10 * s, 5 * s, colors.muted, "center", 64 * s)
   end
 end
 

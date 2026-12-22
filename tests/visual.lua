@@ -127,7 +127,7 @@ local function splitSetup()
   menu.go("setup")
   -- Whose rows show: SPPPD_DRIVER=2 for P2's.
   menu.driver = tonumber(os.getenv("SPPPD_DRIVER")) or 1
-  ui.setFocus("setup/DRIVER")
+  ui.setFocus("setup/driver")
 end
 
 -- PROFILE without a driver, or with one, its recovery code showing and just copied
@@ -231,7 +231,7 @@ local function trialSetupWithGhost()
   laps.ghost = function(_, done) local g = boardGhost() done(g.frames, g.hz, g.car) return function() end end
   -- As if XOROZ's lap was picked off the board.
   menu.rows("board")[3].activate()
-  ui.setFocus("setup/LAPS")
+  ui.setFocus("setup/laps")
 end
 
 -- RANKINGS, made up, with nothing fetched, as RACER7 placed 23rd.

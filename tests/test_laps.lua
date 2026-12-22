@@ -286,8 +286,6 @@ h.describe("rankings", function()
     h.assertEq(rankings.describe({ races = 2, placement = 5, rank = 0, rating = 1000 }), "PLACING 2/5")
     h.assertEq(rankings.describe({ races = 9, placement = 5, rank = 12, rating = 1032 }), "1032, 12TH")
     h.assertEq(rankings.describe({ races = 9, placement = 5, rank = 0, rating = 990 }), "990")
-    h.assertEq(rankings.ordinal(1) .. rankings.ordinal(2) .. rankings.ordinal(3) .. rankings.ordinal(11)
-      .. rankings.ordinal(22) .. rankings.ordinal(113), "1ST2ND3RD11TH22ND113TH")
   end)
 
   h.it("the results line says what the race did to the rating", function()

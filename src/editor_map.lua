@@ -6,6 +6,7 @@
 -- click removes a prop, or drags the map. src/editor.lua owns the screen, the
 -- side panel and the dialogs; edits go through src/editor_model.
 local ui = require("src.ui")
+local t = require("src.text")
 local colors = require("src.colors")
 local map = require("src.maps.map")
 local props = require("src.sim.props")
@@ -17,18 +18,18 @@ local CELL = map.CELL
 local PROP_REACH = 5   -- metres: how near a click must be to take a prop
 
 E.BRUSHES = {
-  { id = "road", label = "ROAD", cell = map.ROAD },
-  { id = "building", label = "BLOCK", cell = map.BUILDING },
-  { id = "park", label = "PARK", cell = map.PARK },
-  { id = "plaza", label = "PLAZA", cell = map.PLAZA },
-  { id = "cones", label = "CONES", prop = "cones" },
-  { id = "tyres", label = "TYRES", prop = "tyres" },
-  { id = "containers", label = "BOXES", prop = "containers" },
-  { id = "tree", label = "TREE", prop = "tree" },
-  { id = "start", label = "START" },
-  { id = "lake", label = "LAKE", cell = map.LAKE },
-  { id = "quay", label = "QUAY", cell = map.QUAY },
-  { id = "coast", label = "COAST", cell = map.COAST },
+  { id = "road", cell = map.ROAD },
+  { id = "building", cell = map.BUILDING },
+  { id = "park", cell = map.PARK },
+  { id = "plaza", cell = map.PLAZA },
+  { id = "cones", prop = "cones" },
+  { id = "tyres", prop = "tyres" },
+  { id = "containers", prop = "containers" },
+  { id = "tree", prop = "tree" },
+  { id = "start" },
+  { id = "lake", cell = map.LAKE },
+  { id = "quay", cell = map.QUAY },
+  { id = "coast", cell = map.COAST },
 }
 local BY_ID = {}
 for _, b in ipairs(E.BRUSHES) do BY_ID[b.id] = b end
@@ -70,18 +71,18 @@ function E.mousepressed(doc, wx, wy, button, changed, say)
     if model.paint(doc, cx, cy, stroke) then changed() end
     return true
   elseif brush.prop then
-    if map.onWater(def, wx, wy) then say("Props need dry land") return true end
+    if map.onWater(def, wx, wy) then say(t("editor.dryLand")) return true end
     local i = props.near(def.props, wx, wy, PROP_REACH)
     if i then
       model.turnProp(doc, i)
     elseif not model.addProp(doc, brush.prop, wx, wy) then
-      say(#def.props >= props.MAX and "That's as many props as a map can have" or "Props go on the map")
+      say(#def.props >= props.MAX and t("editor.tooManyProps") or t("editor.onTheMap"))
       return true
     end
     changed()
     return true
   else
-    if model.setMapStart(doc, cx, cy) then changed() else say("The start goes on a road") end
+    if model.setMapStart(doc, cx, cy) then changed() else say(t("editor.startOnRoad")) end
     return true
   end
 end
@@ -223,7 +224,7 @@ function E.drawBar(x, sh, w, s)
       love.graphics.setColor(colors.marshal[1], colors.marshal[2], colors.marshal[3], 0.35)
       love.graphics.rectangle("fill", bx, y + gap, bw, h)
     end
-    if ui.button("mapbar" .. i, b.label, bx, y + gap, bw, h, 5 * s, s) then E.brush = b.id end
+    if ui.button("mapbar" .. i, t("brush." .. b.id), bx, y + gap, bw, h, 5 * s, s) then E.brush = b.id end
   end
   return total
 end

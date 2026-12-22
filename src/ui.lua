@@ -3,6 +3,7 @@
 -- helpers. The components screens are built from are in src/ui/kit.lua, the
 -- sizes and colours they use in src/ui/theme.lua.
 local colors = require("src.colors")
+local t = require("src.text")
 
 local ui = {
   mx = 0, my = 0,
@@ -735,7 +736,7 @@ function ui.list(id, items, x, y, w, rowH, size, s, maxRows)
     end
     local textX = x + 14 * s
     local textY = ry + (rowH - size) / 2
-    ui.text(item.label, textX, textY, size, labelColor)
+    ui.text(t.label(item), textX, textY, size, labelColor)
 
     local value = values[i]
     if value then

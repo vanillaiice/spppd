@@ -3,8 +3,6 @@
 local driftScore = require("src.sim.drift_score")
 
 local M = {
-  name = "DRIFT ATTACK",
-  sub = "SCORE DRIFTS AGAINST THE CLOCK",
   drift = true,
   clock = { 60, 90, 120 },
   results = true,
