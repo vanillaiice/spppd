@@ -211,6 +211,10 @@ function love.load(args)
           require("tests.fx_bench").start()
           return
         end
+        if b == "shading" then
+          require("tests.shading_bench").start()
+          return
+        end
         if b == "physics" then
           require("tests.physics_bench").start()
           return

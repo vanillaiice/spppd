@@ -27,9 +27,10 @@
 - **A YOU tag floats over your car** when there are others in the race, so you
   can find yourself in the pack.
 - **Cars sit in the light.** Their shadows stretch away from the sun, longest
-  at dusk, and at night swing round as you pass each lamp. The paint has a faint
-  highlight facing the light, and a car in your headlights leaves the road past
-  it dark. These are off on LOW effects.
+  at dusk, and at night swing round as you pass each lamp. The paint is matte,
+  softly lighter towards the light and darker away from it, and a car in your
+  headlights leaves the road past it dark. These are off on LOW effects.
+- **Cars have a thinner outline.**
 - **Fence and bush shadows no longer float loose at dusk.**
 - **The supercharger's whine is rounder and a little quieter.** It was shrill at
   high revs.

@@ -151,7 +151,8 @@ src/
   render/waterfront.lua   Waterfront landmarks for circuits and city maps
   editor_map.lua          The editor's MAP mode: brushes and the painted grid
   render/car_view.lua     Draws cars, spawns tyre smoke, marks, pops and exhaust fire
-  render/car_light.lua    Car shadows, the shine on the paint, cars in headlight beams
+  render/car_light.lua    Car shadows, the light on the paint, cars in headlight beams
+  render/car_look.lua     The numbers for how cars take the light (`make shading`)
   render/speed_lines.lua  Streaks of air past the car at speed
   render/car_sprites.lua  Draws car sprites from their plans
   render/car_plans.lua    Hand-drawn top views of the cars
@@ -1549,10 +1550,16 @@ scenery type and barrier colours.
   `sunReach` in `environment.lua` says how far for each metre of height, which comes
   from the car's `cgHeight`. At night the two nearest lamps each cast one too, and
   `car_light.near` fades a lamp out before the next takes its place.
-- **Shine:** one more draw of `paint`, with a shader that treats the body as a shallow
-  dome: a hard highlight facing the sun or the lamps, and shapes of sky sliding over it.
+- **Paint:** one more draw of `paint`, with a shader that treats the body as a shallow
+  dome: evenly lighter towards the sun or the lamps and darker away from them. It's
+  meant to look matte; there's a highlight in it (`gloss`), at 0.
 - **Headlights:** a beam with other cars in it (four at most) is drawn with a shader
   that leaves the road past each of them dark.
+
+The numbers for these, and for the edge and window streaks `car_sprites` draws, are in
+`car_look.lua`. `make shading` tunes them live and writes them back. The clear part of
+the `paint` canvas has the colour of the body's edge: left black, it bled into the edge
+when the sprite was scaled down, as a thick dark outline.
 
 A dented car's mesh can't be dragged, so its shadow is a copy half way there. On low
 effects, a car's shadow is the plain sprite, a little way off.
@@ -3124,6 +3131,7 @@ a race never took it past that.
 | `make test-visual` | `tests/flow.lua`: real handlers with graphics, on a display of its own (`bin/hidden-display`: Xvfb, no sound). `VISIBLE=1` uses the desktop, with no pointer over the window | Xvfb |
 | `make listen` | `tests/sound/listen.lua`: old and new sounds side by side | A display and ears |
 | `make physics` | `tests/physics_bench.lua`: the AI laps one car while its file, tier and constants are tuned (see CARS.md). `SPPPD_BENCH_SMOKE=name` runs it alone and quits, under `bin/hidden-display` | A display |
+| `make shading` | `tests/shading_bench.lua`: parked cars with their outline, paint and shadow on sliders. `SPPPD_BENCH_SMOKE=name` saves a picture at each time of day and quits | A display |
 | `make sound-report` | Measures every sound and the mix, old against new | `tests/sound/requirements.txt` |
 | `make test-server` | Go vet, then 51 tests with the race detector | Go |
 | `make test-online` | Up to five clients through a real relay, including 15% packet loss | Go, loopback |

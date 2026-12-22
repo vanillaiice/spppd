@@ -9,6 +9,9 @@ local function renderer(dir)
   local modules = {}
   local env = setmetatable({}, { __index = _G })
   env.require = function(name) return modules[name] or require(name) end
+  -- Older revisions have no car_look.
+  local numbers = loadfile(dir .. "/car_look.lua")
+  if numbers then modules["src.render.car_look"] = numbers() end
   for _, file in ipairs({ "car_plans", "car_damage", "car_sprites", "car_view" }) do
     local chunk = assert(loadfile(dir .. "/" .. file .. ".lua"))
     modules["src.render." .. file] = setfenv(chunk, env)()
@@ -90,7 +93,7 @@ function bench.start()
         g.scale(scale)
         -- The two meshes belong to different sprites, even with identical hits.
         if damaged and not dents[i] then
-          dents[i] = { dents = {} }
+          dents[i] = { dents = {}, owner = {}, missing = {}, wheelGone = {}, lamps = {}, lost = 0 }
           require("src.render.car_damage").dent(dents[i].dents, car.spec.length*.46, car.spec.width*.19, .55)
         end
         car.fx = damaged and dents[i] or nil

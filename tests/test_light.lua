@@ -80,4 +80,29 @@ h.describe("light on the cars", function()
   h.it("a tall car throws a longer shadow than a low one", function()
     h.assertTrue(light.height(garage.byId("big_bull")) > light.height(garage.byId("open_wheeler")))
   end)
+
+  h.it("the shading bench writes its numbers into car_look and nothing else", function()
+    local bench = require("tests.shading_bench")
+    local look = require("src.render.car_look")
+    local f = assert(io.open("src/render/car_look.lua", "r"))
+    local text = f:read("*a")
+    f:close()
+    local numbers, count = {}, 0
+    for _, row in ipairs(bench.ROWS) do
+      if row.key then
+        numbers[row.key], count = look[row.key], count + 1
+        h.assertTrue(look[row.key] >= row.min and look[row.key] <= row.max, row.key .. " is off its slider")
+      end
+    end
+    for key in pairs(look) do
+      h.assertTrue(numbers[key], key .. " has no slider")
+      count = count - 1
+    end
+    h.assertEq(count, 0)
+    h.assertEq(bench.patch(text, numbers), text)
+    numbers.lit = 0.12345
+    local out = (loadstring or load)(bench.patch(text, numbers))()
+    h.assertNear(out.lit, 0.123, 1e-9)
+    h.assertEq(out.shade, look.shade)
+  end)
 end)
