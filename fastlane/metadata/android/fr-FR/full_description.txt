@@ -10,7 +10,7 @@ SPPPD est un jeu de course vu de dessus. Affronte l'IA, élimine un rival à cha
 
 <b>Cinq modes.</b> Course, élimination (la dernière voiture à passer la ligne à chaque tour est éliminée), chrono, drift attack (des points en drift, en 1 à 2 minutes) et freestyle : un parking plein de cônes et de conteneurs, ou n'importe quel circuit sans chrono.
 
-<b>En ligne, de deux à quatre joueurs.</b> La partie rapide te trouve une course, ou un joueur crée un salon et donne son code aux autres. Choisis un nom de pilote si tu veux ; un code de secours le transfère sur tes autres appareils. Courir hors ligne n'envoie rien nulle part.
+<b>En ligne, de deux à quatre joueurs.</b> La partie rapide te trouve une course, ou un joueur crée un salon et donne son code aux autres. Choisis un nom de pilote si tu veux ; un code de secours le transfère sur tes autres appareils. Courir hors ligne n'envoie rien nulle part, sauf si tu actives PARTAGER MES COURSES, qui envoie ta conduite, sans ton nom, pour entraîner les bots.
 
 <b>Tout ce que tu vois et entends est créé par le jeu</b> : les voitures, les circuits, le son des moteurs et la musique du menu. Pas besoin de compte.
 
