@@ -19,7 +19,7 @@ return {
     finalDrive = 3.6, diff = "lsd", lsdLock = 0.45, wheelRadius = 0.35, shiftTime = 0.06,
   },
   aero = { dragArea = 0.8, liftArea = 0.16 },
-  brakes = { brakeG = 1.38, handbrake = 0.58 },
+  brakes = { brakeG = 1.38, bias = 0.72, handbrake = 0.58 },
   boost = { push = 0.36 },
   handling = { driftHold = 3 },
   ecu = { preset = "nanny" },

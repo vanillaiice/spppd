@@ -22,7 +22,7 @@ return {
     lsdLock = 0.35,
   },
   aero = { dragArea = 0.62, liftArea = 0.2 },
-  brakes = { brakeG = 1.35, handbrake = 0.66 },
+  brakes = { brakeG = 1.35, bias = 0.72, handbrake = 0.66 },
   steering = { speed = 440 },
   boost = { push = 0.48 },
   handling = { driftHold = 3.4, driftAngle = 1.05 },

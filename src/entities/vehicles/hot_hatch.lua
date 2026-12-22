@@ -19,7 +19,7 @@ return {
     lsdLock = 0.25,
   },
   aero = { dragArea = 0.66 },
-  brakes = { handbrake = 0.67 },
+  brakes = { bias = 0.8, handbrake = 0.67 },
   boost = { push = 0.37 },
   handling = { driftHold = 1, driftAngle = 0.85 },
   ecu = { preset = "nanny" },

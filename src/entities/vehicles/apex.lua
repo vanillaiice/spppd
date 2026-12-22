@@ -21,7 +21,7 @@ return {
     gears = { 3.48, 2.02, 1.39, 1, 0.75 }, finalDrive = 4.1, diff = "lsd", lsdLock = 0.3,
   },
   aero = { dragArea = 0.66, liftArea = 0.26 },
-  brakes = { brakeG = 1.4, handbrake = 0.72 },
+  brakes = { brakeG = 1.4, bias = 0.7, handbrake = 0.72 },
   steering = { speed = 450 },
   boost = { push = 0.51 },
   handling = { driftHold = 3.1 },

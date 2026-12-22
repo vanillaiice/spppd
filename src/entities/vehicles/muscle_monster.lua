@@ -19,7 +19,7 @@ return {
     gears = { 3.2, 2.1, 1.55, 1.2, 0.95, 0.76 }, finalDrive = 3.1, diff = "lsd", lsdLock = 0.4,
   },
   aero = { dragArea = 0.88 },
-  brakes = { brakeG = 1.25, handbrake = 0.62 },
+  brakes = { brakeG = 1.25, bias = 0.7, handbrake = 0.62 },
   boost = { push = 0.45 },
   handling = { driftHold = 3.1, driftAngle = 1.05 },
   ecu = { preset = "sharp" },

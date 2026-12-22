@@ -18,7 +18,7 @@ return {
     diff = "open",
   },
   aero = { dragArea = 1 },
-  brakes = { brakeG = 1.25, handbrake = 0.47 },
+  brakes = { brakeG = 1.25, bias = 0.76, handbrake = 0.47 },
   boost = { push = 0.31 },
   handling = { driftHold = 2.1 },
   ecu = { preset = "nanny", sport = { blip = true }, sim = { blip = true } },

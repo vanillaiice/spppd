@@ -17,7 +17,7 @@ return {
     drive = "AWD", awdFront = 0.45, gears = { 1 }, finalDrive = 6.2, diff = "open",
   },
   aero = { dragArea = 0.49 },
-  brakes = { brakeG = 1.4, handbrake = 0.52 },
+  brakes = { brakeG = 1.4, bias = 0.66, handbrake = 0.52 },
   boost = { push = 0.32 },
   handling = { driftHold = 1.6 },
   ecu = { preset = "nanny" },

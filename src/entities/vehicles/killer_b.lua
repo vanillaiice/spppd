@@ -23,7 +23,7 @@ return {
     diff = "lsd", lsdLock = 0.4,
   },
   aero = { dragArea = 0.74, liftArea = 0.22 },
-  brakes = { brakeG = 1.35, handbrake = 0.7 },
+  brakes = { brakeG = 1.35, bias = 0.62, handbrake = 0.7 },
   steering = { lock = 36, speed = 480 },
   boost = { push = 0.5 },
   handling = { driftHold = 2.6 },
