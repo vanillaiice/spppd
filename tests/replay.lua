@@ -12,7 +12,7 @@
 -- lighter knocks and the scrapes it never wrote down.
 --
 --   Space pause   Left/Right 5 s back/on   1-4 speed (1/4, 1/2, 1, 2)
---   C camera      Esc quit
+--   C camera      F/F11 fullscreen      Esc quit
 local state = require("src.state")
 local rm = require("src.race_manager")
 local catalog = require("src.tracks.catalog")
@@ -393,6 +393,8 @@ function replay.start()
       love.event.quit(0)
     elseif key == "c" then
       settings.camera = settings.camera == "chase" and "fixed" or "chase"
+    elseif key == "f" or key == "f11" then
+      love.window.setFullscreen(not love.window.getFullscreen(), "desktop")
     elseif keypressed then
       keypressed(key, scancode, isRepeat)
     end
