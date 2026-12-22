@@ -7,6 +7,7 @@ local garage = require("src.entities.garage")
 local audio = require("src.audio")
 local engine = require("src.sim.engine")
 local scenes = require("tests.sound.scenes")
+local takes = require("tests.sound.forced_takes")
 
 local listen = {}
 
@@ -189,7 +190,7 @@ local function playing()
     add("overrun", engine.overrun)
     add("limiter", engine.limiter)
   end
-  if module.turbos then add("turbo", module.turbos[spec.turbos]) end
+  if module.turbos then add("turbo", module.turbos[module.loudTurbo and module.loudTurbo(spec) or spec.turbos]) end
   if module.turbos and spec.sequential then add("small turbo", module.turbos[1]) end
   if module.turboBoosts then add("turbo boost", module.turboBoosts[spec.turbos]) end
   for _, name in ipairs({ "blower", "motor", "road", "kerb", "wind", "scrub", "squeal", "grind", "loose", "boostGas", "horn" }) do
@@ -245,6 +246,7 @@ local function drawToggles(x, y)
     { "W", "Hold: full throttle", held.throttle }, { "H", "Hold: horn", car.horn },
     { "N", "Boost", toggles.boost }, { "K", "Brakes on", toggles.brake }, { "A", "Sweep the revs", sweeping ~= nil },
     { "E", "Engine on or off", running }, { "Y", "Rival passing", rival ~= nil },
+    { "M", "Next turbo or blown car", false },
   }
   for i, row in ipairs(rows) do keyRow(row[1], row[2], x, y + 4 + i * ROW, row[3] and NEW_COLOUR or INK) end
 end
@@ -277,12 +279,19 @@ function listen.draw()
   else
     label("[ ] car   P pop   O lift   D blip", 32, 138, DIM)
   end
-  label("Arrows or mouse adjust sliders", 32, 160, DIM)
+  if side == "new" and (spec.turbos > 0 or spec.supercharged) then
+    local list = {}
+    if spec.turbos > 0 then list[#list + 1] = "U turbo: " .. takes.label("turbo") end
+    if spec.supercharged then list[#list + 1] = "I blower: " .. takes.label("blower") end
+    label(table.concat(list, "   "), 32, 160, colour)
+  else
+    label("Arrows or mouse adjust sliders", 32, 160, DIM)
+  end
   label(string.format("%d rpm", car.model.rpm), 32, 194, colour, HEADING)
   drawSliders(colour)
   drawPlaying(32, 424, colour)
   drawList("Situations", 410, 24, SITUATIONS)
-  drawToggles(410, 262)
+  drawToggles(410, 276)
   drawList("Hits and events", 720, 24, SHOTS)
   if lastPlayed ~= "" then label("Last: " .. lastPlayed, 720, 400, DIM) end
   love.graphics.pop()
@@ -341,6 +350,13 @@ function listen.keypressed(key)
     end
     audio.silence()
     lastPlayed = "Brap take " .. audio.rotaryTake:upper()
+  elseif key == "u" or key == "i" then
+    -- Turbo and supercharger takes, until one of each is picked.
+    local which = key == "u" and "turbo" or "blower"
+    if side == "old" then swapSide() end
+    takes.next(which)
+    lastPlayed = which .. " " .. takes.label(which)
+  elseif key == "m" then setCar(takes.nextCar(carIndex))
   elseif key == "d" and current().blip then
     -- A downshift's rev blip, as the race plays it, landing at the revs shown.
     current().blip(spec, car.model.rpm)
@@ -403,9 +419,10 @@ function listen.start()
   love.keyboard.setKeyRepeat(false)
   sides.new, sides.old = audio, loadOriginal()
   assert(audio.ready and sides.old.ready, "the sounds didn't load")
+  takes.install(audio)
   local first = #garage
   for i, s in ipairs(garage) do
-    if s.id == (baseline and "boxer" or "apex") then first = i end
+    if s.id == "muscle_monster" then first = i end
   end
   setCar(first)
   love.update, love.draw = listen.update, listen.draw
