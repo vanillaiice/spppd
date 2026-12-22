@@ -397,14 +397,22 @@ function dynamics.showBurnout(c, speed)
   end
 end
 
+-- Out of the slide a moment and back on the gas in a gear far too tall to pull: no
+-- reason left to hold it. Swinging from one slide into the next is over sooner.
+function K.bogged(c, turning)
+  return c.throttle > K.KICKDOWN and c.cornerHold < K.CORNER_HOLD_TIME - K.BOGGED_WAIT
+    and turning * c.spec.gears[c.gear] < c.spec.redline * K.BOGGED
+end
+
 -- The automatic reads the driveline, as a real gearbox controller reads its
 -- output shaft: spinning tyres rev the engine, so near the top of a gear it
 -- shifts up off the limiter instead of waiting for the road to catch up. A
 -- launch that spins its tyres keeps first.
 -- It only shifts down once both the driven wheels and the road are slow, so
 -- locked brakes and slides don't drag it down. A slide holds the gear, as a
--- sporty automatic's corner hold does. The driver can shift with the buttons
--- in auto too: the box holds the chosen gear a while before taking over again.
+-- sporty automatic's corner hold does, until the car is out of it and bogged
+-- down. The driver can shift with the buttons in auto too: the box holds the
+-- chosen gear a while before taking over again.
 local function updateGearbox(c, input, vx, dt)
   local spec = c.spec
   local shiftTime = spec.shiftTime * c.assist.shift
@@ -463,12 +471,17 @@ local function updateGearbox(c, input, vx, dt)
     c.gear = c.gear + 1
     c.shiftTimer = shiftTime
     c.shiftCooldown = 0.45
-  elseif c.gear > 1 and c.cornerHold == 0 and c.driverHold == 0 then
+  elseif c.gear > 1 and c.driverHold == 0 and (c.cornerHold == 0 or K.bogged(c, turning)) then
     -- Drop a gear as soon as the lower one sits below the upshift point,
     -- with more eagerness under load so the car pulls out of corners.
     local downAt = spec.redline * (0.62 + 0.18 * c.throttle)
     if turning * spec.gears[c.gear - 1] < downAt then
       c.gear = c.gear - 1
+      -- On the gas it goes straight to the gear it wants, as a kickdown does:
+      -- one at a time, a car slowed by a slide or a wall takes seconds to pull.
+      while c.throttle > K.KICKDOWN and c.gear > 1 and turning * spec.gears[c.gear - 1] < downAt do
+        c.gear = c.gear - 1
+      end
       c.shiftTimer = shiftTime * 0.7
       c.shiftCooldown = 0.3
     end

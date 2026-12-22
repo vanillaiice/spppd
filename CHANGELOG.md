@@ -16,6 +16,8 @@
 - **A car put back after a crash has all its grip** from the start.
 - **Lifting and picking up the gas is smooth.** Two points on the pedal used to
   switch help and engine braking on and off at once.
+- **The automatic pulls sooner after a slide or a crash.** It used to sit in a
+  tall gear and come down one at a time; now it drops straight to the right one.
 - SMILEY and TOFU RUNNER carry a little more grip at the rear.
 - **SHARE RACE LOGS** (SETTINGS, MORE) sends how you drive your offline races
   to the server, to teach the bots to drive more like people. It's off

@@ -1050,6 +1050,22 @@ h.describe("dynamics", function()
     end
     h.assertTrue(slide(0) < 4, "drops a gear on the straight")
     h.assertEq(slide(7), 4, "holds it sideways")
+    -- Slowed right down in a tall gear, the slide over: straight to one that pulls.
+    for _, spec in ipairs(garage) do
+      if #spec.gears >= 4 then
+        local s = sim(spec, "arcade")
+        s.vx, s.c.gear, s.c.cornerHold = 14, #spec.gears, dynamics.K.CORNER_HOLD_TIME
+        for _, w in ipairs(s.c.wheels) do w.omega = 14 / spec.wheelRadius end
+        local left
+        for i = 1, 0.6 / DT do
+          local was = s.c.gear
+          s:step(input({ throttle = 1 }))
+          if not left and s.c.gear ~= was then left = i * DT end
+        end
+        h.assertTrue(left and left > 0.2 and left < 0.4, spec.name .. " lets the tall gear go")
+        h.assertTrue(s.c.gear <= 3, spec.name .. " in gear " .. s.c.gear)
+      end
+    end
     -- Road speed at 85% of the upshift point, the driven wheels spinning past it.
     local s = sim(garage.byId("rocket"), "sim")
     local spec, c = s.c.spec, s.c
