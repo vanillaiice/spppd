@@ -658,7 +658,7 @@ h.describe("menu screens", function()
         h.assertTrue(not main.quitting, "an iPhone has nothing to quit")
         local actions = 0
         for _, f in ipairs(ui.focusables()) do
-          if f.id == "main/QUIT" then actions = actions + 1 end
+          if f.id == "main/quit" then actions = actions + 1 end
         end
         h.assertEq(actions, 0, "and no QUIT button")
       end)

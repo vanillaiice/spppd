@@ -14,11 +14,13 @@ local hud = require("src.hud")
 local config = require("src.config")
 local ui = require("src.ui")
 
+local t = require("src.text")
+
 local M = {}
 
-local function find(rows, label)
+local function find(rows, id)
   for i, row in ipairs(rows) do
-    if row.label == label then return row, i end
+    if row.id == id then return row, i end
   end
 end
 
@@ -27,7 +29,7 @@ end
 local function drawTrack(menu, value, x, y, w, h, s)
   local pad = theme.gap("md", s)
   if value == "lot" then
-    common.trackCard(x, y, w, h, s, "THE LOT", function(cx, cy, size)
+    common.trackCard(x, y, w, h, s, t("setup.lot"), function(cx, cy, size)
       theme.set("line")
       love.graphics.setLineWidth(2 * s)
       love.graphics.rectangle("line", cx - size * 0.45, cy - size * 0.3, size * 0.9, size * 0.6)
@@ -35,7 +37,7 @@ local function drawTrack(menu, value, x, y, w, h, s)
         local lx = cx - size * 0.45 + i * size * 0.15
         love.graphics.line(lx, cy - size * 0.3, lx, cy - size * 0.1)
       end
-    end, { { "AN OPEN LOT TO PLAY IN", nil } })
+    end, { { t("setup.lotNote"), nil } })
     return
   end
   local mapName = type(value) == "string" and value:match("^map:(.+)$")
@@ -44,26 +46,26 @@ local function drawTrack(menu, value, x, y, w, h, s)
     if not entry then return end
     common.trackCard(x, y, w, h, s, entry.title, function(cx, cy, size)
       minimap.drawCity(mapCatalog.build(entry), cx - size / 2, cy - size / 2, size)
-    end, { { "CITY MAP", nil } })
+    end, { { t("setup.cityMap"), nil } })
     return
   end
   local entry = catalog.find(value)
   if not entry then return end
   local ok, data = pcall(menu.cachedTrack, entry)
   if not ok then
-    kit.label("label", s, entry.title .. ": WON'T BUILD", x + pad, y, w, h, "danger")
+    kit.label("label", s, t("setup.wontBuild", { track = entry.title }), x + pad, y, w, h, "danger")
     return
   end
   local lines = { { string.format("%.2f KM", data.track.length / config.METER / 1000),
-    entry.author and ("BY " .. entry.author) or nil } }
+    entry.author and t("setup.by", { author = entry.author }) or nil } }
   local kind = require("src.modes").get(settings.mode)
   if kind.clock and menu.screen == "setup" then
     local best = settings.driftBest(entry.name, menu.driverCar(1).id, settings.driftClock)
-    lines[2] = { "BEST " .. (best and tostring(best) or "-"), nil, best and "record" or "dim" }
+    lines[2] = { t("setup.best", { best = best or "-" }), nil, best and "record" or "dim" }
   elseif not kind.lot and menu.screen == "setup" then
     local spec = menu.driverCar(1)
     local best = settings.bestLap(entry.name, spec.id, settings.trialRules)
-    lines[2] = { "BEST " .. hud.formatTime(best), nil, best and "record" or "dim" }
+    lines[2] = { t("setup.best", { best = hud.formatTime(best) }), nil, best and "record" or "dim" }
   end
   common.trackCard(x, y, w, h, s, entry.title, function(cx, cy, size)
     common.trackOutline(data.track, data.line, cx, cy, size)
@@ -127,26 +129,26 @@ function M.helpText(menu, given)
   if given ~= nil and given ~= true then return given end
   if ui.usingMouse then return given end
   local family = menu.padFamily and menu.padFamily()
-  local switch = (family and (menu.buttonName("leftshoulder", family) .. " "
-    .. menu.buttonName("rightshoulder", family)) or "Q E") .. ": NEXT PANEL"
+  local switch = t("hint.nextPanel", { keys = family and (menu.buttonName("leftshoulder", family) .. " "
+    .. menu.buttonName("rightshoulder", family)) or "Q E" })
   return ui.hint and ui.hint ~= "" and (ui.hint .. "   " .. switch) or switch
 end
 
--- The picker. opts: id, title, rows (as the menu builds them), track (the TRACK
--- row's label, or false), car (the CAR row's label, or false), go (the label of
--- the row that starts: START, START ROOM, DONE), driver (whose car), help.
+-- The picker. opts: id, title, rows (as the menu builds them), track (false for no
+-- TRACK card), car (false for no CAR card), go (the id of the row that starts:
+-- start, startRoom, done), driver (whose car), help.
 function M.drawPicker(menu, w, h, s, opts)
   local rows = opts.rows
   local bx, by, bw, bh = common.frame(opts.id, w, h, s, { title = opts.title,
     help = M.helpText(menu, opts.help or true), back = opts.back })
-  local trackRow = opts.track ~= false and find(rows, opts.track or "TRACK")
-  local carRow = opts.car ~= false and find(rows, opts.car or "CAR")
-  local goRow = find(rows, opts.go or "START")
+  local trackRow = opts.track ~= false and find(rows, "track")
+  local carRow = opts.car ~= false and find(rows, "car")
+  local goRow = find(rows, opts.go or "start")
 
   -- Everything else goes in the rows beside the cards.
   local rest = {}
   for _, row in ipairs(rows) do
-    if row ~= trackRow and row ~= carRow and row ~= goRow and row.label ~= "BACK" then rest[#rest + 1] = row end
+    if row ~= trackRow and row ~= carRow and row ~= goRow and row.id ~= "back" then rest[#rest + 1] = row end
   end
 
   local gap = theme.gap("md", s)
@@ -168,7 +170,7 @@ function M.drawPicker(menu, w, h, s, opts)
   local function go(x, y, gw)
     if not goRow then return end
     local style = goRow.disabled and "secondary" or "primary"
-    if kit.button(opts.id .. "/go", goRow.label, x, y, gw, goH, s,
+    if kit.button(opts.id .. "/go", t.label(goRow), x, y, gw, goH, s,
       { style = style, disabled = goRow.disabled, default = cards == 0 and #rest == 0 }) then
       goRow.activate()
     end
@@ -225,8 +227,8 @@ function M.draw(menu, w, h, s)
 end
 
 function M.drawHost(menu, w, h, s)
-  M.drawPicker(menu, w, h, s, { id = "host", title = "HOST A ROOM", rows = menu.rows("host"), car = false,
-    go = "START ROOM" })
+  M.drawPicker(menu, w, h, s, { id = "host", title = t("row.hostARoom"), rows = menu.rows("host"), car = false,
+    go = "startRoom" })
 end
 
 return M

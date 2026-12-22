@@ -5,6 +5,7 @@
 -- the lights. Any key, button or tap skips it. The race holds its lights
 -- (Race.held) while this runs; the cars sit on the grid and can be revved.
 local ui = require("src.ui")
+local t = require("src.text")
 local colors = require("src.colors")
 local config = require("src.config")
 
@@ -61,8 +62,8 @@ function intro.new(race, scene, opts)
   self.seamX = start.x + ca * self.back - gx
   self.seamY = start.y + sa * self.back - gy
   local entry = opts.entry
-  self.title = entry and entry.name and entry.name:upper() or "THE GRID"
-  local laps = race.kind.laps and race.laps < 999 and (race.laps .. (race.laps == 1 and " LAP" or " LAPS"))
+  self.title = entry and entry.name and entry.name:upper() or t("intro.grid")
+  local laps = race.kind.laps and race.laps < 999 and t("laps", { n = race.laps })
   self.sub = race.kind.name .. (laps and ("  ·  " .. laps) or "")
   self.length = 0
   for _, d in ipairs(SHOTS) do self.length = self.length + d end
@@ -135,9 +136,9 @@ end
 local function caption(self)
   local race = self.race
   local shot = self:where()
-  if shot ~= DRIVER then return self.title, self.sub .. "  ·  " .. #race.cars .. " CARS" end
+  if shot ~= DRIVER then return self.title, self.sub .. "  ·  " .. t("intro.cars", { n = #race.cars }) end
   local car = race.player
-  return "P" .. (car.place or #race.cars) .. "  " .. (car.spec.name or ""):upper(), "GET READY"
+  return "P" .. (car.place or #race.cars) .. "  " .. (car.spec.name or ""):upper(), t("intro.getReady")
 end
 
 -- Bars top and bottom, the shot's caption, the skip hint, and the fade up from
@@ -185,7 +186,7 @@ function intro:drawWords(sw, sh, bar, touchShown)
   ui.text(title, x, y, 18 * s, { c[1], c[2], c[3], alpha })
   if sub ~= "" then ui.text(sub, x, y + 22 * s, 7 * s, { m[1], m[2], m[3], alpha }) end
 
-  local hint = touchShown and "TAP TO SKIP" or "PRESS ANY KEY TO SKIP"
+  local hint = touchShown and t("intro.tapToSkip") or t("intro.keyToSkip")
   local muted = colors.muted
   ui.text(hint, 0, sh - bar / 2 - 3 * s, 6 * s, { muted[1], muted[2], muted[3], 0.8 * bars }, "right", sw - 16 * s)
 end

@@ -35,7 +35,7 @@ h.describe("modes", function()
     local saved = settings.mode
     local function labels()
       local out = {}
-      for _, row in ipairs(menu.rows("setup")) do out[row.label] = true end
+      for _, row in ipairs(menu.rows("setup")) do out[row.id] = true end
       return out
     end
     for _, row in ipairs(menu.rows("play")) do
@@ -43,9 +43,9 @@ h.describe("modes", function()
       h.assertEq(menu.screen, "setup")
       h.assertEq(settings.mode, row.mode)
       local kind, got = modes.get(row.mode), labels()
-      h.assertEq(got.OPPONENTS == true, kind.opponents == true, row.mode .. " opponents")
-      h.assertEq(got.LAPS == true, kind.laps ~= nil, row.mode .. " laps")
-      h.assertEq(got.RULES == true, kind.records == true, row.mode .. " rules")
+      h.assertEq(got.opponents == true, kind.opponents == true, row.mode .. " opponents")
+      h.assertEq(got.laps == true, kind.laps ~= nil, row.mode .. " laps")
+      h.assertEq(got.rules == true, kind.records == true, row.mode .. " rules")
     end
     settings.mode = saved
     menu.go("main")
@@ -217,7 +217,7 @@ h.describe("modes", function()
     settings.mode, settings.opponents = "elimination", 0
     local laps
     for _, row in ipairs(menu.rows("setup")) do
-      if row.label == "LAPS" then laps = row end
+      if row.id == "laps" then laps = row end
     end
     h.assertEq(settings.opponents, 1)
     h.assertEq(laps.value(), "1")
@@ -312,9 +312,9 @@ h.describe("modes", function()
     local saved = settings.mode
     settings.mode = "drift"
     local got = {}
-    for _, row in ipairs(menu.rows("setup")) do got[row.label] = row end
-    h.assertTrue(got.CLOCK, "CLOCK")
-    h.assertTrue(not got.OPPONENTS and not got.LAPS)
+    for _, row in ipairs(menu.rows("setup")) do got[row.id] = row end
+    h.assertTrue(got.clock, "CLOCK")
+    h.assertTrue(not got.opponents and not got.laps)
     settings.mode = saved
   end)
 end)

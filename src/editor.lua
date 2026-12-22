@@ -1,6 +1,7 @@
 -- The track editor screen. Click to add nodes, drag to shape the circuit, and
 -- press T to drive it. All edits go through src/editor_model.
 local ui = require("src.ui")
+local t = require("src.text")
 local state = require("src.state")
 local colors = require("src.colors")
 local config = require("src.config")
@@ -165,15 +166,15 @@ local function saveMap()
   local existing = mapCatalog.find(doc.name)
   if doc.builtin or (existing and existing.builtin) then
     doc.name = doc.name .. "_edit"
-    doc.title = doc.title .. " EDIT"
+    doc.title = t("editor.copyTitle", { track = doc.title })
     doc.builtin = false
   end
   doc.def.title = cityMap.cleanTitle(doc.title)
   if mapCatalog.save(doc.name, doc.def) then
     doc.dirty = false
-    say("Saved " .. doc.title)
+    say(t("editor.saved", { track = doc.title }))
   else
-    say("Couldn't save the map")
+    say(t("editor.couldntSaveMap"))
   end
 end
 
@@ -183,14 +184,14 @@ local function saveTrack()
   local existing = catalog.find(doc.name)
   if doc.builtin or (existing and existing.builtin) then
     doc.name = doc.name .. "_edit"
-    doc.title = doc.title .. " EDIT"
+    doc.title = t("editor.copyTitle", { track = doc.title })
     doc.builtin = false
   end
   if catalog.save(doc.name, model.definition(doc)) then
     doc.dirty = false
-    say("Saved " .. doc.title)
+    say(t("editor.saved", { track = doc.title }))
   else
-    say("Couldn't save the track")
+    say(t("editor.couldntSaveTrack"))
   end
 end
 
@@ -205,25 +206,25 @@ local function testDrive()
     return
   end
   if not track then
-    say("Fix the layout before driving it")
+    say(t("editor.fixToDrive"))
     return
   end
   require("src.menu").testDrive(doc, track)
 end
 
 local function undo()
-  if model.undo(doc) then selected = nil changed() say("Undone") end
+  if model.undo(doc) then selected = nil changed() say(t("editor.undone")) end
 end
 
 local function redo()
-  if model.redo(doc) then selected = nil changed() say("Redone") end
+  if model.redo(doc) then selected = nil changed() say(t("editor.redone")) end
 end
 
 local function reverseTrack()
   model.reverse(doc)
   selected = nil
   changed()
-  say("Direction reversed")
+  say(t("editor.reversed"))
 end
 
 local function rename()
@@ -252,16 +253,16 @@ local function exportFile()
   love.filesystem.createDirectory(SHARED)
   local file = SHARED .. "/" .. doc.name .. FILE_EXT
   if love.filesystem.write(file, share.text(model.definition(doc))) then
-    say("Exported " .. doc.name .. FILE_EXT .. " to the shared folder")
+    say(t("editor.exported", { file = doc.name .. FILE_EXT }))
     openShared()
   else
-    say("Couldn't write the track file")
+    say(t("editor.couldntExport"))
   end
 end
 
 local function copyCode()
   love.system.setClipboardText(share.export(model.definition(doc)))
-  say("Track code copied. Share it anywhere, or at spppd.xyz/tracks")
+  say(t("editor.codeCopied"))
 end
 
 -- Sending a track to the server in the settings, where it waits for whoever runs it
@@ -271,7 +272,7 @@ local sending = { state = nil, message = nil }
 
 function editor.openSend()
   if not track then
-    say("Fix the layout before sending it")
+    say(t("editor.fixToSend"))
     return
   end
   if not net.available() then
@@ -309,18 +310,18 @@ end
 local function importText(text, from)
   local def, why = share.import(text)
   if not def then
-    say("No track in " .. from .. " (" .. (why or "?") .. ")")
+    say(t("editor.noTrackIn", { file = from, why = why and t.said(why) or "?" }))
     return false
   end
   local name = catalog.uniqueName(def.title)
   local ok, imported = pcall(model.fromEntry, { name = name, title = def.title, def = def })
   if not ok then
-    say("That track can't be opened")
+    say(t("editor.cantOpen"))
     return false
   end
   setDocument(imported)
   doc.dirty = true
-  say("Imported " .. doc.title .. ". Save to keep it")
+  say(t("editor.imported", { track = doc.title }))
   return true
 end
 
@@ -340,8 +341,14 @@ end
 -- A saved or built-in track, opened for editing.
 function editor.openEntry(entry)
   setDocument(model.fromEntry(entry))
-  say("Opened " .. entry.title)
+  say(t("editor.opened", { track = entry.title }))
 end
+
+-- Puts a dialog up by name: open, new, import, send, leave. For tests.
+function editor.show(name)
+  overlay = name
+end
+editor.say = say
 
 function editor.openImport()
   overlay = "import"
@@ -350,16 +357,16 @@ end
 -- A file dropped on the editor's window, from anywhere on the computer.
 function editor.filedropped(file)
   if file:getSize() > share.MAX_CODE * 2 then
-    say("That file is too big to be a track")
+    say(t("editor.fileTooBig"))
     return
   end
   if not file:open("r") then
-    say("Couldn't read that file")
+    say(t("editor.cantReadFile"))
     return
   end
   local text = file:read()
   file:close()
-  local name = file:getFilename():match("[^/\\]+$") or "the file"
+  local name = file:getFilename():match("[^/\\]+$") or t("editor.theFile")
   if importText(text, name) then overlay = nil end
 end
 
@@ -375,8 +382,8 @@ local function requestBack()
 end
 
 local function cycleTheme()
-  for i, t in ipairs(model.THEMES) do
-    if t == doc.theme then
+  for i, theme in ipairs(model.THEMES) do
+    if theme == doc.theme then
       doc.theme = model.THEMES[i % #model.THEMES + 1]
       doc.dirty = true
       return
@@ -388,64 +395,64 @@ end
 -- A map has cells and props, not nodes: its own rows.
 local function mapRows()
   return {
-    { label = "TEST DRIVE", value = "T", activate = testDrive },
-    { label = "SAVE", value = "CTRL S", activate = saveTrack },
-    { label = "OPEN", activate = function() overlay = "open" end },
-    { label = "NEW", activate = function() overlay = "new" end },
-    { label = "NAME", activate = rename },
-    { label = "SIZE", value = function() return doc.def.w .. "X" .. doc.def.h end, activate = function()
+    { id = "testDrive", value = "T", activate = testDrive },
+    { id = "save", value = "CTRL S", activate = saveTrack },
+    { id = "open", activate = function() overlay = "open" end },
+    { id = "new", activate = function() overlay = "new" end },
+    { id = "name", activate = rename },
+    { id = "size", value = function() return doc.def.w .. "X" .. doc.def.h end, activate = function()
         model.resizeMap(doc)
         changed()
         fitView()
       end },
-    { label = "UNDO", value = "CTRL Z", activate = undo },
-    { label = "REDO", value = "CTRL Y", activate = redo },
-    { label = "FIT VIEW", value = "F", activate = fitView },
-    { label = "BACK", value = "ESC", activate = requestBack },
+    { id = "undo", value = "CTRL Z", activate = undo },
+    { id = "redo", value = "CTRL Y", activate = redo },
+    { id = "fitView", value = "F", activate = fitView },
+    { id = "back", value = t("key.escape"), activate = requestBack },
   }
 end
 
 local function toolRows()
   if doc.map then return mapRows() end
   local rows = {
-    { label = "TEST DRIVE", value = "T", activate = testDrive },
-    { label = "SAVE", value = "CTRL S", activate = saveTrack },
-    { label = "OPEN", activate = function() overlay = "open" end },
-    { label = "NEW", activate = function() overlay = "new" end },
-    { label = "IMPORT", activate = editor.openImport, sharing = true },
-    { label = "EXPORT", activate = exportFile, sharing = true },
-    { label = "COPY CODE", activate = copyCode, sharing = true },
-    { label = "SEND ONLINE", activate = editor.openSend, sharing = true },
-    { label = "NAME", activate = rename },
-    { label = "SCENERY", value = function() return doc.theme:upper() end, activate = cycleTheme },
-    { label = "GUTTERS", value = function() return doc.gutters and "ON" or "OFF" end, activate = function()
+    { id = "testDrive", value = "T", activate = testDrive },
+    { id = "save", value = "CTRL S", activate = saveTrack },
+    { id = "open", activate = function() overlay = "open" end },
+    { id = "new", activate = function() overlay = "new" end },
+    { id = "import", activate = editor.openImport, sharing = true },
+    { id = "export", activate = exportFile, sharing = true },
+    { id = "copyCode", activate = copyCode, sharing = true },
+    { id = "sendOnline", activate = editor.openSend, sharing = true },
+    { id = "name", activate = rename },
+    { id = "scenery", value = function() return t("scenery." .. doc.theme) end, activate = cycleTheme },
+    { id = "gutters", value = function() return doc.gutters and t("on") or t("off") end, activate = function()
         doc.gutters = not doc.gutters or nil
         doc.dirty = true
         changed()
       end },
-    { label = "SET START", value = "ENTER", disabled = selected == nil, activate = function()
+    { id = "setStart", value = t("key.return"), disabled = selected == nil, activate = function()
         model.setStart(doc, selected)
         changed()
-        say("Start line moved")
+        say(t("editor.startMoved"))
       end },
-    { label = "STAND", value = function()
-        return doc.stand and (doc.stand.side == "l" and "LEFT" or "RIGHT") or "NONE"
+    { id = "stand", value = function()
+        return doc.stand and (doc.stand.side == "l" and t("editor.left") or t("editor.right")) or t("editor.none")
       end, disabled = selected == nil, activate = function()
         local side = model.setStand(doc, selected)
         changed()
-        say(side == "r" and "Stand on the right of this node" or side == "l" and "Stand on the left of this node"
-          or "Stand taken away")
+        say(side == "r" and t("editor.standRight") or side == "l" and t("editor.standLeft")
+          or t("editor.standGone"))
       end },
-    { label = "DELETE NODE", value = "DEL", disabled = selected == nil, activate = function()
-        if model.removeNode(doc, selected) then selected = nil changed() else say("A track needs at least 4 nodes") end
+    { id = "deleteNode", value = t("editor.deleteKey"), disabled = selected == nil, activate = function()
+        if model.removeNode(doc, selected) then selected = nil changed() else say(t("editor.fourNodes")) end
       end },
-    { label = "REVERSE", activate = reverseTrack },
-    { label = "UNDO", value = "CTRL Z", activate = undo },
-    { label = "REDO", value = "CTRL Y", activate = redo },
-    { label = "SNAP", value = function() return snapGrid and "ON" or "OFF" end,
+    { id = "reverse", activate = reverseTrack },
+    { id = "undo", value = "CTRL Z", activate = undo },
+    { id = "redo", value = "CTRL Y", activate = redo },
+    { id = "snap", value = function() return snapGrid and t("on") or t("off") end,
       activate = function() snapGrid = not snapGrid end },
-    { label = "FIT VIEW", value = "F", activate = fitView },
-    { label = "BACK", value = "ESC", activate = requestBack },
+    { id = "fitView", value = "F", activate = fitView },
+    { id = "back", value = t("key.escape"), activate = requestBack },
   }
   -- In a browser the save folder is the page's storage, and love.js keeps its own
   -- clipboard, so neither files nor codes could leave or arrive: no sharing there.
@@ -524,7 +531,7 @@ function editor.mousepressed(x, y, button)
         selected = nil
         changed()
       else
-        say("A track needs at least 4 nodes")
+        say(t("editor.fourNodes"))
       end
     else
       drag = { kind = "pan", x = x, y = y, camX = cam.x, camY = cam.y }
@@ -606,7 +613,7 @@ function editor.keypressed(key)
   elseif key == "return" and selected then
     model.setStart(doc, selected)
     changed()
-    say("Start line moved")
+    say(t("editor.startMoved"))
   elseif key == "tab" then
     selected = ((selected or 0) % #doc.nodes) + 1
   end
@@ -733,10 +740,11 @@ local function drawStats(sw, sh, s)
   local y = math.min(sh, barTop) - 12 * s
   if doc.map then
     local def = doc.def
-    ui.text(string.format("%dX%d CELLS   %.2f KM ACROSS   %d PROPS", def.w, def.h,
-      def.w * cityMap.CELL / 1000, #def.props), x, y, 6 * s, colors.paint)
+    ui.text(t("editor.mapStats", { w = def.w, h = def.h,
+      km = string.format("%.2f", def.w * cityMap.CELL / 1000), n = #def.props }), x, y, 6 * s, colors.paint)
   elseif track then
-    ui.text(string.format("%.2f KM   NARROWEST %.1f M", track.length / config.METER / 1000, stats.narrowest),
+    ui.text(t("editor.trackStats", { km = string.format("%.2f", track.length / config.METER / 1000),
+      m = string.format("%.1f", stats.narrowest) }),
       x, y, 6 * s, colors.paint)
   end
   for i, issue in ipairs(issues or {}) do
@@ -769,10 +777,10 @@ local function drawOpen(sw, sh, s)
     rows[#rows + 1] = {
       id = "map:" .. entry.name,
       label = entry.title,
-      value = entry.builtin and "CITY MAP" or "YOUR MAP",
+      value = entry.builtin and t("editor.cityMap") or t("editor.yourMap"),
       activate = function()
         setDocument(model.mapFromEntry(entry))
-        say("Opened " .. entry.title)
+        say(t("editor.opened", { track = entry.title }))
       end,
     }
   end
@@ -780,31 +788,31 @@ local function drawOpen(sw, sh, s)
     rows[#rows + 1] = {
       id = entry.name,
       label = entry.title,
-      value = entry.author or "YOURS",
+      value = entry.author or t("editor.yours"),
       activate = function()
         setDocument(model.fromEntry(entry))
-        say("Opened " .. entry.title)
+        say(t("editor.opened", { track = entry.title }))
       end,
     }
   end
-  rows[#rows + 1] = { label = "CANCEL", activate = function() overlay = nil end }
-  dialog("editor-open", sw, sh, s, 300, "OPEN A TRACK", nil, rows)
+  rows[#rows + 1] = { id = "cancel", activate = function() overlay = nil end }
+  dialog("editor-open", sw, sh, s, 300, t("editor.openTitle"), nil, rows)
 end
 
 -- NEW: a circuit to race, or a city map to roam.
 local function drawNew(sw, sh, s)
   local rows = {
-    { label = "CIRCUIT", value = "A LAP TO RACE", activate = function()
+    { id = "circuit", value = t("editor.circuitNote"), activate = function()
         setDocument(model.new(freshName()))
-        say("New track")
+        say(t("editor.newTrack"))
       end },
-    { label = "CITY MAP", value = "STREETS TO ROAM", activate = function()
+    { id = "cityMap", value = t("editor.cityMapNote"), activate = function()
         setDocument(model.newMap(freshMapName()))
-        say("New map. Pick a brush below, then paint")
+        say(t("editor.newMap"))
       end },
-    { label = "CANCEL", activate = function() overlay = nil end },
+    { id = "cancel", activate = function() overlay = nil end },
   }
-  dialog("editor-new", sw, sh, s, 280, "NEW", nil, rows)
+  dialog("editor-new", sw, sh, s, 280, t("editor.newTitle"), nil, rows)
 end
 
 local function drawImport(sw, sh, s)
@@ -820,17 +828,17 @@ local function drawImport(sw, sh, s)
       end,
     }
   end
-  rows[#rows + 1] = { label = "PASTE FROM CLIPBOARD", activate = function()
-      if importText(love.system.getClipboardText(), "the clipboard") then overlay = nil end
+  rows[#rows + 1] = { id = "pasteFromClipboard", activate = function()
+      if importText(love.system.getClipboardText(), t("editor.theClipboard")) then overlay = nil end
     end }
   -- spppd.xyz/tracks: in the game where it can fetch them (LÖVE 12), else the page.
-  rows[#rows + 1] = { label = "BROWSE TRACKS ONLINE", activate = function()
+  rows[#rows + 1] = { id = "browseTracksOnline", activate = function()
       overlay = nil
       require("src.menu").openTracks(true)
     end }
-  rows[#rows + 1] = { label = "OPEN SHARED FOLDER", activate = openShared }
-  rows[#rows + 1] = { label = "CANCEL", activate = function() overlay = nil end }
-  dialog("editor-import", sw, sh, s, 320, "IMPORT A TRACK", "Or drop a track file on this window.", rows)
+  rows[#rows + 1] = { id = "openSharedFolder", activate = openShared }
+  rows[#rows + 1] = { id = "cancel", activate = function() overlay = nil end }
+  dialog("editor-import", sw, sh, s, 320, t("editor.importTitle"), t("editor.importNote"), rows)
 end
 
 -- A field in the SEND dialog: what's typed while it's being edited, else its value.
@@ -858,30 +866,40 @@ local function drawSend(sw, sh, s)
   local host = settings.serverAddress()
   local busy = sending.state == "sending"
   local rows = {
-    { label = "YOUR NAME", value = sendField("trackAuthor", "NONE"),
+    { id = "yourName", value = sendField("trackAuthor", t("editor.none")),
       activate = editSendField("trackAuthor", "^[%w_%-]$", 12) },
-    { label = "EMAIL", value = sendField("trackContact", "OPTIONAL"),
+    { id = "email", value = sendField("trackContact", t("editor.optional")),
       activate = editSendField("trackContact", "^[%w%.%-_@+]$", 60) },
-    { label = sending.state == "sent" and "SENT" or "SEND", value = busy and "..." or nil,
+    { id = "send", label = sending.state == "sent" and t("editor.sent") or nil, value = busy and "..." or nil,
       disabled = busy or sending.state == "sent", activate = sendTrack },
-    { label = sending.state == "sent" and "DONE" or "CANCEL", activate = closeSend },
+    { id = sending.state == "sent" and "done" or "cancel", activate = closeSend },
   }
-  local note = "To " .. host .. ". It shows in TRACKS ONLINE once it's been checked. "
-    .. "Your email only goes to whoever runs the server, to reach you about it."
+  local note = t("editor.sendNote", { host = host })
   local color = "dim"
   if sending.message then
     note, color = sending.message, sending.state == "failed" and "danger" or "text"
   end
-  dialog("editor-send", sw, sh, s, 340, "SEND " .. doc.title, note, rows, color)
+  dialog("editor-send", sw, sh, s, 340, t("editor.sendTitle", { track = doc.title }), note, rows, color)
 end
 
 local function drawLeave(sw, sh, s)
   local rows = {
-    { label = "SAVE AND LEAVE", activate = function() saveTrack() goBack() end },
-    { label = "LEAVE WITHOUT SAVING", activate = goBack },
-    { label = "KEEP EDITING", activate = function() overlay = nil end },
+    { id = "saveAndLeave", activate = function() saveTrack() goBack() end },
+    { id = "leaveWithoutSaving", activate = goBack },
+    { id = "keepEditing", activate = function() overlay = nil end },
   }
-  dialog("editor-leave", sw, sh, s, 280, "LEAVE?", "You have unsaved changes.", rows)
+  dialog("editor-leave", sw, sh, s, 280, t("editor.leaveTitle"), t("editor.leaveNote"), rows)
+end
+
+-- How to work the editor, over the foot of the picture: on as many lines as the
+-- window needs, up from y.
+local function drawHelp(line, x, y, w, s)
+  local font = ui.font(5 * s)
+  local _, lines = font:getWrap(line, w)
+  local step = font:getHeight() * font:getLineHeight()
+  for i, part in ipairs(lines) do
+    ui.text((part:gsub("%s+$", "")), x, y - (#lines - i) * step, 5 * s, colors.muted)
+  end
 end
 
 function editor.draw(sw, sh)
@@ -928,13 +946,11 @@ function editor.draw(sw, sh)
     if modal then ui.nav, ui.clicked, ui.press = nav, clicked, press end
   end
   if ui.editing and overlay ~= "send" then
-    ui.text("NAME: " .. ui.editing.value .. "_", 0, 24 * s, 8 * s, colors.paint, "center", sw + w)
+    ui.text(t("editor.naming", { name = ui.editing.value .. "_" }), 0, 24 * s, 8 * s, colors.paint, "center", sw + w)
   elseif doc.map then
-    ui.text("Drag to paint. Click props to turn. Right click removes or pans. 1-9 brushes, 0 - = water.",
-      w + 8 * s, math.min(sh, barTop) - 23 * s, 5 * s, colors.muted)
+    drawHelp(t("editor.mapHelp"), w + 8 * s, math.min(sh, barTop) - 23 * s, sw - w - 16 * s, s)
   else
-    ui.text("Click adds. Drag moves. Right click deletes. Wheel zooms.",
-      w + 8 * s, sh - 23 * s, 5 * s, colors.muted)
+    drawHelp(t("editor.trackHelp"), w + 8 * s, sh - 23 * s, sw - w - 16 * s, s)
   end
   drawStats(sw, sh, s)
 

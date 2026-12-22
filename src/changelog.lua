@@ -3,6 +3,8 @@
 -- paragraph, with the lines Markdown wraps joined up again so the screen can wrap
 -- them to its own width. The font only has ASCII, so the few other characters the
 -- file uses are spelled in ASCII.
+local t = require("src.text")
+
 local changelog = {}
 
 local ASCII = {
@@ -48,7 +50,7 @@ local cached
 function changelog.blocks()
   if not cached then
     local raw = love.filesystem.read("CHANGELOG.md")
-    cached = raw and changelog.parse(raw) or { { kind = "text", text = "No changelog in this build." } }
+    cached = raw and changelog.parse(raw) or { { kind = "text", text = t("changelog.missing") } }
   end
   return cached
 end

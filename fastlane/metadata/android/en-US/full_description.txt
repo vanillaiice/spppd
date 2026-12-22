@@ -10,7 +10,7 @@ SPPPD is a top-down racing game. Race the AI, knock them out one a lap in elimin
 
 <b>Five modes.</b> Race, elimination (the last car across the line each lap is out), time trial, drift attack (score drifts against a 1 to 2 minute clock) and freestyle: a lot full of cones and containers, or any circuit with no clock.
 
-<b>Online, two to four players.</b> Quick match finds you a race, or one player hosts and reads out a room code. Pick a driver name if you like; a recovery code moves it to your other devices. Racing offline sends nothing anywhere.
+<b>Online, two to four players.</b> Quick match finds you a race, or one player hosts and reads out a room code. Pick a driver name if you like; a recovery code moves it to your other devices. Racing offline sends nothing anywhere, unless you turn on SHARE RACE LOGS, which sends how you drive, without your name, to teach the bots.
 
 <b>Everything you see and hear is made by the game</b>: the cars, the tracks, the engine sounds and the menu music. No account needed.
 

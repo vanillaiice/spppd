@@ -1029,7 +1029,8 @@ function Track:speedProfile(opts)
   return v
 end
 
--- Quality checks shown in the editor; `issues` is empty for a clean track.
+-- Quality checks shown in the editor; `issues` is empty for a clean track. Each is
+-- a key in src/text with its blanks, for the editor to put into words.
 function Track:validate()
   local issues = {}
   local samples, n = self.samples, self.count
@@ -1038,10 +1039,10 @@ function Track:validate()
     narrow = min(narrow, samples[i].w)
   end
   if self.length < 300 * M then
-    issues[#issues + 1] = string.format("Short lap: %.0f m", self.length / M)
+    issues[#issues + 1] = { key = "editor.shortLap", m = string.format("%.0f", self.length / M) }
   end
   if narrow < 7 * M then
-    issues[#issues + 1] = string.format("Narrow: %.1f m wide", narrow / M)
+    issues[#issues + 1] = { key = "editor.narrow", m = string.format("%.1f", narrow / M) }
   end
 
   -- Edges crossing a far-away stretch of road means the layout overlaps.
@@ -1062,7 +1063,7 @@ function Track:validate()
       end
     end
   end
-  if crossings > 0 then issues[#issues + 1] = "Track crosses itself" end
+  if crossings > 0 then issues[#issues + 1] = { key = "editor.crosses" } end
 
   -- Two stretches of road sitting on top of each other, without crossing.
   local overlaps = 0
@@ -1078,7 +1079,7 @@ function Track:validate()
       end
     end
   end
-  if overlaps > 0 and crossings == 0 then issues[#issues + 1] = "Two parts of the track overlap" end
+  if overlaps > 0 and crossings == 0 then issues[#issues + 1] = { key = "editor.overlaps" } end
   return issues, { length = self.length / M, narrowest = narrow / M, crossings = crossings }
 end
 

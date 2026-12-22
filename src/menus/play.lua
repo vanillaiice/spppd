@@ -5,6 +5,8 @@ local common = require("src.menus.common")
 local art = require("src.menus.art")
 local modes = require("src.modes")
 
+local t = require("src.text")
+
 local M = {}
 
 -- Each mode's picture, by its id; one without draws RACE's.
@@ -18,7 +20,7 @@ local ART = {
 
 -- Three to a row on anything wide, two on something narrow.
 function M.draw(menu, w, h, s)
-  local bx, by, bw, bh = common.frame("play", w, h, s, { title = "PLAY", help = true })
+  local bx, by, bw, bh = common.frame("play", w, h, s, { title = t("row.play"), help = true })
   local rows = menu.rows("play")
   local perRow = bw / s < 420 and 2 or 3
   local lines = math.ceil(#rows / perRow)
@@ -31,7 +33,7 @@ function M.draw(menu, w, h, s)
     for i = 1, count do
       local row = rows[first + i - 1]
       local draw = ART[row.mode] or art.race
-      if kit.tile("play/" .. row.label, row.label, xs[i], by + (line - 1) * (tileH + gap), cw, tileH, s,
+      if kit.tile("play/" .. row.id, row.label, xs[i], by + (line - 1) * (tileH + gap), cw, tileH, s,
         { sub = row.sub, default = first + i - 1 == 1,
           art = draw and function(x, y, tw, th) draw(x, y, tw, th, s) end }) then
         row.activate()
@@ -45,7 +47,7 @@ end
 function M.rows(pick)
   local rows = {}
   for _, mode in ipairs(modes.all()) do
-    rows[#rows + 1] = { label = mode.name, sub = mode.sub, mode = mode.id, activate = function() pick(mode) end }
+    rows[#rows + 1] = { id = mode.id, label = mode.name, sub = mode.sub, mode = mode.id, activate = function() pick(mode) end }
   end
   return rows
 end

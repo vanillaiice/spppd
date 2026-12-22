@@ -209,7 +209,7 @@ h.describe("ui", function()
     for _, mode in ipairs({ "race", "trial", "freestyle" }) do
       settings.mode = mode
       local list = menu.rows("setup")
-      h.assertEq(list[#list].label, "START", mode)
+      h.assertEq(list[#list].id, "start", mode)
     end
     settings.mode = before
   end)
@@ -254,7 +254,7 @@ h.describe("ui", function()
       for _, screen in ipairs({ "setup", "settings", "pad", "keys", "online", "host", "profile", "tracks", "board",
         "rankings" }) do
         for _, row in ipairs(menu.rows(screen)) do
-          h.assertTrue(row.label ~= "BACK", screen .. (mobile and " on a phone" or " on a desktop"))
+          h.assertTrue(row.id ~= "back", screen .. (mobile and " on a phone" or " on a desktop"))
         end
       end
     end

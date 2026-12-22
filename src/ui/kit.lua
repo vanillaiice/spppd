@@ -10,6 +10,8 @@ local ui = require("src.ui")
 local theme = require("src.ui.theme")
 local motion = require("src.ui.motion")
 
+local t = require("src.text")
+
 local kit = {}
 local set = theme.set
 
@@ -22,6 +24,7 @@ end
 
 -- Prints str in a type role. align and w as love.graphics.printf.
 function kit.text(role, s, str, x, y, color, align, w)
+  if (theme.type[role] or theme.type.body).face == "pixel" then str = t.plain(str) end
   love.graphics.setFont(kit.font(role, s))
   set(color or "text")
   if align then
@@ -401,8 +404,8 @@ function kit.header(id, x, y, w, s, opts)
   local bh = h - 2 * s
   local by = y
   if opts.back ~= false then
-    local bw = math.max(bh, kit.width("label", s, "BACK") + bh * 0.9)
-    if kit.button(id .. "/back", "BACK", left, by, bw, bh, s, { style = "ghost", icon = "back", noFocus = true }) then
+    local bw = math.max(bh, kit.width("label", s, t("row.back")) + bh * 0.9)
+    if kit.button(id .. "/back", t("row.back"), left, by, bw, bh, s, { style = "ghost", icon = "back", noFocus = true }) then
       out.back = true
     end
     left = left + bw + pad

@@ -50,7 +50,7 @@ h.describe("track", function()
         h.assertTrue(s.w > 5 * M, string.format("too narrow at %d: %.1f m", i, s.w / M))
       end
       local issues = t:validate()
-      h.assertEq(#issues, 0, "validate: " .. table.concat(issues, "; "))
+      h.assertEq(#issues, 0, "validate: " .. (issues[1] and issues[1].key or ""))
     end)
 
     h.it(entry.name .. " drives in the start direction with left on the left", function()

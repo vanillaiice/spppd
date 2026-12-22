@@ -12,19 +12,15 @@ local settings = require("src.settings")
 local touch = require("src.touch")
 local hud = require("src.hud")
 
+local t = require("src.text")
+
 local M = { draft = nil, selected = nil }
 
-local NAMES = {
-  boost = "BOOST", handbrake = "DRIFT", pause = "PAUSE", respawn = "RESET", horn = "HORN", brake = "BRAKE",
-  lowBeam = "LOW BEAMS", highBeam = "HIGH BEAMS",
-  throttle = "GAS", steerLeft = "LEFT", steerRight = "RIGHT", shiftDown = "SHIFT DOWN", shiftUp = "SHIFT UP",
-  stick = "STICK",
-}
-M.NAMES = NAMES
+local NAMES = t.group("touchName")
 
-local function copy(t)
+local function copy(from)
   local out = {}
-  for k, v in pairs(t or {}) do out[k] = type(v) == "table" and copy(v) or v end
+  for k, v in pairs(from or {}) do out[k] = type(v) == "table" and copy(v) or v end
   return out
 end
 
@@ -114,7 +110,7 @@ local function drawZones(sw, sh, s)
     theme.set("line", 0.9)
     love.graphics.setLineWidth(math.max(1, s))
     love.graphics.rectangle("line", zone.x, zone.y, zone.w, zone.h)
-    kit.label("caption", s, zone.name:upper(), zone.x, zone.y, zone.w, zone.h, "faint", "center")
+    kit.label("caption", s, t("touchLayout." .. zone.name), zone.x, zone.y, zone.w, zone.h, "faint", "center")
   end
 end
 
@@ -124,13 +120,13 @@ local function rows(menu, layout)
   local list = {}
   local name = M.selected
   if name then
-    list[#list + 1] = { id = "size", label = NAMES[name] .. " SIZE", slider = {
+    list[#list + 1] = { id = "size", label = t("touchLayout.size", { control = NAMES[name] }), slider = {
       min = touch.K_MIN, max = touch.K_MAX,
       get = function() return entry(name).k or 1 end,
       set = function(v) entry(name).k = math.floor(v * 20 + 0.5) / 20 end,
       format = function(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end } }
     if touch.OPTIONAL[name] then
-      list[#list + 1] = { id = "show", label = "SHOW " .. NAMES[name], toggle = function()
+      list[#list + 1] = { id = "show", label = t("touchLayout.show", { control = NAMES[name] }), toggle = function()
         return not touch.isHidden(name, M.draft) end, activate = function()
           entry(name).hidden = not touch.isHidden(name, M.draft)
           M.selected = nil
@@ -142,7 +138,7 @@ local function rows(menu, layout)
   for _, b in ipairs(layout.buttons) do
     local n = touch.nameOf(b)
     if touch.OPTIONAL[n] then
-      list[#list + 1] = { id = "show/" .. n, label = "SHOW " .. NAMES[n], toggle = function()
+      list[#list + 1] = { id = "show/" .. n, label = t("touchLayout.show", { control = NAMES[n] }), toggle = function()
         return not touch.isHidden(n, M.draft) end, activate = function()
           entry(n).hidden = not touch.isHidden(n, M.draft)
         end }
@@ -188,8 +184,8 @@ function M.draw(menu, w, h, s, car)
   local pw = math.min(w * 0.46, 300 * s)
   local bh = theme.buttonH(s)
   local panelRows = rows(menu, layout)
-  local note = clash and "Red overlaps something. Move it clear to save."
-    or (M.selected and "Drag it anywhere. Tap it again to let go." or "Drag a control to move it. Tap one to size it.")
+  local note = clash and t("touchLayout.clash")
+    or (M.selected and t("touchLayout.picked") or t("touchLayout.howTo"))
   local inner = pw - 2 * pad
   local noteH = kit.wrapHeight("caption", s, note, inner) + theme.gap("md", s)
   local titleH = 3 * s + pad + theme.textSize("title", s) + theme.gap("md", s)
@@ -203,7 +199,7 @@ function M.draw(menu, w, h, s, car)
   local px, py = (w - pw) / 2, pad
   kit.panel(px, py, pw, ph, s, theme.alpha.bar, theme.CUT * 2 * s)
   kit.kerb(px, py, pw, 3 * s, s)
-  kit.text("title", s, "TOUCH LAYOUT", px, py + 3 * s + pad, "accent", "center", pw)
+  kit.text("title", s, t("touchLayout.title"), px, py + 3 * s + pad, "accent", "center", pw)
   local y = py + titleH
   kit.text("caption", s, note, px + pad, y, clash and "danger" or "dim", "left", inner)
   y = y + noteH
@@ -211,10 +207,10 @@ function M.draw(menu, w, h, s, car)
   common.rows("touchlayout/" .. (M.selected or "all"), panelRows, px + pad, y, inner, listH, s, { bare = true })
   local xs, cw = kit.columns(px + pad, inner, 3, theme.gap("sm", s))
   local by = py + ph - pad - bh
-  if kit.button("touchlayout/cancel", "CANCEL", xs[1], by, cw, bh, s) then M.cancel() return end
-  if kit.button("touchlayout/reset", "RESET", xs[2], by, cw, bh, s,
-    { hint = "Every control back where it started." }) then M.reset() end
-  if kit.button("touchlayout/save", "SAVE", xs[3], by, cw, bh, s, { style = "primary", disabled = clash,
+  if kit.button("touchlayout/cancel", t("touchLayout.cancel"), xs[1], by, cw, bh, s) then M.cancel() return end
+  if kit.button("touchlayout/reset", t("touchLayout.reset"), xs[2], by, cw, bh, s,
+    { hint = t("hint.touchReset") }) then M.reset() end
+  if kit.button("touchlayout/save", t("touchLayout.save"), xs[3], by, cw, bh, s, { style = "primary", disabled = clash,
     default = true }) then
     M.save()
     return

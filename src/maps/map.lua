@@ -7,6 +7,7 @@
 -- are plain text (see map.parse); positions in a map file are metres from the
 -- map's top left corner, and map.build turns them into world px.
 local config = require("src.config")
+local t = require("src.text")
 local props = require("src.sim.props")
 
 local map = {}
@@ -131,7 +132,7 @@ end
 
 -- Problems that stop a map being driven, or nil. The start must be on a road.
 function map.check(def)
-  if not map.isRoad(def, def.start.cx, def.start.cy) then return "THE START ISN'T ON A ROAD" end
+  if not map.isRoad(def, def.start.cx, def.start.cy) then return t("editor.startOffRoad") end
   return nil
 end
 

@@ -2,8 +2,8 @@
 // and saving the save folder to IndexedDB (see sync below).
 // Lua can't see the browser window, so it prints a request line:
 //   SPPPD_WEB|<save dir>|hello     -> the page starts writing <save dir>/viewport.txt
-// viewport.txt holds "<width> <height> <phone>" of the browser window in CSS pixels,
-// phone being 1 on a touch screen without a mouse; src/web.lua resizes the game's
+// viewport.txt holds "<width> <height> <phone> <language>" of the browser window in CSS pixels,
+// phone being 1 on a touch screen without a mouse and language as "fr-FR"; src/web.lua resizes the game's
 // window to it, so the game fills the screen and follows rotation on a phone, and a
 // phone gets the touch controls and the bigger menus.
 // The /play/ page (site/src/pages/play.astro) loads this first, then web/play.js.
@@ -23,7 +23,8 @@
 
   function sendViewport() {
     var phone = navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches ? 1 : 0;
-    if (saveDir) writeFile(saveDir, "viewport.txt", window.innerWidth + " " + window.innerHeight + " " + phone + "\n");
+    if (saveDir) writeFile(saveDir, "viewport.txt", window.innerWidth + " " + window.innerHeight + " " + phone +
+      " " + String(navigator.language || "").replace(/[^A-Za-z-]/g, "") + "\n");
   }
   window.addEventListener("resize", sendViewport);
   window.addEventListener("orientationchange", function () { setTimeout(sendViewport, 300); });

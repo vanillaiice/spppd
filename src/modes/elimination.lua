@@ -2,8 +2,6 @@
 -- one car is left. Laps: one fewer than the cars, so the last lap is a straight
 -- fight between two.
 local M = {
-  name = "ELIMINATION",
-  sub = "LAST PLACE OUT EVERY LAP",
   opponents = true,
   laps = "field",
   standings = true,

@@ -1,4 +1,5 @@
 local ui = require("src.ui")
+local t = require("src.text")
 local colors = require("src.colors")
 local audio = require("src.audio")
 
@@ -18,7 +19,7 @@ function splash.draw(sw, sh, loading)
   local c = colors.marshal
   ui.text("SPPPD", 0, sh / 2 - 28 * s, 28 * s, { c[1], c[2], c[3], fade }, "center", sw)
   if loading then
-    ui.text("LOADING", 0, sh / 2 + 12 * s, 7 * s, c, "center", sw)
+    ui.text(t("hud.loading"), 0, sh / 2 + 12 * s, 7 * s, c, "center", sw)
     return
   end
   local w = 120 * s * math.min(1, splash.timer / audio.STARTUP_PEAK)

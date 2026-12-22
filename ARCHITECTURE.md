@@ -177,6 +177,8 @@ src/
   menu.lua, splash.lua    Menu rows, what they do, and the router
   menus/*.lua             Each menu screen drawn with the kit, and TOUCH LAYOUT
   menus/art.lua           The main menu tiles' moving pictures, drawn live
+  text/en.lua             Everything the game says, by key
+  text/init.lua           Looks lines up, fills their blanks, counts, capitals
   editor.lua              Track editor screen
   editor_model.lua        Track editing with no drawing
   tracks/manifest.lua     The ten built-in track definitions
@@ -1939,8 +1941,7 @@ down, left and right move the focus to the nearest widget that way, measured on 
 frame's rectangles. A widget can keep directions for itself: a row with choices keeps
 left and right to change its value. With keys or a pad the focus starts on the
 screen's `default`; after a finger or a mouse the first key only shows where it is.
-Focus is by id: `ui.setFocus("main/RACE")`, and a menu row's id is `<list>/<label>` (or
-its `id`). The focus is drawn for keys and pads only. A mouse hovering moves it, and a
+Focus is by id: `ui.setFocus("main/quickRace")`, and a menu row's is `<list>/<id>`. The focus is drawn for keys and pads only. A mouse hovering moves it, and a
 tap sets it, so the help bar shows the hint of whatever was last touched. The shoulder
 buttons, Q/E and Page Up/Down change tabs from anywhere. On the race picker
 (`setup.lua`: setup, HOST A ROOM, CHANGE CAR/TRACK), which has no tabs, they jump the
@@ -1959,7 +1960,7 @@ and no focus. A screen draws its own widgets blocked, then a `kit.sheet` over th
 editor's tool panel:
 
 ```lua
-{ label = "LAPS", value = function() ... end, left = fn, right = fn,
+{ id = "laps", value = function() ... end, left = fn, right = fn,
   activate = fn, disabled = bool }
 ```
 
@@ -1988,6 +1989,45 @@ dialogs are sheets too. Pause is one solid panel over a darkened race: PAUSED wi
 track and mode across the top, the map, car (both, two at a screen) and figures
 (`overlays.pauseFacts`) on the left, and the buttons on the right, or under it all on
 a tall screen. When the rows need two columns, the panel takes the width.
+
+### Text
+
+Everything the game says is in `src/text/en.lua`, in groups by where it shows, and the
+code asks for it by key:
+
+```lua
+local t = require("src.text")
+t("race.isOut", { name = car.name })   -- "{name} IS OUT"
+t("laps", { n = 3 })                   -- { one = "{n} LAP", many = "{n} LAPS" }
+```
+
+- **Change the words, not the keys.** A row is found by its `id`, by the code, the focus
+  and the tests, and its label is `row.<id>`. So any line can be reworded in `en.lua`
+  alone.
+- **Ask as it's drawn**, not as a file loads, so a change of language shows at once.
+  `t.group("time")` is a table that looks its lines up as they're read.
+- **Not in there:** car names, track and driver names, the changelog and sponsors,
+  which are the same in every language. A car's blurb is in its own file in English, and
+  under `blurb.<car id>` in the other languages (`t.blurb`).
+- **What the server says** comes in English. `src/text/server.lua` has those sentences
+  word for word, and `t.said` finds the one it got and gives the language's own
+  (`server.<name>`), so the server needn't know who speaks what. One that isn't there
+  shows in English. `tests/test_text.lua` checks the list against `server/*.go`.
+- **Which language** is `settings.language`: `auto`, the default, is the first of the
+  device's that there's a file for (`src/language.lua`). Tests and the visual scenes are
+  in English; `SPPPD_LANG=fr` draws a scene in French.
+- **Accents on capitals** are left off in the pixel font (`t.plain`), which has no room
+  above a capital and shrinks the letter. Write them in the file anyway: Barlow has them.
+- **The simulation doesn't load it.** `src/sim/` also runs in plain LuaJIT, so
+  `Track:validate` gives keys and the editor puts them into words.
+- **Another language** is a file beside `en.lua` with the same keys, its name in
+  `text.LANGUAGES`, and how it counts and says 1ST in `RULES`. A line it hasn't got
+  falls back to English.
+- `make text` shows edits as they're saved, and `make text-check` finds text that
+  doesn't fit. Both watch what's drawn through `ui.text` and `kit.text`
+  (`tests/text_watch.lua`), so new text has to go through one of those.
+- `tests/test_text.lua` checks that every line asked for is there, none is unused, each
+  language has all of them with the same blanks, and the fonts have every letter.
 
 ### HUD
 
@@ -3079,7 +3119,9 @@ The version lives in `config.lua`, and `Makefile` and `android/prepare.sh` read 
 there. `VERSION_CODE` beside it is the Android version code, major * 10000 +
 minor * 100 + patch; a test checks the two agree. F-Droid builds each new `v*` tag
 from source and offers it only if the code went up, and shows
-`fastlane/metadata/android/en-US/changelogs/<VERSION_CODE>.txt` as its notes. There is no CI.
+`fastlane/metadata/android/en-US/changelogs/<VERSION_CODE>.txt` as its notes, or the
+`fr-FR` one in French; a test wants both, and that the listing fits the store's limits.
+There is no CI.
 
 ### The browser version
 
@@ -3100,7 +3142,7 @@ the browser lacks, and what stands in:
 | A save folder or clipboard the player can reach | The editor hides IMPORT, EXPORT and COPY CODE |
 
 `web/bridge.js` talks to the game through lines the game prints that start
-`SPPPD_WEB|`. It writes the browser window's size, and whether it's a touch screen,
+`SPPPD_WEB|`. It writes the browser window's size, whether it's a touch screen, and its language
 into the save folder as `viewport.txt`, and `web.lua` follows it: a touch screen gets
 the phone's menus and touch controls. love.js keeps the save folder in IndexedDB but
 copies it there only on `beforeunload`, which a phone often never sends, so `web.lua`

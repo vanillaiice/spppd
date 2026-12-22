@@ -5,6 +5,7 @@
 -- A lap is signed like a seat in a room, with the device key, but HTTP has no
 -- cookie: the proof covers when it was sent and a hash of the lap.
 local config = require("src.config")
+local t = require("src.text")
 local compat = require("src.compat")
 local json = require("src.lib.json")
 local net = require("src.net_http")
@@ -105,8 +106,8 @@ local function reply(body, err, refusal, fallback)
   local ok, data = pcall(json.decode, body or refusal or "")
   if not ok or type(data) ~= "table" then data = {} end
   if body then return data, nil end
-  if err == "no https" then return nil, "This version can't reach the boards" end
-  return nil, type(data.error) == "string" and data.error or fallback
+  if err == "no https" then return nil, t("web.noBoards") end
+  return nil, type(data.error) == "string" and t.said(data.error) or fallback
 end
 
 -- Sends a lap that qualifies. done(answer) with the server's {best, place, of,
@@ -122,7 +123,7 @@ function laps.post(lap, done)
   local asking = online.resolve(function(base, problem)
     if not base then return done(nil, problem) end
     id = net.post(base .. config.LAPS_API_PATH, json.encode(body), function(text, err, _, refusal)
-      done(reply(text, err, refusal, "Couldn't reach " .. host))
+      done(reply(text, err, refusal, t("web.couldntReach", { host = host })))
     end)
   end)
   if asking and not id then id = asking end
@@ -135,7 +136,7 @@ function laps.fetch(path, done)
   local asking = online.resolve(function(base, problem)
     if not base then return done(nil, problem) end
     id = net.get(base .. path, function(text, err, _, refusal)
-      done(reply(text, err, refusal, "Couldn't reach " .. host))
+      done(reply(text, err, refusal, t("web.couldntReach", { host = host })))
     end)
   end)
   if asking and not id then id = asking end
@@ -177,7 +178,7 @@ function laps.ghost(id, done)
   return laps.fetch(config.LAPS_API_PATH .. "/ghost/" .. tostring(id), function(data, why)
     if not data then return done(nil, why) end
     local frames, hz = ghostCode.decode(data.ghost)
-    if not frames then return done(nil, "That ghost can't be read") end
+    if not frames then return done(nil, t("web.badGhost")) end
     done(frames, hz, type(data.car) == "string" and data.car or nil)
   end)
 end

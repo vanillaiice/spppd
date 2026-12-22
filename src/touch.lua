@@ -3,6 +3,7 @@
 -- press the same bindings as the keyboard, so a touch is just another pair of
 -- hands, and button steering winds on as smoothly as the arrow keys.
 local ui = require("src.ui")
+local t = require("src.text")
 local input = require("src.input")
 local colors = require("src.colors")
 local settings = require("src.settings")
@@ -216,14 +217,14 @@ function touch.layout(sw, sh, own)
     radius = STICK_RADIUS * s * k,
     rest = { x = 62 * s, y = sh - 62 * s },
     buttons = {
-      at("boost", "BOOST", 8, 48, 48, 34),
-      at("handbrake", "DRIFT", 7, 124, 40, 26),
+      at("boost", t("touch.boost"), 8, 48, 48, 34),
+      at("handbrake", t("touch.drift"), 7, 124, 40, 26),
       top("pause", "II", 7, 24),
-      top("respawn", "RESET", 5, 64),
-      top("horn", "HORN", 5, 176),
+      top("respawn", t("touch.reset"), 5, 64),
+      top("horn", t("touch.horn"), 5, 176),
       -- A little smaller, so four fit beside the dash on a 16:9 phone.
-      top("lowBeam", "LOW", 5, 101, 14),
-      top("highBeam", "HIGH", 5, 136, 14),
+      top("lowBeam", t("touch.lowBeam"), 5, 101, 14),
+      top("highBeam", t("touch.highBeam"), 5, 136, 14),
     },
   }
   local list = layout.buttons
@@ -236,8 +237,8 @@ function touch.layout(sw, sh, own)
         hw = hw * s * grow, hh = hh * s * grow, r = math.max(hw, hh) * s * grow }
     end
     -- The gas stops short of the minimap on a 16:9 phone.
-    list[1] = at("boost", "BOOST", 6, 162, 96, 22)
-    list[2] = at("handbrake", "DRIFT", 6, 108, 116, 22)
+    list[1] = at("boost", t("touch.boost"), 6, 162, 96, 22)
+    list[2] = at("handbrake", t("touch.drift"), 6, 108, 116, 22)
     list[#list + 1] = box("throttle", "gas", 38, 68, 22, 46)
     list[#list + 1] = box("brake", "brake", 96, 50, 26, 30)
   end
@@ -245,12 +246,12 @@ function touch.layout(sw, sh, own)
     -- Both hands hold the phone, so the left thumb brakes where the steering was.
     -- With the pedals, gas and brake are both on the right.
     if not pedals then
-      local brake = at("brake", "BRAKE", 7, 0, 52, 30)
+      local brake = at("brake", t("touch.brake"), 7, 0, 52, 30)
       brake.x = 56 * s
       list[#list + 1] = brake
     end
   elseif touch.buttons() then
-    if not pedals then list[#list + 1] = at("brake", "BRAKE", 7, 134, 104, 26) end
+    if not pedals then list[#list + 1] = at("brake", t("touch.brake"), 7, 134, 104, 26) end
     local grow = math.min(k, ARROW_MAX)
     local left = { action = "steerLeft", shape = "left", x = 42 * s, y = sh - 46 * s, r = 32 * s * grow }
     local right = { action = "steerRight", shape = "right", x = 116 * s, y = sh - 46 * s, r = 32 * s * grow }
@@ -259,10 +260,10 @@ function touch.layout(sw, sh, own)
     layout.divide = (left.x + right.x) / 2
   end
   if touch.shifting() then
-    local down = at("shiftDown", "DOWN", 5, 0, 128, 18)
+    local down = at("shiftDown", t("touch.shiftDown"), 5, 0, 128, 18)
     down.x = 28 * s
     list[#list + 1] = down
-    list[#list + 1] = pedals and at("shiftUp", "UP", 5, 170, 156, 18) or at("shiftUp", "UP", 5, 128, 160, 18)
+    list[#list + 1] = pedals and at("shiftUp", t("touch.shiftUp"), 5, 170, 156, 18) or at("shiftUp", t("touch.shiftUp"), 5, 128, 160, 18)
   end
   -- The stick is there when nothing else steers.
   layout.stick = not touch.tilt() and not touch.buttons()

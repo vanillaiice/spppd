@@ -9,6 +9,8 @@ local hud = require("src.hud")
 local network = require("src.network_manager")
 local minimap = require("src.minimap")
 
+local t = require("src.text")
+
 local M = {}
 
 -- Rows as buttons, columns across, with any row that has choices as a full-width
@@ -29,7 +31,7 @@ local function stack(listId, rows, x, y, w, s, columns, measure)
     else
       if not measure then
         local style = row.primary and "primary" or "secondary"
-        if kit.button(id, row.label, xs[col + 1], cy, cw, bh, s, { style = style, disabled = row.disabled,
+        if kit.button(id, spec.label, xs[col + 1], cy, cw, bh, s, { style = style, disabled = row.disabled,
           default = first }) then
           row.activate()
         end
@@ -52,17 +54,17 @@ function M.pauseFacts(race)
     if #race.players > 1 then
       for _, p in ipairs(race.players) do list[#list + 1] = { p.name, p.place .. "/" .. #race.order, "accent" } end
     else
-      list[#list + 1] = { "POSITION", car.place .. "/" .. #race.order, "accent" }
+      list[#list + 1] = { t("pause.position"), car.place .. "/" .. #race.order, "accent" }
     end
   end
-  if kind.laps then list[#list + 1] = { "LAP", race:currentLap(car) .. "/" .. race.laps } end
-  if car.drift then list[#list + 1] = { "SCORE", tostring(math.floor(car.drift.total)), "accent" } end
+  if kind.laps then list[#list + 1] = { t("pause.lap"), race:currentLap(car) .. "/" .. race.laps } end
+  if car.drift then list[#list + 1] = { t("pause.score"), tostring(math.floor(car.drift.total)), "accent" } end
   if race.clock then
-    list[#list + 1] = { "TIME LEFT", hud.formatTime(math.max(0, race.clock - math.max(0, race.time))) }
+    list[#list + 1] = { t("pause.timeLeft"), hud.formatTime(math.max(0, race.clock - math.max(0, race.time))) }
   else
-    list[#list + 1] = { "TIME", hud.formatTime(math.max(0, race.time)) }
+    list[#list + 1] = { t("pause.time"), hud.formatTime(math.max(0, race.time)) }
   end
-  if car.bestLap then list[#list + 1] = { "BEST LAP", hud.formatTime(car.bestLap), "record" } end
+  if car.bestLap then list[#list + 1] = { t("pause.bestLap"), hud.formatTime(car.bestLap), "record" } end
   return list
 end
 
@@ -70,7 +72,7 @@ end
 local function wherePaused(race)
   local opts = rm.opts()
   local entry, map = opts.entry, not race.track and opts.map
-  return (entry and (entry.title or entry.name) or map and map.title or (race.track and "TRACK" or "THE LOT")):upper()
+  return t.upper(entry and (entry.title or entry.name) or map and map.title or (race.track and t("pause.track") or t("setup.lot")))
 end
 
 -- The heading: PAUSED (or what the menu says instead) and under it the track and
@@ -248,7 +250,7 @@ function M.results(menu, fullW, fullH)
       -- CHANGE CAR or CHANGE TRACK between online races: their rows in a sheet.
       local sh = math.min(h - 2 * pad, #rows * theme.rowH(s) + 60 * s)
       local ix, iy, iw, ih = kit.sheet((w - sw) / 2, (h - sh) / 2, sw, sh, s,
-        panel == "car" and "CHANGE CAR" or "CHANGE TRACK")
+        panel == "car" and t("row.changeCar") or t("row.changeTrack"))
       common.rows("results/" .. panel, rows, ix, iy, iw, ih, s)
       return
     end
@@ -261,24 +263,24 @@ function M.results(menu, fullW, fullH)
     if drift and race.clock then
       local was = race.player.driftBefore
       lines = {
-        { "SCORE", hud.points(drift.total), true },
-        { "BEST COMBO", hud.points(drift.best) },
-        { "TOP MULTIPLIER", "X" .. drift.top },
-        { "BEST BEFORE", was and hud.points(was) or "NONE" },
+        { t("results.score"), hud.points(drift.total), true },
+        { t("results.bestCombo"), hud.points(drift.best) },
+        { t("results.topMultiplier"), "X" .. drift.top },
+        { t("results.bestBefore"), was and hud.points(was) or t("results.none") },
       }
-      heading, headingColor = "TIME UP", theme.color.accent
-      if race.player.driftRecord then heading, headingColor = "NEW BEST", theme.color.record end
+      heading, headingColor = t("results.timeUp"), theme.color.accent
+      if race.player.driftRecord then heading, headingColor = t("results.newBest"), theme.color.record end
     else
       for _, car in ipairs(race.order) do
         local name = car.setupText and (car.name .. "  " .. car.spec.name .. "  " .. car.setupText) or car.name
         -- The panel opens with the others still out there: they fill in as they finish.
-        local t = car.finished and hud.formatTime(car.finishTime)
+        local said = car.finished and hud.formatTime(car.finishTime)
           or (car.outAt and hud.outText(car))
-          or (car.retired and "LEFT THE RACE")
-          or (race.phase == "finished" and "DID NOT FINISH" or "RACING")
+          or (car.retired and t("results.leftTheRace"))
+          or (race.phase == "finished" and t("results.didNotFinish") or t("results.racing"))
         local seat = ranked and network.rated and network.rated.seats[car == race.player and network.slot or car.slot]
-        if seat then t = menu.ratedText(seat, t) end
-        lines[#lines + 1] = { #lines + 1 .. "   " .. name, t, car.isPlayer }
+        if seat then said = menu.ratedText(seat, said) end
+        lines[#lines + 1] = { #lines + 1 .. "   " .. name, said, car.isPlayer }
       end
       heading, headingColor = hud.finishHeading(race.player.place, race.player.timedOut, race.player.outAt)
       if #race.players > 1 then heading, headingColor = hud.splitHeading(race.players) end

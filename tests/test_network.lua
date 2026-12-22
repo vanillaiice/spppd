@@ -401,24 +401,24 @@ h.describe("network", function()
     local connect = network.connect
     local sent
     network.connect = function(_, _, role, code) sent = { role = role, code = code } end
-    local function row(label)
-      for _, r in ipairs(menu.onlineRows()) do if r.label == label then return r end end
+    local function row(id)
+      for _, r in ipairs(menu.onlineRows()) do if r.id == id then return r end end
     end
     network.roomCode = "OLD123"
-    row("ROOM CODE").activate()
+    row("roomCode").activate()
     ui.textinput("frnd42")
     h.assertEq(ui.editing.value, "frnd42", "the old code swallowed the new one")
     -- No Enter: straight to JOIN.
-    h.assertTrue(not row("JOIN A ROOM").disabled)
-    row("JOIN A ROOM").activate()
+    h.assertTrue(not row("joinARoom").disabled)
+    row("joinARoom").activate()
     h.assertEq(sent.code, "FRND42")
     h.assertEq(ui.editing, nil)
     -- Typed into an empty field, JOIN is open before Enter too.
     network.roomCode = ""
-    row("ROOM CODE").activate()
-    h.assertTrue(row("JOIN A ROOM").disabled, "nothing typed yet")
+    row("roomCode").activate()
+    h.assertTrue(row("joinARoom").disabled, "nothing typed yet")
     ui.textinput("ABC")
-    h.assertTrue(not row("JOIN A ROOM").disabled)
+    h.assertTrue(not row("joinARoom").disabled)
     ui.cancelEditing()
     h.assertEq(network.roomCode, "", "Escape keeps what was there")
     network.connect = connect
@@ -445,21 +445,21 @@ h.describe("network", function()
     network.me, network.peers = { car = "rocket", paint = 1 }, {}
     local function labels()
       local out = {}
-      for _, row in ipairs(menu.onlineRows()) do out[row.label] = row end
+      for _, row in ipairs(menu.onlineRows()) do out[row.id] = row end
       return out
     end
     local rows = labels()
-    h.assertTrue(rows["CHANGE CAR"] and rows["CHANGE TRACK"], "the host has both")
-    rows["CHANGE CAR"].activate()
+    h.assertTrue(rows.changeCar and rows.changeTrack, "the host has both")
+    rows.changeCar.activate()
     rows = labels()
-    h.assertTrue(rows.CAR and rows.PAINT and rows.HANDLING and rows.GEARBOX and rows.DONE)
-    rows.CAR.right()
+    h.assertTrue(rows.car and rows.paint and rows.handling and rows.gearbox and rows.done)
+    rows.car.right()
     h.assertEq(network.me.car, garage.byId(settings.car).id, "the change goes to the others")
-    rows.DONE.activate()
-    h.assertTrue(labels()["CHANGE CAR"], "and DONE goes back")
+    rows.done.activate()
+    h.assertTrue(labels().changeCar, "and DONE goes back")
     network.role, network.leader = "join", 2
     rows = labels()
-    h.assertTrue(rows["CHANGE CAR"] and not rows["CHANGE TRACK"], "a joiner only changes car")
+    h.assertTrue(rows.changeCar and not rows.changeTrack, "a joiner only changes car")
     network.status, network.role, network.slot, network.leader, network.me, network.peers, settings.car,
       network.vote = saved[1], saved[2], saved[3], saved[4], saved[5], saved[6], saved[7], saved[8]
   end)
@@ -468,32 +468,32 @@ h.describe("network", function()
     local menu = require("src.menu")
     local function labels(rows)
       local found = {}
-      for _, row in ipairs(rows) do found[row.label] = row end
+      for _, row in ipairs(rows) do found[row.id] = row end
       return found
     end
     network.status = "idle"
     local online = labels(menu.onlineRows())
-    for _, label in ipairs({ "CAR", "PAINT", "HOST A ROOM", "ROOM CODE", "JOIN A ROOM", "PRIVACY & TERMS" }) do
-      h.assertTrue(online[label], label .. " is missing")
+    for _, id in ipairs({ "car", "paint", "hostARoom", "roomCode", "joinARoom", "privacyTerms" }) do
+      h.assertTrue(online[id], id .. " is missing")
     end
-    for _, label in ipairs({ "TRACK", "LAPS", "TIME" }) do
-      h.assertTrue(not online[label], "a joiner can see " .. label)
+    for _, id in ipairs({ "track", "laps", "time" }) do
+      h.assertTrue(not online[id], "a joiner can see " .. id)
     end
     local host = labels(menu.hostRows())
-    for _, label in ipairs({ "TRACK", "LAPS", "TIME", "START ROOM" }) do
-      h.assertTrue(host[label], label .. " is missing")
+    for _, id in ipairs({ "track", "laps", "time", "startRoom" }) do
+      h.assertTrue(host[id], id .. " is missing")
     end
     network.status = "lobby"
     local joiner = labels(menu.onlineRows())
-    h.assertTrue(joiner.CANCEL and not joiner.CAR and not joiner["HOST A ROOM"], "still choosing while connected")
-    h.assertTrue(not joiner["START RACE"], "a joiner can't start the race")
+    h.assertTrue(joiner.cancel and not joiner.car and not joiner.hostARoom, "still choosing while connected")
+    h.assertTrue(not joiner.startRace, "a joiner can't start the race")
     network.slot, network.leader = 1, 1
     local alone = labels(menu.onlineRows())
-    h.assertTrue(alone["START RACE"] and alone["START RACE"].disabled, "a host can't race alone")
+    h.assertTrue(alone.startRace and alone.startRace.disabled, "a host can't race alone")
     network.peers = { [2] = { have = false } }
-    h.assertTrue(labels(menu.onlineRows())["START RACE"].disabled, "or before everyone has the track")
+    h.assertTrue(labels(menu.onlineRows()).startRace.disabled, "or before everyone has the track")
     network.peers = { [2] = { have = true } }
-    h.assertTrue(not labels(menu.onlineRows())["START RACE"].disabled, "and can once they do")
+    h.assertTrue(not labels(menu.onlineRows()).startRace.disabled, "and can once they do")
     network.peers, network.slot, network.leader = {}, nil, nil
     network.status = "idle"
   end)
@@ -504,22 +504,22 @@ h.describe("network", function()
     network.status, network.role = "lobby", "queue"
     network.match = network.unpackMatch("quick|oasis|2|dusk|-1|3|")
     local labels = {}
-    for i, row in ipairs(menu.onlineRows()) do labels[i] = row.label end
-    h.assertEq(table.concat(labels, ","), "CANCEL,CHANGE CAR,BACK", "an older relay")
+    for i, row in ipairs(menu.onlineRows()) do labels[i] = row.id end
+    h.assertEq(table.concat(labels, ","), "cancel,changeCar,back", "an older relay")
     network.match = network.unpackMatch("quick|oasis|2|dusk|-1|3||1:boat|1")
     local rows = menu.onlineRows()
-    h.assertEq(rows[2].label, "TRACK")
+    h.assertEq(rows[2].id, "track")
     h.assertTrue(not rows[2].disabled)
     h.assertEq(rows[2].value(), "ANY")
     network.match = network.unpackMatch("quick|oasis|2|dusk|-1|3||1:boat|0")
     rows = menu.onlineRows()
-    h.assertTrue(rows[2].label == "TRACK" and rows[2].disabled, "greyed, not gone, once picks close")
+    h.assertTrue(rows[2].id == "track" and rows[2].disabled, "greyed, not gone, once picks close")
     -- START NOW, with one other driver waiting who already wants to.
     local peers, slot = network.peers, network.slot
     network.peers, network.slot = { [2] = {} }, 1
     network.match = network.unpackMatch("quick|oasis|2|dusk|10|3||1:boat|1|2")
     rows = menu.onlineRows()
-    h.assertEq(rows[3].label, "START NOW")
+    h.assertEq(rows[3].id, "startNow")
     h.assertEq(rows[3].value(), "NO 1/2")
     rows[3].activate()
     h.assertTrue(network.myReady, "pressing it says so")
@@ -534,20 +534,20 @@ h.describe("network", function()
     local menu = require("src.menu")
     local function labels(rows)
       local found = {}
-      for _, row in ipairs(rows) do found[row.label] = row end
+      for _, row in ipairs(rows) do found[row.id] = row end
       return found
     end
     network.status = "idle"
     local online = labels(menu.onlineRows())
-    for _, label in ipairs({ "QUICK MATCH", "HANDLING", "GEARBOX" }) do
-      h.assertTrue(online[label], label .. " is missing")
+    for _, id in ipairs({ "quickMatch", "handling", "gearbox" }) do
+      h.assertTrue(online[id], id .. " is missing")
     end
     -- In a room the server made, the start is the server's.
     network.status, network.slot, network.leader = "lobby", 1, 1
     network.match = network.unpackMatch("quick|oasis|2|dusk|15|3|")
     network.peers = { [2] = { have = true } }
     local queued = labels(menu.onlineRows())
-    h.assertTrue(queued.CANCEL and not queued["START RACE"] and not queued["ROOM CODE"], "only CANCEL and BACK")
+    h.assertTrue(queued.cancel and not queued.startRace and not queued.roomCode, "only CANCEL and BACK")
     h.assertTrue(network.statusText():find("Looking for drivers"), network.statusText())
     network.peers, network.slot, network.leader, network.match = {}, nil, nil, nil
     network.status = "idle"
@@ -571,7 +571,7 @@ h.describe("network", function()
   end)
 
   h.it("warns players about what online can't do", function()
-    local notes = table.concat(require("src.menu").ONLINE_NOTES, " ")
+    local notes = table.concat(require("src.text").list("onlineNotes"), " ")
     for _, word in ipairs({ "new", "way back in", "cheat", "connection", "same version", "IP address", "own handling" }) do
       h.assertTrue(notes:find(word, 1, true), "the notes should mention " .. word)
     end

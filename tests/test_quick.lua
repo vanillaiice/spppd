@@ -45,7 +45,7 @@ h.describe("quick race", function()
     rm.stop = function() started = nil end
     local function quit()
       for _, row in ipairs(menu.pauseRows()) do
-        if row.label == "QUIT TO MENU" then row.activate() return end
+        if row.id == "quitToMenu" then row.activate() return end
       end
       error("no QUIT TO MENU")
     end

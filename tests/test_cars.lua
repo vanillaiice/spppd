@@ -50,8 +50,8 @@ h.describe("car stats", function()
         h.assertTrue(stats.of(garage.byId(id), mode).control.value > hatch.value + 2, id .. " on " .. mode)
       end
     end
-    h.assertEq(stats.of(garage.byId("hot_hatch"), "arcade").control.text, "EASY")
-    h.assertEq(stats.of(garage.byId("open_wheeler"), "sim").control.text, "EXPERT")
+    h.assertEq(stats.of(garage.byId("hot_hatch"), "arcade").control.text, "easy")
+    h.assertEq(stats.of(garage.byId("open_wheeler"), "sim").control.text, "expert")
     -- All-wheel drive forgives more than rear drive, on every mode.
     local function mean(drive, mode)
       local sum, n = 0, 0
@@ -80,7 +80,7 @@ h.describe("the garage", function()
         garage[i - 1].name .. " comes before " .. garage[i].name)
     end
     for _, spec in ipairs(garage) do
-      h.assertTrue(schema.CLASS_NAMES[spec.class] ~= nil, spec.name .. "'s class has a name")
+      h.assertTrue(require("src.text").has("carClass." .. spec.class), spec.name .. "'s class has a name")
       h.assertEq(garage.byId(spec.id), spec)
       h.assertEq(garage[garage.indexOf(spec.id)], spec)
     end
@@ -148,10 +148,15 @@ h.describe("car blurbs", function()
       return w
     end
     local budget = 2190
-    for _, spec in ipairs(garage) do
-      h.assertTrue(spec.blurb ~= nil, spec.name .. " has a blurb")
-      local w = width(spec.blurb)
-      h.assertTrue(w <= budget, string.format("%s's blurb is %d wide, over %d: shorten it", spec.name, w, budget))
+    local text = require("src.text")
+    local long = {}
+    for _, language in ipairs(text.LANGUAGES) do
+      for _, spec in ipairs(garage) do
+        h.assertTrue(spec.blurb ~= nil, spec.name .. " has a blurb")
+        local w = width(language == "en" and spec.blurb or text.lines(language)["blurb." .. spec.id] or "")
+        if w > budget then long[#long + 1] = string.format("%s %s %d", language, spec.id, w) end
+      end
     end
+    h.assertEq(table.concat(long, ", "), "", "blurbs wider than " .. budget)
   end)
 end)

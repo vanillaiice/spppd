@@ -20,16 +20,11 @@ schema.BODIES = {
   "buckaroo", "zapper", "kaiju", "zigzag",
 }
 schema.DRIVES = { "RWD", "FWD", "AWD" }
--- The classes the garage is sorted into, in the order it shows them, and the
--- name each goes by on the car card.
+-- The classes the garage is sorted into, in the order it shows them. Their
+-- names are in src/text, as carClass.
 schema.CLASSES = {
   "hot_hatch", "awd", "rwd", "gt", "american", "suv", "electric", "supercar", "offroad",
   "formula", "lightweight", "exotic",
-}
-schema.CLASS_NAMES = {
-  hot_hatch = "HOT HATCH", awd = "AWD MONSTER", rwd = "RWD ROCKET", gt = "GT", american = "AMERICAN",
-  suv = "FAST SUV", electric = "ELECTRIC", supercar = "SUPERCAR", offroad = "OFF ROAD",
-  formula = "FORMULA", lightweight = "CORNER DEMON", exotic = "EXOTIC",
 }
 schema.LAYOUTS = { "front", "mid", "rear" }
 -- Tyre compounds: what each sets, unless the file gives its own. grip is the

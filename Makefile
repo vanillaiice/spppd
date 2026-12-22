@@ -1,4 +1,4 @@
-.PHONY: ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-online test-online-visual listen fx shading physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-online test-online-visual listen fx text text-check shading physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -105,6 +105,16 @@ ai:
 # The car effects on the lot, set off and tuned by hand. See tests/fx_bench.lua.
 fx:
 	$(LOVE) . --visual fx
+
+# What the game says, shown as src/text/*.lua is edited, with what doesn't fit in
+# red. SCENE=pause opens a scene of tests/visual.lua. See tests/text_bench.lua.
+text:
+	SPPPD_SCENE=$(SCENE) $(LOVE) . --visual text
+
+# Every screen at three sizes, listing text that doesn't fit. ARGS=pause for some
+# of them, ARGS=--unseen for the lines no screen shows.
+text-check:
+	LOVE="$(LOVE)" ./bin/text-check $(ARGS)
 
 # How the cars take the light: outline, paint and shadow on sliders. See
 # tests/shading_bench.lua.

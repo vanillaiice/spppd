@@ -1,6 +1,8 @@
 -- Menus sit on a pit board down the left of the screen, with a live race
 -- running behind it. Every screen is just a list of rows.
 local ui = require("src.ui")
+local t = require("src.text")
+local language = require("src.language")
 local state = require("src.state")
 local colors = require("src.colors")
 local config = require("src.config")
@@ -29,51 +31,35 @@ local rankings = require("src.rankings")
 
 local menu = { screen = "main" }
 
+-- What each is called is in the text, under "paint".
 local PAINTS = {
-  { name = "FACTORY" },
-  { name = "RACE RED", color = { 0.78, 0.07, 0.09 } },
-  { name = "SIGNAL YELLOW", color = { 0.95, 0.72, 0.08 } },
-  { name = "ICE WHITE", color = { 0.92, 0.93, 0.95 } },
-  { name = "GUNMETAL", color = { 0.2, 0.22, 0.25 } },
-  { name = "ROYAL BLUE", color = { 0.07, 0.2, 0.62 } },
-  { name = "BRITISH GREEN", color = { 0.04, 0.26, 0.15 } },
-  { name = "SUNSET ORANGE", color = { 0.93, 0.36, 0.05 } },
-  { name = "VIOLET", color = { 0.35, 0.1, 0.55 } },
+  { id = "factory" },
+  { id = "raceRed", color = { 0.78, 0.07, 0.09 } },
+  { id = "signalYellow", color = { 0.95, 0.72, 0.08 } },
+  { id = "iceWhite", color = { 0.92, 0.93, 0.95 } },
+  { id = "gunmetal", color = { 0.2, 0.22, 0.25 } },
+  { id = "royalBlue", color = { 0.07, 0.2, 0.62 } },
+  { id = "britishGreen", color = { 0.04, 0.26, 0.15 } },
+  { id = "sunsetOrange", color = { 0.93, 0.36, 0.05 } },
+  { id = "violet", color = { 0.35, 0.1, 0.55 } },
 }
 
 local TIMES = { "day", "dusk", "night", "midnight" }
-local TIME_NAMES = { day = "DAY", dusk = "DUSK", night = "NIGHT", midnight = "MIDNIGHT" }
+local TIME_NAMES = t.group("time")
 local DIFFICULTIES = { "rookie", "pro", "ace" }
-local DIFFICULTY_NAMES = { rookie = "ROOKIE", pro = "PRO", ace = "ACE" }
+local DIFFICULTY_NAMES = t.group("difficulty")
 local ASSISTS = { "arcade", "sport", "sim" }
-local ASSIST_NAMES = { arcade = "ARCADE", sport = "SPORT", sim = "SIM" }
+local ASSIST_NAMES = t.group("handling")
 local RULES = { "open", "clean" }
-local RULE_NAMES = { open = "OPEN", clean = "CLEAN" }
-local RULE_HINTS = {
-  open = "Every lap counts, however you get round. Only CLEAN laps go on the lap board.",
-  clean = "Off the road, a cut, a reset or a wreck voids the lap.",
-}
-local ASSIST_HINTS = {
-  arcade = "Big grip and easy drifts. Hold the handbrake to slide.",
-  sport = "Arcade grip and pace, less help: wilder handbrake slides, looser aids.",
-  sim = "No traction or stability control. ABS stays on, except on racing cars.",
-}
+local RULE_NAMES = t.group("rules")
+local RULE_HINTS = t.group("rulesHint")
+local ASSIST_HINTS = t.group("handlingHint")
+local GEARBOX_NAMES = t.group("gearbox")
 local QUALITY = { "high", "low" }
 local VOLUMES = { 0, 0.2, 0.4, 0.6, 0.8, 1 }
-local VOLUME_NAMES = { [0] = "OFF", [0.2] = "20%", [0.4] = "40%", [0.6] = "60%", [0.8] = "80%", [1] = "100%" }
-local MUSIC_HINT = "Drop MP3, OGG, " .. (require("src.opus").available and "OPUS, " or "")
-  .. "FLAC, WAV here, or press to open the folder."
-
--- What a player should know before going online. ARCHITECTURE.md explains why.
-menu.ONLINE_NOTES = {
-  "Online is new, so expect rough edges.",
-  "Lose the connection, or leave the game for a moment, and it gets you back in. Away for over 30 seconds, there's no way back in.",
-  "Ranked catches impossible driving, not every cheat. Race people you trust.",
-  "A slow connection makes cars look late, and contact can look wrong.",
-  "Everyone drives with their own handling. ARCADE grips the most.",
-  "Everyone in a room needs the same version of the game.",
-  "The server sees your IP address. Other drivers don't. See PRIVACY & TERMS.",
-}
+local VOLUME_NAMES = { [0.2] = "20%", [0.4] = "40%", [0.6] = "60%", [0.8] = "80%", [1] = "100%" }
+setmetatable(VOLUME_NAMES, { __index = function(_, v) return v == 0 and t("off") or nil end })
+local MUSIC_FORMATS = "MP3, OGG, " .. (require("src.opus").available and "OPUS, " or "") .. "FLAC, WAV"
 
 -- Weak, so a saved track that's been changed lets go of its old build. The
 -- race drives the same Track, which nothing changes once it's built.
@@ -187,9 +173,9 @@ end
 -- Who drives with what, as the PLAYERS row says it.
 local function splitHint()
   local pads = input.gamepads()
-  if #pads == 0 then return "Plug in a pad for the second driver." end
-  local first = #pads >= 2 and "KEYBOARD OR " .. pads[1]:getName():upper() or "KEYBOARD"
-  return "P1: " .. first .. ".  P2: " .. pads[#pads >= 2 and 2 or 1]:getName():upper() .. "."
+  if #pads == 0 then return t("hint.noPad") end
+  local first = #pads >= 2 and t("setup.keyboardOr", { pad = pads[1]:getName():upper() }) or t("setup.keyboard")
+  return t("hint.players", { p1 = first, p2 = pads[#pads >= 2 and 2 or 1]:getName():upper() })
 end
 
 -- A row on the keys or pad screen waiting for a press, and a short message said
@@ -219,9 +205,9 @@ function menu.go(screen, focus)
   capture, note = nil, nil
 end
 
--- Puts the focus on the row labelled label of this screen's list.
-function menu.focusRow(label, list)
-  ui.setFocus((list or menu.screen) .. "/" .. label)
+-- Puts the focus on the row called id of this screen's list.
+function menu.focusRow(id, list)
+  ui.setFocus((list or menu.screen) .. "/" .. id)
 end
 
 function menu.enter()
@@ -330,39 +316,42 @@ end
 -- What QUICK RACE starts.
 local function mainRows()
   local rows = {
-    { label = "QUICK RACE", activate = function()
+    { id = "quickRace", activate = function()
         settings.mode = "race"
         local entry, spec = menu.quickPick()
         menu.startRace({ entry = entry, spec = spec, quick = true })
       end },
-    { label = "PLAY", activate = function() menu.go("play") end },
+    { id = "play", activate = function() menu.go("play") end },
   }
   -- The browser has no sockets.
   if not web.on then
-    rows[#rows + 1] = { label = "ONLINE", activate = function() settings.mode = "race" menu.go("online") end }
+    rows[#rows + 1] = { id = "online", activate = function() settings.mode = "race" menu.go("online") end }
   end
   -- Tracks people made, from spppd.xyz/tracks. The browser build can't fetch
   -- them, so it opens the page instead.
-  rows[#rows + 1] = { label = "TRACKS ONLINE", activate = function() menu.openTracks() end }
+  rows[#rows + 1] = { id = "tracksOnline", activate = function() menu.openTracks() end }
   -- The editor needs a keyboard and a right click.
   if not ui.mobile then
-    rows[#rows + 1] = { label = "TRACK EDITOR", activate = function() menu.openEditor() end }
+    rows[#rows + 1] = { id = "trackEditor", activate = function() menu.openEditor() end }
   end
-  rows[#rows + 1] = { label = "SETTINGS", activate = function() menu.go("settings") end }
-  rows[#rows + 1] = { label = "CHANGELOG", activate = function()
+  rows[#rows + 1] = { id = "settings", activate = function() menu.go("settings") end }
+  rows[#rows + 1] = { id = "changelog", activate = function()
       menu.changelogScroll = 0
       menu.go("changelog")
     end }
-  rows[#rows + 1] = { label = "CREDITS", activate = function() menu.go("credits") end }
+  rows[#rows + 1] = { id = "credits", activate = function() menu.go("credits") end }
   -- Quitting a browser tab's game would leave a frozen page.
-  if not web.on then rows[#rows + 1] = { label = "QUIT", activate = function() love.event.quit() end } end
+  if not web.on then rows[#rows + 1] = { id = "quit", activate = function() love.event.quit() end } end
   return rows
 end
 
+-- A row has an id, which names its focus and its words (row.<id> in src/text),
+-- and never changes with them. One whose label isn't fixed gives that too.
+--
 -- A row with a few choices. Besides the steps a list takes (left, right,
 -- activate), it says its choices and which is picked, so the kit can show them
 -- side by side. after, if given, runs after every change.
-local function stepper(label, get, set, list, names, after)
+local function stepper(id, get, set, list, names, after)
   local function changed()
     save()
     if after then after() end
@@ -374,7 +363,7 @@ local function stepper(label, get, set, list, names, after)
   local choices = {}
   for i, v in ipairs(list) do choices[i] = names and names[v] or tostring(v) end
   return {
-    label = label,
+    id = id,
     value = function() return names and names[get()] or tostring(get()) end,
     left = function() shift(-1) end,
     right = function() shift(1) end,
@@ -395,13 +384,13 @@ local function stepper(label, get, set, list, names, after)
   }
 end
 
-local function numberStepper(label, key, low, high)
+local function numberStepper(id, key, low, high)
   local function shift(d)
     settings[key] = math.max(low, math.min(high, settings[key] + d))
     save()
   end
   return {
-    label = label,
+    id = id,
     value = function() return tostring(settings[key]) end,
     left = function() shift(-1) end,
     right = function() shift(1) end,
@@ -410,12 +399,12 @@ local function numberStepper(label, key, low, high)
   }
 end
 
-local function toggle(label, key)
+local function toggle(id, key)
   local function flip()
     settings[key] = not settings[key]
     save()
   end
-  return { label = label, value = function() return settings[key] and "ON" or "OFF" end,
+  return { id = id, value = function() return settings[key] and t("on") or t("off") end,
     left = flip, right = flip, activate = flip, toggle = function() return settings[key] end }
 end
 
@@ -425,12 +414,12 @@ local function trackRow()
     names[i] = e.name
     titles[e.name] = e.title
   end
-  return stepper("TRACK", function() return settings.track end,
+  return stepper("track", function() return settings.track end,
     function(v) settings.track = v end, names, titles)
 end
 
 local function freestyleTrackRow()
-  local names, titles = { LOT }, { [LOT] = "THE LOT" }
+  local names, titles = { LOT }, { [LOT] = t("setup.lot") }
   -- City maps, to roam, then every circuit.
   for _, e in ipairs(mapCatalog.all()) do
     names[#names + 1] = MAP_PREFIX .. e.name
@@ -440,7 +429,7 @@ local function freestyleTrackRow()
     names[#names + 1] = e.name
     titles[e.name] = e.title
   end
-  return stepper("TRACK", function()
+  return stepper("track", function()
       return (freestyleEntry() or freestyleMap()) and settings.freestyleTrack or LOT
     end,
     function(v) settings.freestyleTrack = v end, names, titles)
@@ -448,43 +437,43 @@ end
 
 -- key is the setting it changes: car, or car2 for the second driver. apply, if
 -- given, runs once it has: the pause menu's way of changing the car on the road.
-local function carRow(label, key, apply)
+local function carRow(id, key, apply)
   key = key or "car"
   local ids, names = {}, {}
   for i, spec in ipairs(garage) do
     ids[i] = spec.id
     names[spec.id] = spec.name
   end
-  return stepper(label or "CAR", function() return garage.byId(settings[key]).id end, function(v)
+  return stepper(id or "car", function() return garage.byId(settings[key]).id end, function(v)
     settings[key] = v
     if apply then apply() end
   end, ids, names)
 end
 
-local function paintRow(label, key, apply)
+local function paintRow(id, key, apply)
   key = key or "hue"
   local ids, names = {}, {}
   for i, p in ipairs(PAINTS) do
     ids[i] = i
-    names[i] = p.name
+    names[i] = t("paint." .. p.id)
   end
-  return stepper(label or "PAINT", function() return settings[key] end, function(v)
+  return stepper(id or "paint", function() return settings[key] end, function(v)
     settings[key] = v
     if apply then apply() end
   end, ids, names)
 end
 
 local function lapsRow()
-  return numberStepper("LAPS", "laps", config.LAPS_MIN, config.LAPS_MAX)
+  return numberStepper("laps", "laps", config.LAPS_MIN, config.LAPS_MAX)
 end
 
 local function timeRow()
-  return stepper("TIME", function() return settings.time end,
+  return stepper("time", function() return settings.time end,
     function(v) settings.time = v end, TIMES, TIME_NAMES)
 end
 
-local function handlingRow(label, key, changed)
-  local row = stepper(label, function() return settings[key] end,
+local function handlingRow(id, key, changed)
+  local row = stepper(id, function() return settings[key] end,
     function(v) settings[key] = v end, ASSISTS, ASSIST_NAMES, changed)
   row.hint = function() return ASSIST_HINTS[settings[key]] end
   return row
@@ -492,7 +481,7 @@ end
 
 -- Picks whose car the rows under it set.
 local function driverRow()
-  return stepper("DRIVER", function() return menu.driver end,
+  return stepper("driver", function() return menu.driver end,
     function(v) menu.driver = v end, { 1, 2 }, { "P1", "P2" })
 end
 
@@ -509,7 +498,7 @@ local function setupRows()
   local kind = modes.get(mode)
   rows[#rows + 1] = kind.lot and freestyleTrackRow() or trackRow()
   if menu.canSplit(mode) then
-    rows[#rows + 1] = stepper("PLAYERS", function() return settings.players end,
+    rows[#rows + 1] = stepper("players", function() return settings.players end,
       function(v) settings.players = v end, { 1, 2 })
     rows[#rows].hint = splitHint
   end
@@ -519,27 +508,27 @@ local function setupRows()
     local keys = driverKeys(true)
     rows[#rows + 1] = driverRow()
     rows[#rows].hint = splitHint
-    rows[#rows + 1] = carRow("CAR", keys.car)
-    rows[#rows + 1] = paintRow("PAINT", keys.hue)
-    rows[#rows + 1] = handlingRow("HANDLING", keys.assists)
-    rows[#rows + 1] = stepper("GEARBOX", function() return settings[keys.gearbox] end,
-      function(v) settings[keys.gearbox] = v end, { "auto", "manual" }, { auto = "AUTO", manual = "MANUAL" })
+    rows[#rows + 1] = carRow("car", keys.car)
+    rows[#rows + 1] = paintRow("paint", keys.hue)
+    rows[#rows + 1] = handlingRow("handling", keys.assists)
+    rows[#rows + 1] = stepper("gearbox", function() return settings[keys.gearbox] end,
+      function(v) settings[keys.gearbox] = v end, { "auto", "manual" }, GEARBOX_NAMES)
   else
     rows[#rows + 1] = carRow()
     rows[#rows + 1] = paintRow()
   end
   -- Open counts every lap; clean voids one that goes off, cuts, resets or wrecks.
   if kind.records then
-    rows[#rows + 1] = stepper("RULES", function() return settings.trialRules end,
+    rows[#rows + 1] = stepper("rules", function() return settings.trialRules end,
       function(v) settings.trialRules = v end, RULES, RULE_NAMES)
     rows[#rows].hint = function() return RULE_HINTS[settings.trialRules] end
     local entry = currentEntry()
     if entry.builtin then
-      rows[#rows + 1] = { label = "LAP BOARD", value = function()
+      rows[#rows + 1] = { id = "lapBoard", value = function()
           local ghost = menu.chosenGhost(entry)
-          return ghost and ("GHOST " .. ghost.name) or "VIEW"
+          return ghost and t("value.ghost", { name = ghost.name }) or t("value.view")
         end, activate = function() menu.openBoard(entry) end,
-        hint = "The best CLEAN laps here, from drivers everywhere. Pick one to race its ghost." }
+        hint = t("hint.lapBoard") }
     end
   end
 
@@ -548,36 +537,35 @@ local function setupRows()
   local field = kind.laps == "field"
   if field and settings.opponents < 1 then settings.opponents = 1 end
   if kind.opponents then
-    rows[#rows + 1] = numberStepper("OPPONENTS", "opponents", field and 1 or 0, config.OPPONENTS_MAX)
+    rows[#rows + 1] = numberStepper("opponents", "opponents", field and 1 or 0, config.OPPONENTS_MAX)
   end
   if kind.clock then
     local names = {}
-    for _, t in ipairs(kind.clock) do names[t] = string.format("%d:%02d", math.floor(t / 60), t % 60) end
-    rows[#rows + 1] = stepper("CLOCK", function() return settings.driftClock end,
+    for _, secs in ipairs(kind.clock) do names[secs] = string.format("%d:%02d", math.floor(secs / 60), secs % 60) end
+    rows[#rows + 1] = stepper("clock", function() return settings.driftClock end,
       function(v) settings.driftClock = v end, kind.clock, names)
-    rows[#rows].hint = "How long the run lasts. Each length keeps its own best score."
+    rows[#rows].hint = t("hint.clock")
   end
   if field then
-    rows[#rows + 1] = { label = "LAPS", disabled = true, value = function()
+    rows[#rows + 1] = { id = "laps", disabled = true, value = function()
         return tostring(settings.opponents + (two and 1 or 0))
-      end, hint = "One a car to knock out: the last one running wins." }
+      end, hint = t("hint.knockoutLaps") }
   end
   if kind.opponents then
-    rows[#rows + 1] = stepper("DIFFICULTY", function() return settings.difficulty end,
+    rows[#rows + 1] = stepper("difficulty", function() return settings.difficulty end,
       function(v) settings.difficulty = v end, DIFFICULTIES, DIFFICULTY_NAMES)
   end
   rows[#rows + 1] = timeRow()
-  if not two then rows[#rows + 1] = handlingRow("HANDLING", "assists") end
+  if not two then rows[#rows + 1] = handlingRow("handling", "assists") end
   -- A phone's save folder is out of reach, so there's no way to fill it there.
   if kind.radio and not ui.mobile and not web.on then
-    rows[#rows + 1] = stepper("RADIO", function() return settings.radioVolume end,
+    rows[#rows + 1] = stepper("radio", function() return settings.radioVolume end,
       function(v) settings.radioVolume = v end, VOLUMES, VOLUME_NAMES)
-    rows[#rows + 1] = { label = "MUSIC FOLDER", value = function()
-        local count = #radio.tracks
-        return count == 1 and "1 SONG" or count .. " SONGS"
-      end, activate = function() radio.openFolder() end, hint = MUSIC_HINT }
+    rows[#rows + 1] = { id = "musicFolder", value = function()
+        return t("value.songs", { n = #radio.tracks })
+      end, activate = function() radio.openFolder() end, hint = t("hint.musicFolder", { formats = MUSIC_FORMATS }) }
   end
-  rows[#rows + 1] = { label = "START", activate = function() menu.startRace() end }
+  rows[#rows + 1] = { id = "start", activate = function() menu.startRace() end }
   return rows
 end
 
@@ -586,14 +574,14 @@ local CODE_ANSWER_TIME = 2
 local codeAnswer
 
 local function codeRow()
-  return { label = "CODE", value = function()
+  return { id = "code", value = function()
       if ui.editing and ui.editing.field == "code" then return ui.editing.value .. "_" end
       if codeAnswer and love.timer.getTime() < codeAnswer.untilTime then return codeAnswer.text end
-      return "ENTER"
+      return t("value.enter")
     end, activate = function()
       ui.startEditing("", function(word)
         local effect = cheats.enter(word)
-        local text = effect and cheats.apply(effect) or "NO SUCH CODE"
+        local text = effect and cheats.apply(effect) or t("note.noSuchCode")
         codeAnswer = { text = text, untilTime = love.timer.getTime() + CODE_ANSWER_TIME }
         if effect then audio.play("select", 0.5) end
       end, "^%a$", 8)
@@ -603,7 +591,7 @@ end
 
 -- The server for online races and TRACKS ONLINE, on both screens.
 local function serverRow()
-  return { label = "SERVER", value = function()
+  return { id = "server", value = function()
       return ui.editing and ui.editing.field == "server" and ui.editing.value .. "_" or settings.server
     end, activate = function()
       ui.startEditing(settings.server, function(v) settings.server = v save() end, "^[%w%.:%-]$", 40)
@@ -614,7 +602,7 @@ end
 -- SETTINGS, in tabs. CONTROLS on the main menu used to be a screen of its own;
 -- it's the CONTROLS tab now, and menu.go("controls") opens it.
 local TOUCH_SIZES = { "small", "medium", "large" }
-local TOUCH_SIZE_NAMES = { small = "SMALL", medium = "MEDIUM", large = "LARGE" }
+local TOUCH_SIZE_NAMES = t.group("touchSize")
 local OPACITIES = { 0.25, 0.5, 0.75, 1 }
 local OPACITY_NAMES = { [0.25] = "25%", [0.5] = "50%", [0.75] = "75%", [1] = "100%" }
 
@@ -630,7 +618,7 @@ local function volumeRow()
     end
     return #VOLUMES - 1
   end
-  local row = stepper("VOLUME", function() return settings.volume end, function(v)
+  local row = stepper("volume", function() return settings.volume end, function(v)
     settings.volume = v
     audio.setVolume(v)
   end, VOLUMES, VOLUME_NAMES)
@@ -649,29 +637,33 @@ function menu.shareRow()
     logShare.setOn(not settings.shareRaceLogs)
     save()
   end
-  return hinted({ label = "SHARE RACE LOGS", value = function() return settings.shareRaceLogs and "ON" or "OFF" end,
+  return hinted({ id = "shareRaceLogs", value = function() return settings.shareRaceLogs and t("on") or t("off") end,
     left = flip, right = flip, activate = flip, toggle = function() return settings.shareRaceLogs end },
-    "Sends how you drive offline races to the server, to teach the bots. No name or account. See PRIVACY.")
+    t("hint.shareRaceLogs"))
 end
+
+-- Each language by its own name, whichever the game is in.
+local LANGUAGES = { "auto", unpack(t.LANGUAGES) }
+local LANGUAGE_NAMES = setmetatable({}, { __index = function(_, k) return k == "auto" and t("language.auto") or t.NAMES[k] end })
 
 function menu.settingsTabs()
   local audioRows = {
     volumeRow(),
-    hinted(toggle("MUSIC", "music"), "The menu's own music."),
-    stepper("SONG", function() return music.take() end, function(v)
+    hinted(toggle("music", "music"), t("hint.music")),
+    stepper("song", function() return music.take() end, function(v)
       settings.musicTake = v
       music.setTake(v)
     end, music.ORDER, { a = music.TAKES.a.name, b = music.TAKES.b.name, c = music.TAKES.c.name }),
   }
   local view = {
-    hinted(stepper("CAMERA", function() return settings.camera end, function(v) settings.camera = v end,
-      { "chase", "fixed" }, { chase = "CHASE", fixed = "FIXED" }), "CHASE turns with the car. FIXED keeps north up."),
-    stepper("ZOOM", function() return settings.zoom end, function(v) settings.zoom = v end,
-      { "near", "mid", "far" }, { near = "NEAR", mid = "MID", far = "FAR" }),
-    hinted(stepper("EFFECTS", function() return settings.quality end, function(v)
+    hinted(stepper("camera", function() return settings.camera end, function(v) settings.camera = v end,
+      { "chase", "fixed" }, t.group("camera")), t("hint.camera")),
+    stepper("zoom", function() return settings.zoom end, function(v) settings.zoom = v end,
+      { "near", "mid", "far" }, t.group("zoom")),
+    hinted(stepper("effects", function() return settings.quality end, function(v)
       settings.quality = v
       require("src.render.post").quality = v
-    end, QUALITY, { high = "HIGH", low = "LOW" }), "LOW skips the glow and the heat haze, for a slower phone."),
+    end, QUALITY, t.group("effects")), t("hint.effects")),
   }
   -- A phone always fills the screen, and a browser has its own (F11).
   if not ui.mobile and not web.on then
@@ -680,56 +672,60 @@ function menu.settingsTabs()
       love.window.setFullscreen(settings.fullscreen, "desktop")
       save()
     end
-    view[#view + 1] = { label = "FULLSCREEN", value = function() return settings.fullscreen and "ON" or "OFF" end,
+    view[#view + 1] = { id = "fullscreen", value = function() return settings.fullscreen and t("on") or t("off") end,
       left = flip, right = flip, activate = flip, toggle = function() return settings.fullscreen end }
   end
   local hudRows = {
-    stepper("UNITS", function() return settings.units end, function(v) settings.units = v end,
-      { "kmh", "mph" }, { kmh = "KM/H", mph = "MPH" }),
-    hinted(stepper("DASH", function() return settings.dashStyle end, function(v) settings.dashStyle = v end,
-      { "bar", "round" }, { bar = "BAR", round = "ROUND" }), "BAR is a strip of rev lights with sticks for the pedals and boost. ROUND is a rev dial with a boost gauge."),
-    toggle("MINIMAP", "minimap"),
-    hinted(toggle("PACE NOTES", "paceNotes"), "Calls the next corner before you reach it."),
-    toggle("SHOW FPS", "showFps"),
+    stepper("units", function() return settings.units end, function(v) settings.units = v end,
+      { "kmh", "mph" }, t.group("units")),
+    hinted(stepper("dash", function() return settings.dashStyle end, function(v) settings.dashStyle = v end,
+      { "bar", "round" }, t.group("dash")), t("hint.dash")),
+    toggle("minimap", "minimap"),
+    hinted(toggle("paceNotes", "paceNotes"), t("hint.paceNotes")),
+    toggle("showFps", "showFps"),
   }
   -- With touch controls up the car sits low in the middle.
   if ui.mobile then table.insert(hudRows, 3, menu.dashPlaceRow()) end
   local controls = {
-    hinted(stepper("TOUCH CONTROLS", function() return settings.touch end,
-      function(v) settings.touch = v end, { "auto", "on", "off" }, { auto = "AUTO", on = "ON", off = "OFF" }),
-      "AUTO shows them after a touch and hides them for a key or a pad."),
+    hinted(stepper("touchControls", function() return settings.touch end,
+      function(v) settings.touch = v end, { "auto", "on", "off" }, t.group("touchControls")),
+      t("hint.touchControls")),
     menu.touchSteerRow(),
-    hinted(stepper("STEERING FEEL", function() return settings.touchFeel end,
-      function(v) settings.touchFeel = v end, { "low", "medium", "high" }, { low = "LOW", medium = "MEDIUM", high = "HIGH" }),
-      "How sharply touch steering answers. With TILT, how far to turn the phone."),
+    hinted(stepper("steeringFeel", function() return settings.touchFeel end,
+      function(v) settings.touchFeel = v end, { "low", "medium", "high" }, t.group("steeringFeel")),
+      t("hint.steeringFeel")),
     menu.gasRow(),
-    hinted(stepper("GEARBOX", function() return settings.gearbox end, function(v) settings.gearbox = v end,
-      { "auto", "manual" }, { auto = "AUTO", manual = "MANUAL" }), "MANUAL adds shift buttons on a touch screen."),
-    hinted({ label = "TOUCH LAYOUT", value = "EDIT", activate = function() menu.openTouchLayout() end },
-      "Move, size and hide the touch controls, and set how big and see-through they are."),
-    toggle("VIBRATION", "vibration"),
+    hinted(stepper("gearbox", function() return settings.gearbox end, function(v) settings.gearbox = v end,
+      { "auto", "manual" }, GEARBOX_NAMES), t("hint.gearbox")),
+    hinted({ id = "touchLayout", value = t("value.edit"), activate = function() menu.openTouchLayout() end },
+      t("hint.touchLayout")),
+    toggle("vibration", "vibration"),
   }
-  if not ui.mobile then controls[#controls + 1] = { label = "KEYBOARD", value = "CHANGE KEYS", activate = function() menu.go("keys") end } end
-  controls[#controls + 1] = { label = "PAD", value = "CHANGE BUTTONS", activate = function() menu.go("pad") end }
+  if not ui.mobile then controls[#controls + 1] = { id = "keyboard", value = t("value.changeKeys"), activate = function() menu.go("keys") end } end
+  controls[#controls + 1] = { id = "pad", value = t("value.changeButtons"), activate = function() menu.go("pad") end }
   if not ui.mobile then
-    controls[#controls + 1] = hinted({ label = "WHEEL", value = "SET UP", activate = function() menu.go("wheel") end },
-      "A racing wheel and pedals. New and untested: tell us how it goes on Discord.")
+    controls[#controls + 1] = hinted({ id = "wheel", value = t("value.setUp"), activate = function() menu.go("wheel") end },
+      t("hint.wheel"))
   end
-  if ui.mobile then controls[#controls + 1] = { label = "BUTTON LIST", activate = function() menu.go("buttons") end } end
+  if ui.mobile then controls[#controls + 1] = { id = "buttonList", activate = function() menu.go("buttons") end } end
   local more = {
-    hinted(serverRow(), "Where online races and TRACKS ONLINE come from."),
-    hinted(codeRow(), "Know a code? Type it here."),
-    { label = "CHANGELOG", activate = function()
+    hinted(stepper("language", function() return settings.language end, function(v)
+      settings.language = v
+      language.apply()
+    end, LANGUAGES, LANGUAGE_NAMES), t("hint.language")),
+    hinted(serverRow(), t("hint.server")),
+    hinted(codeRow(), t("hint.code")),
+    { id = "changelog", activate = function()
         menu.changelogScroll = 0
         menu.go("changelog")
       end },
-    { label = "CREDITS", activate = function() menu.go("credits") end },
-    { label = "PRIVACY & TERMS", activate = function() love.system.openURL(config.PRIVACY_URL) end },
+    { id = "credits", activate = function() menu.go("credits") end },
+    { id = "privacyTerms", activate = function() love.system.openURL(config.PRIVACY_URL) end },
   }
-  if logShare.supported() then table.insert(more, 3, menu.shareRow()) end
+  if logShare.supported() then table.insert(more, 4, menu.shareRow()) end
   return {
-    { label = "AUDIO", rows = audioRows }, { label = "VIEW", rows = view }, { label = "HUD", rows = hudRows },
-    { label = "CONTROLS", rows = controls }, { label = "MORE", rows = more },
+    { id = "audio", rows = audioRows }, { id = "view", rows = view }, { id = "hud", rows = hudRows },
+    { id = "controls", rows = controls }, { id = "more", rows = more },
   }
 end
 
@@ -740,48 +736,47 @@ menu.CONTROLS_TAB = 4
 function menu.touchSteerRow()
   local tilts = require("src.tilt").available()
   local choices = tilts and { "stick", "buttons", "tilt" } or { "stick", "buttons" }
-  return hinted(stepper("TOUCH STEERING", function()
+  return hinted(stepper("touchSteering", function()
       if settings.touchSteer == "tilt" and not tilts then return "buttons" end
       return settings.touchSteer
     end, function(v) settings.touchSteer = v end, choices,
-    { stick = "STICK", buttons = "BUTTONS", tilt = "TILT" }),
-    tilts and "TILT turns the phone like a wheel. It's new and untested: tell us how it goes on Discord."
-      or "A stick under the left thumb, or left and right buttons.")
+    t.group("touchSteering")),
+    tilts and t("hint.tiltSteering") or t("hint.touchSteering"))
 end
 
 -- GAS & BRAKE: AUTO GAS drives for you; PEDALS gives a gas and a brake pedal a
 -- thumb can press both of.
 function menu.gasRow()
-  return hinted(stepper("GAS & BRAKE", function() return settings.autoGas and "auto" or "pedals" end,
-    function(v) settings.autoGas = v == "auto" end, { "auto", "pedals" }, { auto = "AUTO GAS", pedals = "PEDALS" }),
-    "AUTO GAS drives the gas for you. PEDALS gives you a gas and a brake; a thumb across both presses both.")
+  return hinted(stepper("gasBrake", function() return settings.autoGas and "auto" or "pedals" end,
+    function(v) settings.autoGas = v == "auto" end, { "auto", "pedals" }, t.group("gasBrake")),
+    t("hint.gasBrake"))
 end
 
 function menu.dashPlaceRow()
-  return hinted(stepper("DASH PLACE", function() return settings.dashPlace end,
-    function(v) settings.dashPlace = v end, { "top", "bottom" }, { top = "TOP", bottom = "BOTTOM" }),
-    "Where the dash goes with touch controls up. At the BOTTOM it can hide the car.")
+  return hinted(stepper("dashPlace", function() return settings.dashPlace end,
+    function(v) settings.dashPlace = v end, { "top", "bottom" }, t.group("dashPlace")),
+    t("hint.dashPlace"))
 end
 
 -- TOUCH LAYOUT's SIZE and OPACITY, for every control at once, and where the dash goes.
 function menu.touchLookRows()
   return {
     menu.dashPlaceRow(),
-    stepper("SIZE", function() return settings.touchSize end,
+    stepper("size", function() return settings.touchSize end,
       function(v) settings.touchSize = v end, TOUCH_SIZES, TOUCH_SIZE_NAMES),
-    stepper("OPACITY", function() return settings.touchOpacity end,
+    stepper("opacity", function() return settings.touchOpacity end,
       function(v) settings.touchOpacity = v end, OPACITIES, OPACITY_NAMES),
   }
 end
 
 -- TOUCH LAYOUT from SETTINGS: it goes back to CONTROLS.
 function menu.openTouchLayout()
-  require("src.menus.touch_layout").open(function() menu.go("controls", "settings/CONTROLS/TOUCH LAYOUT") end)
+  require("src.menus.touch_layout").open(function() menu.go("controls", "settings/controls/touchLayout") end)
   menu.go("touchlayout")
 end
 
 -- Every row of every tab, as one list, for tests and for anything that looks a
--- setting up by its label.
+-- setting up by its id.
 local function settingsRows()
   local rows = {}
   for _, tab in ipairs(menu.settingsTabs()) do
@@ -798,35 +793,27 @@ end
 -- Picking a row waits for the next key or button, which takes that action over.
 -- Whatever had it before gets the row's old one, so nothing is left without.
 
-local ACTION_LABELS = {
-  throttle = "ACCELERATE", brake = "BRAKE, REVERSE", steerLeft = "STEER LEFT", steerRight = "STEER RIGHT",
-  handbrake = "HANDBRAKE", boost = "BOOST", shiftUp = "SHIFT UP", shiftDown = "SHIFT DOWN",
-  lowBeam = "LOW BEAMS", highBeam = "HIGH BEAMS", respawn = "RESET TO TRACK", camera = "CAMERA",
-  radio = "NEXT SONG", horn = "HORN", pause = "PAUSE",
-}
+local ACTION_LABELS = t.group("action")
 menu.ACTION_LABELS = ACTION_LABELS
 
-local KEY_NAMES = {
-  lshift = "L SHIFT", rshift = "R SHIFT", lctrl = "L CTRL", rctrl = "R CTRL", lalt = "L ALT", ralt = "R ALT",
-  lgui = "L SUPER", rgui = "R SUPER", ["return"] = "ENTER", kpenter = "NUM ENTER", escape = "ESC",
-  capslock = "CAPS LOCK", pageup = "PAGE UP", pagedown = "PAGE DOWN", backspace = "BACKSPACE",
-  printscreen = "PRT SC", scrolllock = "SCR LK", numlock = "NUM LK", application = "MENU",
-}
+local KEY_NAMES = t.group("key")
 
 function menu.keyName(key)
   if KEY_NAMES[key] then return KEY_NAMES[key] end
   local pad = key:match("^kp(.+)$")
-  if pad then return "NUM " .. pad:upper() end
+  if pad then return t("key.keypad", { key = pad:upper() }) end
   return key:upper()
 end
 
 -- PlayStation names first, then Xbox: a pad shows its own, or both without one.
+-- The ones that are words are in the text, under "padButton".
 local BUTTON_NAMES = {
-  a = { "CROSS", "A" }, b = { "CIRCLE", "B" }, x = { "SQUARE", "X" }, y = { "TRIANGLE", "Y" },
-  back = { "SHARE", "BACK" }, start = { "OPTIONS", "START" }, leftstick = { "L3", "LS" },
+  a = { "cross", "A" }, b = { "circle", "B" }, x = { "square", "X" }, y = { "triangle", "Y" },
+  back = { "share", "back" }, start = { "options", "start" }, leftstick = { "L3", "LS" },
   rightstick = { "R3", "RS" }, leftshoulder = { "L1", "LB" }, rightshoulder = { "R1", "RB" },
-  dpup = "D-PAD UP", dpdown = "D-PAD DOWN", dpleft = "D-PAD LEFT", dpright = "D-PAD RIGHT",
+  dpup = "dpup", dpdown = "dpdown", dpleft = "dpleft", dpright = "dpright",
 }
+local PAD_WORDS = t.group("padButton")
 local TRIGGER_NAMES = { throttle = { "R2", "RT" }, brake = { "L2", "LT" } }
 
 -- 1 for a PlayStation pad, 2 for any other, nil with none plugged in.
@@ -843,9 +830,10 @@ end
 
 function menu.buttonName(button, family)
   local name = BUTTON_NAMES[button] or TRIGGER_NAMES[button]
-  if type(name) == "string" then return name end
+  local function named(word) return PAD_WORDS[word] or word end
+  if type(name) == "string" then return named(name) end
   if not name then return button:upper() end
-  return family and name[family] or (name[1] .. "/" .. name[2])
+  return family and named(name[family]) or (named(name[1]) .. "/" .. named(name[2]))
 end
 
 local CAPTURE_TIME = 6  -- seconds a row waits for a press
@@ -862,7 +850,7 @@ end
 
 local function startCapture(kind, action)
   if kind == "pad" and #input.gamepads() == 0 then
-    say("CONNECT A PAD FIRST")
+    say(t("note.connectPad"))
     return
   end
   capture = { kind = kind, action = action, age = 0 }
@@ -910,28 +898,28 @@ local function tracksRows()
       rows[#rows + 1] = {
         label = track.title,
         track = track,
-        value = function() return online.have(track) and "GOT" or "GET" end,
+        value = function() return online.have(track) and t("value.got") or t("value.get") end,
         activate = function()
           local have = online.have(track)
           if have then
             useTrack(have.name)
           elseif online.take(track) then
-            say("SAVED " .. track.title)
+            say(t("note.saved", { track = track.title }))
           else
-            say("COULDN'T SAVE IT")
+            say(t("note.couldntSave"))
           end
         end,
       }
     end
-    if #online.tracks == 0 then rows[#rows + 1] = { label = "NO TRACKS YET", disabled = true } end
-    rows[#rows + 1] = { label = "REFRESH", activate = online.fetch }
+    if #online.tracks == 0 then rows[#rows + 1] = { id = "noTracksYet", disabled = true } end
+    rows[#rows + 1] = { id = "refresh", activate = online.fetch }
   elseif online.status == "error" then
-    rows[#rows + 1] = { label = "TRY AGAIN", activate = online.fetch }
+    rows[#rows + 1] = { id = "tryAgain", activate = online.fetch }
   else
-    rows[#rows + 1] = { label = "LOADING...", disabled = true }
+    rows[#rows + 1] = { id = "loading", disabled = true }
   end
-  rows[#rows + 1] = { label = "MY TRACKS", activate = function() menu.openMyTracks() end }
-  rows[#rows + 1] = { label = "BACK", activate = leaveTracks }
+  rows[#rows + 1] = { id = "myTracks", activate = function() menu.openMyTracks() end }
+  rows[#rows + 1] = { id = "back", activate = leaveTracks }
   return rows
 end
 
@@ -975,7 +963,7 @@ function menu.openBoard(entry)
 end
 
 local function boardCars()
-  local ids, names = { "" }, { [""] = "ALL CARS" }
+  local ids, names = { "" }, { [""] = t("value.allCars") }
   for _, spec in ipairs(garage) do
     ids[#ids + 1] = spec.id
     names[spec.id] = spec.name
@@ -984,12 +972,12 @@ local function boardCars()
 end
 
 local function raceGhost(row)
-  say("FETCHING " .. row.name .. "'S GHOST")
+  say(t("note.fetchingGhost", { name = row.name }))
   local track = board.track
   laps.ghost(row.id, function(frames, hz, car)
     if menu.screen ~= "board" or board.track ~= track then return end
     if not frames then
-      say(string.upper(hz or "COULDN'T GET THE GHOST"))
+      say(hz and t.upper(hz) or t("note.noGhost"))
       return
     end
     chosen = { track = track, name = row.name, frames = frames, hz = hz, car = car or row.car, time = row.time }
@@ -1001,7 +989,7 @@ end
 local function boardRows()
   local ids, names = boardCars()
   local rows = {
-    stepper("CAR", function() return board.car end, function(v)
+    stepper("car", function() return board.car end, function(v)
       board.car = v
       fetchBoard()
     end, ids, names),
@@ -1015,22 +1003,22 @@ local function boardRows()
         activate = function() raceGhost(row) end,
       }
     end
-    if #board.rows == 0 then rows[#rows + 1] = { label = "NO LAPS YET", disabled = true } end
+    if #board.rows == 0 then rows[#rows + 1] = { id = "noLapsYet", disabled = true } end
   elseif board.status == "error" then
-    rows[#rows + 1] = { label = "TRY AGAIN", activate = fetchBoard }
+    rows[#rows + 1] = { id = "tryAgain", activate = fetchBoard }
   else
-    rows[#rows + 1] = { label = "LOADING...", disabled = true }
+    rows[#rows + 1] = { id = "loading", disabled = true }
   end
   if menu.chosenGhost({ name = board.track }) then
-    rows[#rows + 1] = { label = "RACE MY OWN GHOST", activate = function()
+    rows[#rows + 1] = { id = "raceMyOwnGhost", activate = function()
       chosen = nil
       menu.go("setup")
     end }
   end
-  rows[#rows + 1] = { label = "ON THE WEB", activate = function()
+  rows[#rows + 1] = { id = "onTheWeb", activate = function()
     love.system.openURL(config.LAPS_URL .. "?track=" .. board.track)
   end }
-  rows[#rows + 1] = { label = "BACK", activate = function() menu.go("setup") end }
+  rows[#rows + 1] = { id = "back", activate = function() menu.go("setup") end }
   return rows
 end
 
@@ -1077,8 +1065,8 @@ local function rankingsRows()
   -- Your own place first, so a phone's first page shows it.
   local driver = account.driver()
   local rows = {
-    { label = driver and driver.name or "YOU", disabled = true, value = function()
-        if not driver then return "NO NAME" end
+    { id = "you", label = driver and driver.name or t("rankings.you"), disabled = true, value = function()
+        if not driver then return t("value.noName") end
         return menu.standing and rankings.describe(menu.standing) or "..."
       end },
   }
@@ -1087,14 +1075,14 @@ local function rankingsRows()
       rows[#rows + 1] = { label = row.rank .. "  " .. row.name, value = tostring(row.rating), disabled = true,
         ranked = row }
     end
-    if #ranks.rows == 0 then rows[#rows + 1] = { label = "NOBODY RANKED YET", disabled = true } end
+    if #ranks.rows == 0 then rows[#rows + 1] = { id = "nobodyRankedYet", disabled = true } end
   elseif ranks.status == "error" then
-    rows[#rows + 1] = { label = "TRY AGAIN", activate = fetchRankings }
+    rows[#rows + 1] = { id = "tryAgain", activate = fetchRankings }
   else
-    rows[#rows + 1] = { label = "LOADING...", disabled = true }
+    rows[#rows + 1] = { id = "loading", disabled = true }
   end
-  rows[#rows + 1] = { label = "ON THE WEB", activate = function() love.system.openURL(config.RANKINGS_URL) end }
-  rows[#rows + 1] = { label = "BACK", activate = function() menu.go("online") end }
+  rows[#rows + 1] = { id = "onTheWeb", activate = function() love.system.openURL(config.RANKINGS_URL) end }
+  rows[#rows + 1] = { id = "back", activate = function() menu.go("online") end }
   return rows
 end
 menu.rankingsRows = rankingsRows
@@ -1138,10 +1126,10 @@ local function myTracksRows()
     local name = entry.name
     rows[#rows + 1] = {
       id = name,
-      label = doomed == name and "PRESS AGAIN TO DELETE" or entry.title,
-      value = doomed ~= name and "DELETE" or nil,
-      track = { title = entry.title, author = entry.author or "YOU", theme = entry.def.theme,
-        outline = menu.trackOutline(entry.def), hint = "DELETE TAKES IT OFF THIS DEVICE" },
+      label = doomed == name and t("tracks.pressToDelete") or entry.title,
+      value = doomed ~= name and t("value.delete") or nil,
+      track = { title = entry.title, author = entry.author or t("tracks.you"), theme = entry.def.theme,
+        outline = menu.trackOutline(entry.def), hint = t("tracks.deleteHint") },
       activate = function()
         if doomed ~= name then
           doomed = name
@@ -1153,15 +1141,15 @@ local function myTracksRows()
             settings.track = catalog.builtin()[1].name
             save()
           end
-          say("DELETED " .. entry.title)
+          say(t("note.deleted", { track = entry.title }))
         else
-          say("COULDN'T DELETE IT")
+          say(t("note.couldntDelete"))
         end
       end,
     }
   end
-  if #rows == 0 then rows[#rows + 1] = { label = "NO SAVED TRACKS", disabled = true } end
-  rows[#rows + 1] = { label = "BACK", activate = function() menu.go("tracks") end }
+  if #rows == 0 then rows[#rows + 1] = { id = "noSavedTracks", disabled = true } end
+  rows[#rows + 1] = { id = "back", activate = function() menu.go("tracks") end }
   return rows
 end
 
@@ -1191,7 +1179,7 @@ function menu.takeKey(key, isRepeat)
     ui.played = "select"
   else
     for other, fixed in pairs(input.FIXED_KEYS) do
-      if fixed == key then say(menu.keyName(key) .. " IS KEPT FOR " .. ACTION_LABELS[other]:match("^[^,]+")) end
+      if fixed == key then say(t("note.keptFor", { key = menu.keyName(key), action = ACTION_LABELS[other]:match("^[^,]+") })) end
     end
   end
   return true
@@ -1212,14 +1200,14 @@ function menu.takeButton(button)
     settings.save()
     ui.played = "select"
   elseif why == "pause" then
-    say("PAUSE NEEDS A BUTTON")
+    say(t("note.pauseNeedsButton"))
   else
-    say("PICK ANOTHER BUTTON")
+    say(t("note.pickAnotherButton"))
   end
   return true
 end
 
-local AXIS_NAMES = { steer = "STEERING", gas = "GAS", brake = "BRAKE" }
+local AXIS_NAMES = t.group("axis")
 
 -- A joystick's button pressed while a wheel row waits for one.
 function menu.takeWheelButton(joystick, button)
@@ -1248,7 +1236,7 @@ local function updateRemap(dt)
       wheel.setAxis(capture.action, b, w.name)
       settings.save()
       ui.played = "select"
-      say(AXIS_NAMES[capture.action] .. " SET")
+      say(t("note.axisSet", { axis = AXIS_NAMES[capture.action] }))
       capture = nil
     end
   end
@@ -1265,7 +1253,7 @@ end
 -- What a keys or pad screen says in place of its title.
 local function remapTitle(plain)
   if note then return note.text, colors.kerb end
-  if capture then return capture.kind == "key" and "ESC CANCELS" or "ESC OR WAIT TO CANCEL", colors.marshal end
+  if capture then return capture.kind == "key" and t("bind.escCancels") or t("bind.escOrWait"), colors.marshal end
   return plain, colors.marshal
 end
 
@@ -1276,26 +1264,26 @@ end
 local function keyRows()
   local rows = {}
   for _, action in ipairs(input.ACTIONS) do
-    rows[#rows + 1] = { label = ACTION_LABELS[action], value = function()
-        if waiting("key", action) then return "PRESS A KEY" end
+    rows[#rows + 1] = { id = action, label = ACTION_LABELS[action], value = function()
+        if waiting("key", action) then return t("bind.pressKey") end
         local fixed = input.fixedKeyFor(action)
         return menu.keyName(input.keyFor(action)) .. (fixed and " / " .. menu.keyName(fixed) or "")
       end, activate = function() startCapture("key", action) end }
   end
-  rows[#rows + 1] = { label = "RESET KEYS", activate = function()
+  rows[#rows + 1] = { id = "resetKeys", activate = function()
     input.resetKeys()
     settings.keys = {}
     settings.save()
-    say("KEYS RESET")
+    say(t("note.keysReset"))
   end }
-  rows[#rows + 1] = { label = "BACK", activate = function() menu.go("controls") end }
+  rows[#rows + 1] = { id = "back", activate = function() menu.go("controls") end }
   return rows
 end
 
 -- A wheel's rows: its axes as they read now, so turning it shows it works.
 local function startWheel(action)
   if not wheel.device() then
-    say("PLUG IN A WHEEL FIRST")
+    say(t("note.plugInWheel"))
     return
   end
   capture = { kind = "wheel", action = action, age = 0, watch = AXIS_NAMES[action] and wheel.watch(action) or nil }
@@ -1304,59 +1292,57 @@ end
 menu.startWheel = startWheel
 
 local function axisValue(kind)
-  if waiting("wheel", kind) then return kind == "steer" and "TURN IT RIGHT" or "PRESS IT DOWN, LET GO" end
+  if waiting("wheel", kind) then return kind == "steer" and t("bind.turnRight") or t("bind.pressPedal") end
   local b = wheel.bind(kind)
-  if not b then return "NOT SET" end
+  if not b then return t("bind.notSet") end
   local now = wheel[kind]()
-  if not now then return "AXIS " .. b.axis .. ", UNPLUGGED" end
+  if not now then return t("bind.unplugged", { axis = b.axis }) end
   local pct = math.floor(math.abs(now) * 100 + 0.5)
-  if kind == "steer" then
-    return string.format("AXIS %d  %d%%%s", b.axis, pct, now > 0 and " R" or (now < 0 and " L" or ""))
-  end
-  return string.format("AXIS %d  %d%%", b.axis, pct)
+  local side = kind == "steer" and (now > 0 and "Right" or now < 0 and "Left") or ""
+  return t("bind.axis" .. side, { axis = b.axis, percent = pct })
 end
 
 local RANGE_NAMES = { [1] = "100%", [0.75] = "75%", [0.5] = "50%", [0.33] = "33%", [0.25] = "25%" }
 
 local function wheelRows()
   local rows = {
-    { label = "DEVICE", disabled = true, value = function()
+    { id = "device", disabled = true, value = function()
         local j = wheel.device()
-        return j and j:getName():upper():sub(1, 28) or "NONE PLUGGED IN"
+        return j and j:getName():upper():sub(1, 28) or t("bind.noWheel")
       end },
-    hinted({ label = "STEERING", value = function() return axisValue("steer") end,
-      activate = function() startWheel("steer") end }, "Pick it, then turn the wheel to the right."),
-    hinted(stepper("STEER RANGE", wheel.range, wheel.setRange, wheel.RANGES, RANGE_NAMES),
-      "How much of the wheel's turn gives full lock. Less is quicker."),
-    hinted({ label = "GAS", value = function() return axisValue("gas") end,
-      activate = function() startWheel("gas") end }, "Pick it, press the pedal all the way, then let go."),
-    hinted({ label = "BRAKE, REVERSE", value = function() return axisValue("brake") end,
-      activate = function() startWheel("brake") end }, "Pick it, press the pedal all the way, then let go."),
+    hinted({ id = "steering", value = function() return axisValue("steer") end,
+      activate = function() startWheel("steer") end }, t("hint.wheelSteering")),
+    hinted(stepper("steerRange", wheel.range, wheel.setRange, wheel.RANGES, RANGE_NAMES),
+      t("hint.steerRange")),
+    hinted({ id = "gas", value = function() return axisValue("gas") end,
+      activate = function() startWheel("gas") end }, t("hint.wheelPedal")),
+    hinted({ id = "brakeReverse", value = function() return axisValue("brake") end,
+      activate = function() startWheel("brake") end }, t("hint.wheelPedal")),
   }
   for _, action in ipairs(wheel.ACTIONS) do
-    rows[#rows + 1] = { label = ACTION_LABELS[action], value = function()
-        if waiting("wheel", action) then return "PRESS A BUTTON" end
+    rows[#rows + 1] = { id = action, label = ACTION_LABELS[action], value = function()
+        if waiting("wheel", action) then return t("bind.pressButton") end
         local b = wheel.buttonFor(action)
-        return b and "BUTTON " .. b.button or "NONE"
+        return b and t("bind.button", { button = b.button }) or t("value.none")
       end, activate = function() startWheel(action) end }
   end
-  rows[#rows + 1] = { label = "RESET WHEEL", activate = function()
+  rows[#rows + 1] = { id = "resetWheel", activate = function()
     wheel.reset()
     settings.save()
-    say("WHEEL RESET")
+    say(t("note.wheelReset"))
   end }
-  rows[#rows + 1] = { label = "BACK", activate = function() menu.go("controls") end }
+  rows[#rows + 1] = { id = "back", activate = function() menu.go("controls") end }
   return rows
 end
 
 local function padRows()
   local family = menu.padFamily()
   local rows = {
-    { label = "STEER", value = "LEFT STICK", disabled = true },
+    { id = "steer", value = t("padButton.leftStick"), disabled = true },
   }
   for _, action in ipairs(input.PAD_ACTIONS) do
-    rows[#rows + 1] = { label = ACTION_LABELS[action], value = function()
-        if waiting("pad", action) then return "PRESS A BUTTON" end
+    rows[#rows + 1] = { id = action, label = ACTION_LABELS[action], value = function()
+        if waiting("pad", action) then return t("bind.pressButton") end
         local button = input.buttonFor(action)
         local name = button and menu.buttonName(button, family)
         if TRIGGER_NAMES[action] then
@@ -1365,16 +1351,16 @@ local function padRows()
           if name and not family then return "+ " .. name end
           return name and trigger .. " + " .. name or trigger
         end
-        return name or "NONE"
+        return name or t("value.none")
       end, activate = function() startCapture("pad", action) end }
   end
-  rows[#rows + 1] = { label = "RESET PAD", activate = function()
+  rows[#rows + 1] = { id = "resetPad", activate = function()
     input.resetButtons()
     settings.padButtons = {}
     settings.save()
-    say("PAD RESET")
+    say(t("note.padReset"))
   end }
-  rows[#rows + 1] = { label = "BACK", activate = function() menu.go("controls") end }
+  rows[#rows + 1] = { id = "back", activate = function() menu.go("controls") end }
   return rows
 end
 
@@ -1389,23 +1375,25 @@ end
 local function sendSelf() network.setMe(onlineSelf()) end
 
 local function carChangeRows(done)
-  local handling = handlingRow("HANDLING", "assists", sendSelf)
-  local gearbox = stepper("GEARBOX", function() return settings.gearbox end, function(v) settings.gearbox = v end,
-    { "auto", "manual" }, { auto = "AUTO", manual = "MANUAL" }, sendSelf)
+  local handling = handlingRow("handling", "assists", sendSelf)
+  local gearbox = stepper("gearbox", function() return settings.gearbox end, function(v) settings.gearbox = v end,
+    { "auto", "manual" }, GEARBOX_NAMES, sendSelf)
   return { carRow(nil, nil, sendSelf), paintRow(nil, nil, sendSelf), handling, gearbox,
-    { label = "DONE", activate = done } }
+    { id = "done", activate = done } }
 end
 
 -- CHANGE TRACK, for the host of a room: the race goes to the others on DONE.
 -- What a hosted room can race. ELIMINATION sets its own laps, so LAPS goes.
-local ONLINE_MODES, ONLINE_MODE_NAMES = { "race", "elimination" }, { race = "RACE", elimination = "ELIMINATION" }
+local ONLINE_MODES = { "race", "elimination" }
+local PLAYS_ONLINE = { race = true, elimination = true }
 
 local function onlineMode()
-  return ONLINE_MODE_NAMES[settings.onlineMode] and settings.onlineMode or "race"
+  return PLAYS_ONLINE[settings.onlineMode] and settings.onlineMode or "race"
 end
 
 local function onlineModeRow()
-  local row = stepper("MODE", onlineMode, function(v) settings.onlineMode = v end, ONLINE_MODES, ONLINE_MODE_NAMES)
+  local row = stepper("mode", onlineMode, function(v) settings.onlineMode = v end, ONLINE_MODES,
+    { race = modes.get("race").name, elimination = modes.get("elimination").name })
   row.hint = function() return modes.get(onlineMode()).sub end
   return row
 end
@@ -1425,7 +1413,7 @@ end
 
 local function trackChangeRows(done)
   local rows = hostRaceRows()
-  rows[#rows + 1] = { label = "DONE", activate = function()
+  rows[#rows + 1] = { id = "done", activate = function()
       local ok, message = network.changeRace(hostRace())
       if ok == false and message then network.message = message end
       done()
@@ -1437,7 +1425,7 @@ end
 -- doesn't say, and drives ARCADE.
 local function setupText(handling, gearbox)
   if not handling then return nil end
-  return ASSIST_NAMES[handling] .. " " .. (gearbox == "manual" and "MANUAL" or "AUTO")
+  return ASSIST_NAMES[handling] .. " " .. GEARBOX_NAMES[gearbox == "manual" and "manual" or "auto"]
 end
 menu.setupText = setupText
 
@@ -1448,7 +1436,7 @@ menu.setupText = setupText
 -- The track this driver would like in a quick match, and how many in the room
 -- picked it. The race goes to the track with the most picks.
 local function pickRow()
-  local names, titles = { "any" }, { any = "ANY" }
+  local names, titles = { "any" }, { any = t("value.anyTrack") }
   for _, entry in ipairs(catalog.builtin()) do
     names[#names + 1] = entry.name
     titles[entry.name] = entry.title
@@ -1458,10 +1446,10 @@ local function pickRow()
     network.pickTrack(picked ~= "any" and picked or nil)
   end
   return {
-    label = "TRACK",
+    id = "track",
     value = function()
       local id = network.myPick
-      if not id then return "ANY" end
+      if not id then return t("value.anyTrack") end
       local count = network.pickCounts()[id] or 0
       return count > 1 and string.format("%s (%d)", titles[id], count) or titles[id]
     end,
@@ -1477,14 +1465,14 @@ local function typingCode()
 end
 
 local function onlineRows()
-  local back = { label = "BACK", activate = function()
+  local back = { id = "back", activate = function()
     network.disconnect()
     menu.go("main")
   end }
   local busy = network.status ~= "idle" and network.status ~= "error"
-  local room = { label = "ROOM CODE", disabled = busy, value = function()
+  local room = { id = "roomCode", disabled = busy, value = function()
       if ui.editing and ui.editing.field == "room" then return ui.editing.value .. "_" end
-      return network.roomCode ~= "" and network.roomCode or "ENTER CODE"
+      return network.roomCode ~= "" and network.roomCode or t("value.enterCode")
     end, activate = function()
       -- A second press takes what's typed, as Enter would.
       if ui.editing and ui.editing.field == "room" then return ui.commitEditing() end
@@ -1503,18 +1491,18 @@ local function onlineRows()
       ui.newScreen()
     end
   end
-  local changeCar = { label = "CHANGE CAR", disabled = not network.canChangeCar(), activate = open("car") }
+  local changeCar = { id = "changeCar", disabled = not network.canChangeCar(), activate = open("car") }
   if busy and (network.role == "queue" or network.isMatch()) then
     -- TRACK stays put once picks close, so the rows don't move under the cursor.
-    local rows = { { label = "CANCEL", activate = function() network.disconnect() end } }
+    local rows = { { id = "cancel", activate = function() network.disconnect() end } }
     if network.match and network.match.canPick then
       rows[2] = pickRow()
       rows[2].disabled = not network.picksOpen()
     end
     if network.match and network.match.canReady then
-      rows[#rows + 1] = { label = "START NOW", disabled = not network.canReady(), value = function()
+      rows[#rows + 1] = { id = "startNow", disabled = not network.canReady(), value = function()
           local ready, total = network.readyCount()
-          local yes = network.myReady and "YES" or "NO"
+          local yes = network.myReady and t("value.yes") or t("value.no")
           return total > 1 and string.format("%s %d/%d", yes, ready, total) or yes
         end, activate = function() network.setReady(not network.myReady) end }
     end
@@ -1527,40 +1515,40 @@ local function onlineRows()
     if network.isLeader() then
       local startable = network.canStart()
       -- The list skips a disabled row, so focus has to come back when it opens.
-      if startable and not menu.startable then menu.focusRow("START RACE", "online") end
+      if startable and not menu.startable then menu.focusRow("startRace", "online") end
       menu.startable = startable
-      rows[2] = { label = "START RACE", disabled = not startable, activate = function() network.startRace() end }
+      rows[2] = { id = "startRace", disabled = not startable, activate = function() network.startRace() end }
     end
-    rows[#rows + 1] = { label = "CANCEL", activate = function() network.disconnect() end }
+    rows[#rows + 1] = { id = "cancel", activate = function() network.disconnect() end }
     rows[#rows + 1] = changeCar
-    if network.canChangeRace() then rows[#rows + 1] = { label = "CHANGE TRACK", activate = open("track") } end
+    if network.canChangeRace() then rows[#rows + 1] = { id = "changeTrack", activate = open("track") } end
     rows[#rows + 1] = back
     return rows
   end
   local server = serverRow()
   local setup = {
     carRow(), paintRow(),
-    handlingRow("HANDLING", "assists"),
-    stepper("GEARBOX", function() return settings.gearbox end, function(v) settings.gearbox = v end,
-      { "auto", "manual" }, { auto = "AUTO", manual = "MANUAL" }),
-    { label = "PROFILE", value = function()
+    handlingRow("handling", "assists"),
+    stepper("gearbox", function() return settings.gearbox end, function(v) settings.gearbox = v end,
+      { "auto", "manual" }, GEARBOX_NAMES),
+    { id = "profile", value = function()
         local driver = account.driver()
-        return driver and driver.name or "NO NAME"
+        return driver and driver.name or t("value.noName")
       end, activate = function() menu.openProfile() end },
   }
   local actions = {
-    { label = "QUICK MATCH", activate = function() menu.quickMatch() end },
-    { label = "RANKED", activate = function() menu.rankedMatch() end },
-    { label = "RANKINGS", activate = function() menu.openRankings() end },
-    { label = "HOST A ROOM", activate = function() menu.go("host") end },
+    { id = "quickMatch", activate = function() menu.quickMatch() end },
+    { id = "ranked", activate = function() menu.rankedMatch() end },
+    { id = "rankings", activate = function() menu.openRankings() end },
+    { id = "hostARoom", activate = function() menu.go("host") end },
     room,
     -- A code typed but not entered counts: tapping JOIN takes it.
-    { label = "JOIN A ROOM", disabled = network.roomCode == "" and not typingCode(), activate = function()
+    { id = "joinARoom", disabled = network.roomCode == "" and not typingCode(), activate = function()
         if typingCode() then ui.commitEditing() end
         menu.connect("join")
       end },
   }
-  local privacy = { label = "PRIVACY & TERMS", activate = function() love.system.openURL(config.PRIVACY_URL) end }
+  local privacy = { id = "privacyTerms", activate = function() love.system.openURL(config.PRIVACY_URL) end }
   -- A phone's list pages, so the ways in come first and the server, which is
   -- seldom changed, goes down with the rest.
   local order = ui.mobile and { actions, setup, { server, privacy, back } }
@@ -1588,8 +1576,8 @@ function menu.openProfile()
 end
 
 -- `start` is what the field holds when it opens, when there's something to offer.
-local function editRow(label, field, value, pattern, max, done, start)
-  return { label = label, disabled = account.busy ~= nil, value = function()
+local function editRow(id, field, value, pattern, max, done, start)
+  return { id = id, disabled = account.busy ~= nil, value = function()
       if ui.editing and ui.editing.field == field then return ui.editing.value .. "_" end
       return value and value() or ""
     end, activate = function()
@@ -1607,45 +1595,45 @@ local function copiedCode()
 end
 
 -- A row that does something hard to undo asks for a second press.
-local function confirmRow(label, again, run)
-  return { id = label, label = confirming == label and again or label, disabled = account.busy ~= nil, activate = function()
-    if confirming == label then
+local function confirmRow(id, run)
+  return { id = id, label = t("account." .. id .. (confirming == id and "Again" or "")), disabled = account.busy ~= nil, activate = function()
+    if confirming == id then
       confirming = nil
       run()
     else
-      confirming = label
+      confirming = id
     end
   end }
 end
 
 local function profileRows()
-  local back = { label = "BACK", activate = function()
+  local back = { id = "back", activate = function()
     account.cancel()
     menu.go("online")
   end }
   local driver = account.driver()
   if not driver then
     return {
-      editRow("PICK A NAME", "name", nil, "^[%w_%-]$", 12, account.signUp),
-      editRow("I HAVE A RECOVERY CODE", "code", nil, "^[%w%-]$", 48, account.recover, copiedCode),
+      editRow("pickAName", "name", nil, "^[%w_%-]$", 12, account.signUp),
+      editRow("iHaveARecoveryCode", "code", nil, "^[%w%-]$", 48, account.recover, copiedCode),
       back,
     }
   end
   return {
-    editRow("NAME", "rename", function() return driver.name end, "^[%w_%-]$", 12, account.rename),
-    { label = menu.showCode and "HIDE RECOVERY CODE" or "SHOW RECOVERY CODE", activate = function()
+    editRow("name", "rename", function() return driver.name end, "^[%w_%-]$", 12, account.rename),
+    { id = "showCode", label = menu.showCode and t("account.hideCode") or t("account.showCode"), activate = function()
       menu.showCode = not menu.showCode
     end },
-    { label = "COPY RECOVERY CODE", activate = function()
+    { id = "copyRecoveryCode", activate = function()
       love.system.setClipboardText(account.recoveryCode())
-      account.message = "Copied. Keep it somewhere safe."
+      account.message = t("account.copied")
     end },
-    { label = "RANKED", value = function()
+    { id = "ranked", value = function()
         return menu.standing and rankings.describe(menu.standing) or "..."
       end, activate = function() love.system.openURL(config.DRIVER_URL .. "?name=" .. driver.name) end },
-    toggle("SEND MY LAPS", "sendLaps"),
-    confirmRow("SIGN OUT OF THIS DEVICE", "PRESS AGAIN TO SIGN OUT", account.signOut),
-    confirmRow("DELETE DRIVER", "PRESS AGAIN TO DELETE", account.forget),
+    toggle("sendMyLaps", "sendLaps"),
+    confirmRow("signOut", account.signOut),
+    confirmRow("delete", account.forget),
     back,
   }
 end
@@ -1655,27 +1643,24 @@ menu.profileRows = profileRows
 -- server last said, or what a driver is for.
 function menu.profileText()
   local driver = account.driver()
-  if account.busy then return "WAITING FOR THE SERVER..." end
+  if account.busy then return t("account.waiting") end
   local lines = {}
   if driver and menu.showCode then
     lines[#lines + 1] = account.recoveryCode()
-    lines[#lines + 1] = "Paste it into PROFILE on another device to race as " .. driver.name
-      .. " there. Anyone with it can. Lose it and every device, and the driver is gone."
+    lines[#lines + 1] = t("account.codeNote", { name = driver.name })
   end
   if account.message ~= "" then lines[#lines + 1] = account.message end
   if #lines == 0 then
     if driver then
       local profile = account.profile
-      lines[1] = profile and string.format("Since %s, on %d %s.", profile.since, profile.devices,
-        profile.devices == 1 and "device" or "devices") or ""
-      if confirming == "SIGN OUT OF THIS DEVICE" then
-        lines[1] = "You'll need your recovery code to get " .. driver.name .. " back on this device."
-      elseif confirming == "DELETE DRIVER" then
-        lines[1] = driver.name .. " goes from every device, for good."
+      lines[1] = profile and t("account.since", { date = profile.since, n = profile.devices }) or ""
+      if confirming == "signOut" then
+        lines[1] = t("account.signOutNote", { name = driver.name })
+      elseif confirming == "delete" then
+        lines[1] = t("account.deleteNote", { name = driver.name })
       end
     else
-      lines[1] = "Pick a name and the others see it online, instead of P2. No email, no password: "
-        .. "this device holds a key, and a recovery code moves it to another."
+      lines[1] = t("account.intro")
     end
   end
   return table.concat(lines, "\n\n")
@@ -1683,8 +1668,8 @@ end
 
 local function hostRows()
   local rows = hostRaceRows()
-  rows[#rows + 1] = { label = "START ROOM", activate = function() menu.connect("host") end }
-  rows[#rows + 1] = { label = "BACK", activate = function() menu.go("online") end }
+  rows[#rows + 1] = { id = "startRoom", activate = function() menu.connect("host") end }
+  rows[#rows + 1] = { id = "back", activate = function() menu.go("online") end }
   return rows
 end
 menu.hostRows = hostRows
@@ -1698,26 +1683,26 @@ function menu.connect(role)
   end
   local host, port = settings.serverAddress()
   network.connect(host, port, role, network.roomCode, onlineSelf(), race)
-  menu.go("online", "online/CANCEL")
+  menu.go("online", "online/cancel")
 end
 
 -- Looks for a race with whoever else is looking: no code, and the server picks.
 function menu.quickMatch()
   local host, port = settings.serverAddress()
   network.queue(host, port, onlineSelf())
-  menu.go("online", "online/CANCEL")
+  menu.go("online", "online/cancel")
 end
 
 -- RANKED: a quick match for drivers with a name, rated by the server.
 function menu.rankedMatch()
   if not account.driver() then
     menu.openProfile()
-    account.message = "Ranked needs a driver name. Pick one, then RANKED again."
+    account.message = t("account.rankedNeedsName")
     return
   end
   local host, port = settings.serverAddress()
   network.queue(host, port, onlineSelf(), "ranked")
-  menu.go("online", "online/CANCEL")
+  menu.go("online", "online/cancel")
 end
 
 function menu.testDrive(doc, track)
@@ -1774,7 +1759,7 @@ function menu.rows(screen)
   local rows = SCREENS[screen].rows()
   local kept = {}
   for _, row in ipairs(rows) do
-    if row.label ~= "BACK" then kept[#kept + 1] = row end
+    if row.id ~= "back" then kept[#kept + 1] = row end
   end
   return kept
 end
@@ -1783,28 +1768,26 @@ end
 -- their own, where they can be changed.
 local function touchRows()
   local pedals = not settings.autoGas
-  local gas = pedals and "GAS PEDAL" or "AUTO"
-  local rows
+  local rows = {}
+  local function add(what, how) rows[#rows + 1] = { t("touchList." .. what), t("touchList." .. how) } end
   if require("src.touch").tilt() then
-    rows = {
-      { "STEER", "TURN THE PHONE" }, { "ACCELERATE", gas },
-      { "BRAKE, REVERSE", pedals and "BRAKE PEDAL" or "HOLD BRAKE, LEFT" },
-    }
+    add("steer", "turnPhone")
+    add("accelerate", pedals and "gasPedal" or "auto")
+    add("brake", pedals and "brakePedal" or "holdBrakeLeft")
   elseif settings.touchSteer ~= "stick" then
-    rows = {
-      { "STEER", "LEFT, RIGHT" }, { "ACCELERATE", gas }, { "BRAKE, REVERSE", pedals and "BRAKE PEDAL" or "HOLD BRAKE" },
-    }
+    add("steer", "leftRight")
+    add("accelerate", pedals and "gasPedal" or "auto")
+    add("brake", pedals and "brakePedal" or "holdBrake")
   else
-    rows = {
-      { "STEER", "STICK" }, { "ACCELERATE", pedals and "GAS PEDAL, OR STICK UP" or "AUTO" },
-      { "BRAKE, REVERSE", pedals and "BRAKE PEDAL" or "STICK DOWN" },
-    }
+    add("steer", "stick")
+    add("accelerate", pedals and "gasPedalOrStick" or "auto")
+    add("brake", pedals and "brakePedal" or "stickDown")
   end
-  rows[#rows + 1] = { "DRIFT", "HOLD DRIFT" }
-  rows[#rows + 1] = { "BOOST", "TAP BOOST" }
-  if settings.gearbox == "manual" then rows[#rows + 1] = { "SHIFT GEARS", "DOWN LEFT, UP RIGHT" } end
-  if pedals then rows[#rows + 1] = { "GAS AND BRAKE AT ONCE", "THUMB ACROSS BOTH PEDALS" } end
-  rows[#rows + 1] = { "LIGHTS, HORN, RESET, PAUSE", "TOP RIGHT" }
+  add("drift", "holdDrift")
+  add("boost", "tapBoost")
+  if settings.gearbox == "manual" then add("shift", "shiftHow") end
+  if pedals then add("both", "bothHow") end
+  add("others", "topRight")
   return rows
 end
 
@@ -1964,7 +1947,7 @@ peerCar = function(peer)
   local spec = garage.byId(peer.car)
   if not spec then return nil end
   local paint = PAINTS[peer.paint or 1]
-  return spec, paint and paint.color or spec.color, setupText(peer.handling, peer.gearbox) or "ARCADE"
+  return spec, paint and paint.color or spec.color, setupText(peer.handling, peer.gearbox) or ASSIST_NAMES.arcade
 end
 
 -- Nothing here touches the saved settings: this race is the host's, not yours.
@@ -1974,7 +1957,7 @@ function menu.startOnline()
   local entry = { name = "online", title = cfg.title, def = cfg.def }
   -- A shared track came from someone else, so a bad one can't be allowed to throw.
   if not pcall(cachedTrack, entry) then
-    network.fail("The host's track couldn't be built")
+    network.fail(t("net.trackUnbuildable"))
     return
   end
   local peers = {}
@@ -2025,7 +2008,7 @@ local function findAnother()
   ui.nav = {}
   menu.demoRunning = false
   menu.enter()
-  menu.go("online", "online/CANCEL")
+  menu.go("online", "online/cancel")
 end
 
 -- The other drivers, to vote one out of a quick match. Two votes remove them.
@@ -2036,7 +2019,7 @@ local function voteRows()
     local voted = network.hasVotedOut(peer.slot)
     rows[#rows + 1] = {
       label = network.nameOf(peer.slot) .. "  " .. (spec and spec.name or "..."),
-      value = voted and function() return "VOTED" end or nil,
+      value = voted and function() return t("value.voted") end or nil,
       disabled = voted,
       id = tostring(i),
       activate = function()
@@ -2045,7 +2028,7 @@ local function voteRows()
       end,
     }
   end
-  rows[#rows + 1] = { label = "BACK", activate = function() menu.voting = false end }
+  rows[#rows + 1] = { id = "back", activate = function() menu.voting = false end }
   return rows
 end
 
@@ -2065,8 +2048,8 @@ local function pauseCarRows(rows)
   local keys = driverKeys(two)
   local apply = function() menu.applyCar(index) end
   if two then rows[#rows + 1] = driverRow() end
-  rows[#rows + 1] = carRow("CAR", keys.car, apply)
-  rows[#rows + 1] = paintRow("PAINT", keys.hue, apply)
+  rows[#rows + 1] = carRow("car", keys.car, apply)
+  rows[#rows + 1] = paintRow("paint", keys.hue, apply)
   return true
 end
 
@@ -2075,34 +2058,34 @@ function menu.pauseRows()
   local fromEditor = rm.opts().fromEditor
   local canVote = rm.isOnline() and network.canVoteOut()
   if not canVote then menu.voting = false end
-  if menu.voting then return voteRows(), "VOTE OUT", "vote" end
+  if menu.voting then return voteRows(), t("pause.voteOut"), "vote" end
   local rows = {
-    { label = "RESUME", primary = true, activate = function() rm.setPaused(false) end },
+    { id = "resume", primary = true, activate = function() rm.setPaused(false) end },
   }
   if not rm.isOnline() then
-    rows[#rows + 1] = { label = "RESTART", activate = function() rm.restart() end }
+    rows[#rows + 1] = { id = "restart", activate = function() rm.restart() end }
   end
   -- After RESTART, so RESUME and RESTART stay where hands know them.
   pauseCarRows(rows)
   if canVote then
-    rows[#rows + 1] = { label = "VOTE OUT", activate = function()
+    rows[#rows + 1] = { id = "voteOut", activate = function()
       menu.voting = true
-      ui.newScreen("vote/" .. (network.peerList()[1] and "1" or "BACK"))
+      ui.newScreen("vote/" .. (network.peerList()[1] and "1" or "back"))
     end }
   end
   -- Offline, where the race waits: the controls can be moved mid-race.
   if not rm.isOnline() and require("src.touch").shown() then
-    rows[#rows + 1] = { label = "TOUCH LAYOUT", activate = function()
+    rows[#rows + 1] = { id = "touchLayout", activate = function()
       menu.touchEditing = true
       require("src.menus.touch_layout").open(function()
         menu.touchEditing = false
-        ui.newScreen("pause/TOUCH LAYOUT")
+        ui.newScreen("pause/touchLayout")
       end)
     end }
   end
-  rows[#rows + 1] = { label = fromEditor and "BACK TO EDITOR" or "QUIT TO MENU", activate = quitRace }
+  rows[#rows + 1] = { id = fromEditor and "backToEditor" or "quitToMenu", activate = quitRace }
   -- An online race can't stop for one player, and their car is coasting.
-  return rows, rm.isOnline() and "RACE STILL RUNNING" or "PAUSED", "pause"
+  return rows, rm.isOnline() and t("pause.stillRunning") or t("pause.title"), "pause"
 end
 
 function menu.drawPause(sw, sh)
@@ -2111,7 +2094,7 @@ end
 
 -- A car's line in a rated race: its time, or why it has none, and its rating's move.
 function menu.ratedText(seat, time)
-  if seat.outcome == "flagged" then return "FLAGGED" end
+  if seat.outcome == "flagged" then return t("results.flagged") end
   if network.rated.note then return time end
   return string.format("%s  %+d", time, seat.delta)
 end
@@ -2119,14 +2102,13 @@ end
 -- What the ranked race did to this driver's rating, or why it did nothing yet.
 function menu.ratingLine()
   local rated = network.rated
-  if not rated then return "RATING WHEN EVERYONE IS IN", colors.muted end
-  if rated.note then return "NOT RATED: " .. rated.note:upper(), colors.muted end
+  if not rated then return t("results.ratingLater"), colors.muted end
+  if rated.note then return t("results.notRatedWhy", { why = t.upper(t.said(rated.note)) }), colors.muted end
   local mine = rated.seats[network.slot]
-  if not mine then return "NOT RATED", colors.muted end
-  if mine.outcome == "flagged" then
-    return string.format("RATING %d (%+d)  THE REFEREE FLAGGED THIS RACE", mine.rating, mine.delta), colors.kerb
-  end
-  return string.format("RATING %d (%+d)", mine.rating, mine.delta), mine.delta >= 0 and colors.marshal or colors.paint
+  if not mine then return t("results.notRated"), colors.muted end
+  local figures = { rating = string.format("%d", mine.rating), change = string.format("%+d", mine.delta) }
+  if mine.outcome == "flagged" then return t("results.ratingFlagged", figures), colors.kerb end
+  return t("results.rating", figures), mine.delta >= 0 and colors.marshal or colors.paint
 end
 
 -- The buttons under the results: race again, the online choices, and out.
@@ -2156,29 +2138,29 @@ function menu.resultsRows()
   elseif panel == "track" then
     return trackChangeRows(close), "track"
   elseif not rm.isOnline() then
-    rows[1] = { label = "RACE AGAIN", primary = true, activate = function() rm.restart() end }
+    rows[1] = { id = "raceAgain", primary = true, activate = function() rm.restart() end }
   elseif network.canRematch() then
     local voted, total = network.rematchCount()
     if network.hasVoted() then
-      rows[1] = { label = string.format("WAITING %d/%d", voted, total), disabled = true }
+      rows[1] = { id = "waiting", label = t("results.waiting", { votes = voted, of = total }), disabled = true }
     else
-      rows[1] = { label = voted > 0 and string.format("REMATCH %d/%d", voted, total) or "REMATCH", primary = true,
+      rows[1] = { id = "rematch", label = voted > 0 and t("results.rematch", { votes = voted, of = total }) or nil, primary = true,
         activate = function() network.voteRematch() end }
     end
   end
   if rm.isOnline() and network.isMatch() then
     -- A ranked race has no rematch, so racing again is finding another.
-    rows[#rows + 1] = { label = network.isRanked() and "RACE AGAIN" or "FIND ANOTHER", primary = #rows == 0,
+    rows[#rows + 1] = { id = network.isRanked() and "raceAgain" or "findAnother", primary = #rows == 0,
       activate = findAnother }
   end
   -- Between races: the next one goes on the new car, or the host's new track.
   if rm.isOnline() and network.canChangeCar() and next(network.peers) then
-    rows[#rows + 1] = { label = "CHANGE CAR", activate = open("car") }
+    rows[#rows + 1] = { id = "changeCar", activate = open("car") }
   end
   if rm.isOnline() and network.canChangeRace() and next(network.peers) then
-    rows[#rows + 1] = { label = "CHANGE TRACK", activate = open("track") }
+    rows[#rows + 1] = { id = "changeTrack", activate = open("track") }
   end
-  rows[#rows + 1] = { label = rm.opts().fromEditor and "BACK TO EDITOR" or "QUIT TO MENU", activate = quitRace }
+  rows[#rows + 1] = { id = rm.opts().fromEditor and "backToEditor" or "quitToMenu", activate = quitRace }
   return rows
 end
 
