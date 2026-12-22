@@ -84,6 +84,7 @@ function dynamics.new(spec, assist)
     revCut = false,     -- the rev limiter is holding the engine back
     limiting = false,   -- the engine is up against the limiter
     ax = 0, ay = 0,
+    roadAx = 0, roadAy = 0,  -- the share of those from forces at the road, which shift the weight
     slip = 0,
     beta = 0,
     slideAngle = 0,
@@ -681,8 +682,8 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local aeroShift = downforce * ((spec.aeroFront or spec.weightFront) - spec.weightFront) / 2
   local staticF = totalWeight * spec.weightFront / 2 + aeroShift
   local staticR = totalWeight * (1 - spec.weightFront) / 2 - aeroShift
-  local longShift = spec.mass * c.ax * spec.cgHeight / spec.wheelbase / 2 * assist.transfer
-  local latTotal = spec.mass * c.ay * spec.cgHeight / spec.track * assist.transfer
+  local longShift = spec.mass * c.roadAx * spec.cgHeight / spec.wheelbase / 2 * assist.transfer
+  local latTotal = spec.mass * c.roadAy * spec.cgHeight / spec.track * assist.transfer
   -- Off the gas, eased in, so a lift or a brake swings the tail but a car
   -- driven round on the throttle keeps its balance. It starts a slide rather
   -- than swinging one further, so it's gone by K.HOLD_ARM_BETA, in a drift (which
@@ -892,6 +893,11 @@ function dynamics.step(c, input, vx, vy, r, dt)
     slipSum = slipSum + w.slide
   end
 
+  -- What the road does to the car, which is what tips it: pushing at the tyres,
+  -- below its middle. Everything added from here on (drag, boost, a drift's carry,
+  -- a launch, a tow) pushes at its middle and leaves the weight where it is.
+  local roadX, roadY = fxTotal, fyTotal
+
   -- Aero drag acts through the centre of the car
   local dragForce = 0.5 * 1.2 * spec.dragArea * speed * (1 - c.slipstream * K.SLIPSTREAM_DRAG_CUT)
   fxTotal = fxTotal - dragForce * vx
@@ -930,7 +936,10 @@ function dynamics.step(c, input, vx, vy, r, dt)
     local carry = assist.carry
     if assist.brakeCarry then carry = carry * (1 - (1 - assist.brakeCarry) * min(1, brakeInput * 2)) end
     -- Along the car, so the power given back is never more than `carry` of it.
-    fxTotal = fxTotal + scrub / max(speed, 1) * carry + spec.mass * assist.tow * c.slipstream * pedal
+    -- It stands for tyres that scrub less, so it's the road's too.
+    local spared = scrub / max(speed, 1) * carry
+    roadX = roadX + spared
+    fxTotal = fxTotal + spared + spec.mass * assist.tow * c.slipstream * pedal
   end
   -- A launch is a shove, not more torque, so it isn't lost to wheelspin. It only
   -- lasts while the driver stays on the throttle.
@@ -944,7 +953,10 @@ function dynamics.step(c, input, vx, vy, r, dt)
   -- Boost pushes the car itself. Sent through the tyres it would be cut by
   -- traction control just where it's wanted, in low gears and out of corners.
   local bites = boosting and not c.reverse
-  if bites then fxTotal = fxTotal + spec.boostForce end
+  if bites then
+    fxTotal = fxTotal + spec.boostForce
+    roadX = roadX + spec.boostForce * K.BOOST_TIP
+  end
   -- A drift's carry (K.DRIFT_CARRY) works the same way, boost or not.
   local carry = 0
   -- Only on the handbrake or, let go, on the gas, and only once it's a slide:
@@ -972,10 +984,13 @@ function dynamics.step(c, input, vx, vy, r, dt)
 
   c.slip = slipSum / 4
 
-  -- Filtered accelerations drive next step's weight transfer.
+  -- Filtered accelerations drive next step's weight transfer: the road's share of
+  -- them. The whole of them is for what the car and its driver feel.
   local k = 1 - math.exp(-dt / K.LOAD_LAG)
   c.ax = c.ax + (fxTotal / spec.mass - c.ax) * k
   c.ay = c.ay + (fyTotal / spec.mass - c.ay) * k
+  c.roadAx = c.roadAx + (roadX / spec.mass - c.roadAx) * k
+  c.roadAy = c.roadAy + (roadY / spec.mass - c.roadAy) * k
 
   return fxTotal, fyTotal, mzTotal
 end

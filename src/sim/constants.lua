@@ -81,6 +81,10 @@ K.HOLD_FADE = 2.5              -- a hold is at full strength until it's down to 
 K.LAUNCH_FADE = 0.15        -- share of redline over which a launch goes from full to none
 K.LAUNCH_PUSH = 7.8           -- extra pull from a perfect launch (m/s^2), fading away
 K.LAUNCH_TIME = 1.2
+-- Boost blows out of the tailpipes, below the car's middle, so it sits the car on
+-- its tail by this share of what tyres pushing as hard would. It keeps a boosted
+-- car from turning in tighter than it does off boost.
+K.BOOST_TIP = 0.6
 K.BOOST_MIN_TANK = 0.25     -- seconds of boost needed to light it again
 -- Boost takes the car where its nose points: the way it's travelling is swung
 -- towards the nose, faster the further apart they are, up to this much

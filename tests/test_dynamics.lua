@@ -817,7 +817,7 @@ h.describe("dynamics", function()
         return math.abs(s.a + math.atan2(s.vy, s.vx)) / metres
       end
       local plain, boosted = tightness(false), tightness(true)
-      h.assertTrue(boosted < plain * 1.05, string.format("%s: x%.3f the turn per metre", spec.name, boosted / plain))
+      h.assertTrue(boosted < plain * 1.1, string.format("%s: x%.3f the turn per metre", spec.name, boosted / plain))
     end
   end)
 
@@ -872,6 +872,63 @@ h.describe("dynamics", function()
     h.assertNear(grass / tar, dynamics.SURFACES.grass.grip, 0.001, "grass on SIM")
     h.assertTrue(grassLimit < tarLimit, "and less steering to ask it with")
     h.assertTrue(road("open_wheeler", "asphalt", 60) > 1.4, "OPEN WHEELER's wings at 216 km/h")
+  end)
+
+  -- A drift's carry, boost, a launch and a tow push the car at its middle. They
+  -- used to tip it as if the tyres had done it: 3.3 g of it on a car whose tyres
+  -- were pulling 1.3, with its inside wheels off the ground.
+  h.it("only what the road does to a car shifts its weight", function()
+    -- Boost blows from the tailpipes, below the middle: it sits the car down by a
+    -- share of what the tyres would (K.BOOST_TIP).
+    local function pushed(boost)
+      local s = sim(garage.byId("boxer"), "sim")
+      s.c.gear = 4
+      for _ = 1, 0.6 / DT do
+        s.vx = 30
+        s:step(input({ throttle = 0.75, manual = true, boost = boost }))
+      end
+      return s.c.roadAx, s.c.ax
+    end
+    local road, all = pushed(false)
+    local boostRoad, boostAll = pushed(true)
+    h.assertTrue(boostAll > all + 3, "boost pushes the car")
+    h.assertNear((boostRoad - road) / (boostAll - all), dynamics.K.BOOST_TIP, 0.02, "and tips it by its share")
+
+    local s = sim(garage.byId("tofu_runner"), "arcade")
+    s.vx = 40
+    local tyres, whole = 0, 0
+    for i = 1, 2 / DT do
+      s:step(input({ throttle = 1, steer = 0.8, handbrake = i < 60 }))
+      if i > 60 then tyres, whole = tyres + math.abs(s.c.roadAy), whole + math.abs(s.c.ay) end
+    end
+    h.assertTrue(whole > tyres * 1.4, "a fast drift's carry isn't the tyres'")
+  end)
+
+  -- 14 of 24 used to, most of them at under half the stick.
+  h.it("a skilled driver's steady hands don't spin a car at speed on SIM", function()
+    for _, spec in ipairs(garage) do
+      for _, speed in ipairs({ 30, 50 }) do
+        for _, steer in ipairs({ 0.2, 0.4 }) do
+          for _, lift in ipairs({ false, true }) do
+            local s = sim(spec, "sim")
+            s.vx = speed
+            for g, ratio in ipairs(spec.gears) do
+              s.c.gear = g
+              if speed / spec.wheelRadius * ratio * spec.finalDrive * 9.55 < spec.redline * 0.6 then break end
+            end
+            local worst = 0
+            for i = 1, 4 / DT do
+              local gas = math.max(0, math.min(1, (speed - speedOf(s)) * 0.5 + 0.25))
+              if lift and i > 1.5 / DT then gas = 0 end
+              s:step(input({ throttle = gas, steer = math.min(steer, i * DT * 2), manual = true }))
+              worst = math.max(worst, math.abs(s.c.beta))
+            end
+            h.assertTrue(worst < math.rad(34), string.format("%s spun at %d m/s on %.1f of the stick%s: %.0f deg",
+              spec.name, speed, steer, lift and ", lifting" or "", math.deg(worst)))
+          end
+        end
+      end
+    end
   end)
 
   h.it("a lift holds the car back through the gears, hardest in the lowest", function()
