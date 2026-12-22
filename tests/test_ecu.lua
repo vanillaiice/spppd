@@ -85,7 +85,7 @@ h.describe("ECU maps", function()
       s:step(gas)
       h.assertEq(s.c.escActive > 0, true, id .. " stability control")
       -- Closed, the engine only brakes the car, as on any lift.
-      local lift = -s.c.spec.engineBrake * s.c.spec.wheelRadius
+      local lift = -s.c.spec.engineBrake * s.c.spec.gears[s.c.gear] * s.c.spec.finalDrive
       h.assertBetween(s.c.inputTorque, lift, 0, id .. " wheel torque")
     end
   end)

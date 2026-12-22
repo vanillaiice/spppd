@@ -117,7 +117,8 @@ K.DRIFT_CARRY_SPREAD = 0.5
 K.TURN_IN_TIME = 0.4
 K.TURN_IN_FADE = 0.4
 K.TURN_IN_RATE = 0.5
-K.TURN_IN_LIFT = 0.2
+-- A lift gives the help back: all of it with the gas under LIFT, none over GAS.
+K.TURN_IN_LIFT, K.TURN_IN_GAS = 0.1, 0.3
 -- Stability control's catch comes in at a slide of ESC_SLIDE (rad) for the AI
 -- and any map that doesn't say; each car's ECU map sets its own (`escSlide`).
 K.ESC_SLIDE = 0.11

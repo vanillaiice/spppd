@@ -874,6 +874,51 @@ h.describe("dynamics", function()
     h.assertTrue(road("open_wheeler", "asphalt", 60) > 1.4, "OPEN WHEELER's wings at 216 km/h")
   end)
 
+  h.it("a lift holds the car back through the gears, hardest in the lowest", function()
+    for _, spec in ipairs(garage) do
+      local top = #spec.gears
+      local function coast(gear, throttle)
+        local s = sim(spec, "sim")
+        s.vx, s.c.gear = 15, gear
+        for _ = 1, 0.5 / DT do s:step(input({ manual = true, throttle = throttle })) end
+        return s.c.inputTorque
+      end
+      if top > 1 then
+        -- The ratio counts twice: it turns the engine faster, and multiplies its drag.
+        h.assertTrue(coast(1) < coast(top) * 2.5 and coast(top) < 0, spec.name .. " in first")
+      else
+        h.assertTrue(coast(1) < 0, spec.name .. " slows on its motor")
+      end
+    end
+    -- And changing gear, nothing's connected.
+    local s = sim(garage.byId("boxer"), "sim")
+    s.vx, s.c.gear, s.c.shiftTimer = 15, 2, 0.1
+    s:step(input({ manual = true }))
+    h.assertEq(s.c.inputTorque, 0, "mid-shift")
+  end)
+
+  -- Lifting to 19% gas used to give back all the turn help and 20% none of it,
+  -- and engine braking switched off at 2%.
+  h.it("the pedal eases from a lift to the gas, with no step on the way", function()
+    for _, mode in ipairs({ "arcade", "sport" }) do
+      for _, id in ipairs({ "rocket", "hot_hatch", "4wd_monster" }) do
+        local spec, torque, help = garage.byId(id), nil, nil
+        local full = spec.peakTorque * spec.gears[3] * spec.finalDrive
+        for step = 0, 40 do
+          local s = sim(spec, mode)
+          s.vx, s.c.gear = 25, 3
+          for _ = 1, 1.5 / DT do s:step(input({ throttle = step / 100, steer = 0.4, manual = true })) end
+          local label = string.format("%s %s at %d%% gas: ", spec.name, mode, step)
+          if torque then
+            h.assertNear(s.c.inputTorque, torque, full * 0.05, label .. "torque")
+            h.assertNear(s.c.turnIn, help, 0.1, label .. "turn help")
+          end
+          torque, help = s.c.inputTorque, s.c.turnIn
+        end
+      end
+    end
+  end)
+
   -- A respawn is a new start: nothing of the run up to it is left, and whatever
   -- the model gains later has to be named in dynamics.lua to outlive one.
   h.it("a car put back on the road starts as new, with what it earned", function()

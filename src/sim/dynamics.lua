@@ -489,11 +489,10 @@ function K.drive(c, input, pedal, vx, dt)
   local torque = engine.run(c, pedal, min(coupled, cut), dt, rev)
   if c.shiftTimer > 0 or rev then return 0 end
   if c.reverse and abs(vx) > K.REVERSE_TOP_SPEED then return 0 end
-  if abs(pedal) < 0.02 and not c.reverse then
-    return -engine.braking(c, vx) * s.wheelRadius * (shaft < 0 and -1 or 1)
-  end
-  if coupled > cut then return 0 end
-  return torque * ratio * s.drivelineEfficiency * (c.reverse and -1 or 1)
+  local drag = 0
+  if not c.reverse then drag = engine.braking(c, vx, pedal) * ratio * (shaft < 0 and -1 or 1) end
+  if coupled > cut then return -drag end
+  return torque * ratio * s.drivelineEfficiency * (c.reverse and -1 or 1) - drag
 end
 
 -- Main step -------------------------------------------------------------
