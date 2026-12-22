@@ -802,20 +802,22 @@ h.describe("dynamics", function()
 
   -- The bite swings the travel towards the nose and never turns the nose, so a
   -- turn on grip, where the two already agree, is hardly any tighter.
+  -- It's measured as turn per metre: a boosted car covers more ground in the
+  -- second, so it's further across the road on the very same line.
   h.it("boost doesn't make a car corner much harder", function()
     for _, spec in ipairs(garage) do
-      local function across(boost)
+      local function tightness(boost)
         local s = sim(spec, "arcade")
         s.vx = 30
-        for _ = 1, 1 / DT do s:step(input({ throttle = 1, steer = 1, boost = boost })) end
-        return s.y
+        local metres = 0
+        for _ = 1, 1 / DT do
+          s:step(input({ throttle = 1, steer = 1, boost = boost }))
+          metres = metres + speedOf(s) * DT
+        end
+        return math.abs(s.a + math.atan2(s.vy, s.vx)) / metres
       end
-      local plain, boosted = math.abs(across(false)), math.abs(across(true))
-      -- Off boost ARCADE's traction control lets a rear-drive tail out a
-      -- little (`tcSlide`), which costs the plain run some of its speed: more
-      -- on a car whose ECU lets more go (OPEN WHEELER 1.18).
-      local bound = spec.drive == "RWD" and 1.2 or 1.12
-      h.assertTrue(boosted < plain * bound, string.format("%s: %.2f m vs %.2f m", spec.name, boosted, plain))
+      local plain, boosted = tightness(false), tightness(true)
+      h.assertTrue(boosted < plain * 1.05, string.format("%s: x%.3f the turn per metre", spec.name, boosted / plain))
     end
   end)
 

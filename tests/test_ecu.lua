@@ -90,6 +90,24 @@ h.describe("ECU maps", function()
     end
   end)
 
+  -- It used to put its own push, next to nothing on these maps, in place of the
+  -- turn help's, so a car running a little wide lost the help mid-corner.
+  h.it("leave the turn help on a car that runs wide", function()
+    local ecu = require("src.sim.ecu")
+    for _, id in ipairs({ "zapper", "big_bull", "rocket" }) do
+      local s = body.sim(garage.byId(id), "sport")
+      s:step(body.input())
+      s.c.slideAngle = 0
+      for _, side in ipairs({ 1, -1 }) do
+        local help = side * 2500
+        local moment = ecu.stability(s.c, help, 1, side * 1, side * -0.4, 0, 0, 0)
+        h.assertTrue(moment * side >= 2500, id .. " kept " .. moment)
+        -- And turning too much, it still pushes back.
+        h.assertTrue(ecu.stability(s.c, 0, 1, side * 0.5, side * 0.6, 0, 0, 0) * side < 0, id .. " catches a spin")
+      end
+    end
+  end)
+
   h.it("leave the AI on its mode's own map, and give AUTO GAS the car's", function()
     local spec = garage.byId("screamer")
     local s = body.sim(spec, "arcade")
