@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Change HANDLING and TIME while you drive in FREESTYLE.** They're in the pause
+  menu, under CAR and PAINT. The car keeps its speed, and the skid marks stay.
 - **The game speaks French.** It follows your device's language, or pick one with
   LANGUAGE (SETTINGS, MORE).
 - **Full steering turns as hard as the car can.** All the way over used to

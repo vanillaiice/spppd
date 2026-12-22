@@ -31,8 +31,6 @@ Last updated 2026-12-12.
   well enough to be fun to escape.
 - **A harder referee for ranked:** checking each car against its own top speed and
   the track's shape, not only what no car can do.
-- **More to change mid-drive in freestyle:** time of day and handling from the pause
-  menu, as car and paint already are.
 - **Pass battles:** a 1v1 in two runs, the leader and the chaser swapping places. The
   chaser wins a run by getting past, the leader by pulling out a set gap, and if neither
   happens they go again. Against the AI and in online rooms.
