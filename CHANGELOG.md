@@ -14,6 +14,8 @@
   highlight facing the light, and a car in your headlights leaves the road past
   it dark. These are off on LOW effects.
 - **Fence and bush shadows no longer float loose at dusk.**
+- **The supercharger's whine is rounder and a little quieter.** It was shrill at
+  high revs.
 
 - **Every car has its own electronics on each handling mode.** A hot hatch
   or a family SUV catches every twitch, a sports car lets its tail out a

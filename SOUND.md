@@ -40,7 +40,7 @@ change to either file leaves the other's renders alone.
 | Noise ringing in resonators | Pipes, dead metal. Never a clean sine for a mechanical sound |
 | Sawtooths a little off each other | Rubber stick-slipping: the squeal |
 | Sines | Only things that really whine: thump under a crash, and a turbo's faint whistle, which must wander |
-| A narrow pulse, clean | The supercharger's whine, and nothing else |
+| A sine with a touch of its 2nd and 3rd harmonics | The supercharger's whine, and nothing else |
 | Slides that fall, noise that coarsens as it dies | How things end |
 | Pulse lead, saw bass, sine-drop kick, noise drums, all low-passed | The menu music, and nothing else |
 
@@ -87,14 +87,16 @@ These came from the user playing the game. Measurements don't overrule them.
   1.7 kHz, sliding up a 3:1 range to 2.3 kHz. It's now air with a faint wandering whistle
   under it, picked by ear on the bench out of three, and pressure lifts it by about half
   an octave. Don't put a clean tone or a wide sweep back.
-- The supercharger is the opposite case, and the only exception to the top-end rules.
-  Three rounds of takes failed for keeping its note low and buried in noise and
-  detuning: "missing that signature whine", "whine should really be dominant, it's like
-  piiiiin". It's now one clean 20% duty pulse, 350 to 1650 Hz, climbing 4.7:1 with the
-  revs, about 5 dB louder than the old one at full revs, with last round's grit
-  under it. Picked by ear out of three. Not a turbo's ruling: don't soften it to fit
-  the rules below. What was "robotic" in the old one was a low stack of harmonics, not
-  a clean note.
+- The supercharger is the opposite case: a clean note, and the note dominates. Three
+  rounds of takes failed for keeping it low and buried in noise and detuning:
+  "missing that signature whine", "it's like piiiiin". The bright 20% pulse picked
+  then, climbing to 1650 Hz, turned out "too strident" in play (2026-12-22): half its
+  energy at full revs was over 2.5 kHz. It's now nearly a sine, 350 to 1350 Hz, about
+  3 dB quieter, picked by ear over a twin screw's whirr and a lower whine with intake.
+  Don't bury it, and don't brighten it.
+- The same day turbos were called "a ghost or hollow can or wind", but three
+  replacements (a steady hiss with no note, a high thin whistle, air chopped by the
+  exhaust pulses) were all "trash", and the user kept the turbo as it is.
 - APEX's rotary tone is a street engine's, smooth and buzzy: picked by ear out of
   three, over a bridge port and a higher, harder race port. But with no brap at all it
   was "not it, it needs more brap". The brap on it was picked out of three: at idle, on
@@ -123,7 +125,7 @@ different kind of sound.
 | 60 Hz to 1 kHz | Engine. Crash thumps pass through. Road and wind sit under it, quietly |
 | 300 Hz to 1 kHz | The engine's phone presence. Keep this strong. The tyre howl's note sits in it, at about 520 Hz, and so does the turbo's whistle, at 470 to 680 Hz under full pressure |
 | 1 to 2.5 kHz | The howl's harmonics, the turbo's air, menus, the top of the boost |
-| 3 kHz and up | Nothing steady, but for the supercharger's whine at high revs. Only crash edges and other things that are over quickly |
+| 3 kHz and up | Nothing steady. Only crash edges and other things that are over quickly |
 
 ### Levels
 
@@ -168,8 +170,8 @@ Car to car, a scene's mix stays within about 4 dB, on either kind of speaker.
   gets: spectral flatness under 0.35 from 200 Hz to 8 kHz, and at most about 5% of its
   energy above 4 kHz. Look at those two, not only loudness. The old boost read 0.93 and
   about two thirds, and passing every level target said nothing about that. Read `flat` and `high`
-  in `analyze.py`'s spectrum table as faults, not as notes. `blower` is the one
-  exception, by ruling: 21% above 4 kHz at full revs, and 4.5% at its rendered pitch.
+  in `analyze.py`'s spectrum table as faults, not as notes. `blower` was once let
+  off, at 21% above 4 kHz at full revs, and was "too strident". It's under 1% now.
 - A steady noise moves, by `wander` or `swell`. Fresh noise that doesn't is a fault on
   the line, not a sound.
 
@@ -198,7 +200,7 @@ and blow-offs, 3% for menus. The start lights and the finish don't: they're sign
 First launch renders everything, on phones with no JIT. `love . --sounds new <folder>`
 prints the time with the JIT off. It's at 2.4 to 2.8 s now, run to run, which is over budget: keep it
 within 10% of 1.9 s, which took about 12 s on the Galaxy A04. Compare several runs, as
-one is too noisy to judge a small change. The supercharger takes about 0.2 s and the
+one is too noisy to judge a small change. The supercharger takes about 0.04 s and the
 three turbos about 0.33 s, and shortening their 1.7 s loops is the first place to save. Anything longer has to pay for itself: shorten a loop, or drop
 oversampling somewhere it isn't doing anything.
 
@@ -430,7 +432,7 @@ the same car at the same rpm. `[` and `]` change car.
 8. **Turbo in a race:** picked on the bench, away from a real lap. It's quieter than the
    old whistle and its note shares the engine's band, so does it still come through on
    a straight? `TURBO_RMS` and `TURBO_WHISTLE` set that, and `turboPitch` sets the rise.
-9. **Supercharger in a race:** also picked on the bench. It's meant to dominate, so the
+9. **Supercharger in a race:** the rounder note was picked on the bench. It's meant to dominate, so the
    question is a whole lap: is a held note this loud still good on MUSCLE MONSTER and
    BAJA BEAST, or tiring? The volume is the `blower` line in `audio.engineMix`, and
    `blowerPitch` sets the climb.

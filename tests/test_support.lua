@@ -623,7 +623,8 @@ h.describe("audio", function()
   end)
 
   h.it("a supercharger's whine climbs hard with the revs", function()
-    h.assertBetween(audio.blowerPitch(1) / audio.blowerPitch(0), 4, 5.5, "sweep")
+    h.assertBetween(audio.blowerPitch(1) / audio.blowerPitch(0), 3.5, 4.5, "sweep")
+    h.assertTrue(audio.blowerPitch(1) <= 1.4, "it turns shrill any higher")
   end)
 
   h.it("a supercharger's whine is what you hear of it", function()
@@ -637,7 +638,7 @@ h.describe("audio", function()
       total = total + v * v
       re, im = re + v * math.cos(step * i), im + v * math.sin(step * i)
     end
-    h.assertTrue((re * re + im * im) * 2 / n / total > 0.2, "the note is lost")
+    h.assertTrue((re * re + im * im) * 2 / n / total > 0.8, "a clean note, without a stack of harmonics to make it strident")
   end)
 
   h.it("a turbo's pitch moves too little to scream", function()

@@ -248,18 +248,13 @@ local TURBO_AIR = { lowHz = 1000, damping = 0.8, highHz = 240, gain = 0.8,
 local TURBO_WHISTLE = { 520, 0.3 }
 local TURBO_DRIFT = { { 3, 0.05 }, { 5, 0.03 }, { 11, 0.015 } }
 local TURBO_SECONDS, TURBO_RMS = 1.7, 0.2
--- A supercharger is one thin, piercing note that climbs hard with the revs, and that
--- note is the sound: the grit and the engine go under it. It's a narrow pulse, as
--- BLOWER_PARTS of { harmonic, level }, with no detuning, which only muddied it. What
--- keeps it from the old flying saucer is a single high note instead of a low stack of
--- harmonics, and the grit. BLOWER_WHINE is its share of the mix and BLOWER_RING how
--- much of that is noise ringing at the same pitches.
-local BLOWER_SECONDS, BLOWER_PEAK = 1.7, 0.64
+-- A supercharger is one clean note that climbs with the revs, and that note is the
+-- sound: the engine goes under it. BLOWER_PARTS is { harmonic, level }, nearly a sine:
+-- the thin bright pulse it was before had half its energy over 2.5 kHz at full revs,
+-- and was "too strident".
+local BLOWER_SECONDS, BLOWER_PEAK = 1.7, 0.36
 local BLOWER_HZ = 1000
-local BLOWER_PARTS = { { 1, 1 }, { 2, 0.81 }, { 3, 0.54 }, { 4, 0.25 }, { 6, 0.17 }, { 7, 0.23 } }
-local BLOWER_WHINE, BLOWER_RING = 0.88, 0.12
-local BLOWER_DRIFT = { { 3, 0.05 }, { 5, 0.03 }, { 11, 0.015 } }
-local BLOWER_GRIT = { saws = { 297, 304, 311 }, grit = 0.5, lowHz = 1300, highHz = 200 }
+local BLOWER_PARTS = { { 1, 1 }, { 2, 0.26 }, { 3, 0.07 } }
 -- { harmonic, level }. Close-packed, because a few clean partials sliding up
 -- together is the sound of a flying saucer.
 local MOTOR_PARTIALS = { { 1, 0.3 }, { 2, 0.22 }, { 3, 0.2 }, { 4, 0.14 }, { 6, 0.14 }, { 9, 0.1 }, { 13, 0.06 } }
@@ -575,62 +570,16 @@ function audio.turboBoostData(turbos)
   return soundData(TURBO_SECONDS, function(_, i) return mixed:getSample(i) * gain end)
 end
 
--- Rough saws, a little apart, each stroke its own size.
-local function blowerGrit()
-  local settings = BLOWER_GRIT
-  local rng = love.math.newRandomGenerator(91)
-  local filter, tune = lowpass(0.9)
-  local cut = highpass(settings.highHz)
-  tune(settings.lowHz)
-  local notes = {}
-  for k, hz in ipairs(settings.saws) do notes[k] = { hz = hz, at = k / 3, step = 0, size = 1 } end
-  local base = soundData(BLOWER_SECONDS + 0.2, function(t, i)
-    local total = 0
-    for k, note in ipairs(notes) do
-      if i % 32 == 0 then note.step = note.hz * (1 + wobble(BLOWER_DRIFT, t, BLOWER_SECONDS, k * 2.1) * 0.5) / RATE end
-      note.at = note.at + note.step
-      if note.at >= 1 then note.at, note.size = note.at - 1, 1 - rng:random() * settings.grit end
-      total = total + (note.at * 2 - 1) * note.size
-    end
-    return cut(filter(total * 0.2))
-  end)
-  return crossfade(base, BLOWER_SECONDS, 0.2, 1)
-end
-
--- The noise rings by hand here because a resonator gets louder the lower it sits, and
--- past ±1 soundData's clamp would add a harmonic that nobody asked for.
-local function blowerRinging()
-  local rng = love.math.newRandomGenerator(137)
-  local rings, drive = {}, {}
-  for k, part in ipairs(BLOWER_PARTS) do
-    local hz = BLOWER_HZ * part[1]
-    rings[k] = resonator(hz, 0.997)
-    drive[k] = part[2] * 10 * math.sin(hz * math.pi * 2 / RATE)
-  end
-  local dull, tune = lowpass(0.9)
-  tune(BLOWER_HZ * BLOWER_PARTS[#BLOWER_PARTS][1] * 1.6)  -- a resonator's skirts reach a long way up
-  local base = soundData(BLOWER_SECONDS + 0.2, function()
-    local white, total = rng:random() * 2 - 1, 0
-    for k in ipairs(BLOWER_PARTS) do total = total + rings[k](white) * drive[k] end
-    return dull(total)
-  end)
-  return crossfade(base, BLOWER_SECONDS, 0.2, 1)
-end
-
--- Whole cycles, so the note joins up by itself and only the noise needs a crossfade.
+-- Whole cycles, so the note joins up by itself.
 function audio.blowerData()
-  local grit, ringing = blowerGrit(), blowerRinging()
   local cycles = math.floor(BLOWER_HZ * BLOWER_SECONDS + 0.5)
-  local drift = 0
-  return normalised(soundData(BLOWER_SECONDS, function(t, i)
-    if i % 32 == 0 then drift = wobble(BLOWER_DRIFT, t, BLOWER_SECONDS, 1.7) * 2 end
+  return normalised(soundData(BLOWER_SECONDS, function(t)
+    local turn = t * math.pi * 2 / BLOWER_SECONDS
     -- Belt ripple between the teeth, locked to the loop boundary.
-    local belt = 0.08 * math.sin(2 * math.pi * 85 * t / BLOWER_SECONDS)
-    local phase = t * math.pi * 2 * cycles / BLOWER_SECONDS + drift + belt
-    local clean = 0
-    for _, part in ipairs(BLOWER_PARTS) do clean = clean + math.sin(phase * part[1]) * part[2] end
-    local whine = clean * 0.3 * (1 - BLOWER_RING) + ringing:getSample(i) * BLOWER_RING
-    return grit:getSample(i) * (1 - BLOWER_WHINE) + whine * BLOWER_WHINE
+    local phase = turn * cycles + 0.08 * math.sin(turn * 85)
+    local note = 0
+    for _, part in ipairs(BLOWER_PARTS) do note = note + math.sin(phase * part[1]) * part[2] end
+    return note * 0.6
   end), BLOWER_PEAK)
 end
 
@@ -1804,9 +1753,10 @@ function audio.sequentialPitch(spool, handover)
   return audio.turboPitch(spool) * (1 - HANDOVER_DIP * (handover or 0))
 end
 
--- Geared to the crank, so it climbs with the revs. That climb is half of the sound.
+-- Geared to the crank, so it climbs with the revs. That climb is half of the sound,
+-- but past about 1.4 kHz the note turns shrill.
 function audio.blowerPitch(revs)
-  return 0.35 + revs * 1.3
+  return 0.35 + revs
 end
 
 -- The more pressure there is to dump, the louder it goes.
