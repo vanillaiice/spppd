@@ -71,6 +71,25 @@ h.describe("ECU maps", function()
     end
   end)
 
+  -- FULL's esc is past 1, and its cut used to go past closed: floored in a slide,
+  -- the engine drove the wheels backwards.
+  h.it("cut the gas in a slide, never into reverse", function()
+    for _, id in ipairs({ "rocket", "4wd_monster", "hot_hatch" }) do
+      local s = body.sim(garage.byId(id), "full")
+      s.vx, s.c.gear = 30, 3
+      local gas = body.input({ throttle = 1, ai = true })
+      for _ = 1, 0.5 / DT do s:step(gas) end
+      h.assertTrue(s.c.inputTorque > 0, id .. " pulls in a straight line")
+      local slide = math.rad(25)
+      s.vx, s.vy, s.r = 30 * math.cos(slide), 30 * math.sin(slide), 0
+      s:step(gas)
+      h.assertEq(s.c.escActive > 0, true, id .. " stability control")
+      -- Closed, the engine only brakes the car, as on any lift.
+      local lift = -s.c.spec.engineBrake * s.c.spec.wheelRadius
+      h.assertBetween(s.c.inputTorque, lift, 0, id .. " wheel torque")
+    end
+  end)
+
   h.it("leave the AI on its mode's own map, and give AUTO GAS the car's", function()
     local spec = garage.byId("screamer")
     local s = body.sim(spec, "arcade")

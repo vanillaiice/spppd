@@ -39,7 +39,9 @@ function ecu.stability(c, escMoment, pedal, yawRef, yawErr, beta, drift, loose)
       local share = min(1, drift * K.DRIFT_CATCH_FADE)
       escMoment = escMoment * (1 - share) + (beta > 0 and moment or -moment) * share
     end
-    pedal = pedal * (1 - min(0.8, slide * 1.4) * assist.esc)
+    -- Never past closed: with `esc` over 1.25 (the AI's FULL) the cut comes to
+    -- more than all of the gas, and a negative pedal drives the wheels backwards.
+    pedal = pedal * max(0, 1 - min(0.8, slide * 1.4) * assist.esc)
     c.escActive = amount * assist.esc
   end
   return escMoment, pedal
