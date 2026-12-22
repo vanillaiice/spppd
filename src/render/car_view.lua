@@ -7,6 +7,8 @@ local speedCues = require("src.speed_cues")
 local skids = require("src.skid_manager")
 local damage = require("src.render.car_damage")
 local wreckage = require("src.render.wreckage")
+local carLight = require("src.render.car_light")
+local settings = require("src.settings")
 local dynamics = require("src.sim.dynamics")
 
 local view = {}
@@ -743,9 +745,13 @@ function view.drawShadow(car, x, y, angle, env, alpha)
   -- Thrown up off the road, its shadow falls further away.
   local up = car.fx and hopHeight(car.fx) * M or 0
   local sx, sy = x + env.sun[1] * (len * 0.55 + up), y + env.sun[2] * (len * 0.55 + up)
-  love.graphics.setColor(0, 0, 0, env.shadowAlpha * (alpha or 1))
   local bent = bentMesh(car, sprite)
   if bent == false then return end
+  if env.sunReach and settings.quality ~= "low" then
+    carLight.drawShadow(car, sprite, bent, x, y, angle, env, up, alpha or 1)
+    return
+  end
+  love.graphics.setColor(0, 0, 0, env.shadowAlpha * (alpha or 1))
   if bent then
     bent:setTexture(sprite.shadow)
     love.graphics.draw(bent, sx, sy, angle, sprite.scale * 1.04, sprite.scale * 1.04, sprite.ox, sprite.oy)
@@ -793,7 +799,8 @@ function view.standIn(spec)
   }
 end
 
-function view.draw(car, x, y, angle, alpha)
+-- env, where given, is the light the car shines in (car_light).
+function view.draw(car, x, y, angle, alpha, env)
   alpha = alpha or 1
   if car.ghostTimer > 0 then alpha = alpha * (0.4 + 0.25 * math.sin(car.ghostTimer * 22)) end
   local sprite = sprites.get(car.spec, nil, car.livery and car.livery.id)
@@ -861,6 +868,9 @@ function view.draw(car, x, y, angle, alpha)
     love.graphics.draw(bent, pitch, roll, 0, sprite.scale, sprite.scale, sprite.ox, sprite.oy)
   else
     love.graphics.draw(sprite.detail, pitch, roll, 0, sprite.scale, sprite.scale, sprite.ox, sprite.oy)
+  end
+  if env and settings.quality ~= "low" then
+    carLight.drawShine(car, sprite, bent, x, y, angle, env, pitch, roll, alpha)
   end
   love.graphics.pop()
 end
@@ -1008,8 +1018,9 @@ function view.drawLamps(car, x, y, angle)
   drawPops(car, x, y, angle)
 end
 
--- Pools of light on the road, for the night lightmap.
-function view.drawBeams(car, x, y, angle, beams)
+-- Pools of light on the road, for the night lightmap. cars are the ones that can
+-- stand in this one's headlights.
+function view.drawBeams(car, x, y, angle, beams, cars)
   local hl = car.length / 2
   local ca, sa = math.cos(angle), math.sin(angle)
   -- Each lamp is half the beam, so one out or flickering dims it.
@@ -1021,7 +1032,10 @@ function view.drawBeams(car, x, y, angle, beams)
     local bw, bh = beam:getDimensions()
     local p = on.power * front
     love.graphics.setColor(p, p * 0.96, p * 0.86, 1)
-    love.graphics.draw(beam, x + ca * hl, y + sa * hl, angle, on.length * M / bw, on.width * M / bh, 0, bh / 2)
+    local nx, ny = x + ca * hl, y + sa * hl
+    if settings.quality ~= "low" then carLight.beginBeam(car, cars, nx, ny, angle, on.length, on.width) end
+    love.graphics.draw(beam, nx, ny, angle, on.length * M / bw, on.width * M / bh, 0, bh / 2)
+    love.graphics.setShader()
   end
   local glow = textures.blob
   local s = 14 * M / glow:getWidth()

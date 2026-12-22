@@ -9,6 +9,11 @@
   own thread, and a busy disk could hold a race up for seconds.
 - **A YOU tag floats over your car** when there are others in the race, so you
   can find yourself in the pack.
+- **Cars sit in the light.** Their shadows stretch away from the sun, longest
+  at dusk, and at night swing round as you pass each lamp. The paint has a faint
+  highlight facing the light, and a car in your headlights leaves the road past
+  it dark. These are off on LOW effects.
+- **Fence and bush shadows no longer float loose at dusk.**
 
 - **Every car has its own electronics on each handling mode.** A hot hatch
   or a family SUV catches every twitch, a sports car lets its tail out a

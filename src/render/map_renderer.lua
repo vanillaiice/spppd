@@ -8,6 +8,7 @@ local textures = require("src.render.textures")
 local environment = require("src.render.environment")
 local map = require("src.maps.map")
 local track_renderer = require("src.render.track_renderer")
+local carLight = require("src.render.car_light")
 
 local mr = {}
 
@@ -21,6 +22,7 @@ local EDGE = 0.45 * M                    -- the dark outline down a road's sides
 local DASH, GAP = 3 * M, 2 * M           -- the dashes down a road's middle
 local PAINT_W = 0.22 * M                 -- half a dash's width
 local LAMP_POOL = 34                     -- metres across, a street lamp's light
+local LAMP_RANGE = 20                    -- metres from one a car still throws its shadow
 
 local COLORS = {
   outside = { 0.27, 0.5, 0.25 },
@@ -389,6 +391,9 @@ function mr.load(built, timeName)
   self.containers = containerMesh(built.props.blocks, self.env)
   self.trees = treeBatches(built.trees)
   self.layout = built.props
+  if self.env.lights and not self.env.sunHeight then
+    self.lamplight = carLight.lamps(built.lamps, LAMP_RANGE * M)
+  end
   local b, far = built.bounds, 4000 * M
   local o = COLORS.outside
   self.outside = love.graphics.newMesh({

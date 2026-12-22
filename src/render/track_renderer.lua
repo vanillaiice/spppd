@@ -7,9 +7,11 @@ local lot = require("src.sim.lot")
 local boards = require("src.render.boards")
 local compat = require("src.compat")
 local water = require("src.render.water")
+local carLight = require("src.render.car_light")
 local trackStore = require("src.sim.track_store")
 
 local renderer = {}
+local BUSHES  -- the textures that stand low, once they're loaded
 
 local M = config.METER
 local KERB = config.KERB_WIDTH * M
@@ -21,6 +23,9 @@ local STUD_SPACING = 15  -- metres along the road
 local STUD_SIZE = 3      -- metres across, with the soft edge of its glow
 local STUD_INSET = 0.5   -- metres in from the road's edge, on the painted line
 local POOL_SIZE = 70     -- metres across, a lamp on an unlit circuit
+local FLOOD_RANGE = 48   -- metres from a floodlight a car still throws its shadow
+local POOL_RANGE = 33    -- the same for a lamp on an unlit circuit
+local BUSH_SHADOW = 9    -- world px at most a bush's shadow falls from it
 
 -- The size of what's being drawn into: the scene canvas, which is one player's
 -- half when two share the screen, or the window.
@@ -275,7 +280,7 @@ local function buildGravel(track, theme)
   return mesh
 end
 
-local function barrierMesh(points, theme, halfWidth, shift, open)
+local function barrierMesh(points, theme, halfWidth, open)
   local verts, indices = {}, {}
   local n = #points
   local segment = 0
@@ -289,15 +294,41 @@ local function barrierMesh(points, theme, halfWidth, shift, open)
       local band = math.floor(segment / 3) % 2 == 0 and theme.barrierA or theme.barrierB
       segment = segment + 1
       local base = #verts
-      local ox, oy = shift and shift[1] or 0, shift and shift[2] or 0
       local function add(x, y)
-        verts[#verts + 1] = { x + ox, y + oy, 0, 0, band[1], band[2], band[3], 1 }
+        verts[#verts + 1] = { x, y, 0, 0, band[1], band[2], band[3], 1 }
       end
       add(a.x + nx, a.y + ny)
       add(a.x - nx, a.y - ny)
       add(b.x - nx, b.y - ny)
       add(b.x + nx, b.y + ny)
       for _, k in ipairs({ 1, 2, 3, 1, 3, 4 }) do indices[#indices + 1] = base + k end
+    end
+  end
+  local mesh = love.graphics.newMesh(verts, "triangles", "static")
+  mesh:setVertexMap(indices)
+  return mesh
+end
+
+-- A fence's shadow, from its foot to where its top falls, so it never comes loose
+-- from the fence however low the sun is.
+local function fenceShadow(points, halfWidth, env, open)
+  local verts, indices = {}, {}
+  local n = #points
+  local sx, sy = env.sun[1] * env.shadowLength * 1.35, env.sun[2] * env.shadowLength * 1.35
+  for i = 1, open and n - 1 or n do
+    local a, b = points[i], points[i % n + 1]
+    local nx, ny = a.y - b.y, b.x - a.x
+    local len = math.sqrt(nx * nx + ny * ny)
+    if len > 0.01 then
+      -- Past the fence's own edge, on the side the shadow falls.
+      local k = halfWidth / len * (nx * sx + ny * sy < 0 and -1 or 1)
+      local ox, oy = sx + nx * k, sy + ny * k
+      local base = #verts
+      verts[base + 1] = { a.x, a.y, 0, 0, 0, 0, 0, 1 }
+      verts[base + 2] = { b.x, b.y, 0, 0, 0, 0, 0, 1 }
+      verts[base + 3] = { b.x + ox, b.y + oy, 0, 0, 0, 0, 0, 1 }
+      verts[base + 4] = { a.x + ox, a.y + oy, 0, 0, 0, 0, 0, 1 }
+      for _, v in ipairs({ 1, 2, 3, 1, 3, 4 }) do indices[#indices + 1] = base + v end
     end
   end
   local mesh = love.graphics.newMesh(verts, "triangles", "static")
@@ -546,6 +577,15 @@ local function buildStuds(track)
   return batch
 end
 
+-- The lamps cars throw shadows from: the ones lampBatch lights. By day, and at
+-- dusk with the sun still up, there are none.
+local function lamplight(self)
+  local env = self.env
+  if not env.lights or env.sunHeight then return nil end
+  if env.floodlit then return carLight.lamps(self.floods, FLOOD_RANGE * M) end
+  return carLight.lamps(self.pools, POOL_RANGE * M)
+end
+
 -- trackName is a built-in track's name, which its sold boards are filed under;
 -- nil for one of the player's own.
 function renderer.load(track, timeName, trackName)
@@ -569,12 +609,8 @@ function renderer.load(track, timeName, trackName)
   self.barrierEdgeL = barrierMesh(track.barrierL, ink, config.BARRIER_THICKNESS * M / 2 + 2.5)
   self.barrierEdgeR = barrierMesh(track.barrierR, ink, config.BARRIER_THICKNESS * M / 2 + 2.5)
 
-  local sun = self.env.sun
-  local len = self.env.shadowLength
-  local shift = { sun[1] * len, sun[2] * len }
-  local dark = { barrierA = { 0, 0, 0 }, barrierB = { 0, 0, 0 } }
-  self.barrierShadowL = barrierMesh(track.barrierL, dark, config.BARRIER_THICKNESS * M / 2 + 1, shift)
-  self.barrierShadowR = barrierMesh(track.barrierR, dark, config.BARRIER_THICKNESS * M / 2 + 1, shift)
+  self.barrierShadowL = fenceShadow(track.barrierL, config.BARRIER_THICKNESS * M / 2 + 1, self.env)
+  self.barrierShadowR = fenceShadow(track.barrierR, config.BARRIER_THICKNESS * M / 2 + 1, self.env)
 
   local b = track.bounds
   local pad = 220 * M
@@ -611,6 +647,7 @@ function renderer.load(track, timeName, trackName)
   -- Unlit circuits still light the grid, which marks every lap.
   self.pools = { { x = start.x, y = start.y } }
   if self.env.studs then self.studs = buildStuds(track) end
+  self.lamplight = lamplight(self)
   return setmetatable(self, { __index = renderer })
 end
 
@@ -653,11 +690,9 @@ local function lotWall(self, layout)
   local half = lot.WALL_HALF
   local paint = { barrierA = { 0.98, 0.98, 0.96 }, barrierB = { 0.93, 0.13, 0.18 } }
   local ink = { barrierA = INK, barrierB = INK }
-  local dark = { barrierA = { 0, 0, 0 }, barrierB = { 0, 0, 0 } }
-  local sun, len = self.env.sun, self.env.shadowLength
-  self.wall = barrierMesh(layout.wall, paint, half, nil, true)
-  self.wallEdge = barrierMesh(layout.wall, ink, half + 2.5, nil, true)
-  self.wallShadow = barrierMesh(layout.wall, dark, half + 1, { sun[1] * len, sun[2] * len }, true)
+  self.wall = barrierMesh(layout.wall, paint, half, true)
+  self.wallEdge = barrierMesh(layout.wall, ink, half + 2.5, true)
+  self.wallShadow = fenceShadow(layout.wall, half + 1, self.env, true)
 end
 
 -- Painted markings: the start box, the donut ring and the slalom's line.
@@ -754,6 +789,8 @@ function renderer.loadApron(timeName)
     end
   end
 
+  self.lamplight = lamplight(self)
+
   function self:drawGround()
     drawGroundPlane(self)
 
@@ -790,6 +827,10 @@ end
 
 -- Everything under the cars.
 function renderer:drawGround()
+  if not BUSHES then
+    BUSHES = {}
+    for _, name in ipairs({ "shrub", "oleander", "heather", "gorse", "rock" }) do BUSHES[textures[name]] = true end
+  end
   drawGroundPlane(self)
 
   if self.water then
@@ -828,7 +869,12 @@ function renderer:drawGround()
   local env = self.env
   local sx, sy = env.sun[1] * env.shadowLength * 1.8, env.sun[2] * env.shadowLength * 1.8
   love.graphics.setColor(0, 0, 0, env.shadowAlpha)
-  for _, batch in pairs(self.batches) do love.graphics.draw(batch, sx, sy) end
+  -- A bush is low, so with the sun down its shadow stays closer than a tree's.
+  local low = math.min(1, BUSH_SHADOW / (env.shadowLength * 1.8))
+  for image, batch in pairs(self.batches) do
+    local k = BUSHES[image] and low or 1
+    love.graphics.draw(batch, sx * k, sy * k)
+  end
   love.graphics.setColor(1, 1, 1)
   for _, batch in pairs(self.batches) do love.graphics.draw(batch) end
   if self.boxMesh then love.graphics.draw(self.boxMesh) end

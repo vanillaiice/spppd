@@ -17,6 +17,7 @@ local post = require("src.render.post")
 local environment = require("src.render.environment")
 local track_renderer = require("src.render.track_renderer")
 local car_view = require("src.render.car_view")
+local carLight = require("src.render.car_light")
 local wreckage = require("src.render.wreckage")
 local sprites = require("src.render.car_sprites")
 local hud = require("src.hud")
@@ -1357,7 +1358,7 @@ local function drawWorld(sw, sh, cam)
     wreckage.draw(false)
     vfx.drawUnder()
     for _, car in ipairs(race.cars) do
-      if inView(car, cam, reach) then car_view.draw(car, car.drawX, car.drawY, car.drawA) end
+      if inView(car, cam, reach) then car_view.draw(car, car.drawX, car.drawY, car.drawA, nil, env) end
     end
     wreckage.draw(true)
     vfx.draw()
@@ -1391,7 +1392,7 @@ local function drawView(view, x, y, sw, sh)
         scene:drawLights()
         for _, car in ipairs(race.cars) do
           if inView(car, cam, reach + BEAM_REACH) then
-            car_view.drawBeams(car, car.drawX, car.drawY, car.drawA, env.beams)
+            car_view.drawBeams(car, car.drawX, car.drawY, car.drawA, env.beams, race.cars)
           end
         end
       end, cam)
@@ -1435,6 +1436,7 @@ function rm.drawScene(sw, sh)
   for _, car in ipairs(session.race.cars) do
     car.drawX, car.drawY, car.drawA = car:interpolated(session.alpha)
   end
+  if settings.quality ~= "low" then carLight.update(session.race.cars, session.scene) end
   for i, view in ipairs(session.views) do
     local x, y, w, h = viewRect(i, sw, sh)
     drawView(view, x, y, w, h)

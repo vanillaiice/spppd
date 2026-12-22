@@ -151,6 +151,7 @@ src/
   render/waterfront.lua   Waterfront landmarks for circuits and city maps
   editor_map.lua          The editor's MAP mode: brushes and the painted grid
   render/car_view.lua     Draws cars, spawns tyre smoke, marks, pops and exhaust fire
+  render/car_light.lua    Car shadows, the shine on the paint, cars in headlight beams
   render/speed_lines.lua  Streaks of air past the car at speed
   render/car_sprites.lua  Draws car sprites from their plans
   render/car_plans.lua    Hand-drawn top views of the cars
@@ -1411,7 +1412,7 @@ stays.
 | Road | One mesh of 4 vertices per sample. Each carries its distance along the lap and its distance from each edge, so the shader paints lines, kerbs, dashes and the start chequers analytically and they stay sharp at any zoom |
 | Ground | One quad with a shader: mown stripes, dunes or slabs by theme |
 | Gravel | Strips with a polka-dot shader |
-| Barriers | Coloured quads, plus an ink outline and a shadow copy |
+| Barriers | Coloured quads, plus an ink outline and a shadow running from the fence's foot to where its top falls |
 | Trees, palms, shrubs | Sprite batches. Up to 3000 attempts, kept where clumping noise and the distance from the road allow |
 | Containers, grandstand, grid boxes | Baked into rectangle meshes, because drawing them one at a time cost a slow phone more than the rest of the world together |
 | Sponsor boards | One rectangle mesh for the panels and one `Text` object for all the lettering. See below |
@@ -1526,6 +1527,21 @@ scenery type and barrier colours.
 - **`paint`** is white, so one sprite can be tinted any colour.
 - **`detail`** has glass, lamps, panel lines and the rest of the plan's parts.
 - **`shadow`** is a soft blob.
+
+`car_light.lua` puts the car in the light, on high effects only:
+
+- **Shadow:** a shader drags the `shadow` sprite from the wheels to where the roof's
+  shadow falls, in one draw, taking the darkest of ten copies so they never pile up.
+  `sunReach` in `environment.lua` says how far for each metre of height, which comes
+  from the car's `cgHeight`. At night the two nearest lamps each cast one too, and
+  `car_light.near` fades a lamp out before the next takes its place.
+- **Shine:** one more draw of `paint`, with a shader that treats the body as a shallow
+  dome: a hard highlight facing the sun or the lamps, and shapes of sky sliding over it.
+- **Headlights:** a beam with other cars in it (four at most) is drawn with a shader
+  that leaves the road past each of them dark.
+
+A dented car's mesh can't be dragged, so its shadow is a copy half way there. On low
+effects, a car's shadow is the plain sprite, a little way off.
 
 Every car is drawn from its own plan in `car_plans.lua`, kept under the car's id: a
 half outline, mirrored, with each corner rounded by its own radius in metres, then
