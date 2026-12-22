@@ -187,7 +187,9 @@ src/
 
 server/
   main.go                 Relay: rooms, forwarding, limits, sweeps, bans
+  serve.go, listen_*.go   The UDP sockets and their readers
   match.go                Quick match: rooms the relay makes, its race, votes
+  bench/                  The load bench, make bench-server
   drivers.go              Drivers: names, device keys, proofs, recovery
   blocked_names.txt       Words a driver name can't hold, embedded
   dashboard.go, .html     Admin page
@@ -2587,9 +2589,14 @@ cooldowns and pairs kept apart. A game sends at
 least four times a second, so only an address that has stopped sending, or never
 was, misses the repeat.
 
-Concurrency is simple: one goroutine reads the socket, one sweeps, HTTP handlers run
-on their own, and all of them hold `mu`. `Sender` is a function, so tests run the
-whole relay with no socket.
+One lock, `mu`, guards everything, and what runs under it is short. Sending isn't: it
+takes nearly all of the relay's time. So `handle` leaves a packet for the rest of the
+room in an `outbox`, and its reader sends it after letting go of the lock. On Linux the
+relay opens up to four sockets on its one address (`listen_linux.go`, `serve.go`), each
+with a reader of its own; the kernel gives a game the same socket every time, so its
+packets stay in order. The sweep repeats a few rooms at a time, spread over up to half
+a second. HTTP handlers run on their own. `Sender` is a function, so tests run the
+whole relay with no socket. `make bench-server` measures it all under load.
 
 ### Abuse protection
 
@@ -2597,7 +2604,7 @@ The relay is public, so it limits what any one address can cost:
 
 | Limit | Value | When reached |
 | --- | --- | --- |
-| Packets from one IP | 300 a second, burst of 600 (`-rate`) | Dropped and counted on the dashboard |
+| Packets from one IP | 640 a second, burst of 1280 (`-rate`): 40 for each of the 16 seats an IP may hold | Dropped and counted on the dashboard |
 | Packet size | 2048 bytes | Dropped and counted |
 | Connections from one IP | 16 | Refused |
 | Players on the relay | 2000 (`-max-players`) | Refused |
@@ -2607,7 +2614,7 @@ The relay is public, so it limits what any one address can cost:
 | Seats, from protocol 5 | Only for a request that repeats the cookie sent to its address | Forged sources can't hold seats at all |
 | Game versions | `-min-proto`, 2 by default | Older games are told to update. Set it to 5 once games before 3.0 are gone, and every seat needs a cookie |
 
-Four players on one connection use about 130 packets a second. Room codes from the game
+Four players on one connection use about 120 packets a second. Room codes from the game
 are 6 characters from 32, so about a billion, and the rate limit puts guessing one out
 of reach. The longest refusal is about five times the size of what prompted it, but a
 forged source gets the same rate limit, which caps that at under 20 kB/s. A forged

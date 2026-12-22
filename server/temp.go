@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net"
+	"sort"
 	"strconv"
 	"time"
 )
@@ -185,6 +186,8 @@ func (r *Relay) saveRooms() []savedRoom {
 			out = append(out, saved)
 		}
 	}
+	// In order, so rooms that haven't changed read the same as last time.
+	sort.Slice(out, func(i, j int) bool { return out[i].Code < out[j].Code })
 	return out
 }
 
@@ -303,12 +306,16 @@ func (r *Relay) persist(temp *TempStore, events <-chan Event, quit, done chan st
 		batch = batch[:0]
 	}
 	writeRooms := func() {
-		data, err := json.Marshal(r.saveRooms())
+		rooms := r.saveRooms()
+		data, err := json.Marshal(rooms)
 		if err != nil {
 			log.Printf("[TEMP] saving rooms: %v", err)
 			return
 		}
 		changed := !bytes.Equal(data, last)
+		if !changed && len(rooms) == 0 {
+			return // when no rooms were open doesn't matter to a restart
+		}
 		if err := temp.SaveRooms(r.now(), data, changed); err != nil {
 			log.Printf("[TEMP] saving rooms: %v", err)
 			return

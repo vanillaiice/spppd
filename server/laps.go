@@ -113,8 +113,8 @@ type Lap struct {
 }
 
 type lapKey struct {
-	driver    int
-	hash, car string
+	driver int
+	car    string
 }
 
 // Ghosts ---------------------------------------------------------------------------
@@ -298,7 +298,7 @@ type LapServer struct {
 	mu       sync.Mutex
 	tracks   map[string]lapTrack
 	cars     map[string]bool
-	laps     map[lapKey]*Lap
+	laps     map[string]map[lapKey]*Lap // by the hash of the track they were driven on
 	byID     map[int]*Lap
 	nextID   int
 	byDriver map[string]*hourCount
@@ -313,7 +313,7 @@ func NewLapServer(relay *Relay, store *Store, note func(string, ...any)) (*LapSe
 	ls := &LapServer{
 		relay: relay, store: store, note: note, now: time.Now, data: data,
 		tracks: make(map[string]lapTrack), cars: make(map[string]bool),
-		laps: make(map[lapKey]*Lap), byID: make(map[int]*Lap), nextID: 1,
+		laps: make(map[string]map[lapKey]*Lap), byID: make(map[int]*Lap), nextID: 1,
 		byDriver: make(map[string]*hourCount), byIP: make(map[string]*hourCount),
 	}
 	for _, t := range data.Tracks {
@@ -334,7 +334,10 @@ func NewLapServer(relay *Relay, store *Store, note func(string, ...any)) (*LapSe
 
 // keep adds a lap to memory. Callers hold ls.mu, or are making the server.
 func (ls *LapServer) keep(l *Lap) {
-	ls.laps[lapKey{l.Driver, l.Hash, l.Car}] = l
+	if ls.laps[l.Hash] == nil {
+		ls.laps[l.Hash] = make(map[lapKey]*Lap)
+	}
+	ls.laps[l.Hash][lapKey{l.Driver, l.Car}] = l
 	ls.byID[l.ID] = l
 	ls.nextID = max(ls.nextID, l.ID+1)
 }
@@ -381,8 +384,8 @@ func (ls *LapServer) board(track, car string) []BoardRow {
 	var picked []*Lap
 	if found {
 		best := make(map[int]*Lap)
-		for _, l := range ls.laps {
-			if l.Hash != info.Hash || l.Hidden || (car != "" && l.Car != car) {
+		for _, l := range ls.laps[info.Hash] {
+			if l.Hidden || (car != "" && l.Car != car) {
 				continue
 			}
 			if b := best[l.Driver]; b == nil || l.MS < b.MS || l.MS == b.MS && l.Set.Before(b.Set) {
@@ -495,8 +498,7 @@ func (ls *LapServer) servePost(w http.ResponseWriter, r *http.Request) {
 		refuse(http.StatusTooManyRequests, "That's a lot of laps. Try again in an hour")
 		return
 	}
-	key := lapKey{req.Driver, req.Hash, req.Car}
-	old := ls.laps[key]
+	old := ls.laps[req.Hash][lapKey{req.Driver, req.Car}]
 	better := old == nil || req.MS < old.MS
 	var lap Lap
 	if better {
@@ -656,7 +658,7 @@ type LapView struct {
 func (ls *LapServer) Newest(track string, limit int) []LapView {
 	ls.mu.Lock()
 	var laps []Lap
-	for _, l := range ls.laps {
+	for _, l := range ls.byID {
 		if track == "" || l.Track == track {
 			laps = append(laps, *l)
 		}
@@ -714,7 +716,7 @@ func (ls *LapServer) Review(id int, action, by string) bool {
 		l.Hidden = hidden
 		change = func(s *Store) error { return s.HideLap(id, hidden) }
 	case "delete":
-		delete(ls.laps, lapKey{l.Driver, l.Hash, l.Car})
+		delete(ls.laps[l.Hash], lapKey{l.Driver, l.Car})
 		delete(ls.byID, id)
 		change = func(s *Store) error { return s.DeleteLap(id) }
 	default:

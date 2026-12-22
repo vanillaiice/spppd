@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -34,10 +35,15 @@ const (
 	maxEvents      = 200
 	maxRoomPlayers = 4
 	maxPerIP       = 16 // a whole LAN party can share one address
+	// A game sends about 30 packets a second in a race: its car 20 times, its look
+	// twice, a hello and a ping four times each. An address may send enough for as
+	// many drivers as it may have, with room for a track being shared.
+	defaultRate    = maxPerIP * 40
 	maxRateEntries = 1 << 16
 	// A client that has said nothing for this long isn't listening, so the sweep
 	// stops repeating its room to it. Games send four times a second at least.
 	announceWindow = 2 * time.Second
+	sweepRooms     = 8 // rooms the sweep repeats in one go
 
 	// From protocol 5 a client earns its seat. Its first host, join or back gets a
 	// cookie, a keyed hash of its address that only that address sees, and only a
@@ -169,7 +175,8 @@ type Relay struct {
 	dropped    uint64
 	refusals   refusalCount // since the last sweep
 	started    time.Time
-	send       Sender
+	send       Sender // counted, and called under the lock
+	raw        Sender // for what Handle sends after it
 	now        func() time.Time
 
 	store        *Store   // nil in tests that don't need one
@@ -232,7 +239,8 @@ func NewRelay(send Sender) *Relay {
 
 		recoversByIP:     make(map[string]*hourCount),
 		recoversByDriver: make(map[string]*hourCount),
-		rate:             300,
+		rate:             defaultRate,
+		raw:              send,
 		maxPlayers:       2000,
 		started:          time.Now(),
 		now:              time.Now,
@@ -356,6 +364,14 @@ func (r *Relay) allow(ip string) bool {
 
 // Handle processes one packet from addr.
 func (r *Relay) Handle(data []byte, addr *net.UDPAddr) {
+	var out outbox
+	r.handle(data, addr, &out)
+	out.flush(r.raw)
+}
+
+// handle answers one packet from addr, except that one for the rest of the room
+// is left in out, for the caller to send without holding up the relay.
+func (r *Relay) handle(data []byte, addr *net.UDPAddr, out *outbox) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -381,7 +397,7 @@ func (r *Relay) Handle(data []byte, addr *net.UDPAddr) {
 	}
 	if !bytes.HasPrefix(data, eventPrefix) {
 		if client != nil {
-			r.forward(client, data)
+			r.forward(client, data, out)
 		}
 		return
 	}
@@ -457,18 +473,20 @@ func (r *Relay) dropRoom(room *Room) {
 }
 
 // forward passes a packet to the rest of the room, stamped with its sender's
-// seat so nobody can pose as someone else. Callers hold the lock.
-func (r *Relay) forward(from *Client, data []byte) {
+// seat so nobody can pose as someone else. It goes in out, to be sent once the
+// lock is free. Callers hold the lock.
+func (r *Relay) forward(from *Client, data []byte, out *outbox) {
 	if from.Room.Kind == rankedKind {
 		r.referee(from, data)
 	}
-	out := make([]byte, 0, len(data)+2)
-	out = strconv.AppendInt(out, int64(from.Slot), 10)
-	out = append(out, '|')
-	out = append(out, data...)
+	out.packet = strconv.AppendInt(out.packet[:0], int64(from.Slot), 10)
+	out.packet = append(out.packet, '|')
+	out.packet = append(out.packet, data...)
 	for _, client := range from.Room.Seats {
 		if client != nil && client != from && !client.Away {
-			r.send(out, client.Addr)
+			out.to = append(out.to, client.Addr)
+			r.total.PacketsOut++
+			r.total.BytesOut += uint64(len(out.packet))
 		}
 	}
 }
@@ -821,7 +839,37 @@ func (r *Relay) remove(client *Client) {
 // someone alone in a room longer, works out the traffic rates, repeats each
 // room's state to everyone still sending, so a lost update heals and clients
 // know the relay is alive, and sums up the refusals.
+//
+// On a full relay the repeats are thousands of packets, and the races would wait
+// for all of them. So it lets go of the lock between rooms, and stops for a moment
+// every few rooms, which spreads them over up to half a second.
 func (r *Relay) Sweep(racing, waiting time.Duration) {
+	rooms := r.sweepClients(racing, waiting)
+	pause := min(5*time.Millisecond, 500*time.Millisecond/time.Duration(len(rooms)/sweepRooms+1))
+	for i, room := range rooms {
+		if i > 0 && i%sweepRooms == 0 {
+			time.Sleep(pause)
+		}
+		r.repeat(room)
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := r.now()
+	r.sweepMatches()
+	r.sweepRanked()
+	r.sweepDrivers()
+	r.reportRefusals()
+	for ip, bucket := range r.buckets {
+		if now.Sub(bucket.last) > 10*time.Second {
+			delete(r.buckets, ip)
+		}
+	}
+}
+
+// sweepClients is the sweep's first part, up to the repeats. It gives the rooms
+// still open.
+func (r *Relay) sweepClients(racing, waiting time.Duration) []*Room {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -854,20 +902,26 @@ func (r *Relay) Sweep(racing, waiting time.Duration) {
 	if r.tally != nil {
 		r.tally.Peak = max(r.tally.Peak, r.people())
 	}
-	// Only to those still talking: an address that sent one packet and went quiet
-	// may never have been listening, and mustn't get a stream of answers.
-	for _, client := range r.clients {
+	rooms := make([]*Room, 0, len(r.rooms))
+	for _, room := range r.rooms {
+		rooms = append(rooms, room)
+	}
+	return rooms
+}
+
+// repeat tells a room its state again, if it's still open. Only to those still
+// talking: an address that sent one packet and went quiet may never have been
+// listening, and mustn't get a stream of answers.
+func (r *Relay) repeat(room *Room) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.rooms[room.Code] != room {
+		return
+	}
+	now := r.now()
+	for _, client := range room.members() {
 		if now.Sub(client.LastSeen) <= announceWindow {
 			r.tell(client)
-		}
-	}
-	r.sweepMatches()
-	r.sweepRanked()
-	r.sweepDrivers()
-	r.reportRefusals()
-	for ip, bucket := range r.buckets {
-		if now.Sub(bucket.last) > 10*time.Second {
-			delete(r.buckets, ip)
 		}
 	}
 }
@@ -1038,7 +1092,7 @@ func main() {
 	listen := flag.String("addr", ":8080", "UDP address to listen on")
 	racing := flag.Duration("race-timeout", 5*time.Second, "drop a driver in a shared room after this long without packets")
 	waiting := flag.Duration("wait-timeout", 60*time.Second, "drop someone alone in a room after this long without packets")
-	rate := flag.Float64("rate", 300, "packets a second allowed from one IP, 0 for no limit")
+	rate := flag.Float64("rate", defaultRate, "packets a second allowed from one IP, 0 for no limit")
 	away := flag.Duration("away-timeout", 30*time.Second, "past -race-timeout, how long a seat waits for its driver to come back (protocol 5 on)")
 	minProto := flag.Int("min-proto", 2, "tell games older than this protocol to update; 5 turns away everything without cookies")
 	players := flag.Int("max-players", 2000, "players the relay takes at once")
@@ -1098,18 +1152,19 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to resolve UDP address: %v", err)
 	}
-	conn, err := net.ListenUDP("udp", addr)
+	conns, err := listenOn(addr, min(runtime.GOMAXPROCS(0), maxSockets))
 	if err != nil {
 		log.Fatalf("Failed to start UDP listener: %v", err)
 	}
-	defer conn.Close()
-	log.Printf("Relay server listening on %v", conn.LocalAddr())
-
-	relay := NewRelay(func(data []byte, to *net.UDPAddr) {
-		if _, err := conn.WriteToUDP(data, to); err != nil {
-			log.Printf("[SEND] %v: %v", to, err)
+	for _, conn := range conns {
+		defer conn.Close()
+		if err := conn.SetReadBuffer(socketBuffer); err != nil {
+			log.Printf("Setting the socket's buffer: %v", err)
 		}
-	})
+	}
+	log.Printf("Relay server listening on %v", conns[0].LocalAddr())
+
+	relay := NewRelay(sender(conns[0]))
 	relay.rate = *rate
 	relay.away = *away
 	relay.minProto = *minProto
@@ -1268,15 +1323,10 @@ func main() {
 		os.Exit(0)
 	}()
 
-	// One byte over the limit, so an oversized packet is seen rather than cut.
-	buffer := make([]byte, maxPacketBytes+1)
-	for {
-		n, remote, err := conn.ReadFromUDP(buffer)
-		if err != nil || n == 0 {
-			continue
-		}
-		relay.Handle(buffer[:n], remote)
+	for _, conn := range conns[1:] {
+		go relay.serve(conn)
 	}
+	relay.serve(conns[0])
 }
 
 func envOr(name, fallback string) string {

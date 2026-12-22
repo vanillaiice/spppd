@@ -173,9 +173,11 @@ server:
 	cd server && go build -o ../dist/relay .
 
 # The static binary the server runs. See config/deploy.yml.
+# The Go release it's built with, fetched if this machine has an older one: it carries
+# the standard library's security fixes. Raise it when govulncheck finds more.
 relay-linux:
 	mkdir -p dist
-	cd server && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../dist/relay-linux .
+	cd server && GOTOOLCHAIN=go1.27.5+auto CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o ../dist/relay-linux .
 
 deploy-relay: test-server
 	./bin/relay-deploy

@@ -180,35 +180,63 @@ func (rs *RaceLogServer) Stats() (int, int64) {
 	return len(rs.files), rs.total
 }
 
+// raceLogText reads a log's lines out of its frames as they're asked for, so a
+// small upload that unpacks into a huge one never sits in memory.
+type raceLogText struct {
+	body []byte        // the frames not yet opened
+	zr   io.ReadCloser // the last frame opened, used again for the next
+	open bool
+	left int // of raceLogMaxText
+}
+
+func (t *raceLogText) Read(p []byte) (int, error) {
+	for {
+		if !t.open {
+			if len(t.body) == 0 {
+				return 0, io.EOF
+			}
+			if err := t.next(); err != nil {
+				return 0, err
+			}
+		}
+		n, err := t.zr.Read(p)
+		if t.left -= n; t.left < 0 {
+			return 0, errors.New("too big")
+		}
+		if err == io.EOF {
+			t.open, err = false, nil
+		}
+		if n > 0 || err != nil {
+			return n, err
+		}
+	}
+}
+
+// next opens the next frame.
+func (t *raceLogText) next() error {
+	if len(t.body) < 4 {
+		return errors.New("cut short")
+	}
+	size := int(binary.LittleEndian.Uint32(t.body))
+	if size <= 0 || size > len(t.body)-4 {
+		return errors.New("cut short")
+	}
+	frame := bytes.NewReader(t.body[4 : 4+size])
+	t.body = t.body[4+size:]
+	var err error
+	if t.zr == nil {
+		t.zr, err = zlib.NewReader(frame)
+	} else {
+		err = t.zr.(zlib.Resetter).Reset(frame, nil)
+	}
+	t.open = err == nil
+	return err
+}
+
 // readRaceLog unpacks a log and returns its header and how long the race ran.
 func readRaceLog(body []byte) (raceLogHeader, float64, error) {
 	var h raceLogHeader
-	var text bytes.Buffer
-	for at := 0; at < len(body); {
-		if len(body)-at < 4 {
-			return h, 0, errors.New("cut short")
-		}
-		size := int(binary.LittleEndian.Uint32(body[at:]))
-		at += 4
-		if size <= 0 || size > len(body)-at {
-			return h, 0, errors.New("cut short")
-		}
-		zr, err := zlib.NewReader(bytes.NewReader(body[at : at+size]))
-		if err != nil {
-			return h, 0, err
-		}
-		left := int64(raceLogMaxText - text.Len())
-		n, err := io.Copy(&text, io.LimitReader(zr, left+1))
-		zr.Close()
-		if err != nil {
-			return h, 0, err
-		}
-		if n > left {
-			return h, 0, errors.New("too big")
-		}
-		at += size
-	}
-	sc := bufio.NewScanner(&text)
+	sc := bufio.NewScanner(&raceLogText{body: body, left: raceLogMaxText})
 	sc.Buffer(make([]byte, 0, 64<<10), 1<<20)
 	if !sc.Scan() || sc.Text() != "#SPPPDLOG "+strconv.Itoa(raceLogFormat) {
 		return h, 0, errors.New("not a race log")
@@ -222,13 +250,12 @@ func readRaceLog(body []byte) (raceLogHeader, float64, error) {
 	// The race's length is in the last "end" event: E <tick> end {"t":...}.
 	var seconds float64
 	for sc.Scan() {
-		line := sc.Text()
-		if rest, ok := strings.CutPrefix(line, "E "); ok {
-			if _, ev, ok := strings.Cut(rest, " "); ok && strings.HasPrefix(ev, "end ") {
+		if rest, ok := bytes.CutPrefix(sc.Bytes(), []byte("E ")); ok {
+			if _, ev, ok := bytes.Cut(rest, []byte(" ")); ok && bytes.HasPrefix(ev, []byte("end ")) {
 				var end struct {
 					T float64 `json:"t"`
 				}
-				if json.Unmarshal([]byte(ev[4:]), &end) == nil {
+				if json.Unmarshal(ev[4:], &end) == nil {
 					seconds = end.T
 				}
 			}
