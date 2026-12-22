@@ -85,8 +85,26 @@ h.describe("ECU maps", function()
       s:step(gas)
       h.assertEq(s.c.escActive > 0, true, id .. " stability control")
       -- Closed, the engine only brakes the car, as on any lift.
-      local lift = -s.c.spec.engineBrake * s.c.spec.wheelRadius
+      local lift = -s.c.spec.engineBrake * s.c.spec.gears[s.c.gear] * s.c.spec.finalDrive
       h.assertBetween(s.c.inputTorque, lift, 0, id .. " wheel torque")
+    end
+  end)
+
+  -- It used to put its own push, next to nothing on these maps, in place of the
+  -- turn help's, so a car running a little wide lost the help mid-corner.
+  h.it("leave the turn help on a car that runs wide", function()
+    local ecu = require("src.sim.ecu")
+    for _, id in ipairs({ "zapper", "big_bull", "rocket" }) do
+      local s = body.sim(garage.byId(id), "sport")
+      s:step(body.input())
+      s.c.slideAngle = 0
+      for _, side in ipairs({ 1, -1 }) do
+        local help = side * 2500
+        local moment = ecu.stability(s.c, help, 1, side * 1, side * -0.4, 0, 0, 0)
+        h.assertTrue(moment * side >= 2500, id .. " kept " .. moment)
+        -- And turning too much, it still pushes back.
+        h.assertTrue(ecu.stability(s.c, 0, 1, side * 0.5, side * 0.6, 0, 0, 0) * side < 0, id .. " catches a spin")
+      end
     end
   end)
 

@@ -90,7 +90,7 @@ modes.LIST = { "arcade", "sport", "sim" }
 
 local ARCADE = {
   tc = 0.9, abs = 1.0, esc = 0.7, steer = 1.0, caster = 0.85,
-  grip = 1.4, tyreC = 1.15, transfer = 0.7, keyRate = 1.9, turn = 8, carry = 0.9,
+  grip = 1.4, tyreC = 1.15, transfer = 0.7, keyRate = 1.9, turn = 8, carry = 0.96,
   drift = 1, hold = 1, offroad = 0.45, brake = 1.25, shift = 0.5, tow = 0.9,
   slideDrop = 0.03, push = 0.4, brakeCarry = 0, brakeKick = 1, catchRate = 0.7, vector = 0.3, rollRear = 0.2,
   speedGrip = 0.8, holdGrace = 0.12, holdSupport = 0.2, awdSteer = 1, rollReturn = 2 / 3,

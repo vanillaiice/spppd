@@ -29,6 +29,9 @@ function ecu.stability(c, escMoment, pedal, yawRef, yawErr, beta, drift, loose)
     if yawRef * yawErr < 0 and slide == 0 and not c.plainArcade then
       moment = moment * max(assist.escUnder, min(1, c.hookGrip / (K.GUTTER_HOLD / 4)))
     end
+    -- The turn help is already pulling an understeering car round: stability
+    -- control adds what it has over that, and never takes the help away.
+    if escMoment * yawErr < 0 then moment = max(moment, abs(escMoment)) end
     escMoment = yawErr > 0 and -moment or moment
     -- Past the drift limit, turn the nose back towards the direction of travel.
     -- It hands back to plain stability control as the drift runs out, rather

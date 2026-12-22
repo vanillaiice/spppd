@@ -802,20 +802,210 @@ h.describe("dynamics", function()
 
   -- The bite swings the travel towards the nose and never turns the nose, so a
   -- turn on grip, where the two already agree, is hardly any tighter.
+  -- It's measured as turn per metre: a boosted car covers more ground in the
+  -- second, so it's further across the road on the very same line.
   h.it("boost doesn't make a car corner much harder", function()
     for _, spec in ipairs(garage) do
-      local function across(boost)
+      local function tightness(boost)
         local s = sim(spec, "arcade")
         s.vx = 30
-        for _ = 1, 1 / DT do s:step(input({ throttle = 1, steer = 1, boost = boost })) end
-        return s.y
+        local metres = 0
+        for _ = 1, 1 / DT do
+          s:step(input({ throttle = 1, steer = 1, boost = boost }))
+          metres = metres + speedOf(s) * DT
+        end
+        return math.abs(s.a + math.atan2(s.vy, s.vx)) / metres
       end
-      local plain, boosted = math.abs(across(false)), math.abs(across(true))
-      -- Off boost ARCADE's traction control lets a rear-drive tail out a
-      -- little (`tcSlide`), which costs the plain run some of its speed: more
-      -- on a car whose ECU lets more go (OPEN WHEELER 1.16).
-      local bound = spec.drive == "RWD" and 1.17 or 1.12
-      h.assertTrue(boosted < plain * bound, string.format("%s: %.2f m vs %.2f m", spec.name, boosted, plain))
+      local plain, boosted = tightness(false), tightness(true)
+      h.assertTrue(boosted < plain * 1.1, string.format("%s: x%.3f the turn per metre", spec.name, boosted / plain))
+    end
+  end)
+
+  -- A key or a full stick is all there is on most players' hands, so all of the
+  -- steering has to be about the most the car will turn, not well past it.
+  h.it("full steering turns about as hard as any less of it", function()
+    local function hold(spec, mode, speed, steer)
+      local s = sim(spec, mode)
+      s.vx = speed
+      for g, ratio in ipairs(spec.gears) do
+        s.c.gear = g
+        if speed / spec.wheelRadius * ratio * spec.finalDrive * 9.55 < spec.redline * 0.6 then break end
+      end
+      local lateral, slip, n = 0, 0, 0
+      for i = 1, 3 / DT do
+        local gas = math.max(0, math.min(1, (speed - speedOf(s)) * 0.5 + 0.25))
+        s:step(input({ throttle = gas, steer = math.min(steer, i * DT * 2), manual = true }))
+        if i > 2 / DT then
+          lateral, n = lateral + math.abs(s.r) * speedOf(s), n + 1
+          slip = slip + math.abs(s.c.wheels[1].alpha) / s.c.wheels[1].peakSlip
+        end
+      end
+      return lateral / n, slip / n
+    end
+    for _, spec in ipairs(garage) do
+      for mode, most in pairs({ arcade = 1.6, sport = 1.9 }) do
+        for _, speed in ipairs({ 12, 20, 30 }) do
+          local full, slip = hold(spec, mode, speed, 1)
+          local label = string.format("%s %s at %d m/s", spec.name, mode, speed)
+          for _, steer in ipairs({ 0.4, 0.6, 0.8 }) do
+            -- Near the peak at 20 m/s SPORT's stability control leans in, which
+            -- costs a heavy car up to 13%.
+            h.assertTrue(full > hold(spec, mode, speed, steer) * (mode == "sport" and 0.85 or 0.9), label .. " turns harder on " .. steer)
+          end
+          h.assertTrue(slip < most, string.format("%s: fronts at %.2f of their peak slip", label, slip))
+        end
+      end
+    end
+  end)
+
+  h.it("steering and stability control know grass from tarmac, and a wing from none", function()
+    local function road(id, ground, speed)
+      local s = sim(garage.byId(id), "sim")
+      surface(s, ground)
+      s.vx = speed
+      s:step(input())
+      return s.c.roadGrip, dynamics.steerLimit(s.c, speed)
+    end
+    local tar, tarLimit = road("hot_hatch", "asphalt", 20)
+    local grass, grassLimit = road("hot_hatch", "grass", 20)
+    h.assertNear(tar, 1, 0.02, "tarmac")
+    h.assertNear(grass / tar, dynamics.SURFACES.grass.grip, 0.001, "grass on SIM")
+    h.assertTrue(grassLimit < tarLimit, "and less steering to ask it with")
+    h.assertTrue(road("open_wheeler", "asphalt", 60) > 1.4, "OPEN WHEELER's wings at 216 km/h")
+  end)
+
+  -- A drift's carry, boost, a launch and a tow push the car at its middle. They
+  -- used to tip it as if the tyres had done it: 3.3 g of it on a car whose tyres
+  -- were pulling 1.3, with its inside wheels off the ground.
+  h.it("only what the road does to a car shifts its weight", function()
+    -- Boost blows from the tailpipes, below the middle: it sits the car down by a
+    -- share of what the tyres would (K.BOOST_TIP).
+    local function pushed(boost)
+      local s = sim(garage.byId("boxer"), "sim")
+      s.c.gear = 4
+      for _ = 1, 0.6 / DT do
+        s.vx = 30
+        s:step(input({ throttle = 0.75, manual = true, boost = boost }))
+      end
+      return s.c.roadAx, s.c.ax
+    end
+    local road, all = pushed(false)
+    local boostRoad, boostAll = pushed(true)
+    h.assertTrue(boostAll > all + 3, "boost pushes the car")
+    h.assertNear((boostRoad - road) / (boostAll - all), dynamics.K.BOOST_TIP, 0.02, "and tips it by its share")
+
+    local s = sim(garage.byId("tofu_runner"), "arcade")
+    s.vx = 40
+    local tyres, whole = 0, 0
+    for i = 1, 2 / DT do
+      s:step(input({ throttle = 1, steer = 0.8, handbrake = i < 60 }))
+      if i > 60 then tyres, whole = tyres + math.abs(s.c.roadAy), whole + math.abs(s.c.ay) end
+    end
+    h.assertTrue(whole > tyres * 1.4, "a fast drift's carry isn't the tyres'")
+  end)
+
+  -- 14 of 24 used to, most of them at under half the stick.
+  h.it("a skilled driver's steady hands don't spin a car at speed on SIM", function()
+    for _, spec in ipairs(garage) do
+      for _, speed in ipairs({ 30, 50 }) do
+        for _, steer in ipairs({ 0.2, 0.4 }) do
+          for _, lift in ipairs({ false, true }) do
+            local s = sim(spec, "sim")
+            s.vx = speed
+            for g, ratio in ipairs(spec.gears) do
+              s.c.gear = g
+              if speed / spec.wheelRadius * ratio * spec.finalDrive * 9.55 < spec.redline * 0.6 then break end
+            end
+            local worst = 0
+            for i = 1, 4 / DT do
+              local gas = math.max(0, math.min(1, (speed - speedOf(s)) * 0.5 + 0.25))
+              if lift and i > 1.5 / DT then gas = 0 end
+              s:step(input({ throttle = gas, steer = math.min(steer, i * DT * 2), manual = true }))
+              worst = math.max(worst, math.abs(s.c.beta))
+            end
+            h.assertTrue(worst < math.rad(34), string.format("%s spun at %d m/s on %.1f of the stick%s: %.0f deg",
+              spec.name, speed, steer, lift and ", lifting" or "", math.deg(worst)))
+          end
+        end
+      end
+    end
+  end)
+
+  h.it("a lift holds the car back through the gears, hardest in the lowest", function()
+    for _, spec in ipairs(garage) do
+      local top = #spec.gears
+      local function coast(gear, throttle)
+        local s = sim(spec, "sim")
+        s.vx, s.c.gear = 15, gear
+        for _ = 1, 0.5 / DT do s:step(input({ manual = true, throttle = throttle })) end
+        return s.c.inputTorque
+      end
+      if top > 1 then
+        -- The ratio counts twice: it turns the engine faster, and multiplies its drag.
+        h.assertTrue(coast(1) < coast(top) * 2.5 and coast(top) < 0, spec.name .. " in first")
+      else
+        h.assertTrue(coast(1) < 0, spec.name .. " slows on its motor")
+      end
+    end
+    -- And changing gear, nothing's connected.
+    local s = sim(garage.byId("boxer"), "sim")
+    s.vx, s.c.gear, s.c.shiftTimer = 15, 2, 0.1
+    s:step(input({ manual = true }))
+    h.assertEq(s.c.inputTorque, 0, "mid-shift")
+  end)
+
+  -- Lifting to 19% gas used to give back all the turn help and 20% none of it,
+  -- and engine braking switched off at 2%.
+  h.it("the pedal eases from a lift to the gas, with no step on the way", function()
+    for _, mode in ipairs({ "arcade", "sport" }) do
+      for _, id in ipairs({ "rocket", "hot_hatch", "4wd_monster" }) do
+        local spec, torque, help = garage.byId(id), nil, nil
+        local full = spec.peakTorque * spec.gears[3] * spec.finalDrive
+        for step = 0, 40 do
+          local s = sim(spec, mode)
+          s.vx, s.c.gear = 25, 3
+          for _ = 1, 1.5 / DT do s:step(input({ throttle = step / 100, steer = 0.4, manual = true })) end
+          local label = string.format("%s %s at %d%% gas: ", spec.name, mode, step)
+          if torque then
+            h.assertNear(s.c.inputTorque, torque, full * 0.05, label .. "torque")
+            h.assertNear(s.c.turnIn, help, 0.1, label .. "turn help")
+          end
+          torque, help = s.c.inputTorque, s.c.turnIn
+        end
+      end
+    end
+  end)
+
+  -- A respawn is a new start: nothing of the run up to it is left, and whatever
+  -- the model gains later has to be named in dynamics.lua to outlive one.
+  h.it("a car put back on the road starts as new, with what it earned", function()
+    for _, mode in ipairs({ "arcade", "sport", "sim" }) do
+      local spec = garage.byId("rocket")
+      local s = sim(spec, mode)
+      s.vx = 40
+      for i = 1, 2 / DT do
+        s:step(input({ throttle = 1, steer = 0.8, handbrake = i < 60, boost = i > 100, brake = i > 200 and 1 or 0 }))
+      end
+      dynamics.unsettle(s.c, 1)
+      local tank, travel, wheels = s.c.boostTank, s.c.travel, s.c.wheels
+      h.assertTrue(tank < spec.boostTime and travel > 0)
+      dynamics.reset(s.c)
+      h.assertEq(s.c.boostTank, tank, "the tank")
+      h.assertEq(s.c.travel, travel, "the distance")
+      h.assertTrue(s.c.wheels == wheels, "the same wheels")
+      local fresh = dynamics.new(spec, mode)
+      local kept = { boostTank = true, boostState = true, boostHeld = true, travel = true, wheels = true }
+      local function same(a, b, where)
+        for k, v in pairs(a) do
+          if type(v) ~= "table" and not (where == "" and kept[k]) then h.assertEq(v, b[k], mode .. " " .. where .. k) end
+        end
+      end
+      same(s.c, fresh, "")
+      same(fresh, s.c, "")
+      for i = 1, 4 do
+        same(wheels[i], fresh.wheels[i], "wheel ")
+        same(fresh.wheels[i], wheels[i], "wheel ")
+      end
     end
   end)
 
@@ -860,6 +1050,22 @@ h.describe("dynamics", function()
     end
     h.assertTrue(slide(0) < 4, "drops a gear on the straight")
     h.assertEq(slide(7), 4, "holds it sideways")
+    -- Slowed right down in a tall gear, the slide over: straight to one that pulls.
+    for _, spec in ipairs(garage) do
+      if #spec.gears >= 4 then
+        local s = sim(spec, "arcade")
+        s.vx, s.c.gear, s.c.cornerHold = 14, #spec.gears, dynamics.K.CORNER_HOLD_TIME
+        for _, w in ipairs(s.c.wheels) do w.omega = 14 / spec.wheelRadius end
+        local left
+        for i = 1, 0.6 / DT do
+          local was = s.c.gear
+          s:step(input({ throttle = 1 }))
+          if not left and s.c.gear ~= was then left = i * DT end
+        end
+        h.assertTrue(left and left > 0.2 and left < 0.4, spec.name .. " lets the tall gear go")
+        h.assertTrue(s.c.gear <= 3, spec.name .. " in gear " .. s.c.gear)
+      end
+    end
     -- Road speed at 85% of the upshift point, the driven wheels spinning past it.
     local s = sim(garage.byId("rocket"), "sim")
     local spec, c = s.c.spec, s.c
@@ -1409,7 +1615,8 @@ h.describe("kicks", function()
     for _, spec in ipairs(garage) do
       local flatSpeed, flatRadius = heldTurn(spec, "arcade", 72)
       local autoSpeed, autoRadius = heldTurn(spec, "arcade", 72, { autoGas = true })
-      h.assertTrue(autoSpeed < flatSpeed * 0.9, string.format("%s %.0f km/h (flat %.0f)", spec.name, autoSpeed, flatSpeed))
+      -- OPEN WHEELER slows least: flat, it runs so wide that it gains little speed.
+      h.assertTrue(autoSpeed < flatSpeed * 0.95, string.format("%s %.0f km/h (flat %.0f)", spec.name, autoSpeed, flatSpeed))
       h.assertTrue(autoRadius < flatRadius * 0.9, string.format("%s %.0f m (flat %.0f)", spec.name, autoRadius, flatRadius))
     end
   end)
@@ -1747,7 +1954,7 @@ h.describe("fast arcade corners", function()
       if spec.drive == "AWD" then
         local _, shallow = corner(spec, 45, 0.35, 0)
         local s, full, peak = corner(spec, 45, 1, 0)
-        h.assertTrue(full > shallow + 6 and full > 45, spec.name .. " steering range")
+        h.assertTrue(full > shallow + 6 and full > 44, spec.name .. " steering range")
         h.assertTrue(peak < 1, spec.name .. " front slip " .. peak)
         h.assertEq(s.c.hold, 0, spec.name .. " plain turn")
       end

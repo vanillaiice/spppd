@@ -89,8 +89,10 @@ wheel torque before splitting = engine torque × overall ratio × driveline effi
 If BOXER is making 400 N·m in third, that gives 400 × 6.24 × 0.88 ≈
 **2,196 N·m** across the driven wheels. At its nominal 41% front split,
 about 900 N·m goes to the front axle. How much of that turns into forward
-force depends on the tyres. Lifting the throttle in gear can also send
-negative torque through the drivetrain as engine braking.
+force depends on the tyres. Lifting the throttle in gear sends negative torque
+through the same ratio as engine braking: `engine.braking` gives the engine's drag
+at the crank, so first gear holds the car back far harder than sixth. It fades out
+over the first 10% of the pedal.
 
 ## What each tyre feels
 

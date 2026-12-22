@@ -8,7 +8,7 @@ return {
     length = 4.2, width = 1.64,
   },
   suspension = { rollBalance = 0.52 },
-  tyres = { compound = "sport", frontGrip = 1.3, rearGrip = 1.27 },
+  tyres = { compound = "sport", frontGrip = 1.3, rearGrip = 1.3 },
   engine = {
     type = "inline", cylinders = 4, displacement = 1.6, peakTorque = 250, redline = 8200,
     note = "howl", flywheel = "light",
@@ -18,7 +18,7 @@ return {
     gears = { 3.6, 2.3, 1.7, 1.3, 1.03, 0.84 }, finalDrive = 3.9, diff = "lsd", lsdLock = 0.35,
   },
   aero = { dragArea = 0.62 },
-  brakes = { brakeG = 1.3, handbrake = 0.69 },
+  brakes = { brakeG = 1.3, bias = 0.78, handbrake = 0.69 },
   boost = { push = 0.4 },
   handling = { driftHold = 4, driftAngle = 1.1 },
   ecu = { preset = "road", arcade = { escSlide = 7.5 } },

@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **Full steering turns as hard as the car can.** All the way over used to
+  push the front tyres well past their grip, so a key, a button or a full
+  stick turned less than half of one in slow corners. They now turn about a
+  fifth harder there on ARCADE and SPORT, a little less on SIM.
+- **Cars are steadier at speed on SIM.** At 180 km/h more than half the garage
+  used to spin on steady hands. Now they hold, and still let go if you
+  provoke them.
+- **Every car has its own brake balance.** Front-engined cars stop 1 to 4 m
+  shorter from 100 km/h on SIM.
+- **Engine braking depends on the gear.** Lifting in a low gear slows the car
+  much more than in a high one.
+- **A car put back after a crash has all its grip** from the start.
+- **Lifting and picking up the gas is smooth.** Two points on the pedal used to
+  switch help and engine braking on and off at once.
+- **The automatic pulls sooner after a slide or a crash.** It used to sit in a
+  tall gear and come down one at a time; now it drops straight to the right one.
+- SMILEY and TOFU RUNNER carry a little more grip at the rear.
 - **SHARE RACE LOGS** (SETTINGS, MORE) sends how you drive your offline races
   to the server, to teach the bots to drive more like people. It's off
   unless you turn it on, and sends no name or account: see PRIVACY.

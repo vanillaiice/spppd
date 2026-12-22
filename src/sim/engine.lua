@@ -91,10 +91,12 @@ K.TURBO_LAG_MIN, K.TURBO_LAG_SPAN = 0.1, 0.25  -- s, smallest turbo and what the
 K.KNEE_MIN, K.KNEE_SPAN = 0.8, 0.4             -- the low end's rpm, scaled, smallest to biggest
 K.KNEE_TO = 0.4                              -- the turbo curve's points up to here move with it
 -- Engine braking: friction and pumping, so it grows with the engine's size: this
--- many N from a 2-litre engine. A rotary's litres count double, as its rotors
--- fire every turn, and a race engine's light internals spin far more freely. An
--- electric motor's regeneration holds the car back like a 2-litre engine.
-K.ENGINE_BRAKE, K.BRAKE_LITRES, K.BRAKE_POWER, K.RACE_BRAKE = 900, 2, 0.3, 0.5
+-- many Nm at the crank from a 2-litre engine at its redline. A rotary's litres
+-- count double, as its rotors fire every turn, and a race engine's light
+-- internals spin far more freely. An electric motor's regeneration holds the car
+-- back like a 2-litre engine.
+K.ENGINE_BRAKE, K.BRAKE_LITRES, K.BRAKE_POWER, K.RACE_BRAKE = 48, 2, 0.3, 0.5
+K.BRAKE_PEDAL = 0.1                          -- throttle by which the engine has stopped holding back
 -- How quickly an engine revs free, against a stock flywheel's: a light one snaps
 -- up and drops, a heavy one swells and sags.
 K.FLYWHEEL = { light = 1.5, stock = 1, heavy = 0.65 }
@@ -234,11 +236,14 @@ function engine.pressure(c)
   return c.spool * min(1, c.rpm / spec.redline * K.PRESSURE_REVS / spec.turboKnee)
 end
 
--- The force (N, against the way the car goes) the engine holds it back with
--- off the throttle.
-function engine.braking(c, speed)
+-- The torque (Nm at the crank) the engine holds the car back with off the
+-- throttle: its friction and the vacuum it pulls. It goes through the gears like
+-- any other, so a low gear holds the car back hardest. It's handed over to the
+-- engine's pull as the pedal goes down (K.BRAKE_PEDAL), not switched off at once.
+function engine.braking(c, speed, pedal)
   local spec = c.spec
-  return spec.engineBrake * min(1, abs(speed) / 8) * (c.rpm / spec.redline)
+  local closed = max(0, 1 - pedal / K.BRAKE_PEDAL)
+  return spec.engineBrake * min(1, abs(speed) / 8) * (c.rpm / spec.redline) * closed
 end
 
 return engine

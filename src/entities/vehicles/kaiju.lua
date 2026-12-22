@@ -25,7 +25,7 @@ return {
     centreTorque = 600, centreMin = 0.05, centreMax = 0.5, centreRate = 1,
   },
   aero = { dragArea = 0.66, liftArea = 0.26 },
-  brakes = { brakeG = 1.38, handbrake = 0.64 },
+  brakes = { brakeG = 1.38, bias = 0.74, handbrake = 0.64 },
   boost = { push = 0.44 },
   handling = { driftHold = 2.8 },
   ecu = { preset = "road" },

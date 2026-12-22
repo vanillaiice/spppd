@@ -22,7 +22,7 @@ return {
     diff = "lsd", lsdLock = 0.3, shiftTime = 0.06,
   },
   aero = { dragArea = 0.64 },
-  brakes = { brakeG = 1.32, handbrake = 0.66 },
+  brakes = { brakeG = 1.32, bias = 0.8, handbrake = 0.66 },
   boost = { push = 0.38 },
   handling = { driftHold = 1.2, driftAngle = 0.9 },
   ecu = { preset = "nanny" },

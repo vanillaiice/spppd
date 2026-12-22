@@ -7,6 +7,11 @@ local K = {}
 K.MIN_SLIP_SPEED = 2.0
 K.LOAD_SENSITIVITY = 0.09
 K.LOAD_LAG = 0.07
+-- Where full steering puts the front tyres, against their peak slip angle. Their grip
+-- is nearly flat past it, so a little over costs nothing in a steady corner, and
+-- it leaves room to turn in: held right at the peak, the wheels follow the tail as
+-- it comes round and braking into a corner no longer tightens the line.
+K.STEER_PEAK = 1.3
 K.KEY_STEER_RATE = 7.0      -- units/s at a standstill
 K.KEY_STEER_FADE = 22       -- speed (m/s) at which that rate halves
 K.KEY_STEER_RELEASE = 9.0
@@ -81,6 +86,10 @@ K.HOLD_FADE = 2.5              -- a hold is at full strength until it's down to 
 K.LAUNCH_FADE = 0.15        -- share of redline over which a launch goes from full to none
 K.LAUNCH_PUSH = 7.8           -- extra pull from a perfect launch (m/s^2), fading away
 K.LAUNCH_TIME = 1.2
+-- Boost blows out of the tailpipes, below the car's middle, so it sits the car on
+-- its tail by this share of what tyres pushing as hard would. It keeps a boosted
+-- car from turning in tighter than it does off boost.
+K.BOOST_TIP = 0.6
 K.BOOST_MIN_TANK = 0.25     -- seconds of boost needed to light it again
 -- Boost takes the car where its nose points: the way it's travelling is swung
 -- towards the nose, faster the further apart they are, up to this much
@@ -117,7 +126,8 @@ K.DRIFT_CARRY_SPREAD = 0.5
 K.TURN_IN_TIME = 0.4
 K.TURN_IN_FADE = 0.4
 K.TURN_IN_RATE = 0.5
-K.TURN_IN_LIFT = 0.2
+-- A lift gives the help back: all of it with the gas under LIFT, none over GAS.
+K.TURN_IN_LIFT, K.TURN_IN_GAS = 0.1, 0.3
 -- Stability control's catch comes in at a slide of ESC_SLIDE (rad) for the AI
 -- and any map that doesn't say; each car's ECU map sets its own (`escSlide`).
 K.ESC_SLIDE = 0.11
@@ -218,6 +228,9 @@ K.DRIVER_HOLD = 2.5                        -- s the automatic keeps a gear the d
 K.CORNER_HOLD_BETA = math.rad(12)          -- slide angle that holds the automatic's gear
 K.SPIN_UPSHIFT = 0.8                       -- share of the upshift point the road must reach for spin to shift up
 K.CORNER_HOLD_TIME = 0.6                   -- s it keeps holding once the slide is over
+K.KICKDOWN = 0.5                           -- pedal past which the automatic drops straight to the gear it wants
+K.BOGGED = 0.5                             -- share of the redline under which it stops holding a gear after a slide
+K.BOGGED_WAIT = 0.3                        -- s after the slide before it does
 K.BITE_JUMP = 0.15                         -- share of redline the revs jump for a full bite
 K.BITE_G = 1                               -- how fully a full bite takes the driven tyres over
 K.BITE_TIME = 0.35                         -- s the clutch takes to let it go

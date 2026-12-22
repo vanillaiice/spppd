@@ -126,15 +126,17 @@ function helpers.updateTurnIn(c, input, dt)
   local was = c.turnInSteer or 0
   c.turnInSteer = steer
   -- A kick is a drift entry, thrown on purpose: it gets the help as well. So
-  -- does a lift (under TURN_IN_LIFT), the driver asking the car to turn.
-  local lifted = K.TURN_IN_LIFT > 0 and (input.throttle or 0) < K.TURN_IN_LIFT and abs(steer) > 0.3
+  -- does a lift, the driver asking the car to turn: all of it with the gas under
+  -- TURN_IN_LIFT, and a share of it up to TURN_IN_GAS.
+  local lift = abs(steer) > 0.3
+    and max(0, min(1, (K.TURN_IN_GAS - (input.throttle or 0)) / (K.TURN_IN_GAS - K.TURN_IN_LIFT))) or 0
   if abs(steer) - abs(was) > K.TURN_IN_RATE * dt or (steer * was < 0 and abs(steer) > 0.05) or c.kick > 0
-      or lifted then
+      or lift == 1 then
     c.turnInWait = K.TURN_IN_TIME
     c.turnInShare = 1
   else
     c.turnInWait = max(0, (c.turnInWait or 0) - dt)
-    if c.turnInWait == 0 then c.turnInShare = max(0, (c.turnInShare or 0) - dt / K.TURN_IN_FADE) end
+    if c.turnInWait == 0 then c.turnInShare = max(lift, (c.turnInShare or 0) - dt / K.TURN_IN_FADE) end
   end
   local u = c.turnInShare or 0
   c.turnIn = hold + (1 - hold) * u * u * (3 - 2 * u)

@@ -20,7 +20,7 @@ return {
     finalDrive = 3.7, diff = "locked", wheelRadius = 0.44,
   },
   aero = { dragArea = 1.35 },
-  brakes = { brakeG = 1.3, handbrake = 0.6 },
+  brakes = { brakeG = 1.3, bias = 0.74, handbrake = 0.6 },
   steering = { lock = 36 },
   boost = { push = 0.34 },
   handling = { driftHold = 1.6, driftAngle = 0.95 },

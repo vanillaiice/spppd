@@ -132,11 +132,12 @@ h.describe("dynamics wheels", function()
   end)
 
   h.it("keep the original realistic straight-line performance envelope (the AI's FULL)", function()
-    -- Five seconds at full throttle, followed separately by a 100 km/h stop.
+    -- Five seconds at full throttle, followed separately by a 100 km/h stop
+    -- (shorter since each car got its own brake bias).
     for _, row in ipairs({
-      { "hot_hatch", 29.60, 32.5 }, { "rocket", 39.89, 27.9 },
-      { "4wd_monster", 36.72, 31.7 }, { "samurai", 33.33, 33.8 },
-      { "cyber", 46.79, 28.8 }, { "boxer", 35.63, 32.4 },
+      { "hot_hatch", 29.60, 28.8 }, { "rocket", 39.89, 27.9 },
+      { "4wd_monster", 36.72, 28.7 }, { "samurai", 33.33, 31.0 },
+      { "cyber", 46.79, 28.8 }, { "boxer", 35.63, 29.1 },
     }) do
       local spec = garage.byId(row[1])
       local s = body.sim(spec, "full")

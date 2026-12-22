@@ -26,7 +26,7 @@ return {
     vectorTorque = 600, vectorStrength = 0.8,
   },
   aero = { dragArea = 0.95 },
-  brakes = { brakeG = 1.35, handbrake = 0.63 },
+  brakes = { brakeG = 1.35, bias = 0.72, handbrake = 0.63 },
   boost = { push = 0.31 },
   handling = { driftHold = 1.6 },
   ecu = { preset = "nanny", sport = { blip = true }, sim = { blip = true } },

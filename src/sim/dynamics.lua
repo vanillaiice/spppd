@@ -84,6 +84,7 @@ function dynamics.new(spec, assist)
     revCut = false,     -- the rev limiter is holding the engine back
     limiting = false,   -- the engine is up against the limiter
     ax = 0, ay = 0,
+    roadAx = 0, roadAy = 0,  -- the share of those from forces at the road, which shift the weight
     slip = 0,
     beta = 0,
     slideAngle = 0,
@@ -195,18 +196,48 @@ function dynamics.tierGrip(assist, speed)
   return assist.grip * min(K.SPEED_GRIP_MAX, 1 + assist.speedGrip * (over / K.SPEED_GRIP_SPAN) ^ 2)
 end
 
+-- What a car put back on the road keeps: the car itself, what the driver has
+-- earned or is still holding, and the distance driven, which picks each hard
+-- stop's pull.
+local KEPT = { spec = true, assist = true, wheels = true, maxPower = true,
+  boostTank = true, boostState = true, boostHeld = true, travel = true }
+
+-- Back to standing still, as new: everything about the run up to here (the slide,
+-- the knock, the revs, the hands behind a kick) is over. The one place that
+-- says what outlives a respawn; anything the model gains later is cleared
+-- unless it's named in KEPT.
+function dynamics.reset(c)
+  local fresh = dynamics.new(c.spec, c.assist.mode)
+  for k in pairs(c) do
+    if not KEPT[k] and fresh[k] == nil then c[k] = nil end
+  end
+  for k, v in pairs(fresh) do
+    if not KEPT[k] then c[k] = v end
+  end
+  for i, w in ipairs(c.wheels) do
+    for k in pairs(w) do w[k] = nil end
+    for k, v in pairs(fresh.wheels[i]) do w[k] = v end
+  end
+end
+
 -- Steering --------------------------------------------------------------
 
 -- The steering angle a full input asks for at this speed. With assists on
--- that is the angle that puts the front tyres right at peak grip.
+-- that is the angle that puts the front tyres at their peak grip. The tyres'
+-- own pull (`caster`) already points the wheels most of the way along the
+-- corner, so only the rest of it is asked for here: with both axles slipping
+-- alike, the front slip that leaves is
+--   (limit - (1 - caster) * follow) / caster
+-- and this is the limit that makes it K.STEER_PEAK of the peak.
 function dynamics.steerLimit(c, speed)
   local spec = c.spec
   local lock = spec.steerLock
   local limit = lock
   if speed > 3 then
-    local grip = spec.grip * dynamics.tierGrip(c.assist, speed) + (c.hookGrip or 0)
-    local turnIn = atan(spec.wheelbase * grip * G / (speed * speed)) + c.peakSlip * 0.9
-    limit = min(lock, turnIn)
+    local grip = spec.grip * dynamics.tierGrip(c.assist, speed) * (c.roadGrip or 1) + (c.hookGrip or 0)
+    local follow = atan(spec.wheelbase * grip * G / (speed * speed))
+    local caster = c.assist.caster
+    limit = min(lock, (1 - caster) * follow + caster * K.STEER_PEAK * c.peakSlip)
   end
   return lock + (limit - lock) * c.assist.steer
 end
@@ -366,14 +397,22 @@ function dynamics.showBurnout(c, speed)
   end
 end
 
+-- Out of the slide a moment and back on the gas in a gear far too tall to pull: no
+-- reason left to hold it. Swinging from one slide into the next is over sooner.
+function K.bogged(c, turning)
+  return c.throttle > K.KICKDOWN and c.cornerHold < K.CORNER_HOLD_TIME - K.BOGGED_WAIT
+    and turning * c.spec.gears[c.gear] < c.spec.redline * K.BOGGED
+end
+
 -- The automatic reads the driveline, as a real gearbox controller reads its
 -- output shaft: spinning tyres rev the engine, so near the top of a gear it
 -- shifts up off the limiter instead of waiting for the road to catch up. A
 -- launch that spins its tyres keeps first.
 -- It only shifts down once both the driven wheels and the road are slow, so
 -- locked brakes and slides don't drag it down. A slide holds the gear, as a
--- sporty automatic's corner hold does. The driver can shift with the buttons
--- in auto too: the box holds the chosen gear a while before taking over again.
+-- sporty automatic's corner hold does, until the car is out of it and bogged
+-- down. The driver can shift with the buttons in auto too: the box holds the
+-- chosen gear a while before taking over again.
 local function updateGearbox(c, input, vx, dt)
   local spec = c.spec
   local shiftTime = spec.shiftTime * c.assist.shift
@@ -432,12 +471,17 @@ local function updateGearbox(c, input, vx, dt)
     c.gear = c.gear + 1
     c.shiftTimer = shiftTime
     c.shiftCooldown = 0.45
-  elseif c.gear > 1 and c.cornerHold == 0 and c.driverHold == 0 then
+  elseif c.gear > 1 and c.driverHold == 0 and (c.cornerHold == 0 or K.bogged(c, turning)) then
     -- Drop a gear as soon as the lower one sits below the upshift point,
     -- with more eagerness under load so the car pulls out of corners.
     local downAt = spec.redline * (0.62 + 0.18 * c.throttle)
     if turning * spec.gears[c.gear - 1] < downAt then
       c.gear = c.gear - 1
+      -- On the gas it goes straight to the gear it wants, as a kickdown does:
+      -- one at a time, a car slowed by a slide or a wall takes seconds to pull.
+      while c.throttle > K.KICKDOWN and c.gear > 1 and turning * spec.gears[c.gear - 1] < downAt do
+        c.gear = c.gear - 1
+      end
       c.shiftTimer = shiftTime * 0.7
       c.shiftCooldown = 0.3
     end
@@ -459,11 +503,10 @@ function K.drive(c, input, pedal, vx, dt)
   local torque = engine.run(c, pedal, min(coupled, cut), dt, rev)
   if c.shiftTimer > 0 or rev then return 0 end
   if c.reverse and abs(vx) > K.REVERSE_TOP_SPEED then return 0 end
-  if abs(pedal) < 0.02 and not c.reverse then
-    return -engine.braking(c, vx) * s.wheelRadius * (shaft < 0 and -1 or 1)
-  end
-  if coupled > cut then return 0 end
-  return torque * ratio * s.drivelineEfficiency * (c.reverse and -1 or 1)
+  local drag = 0
+  if not c.reverse then drag = engine.braking(c, vx, pedal) * ratio * (shaft < 0 and -1 or 1) end
+  if coupled > cut then return -drag end
+  return torque * ratio * s.drivelineEfficiency * (c.reverse and -1 or 1) - drag
 end
 
 -- Main step -------------------------------------------------------------
@@ -524,6 +567,26 @@ function K.brakePull(c, input, brakeInput, speed, dt)
   return c.pull * wander * fade * amount * brakeInput * c.spec.mass * G * c.spec.track / 2
 end
 
+-- What the car can corner on here, as a share of its tyres' grip on dry tarmac
+-- with no wings: what its wheels stand on, and its downforce. The steering limit
+-- and stability control go by it, or they'd ask for more than there is on grass
+-- and less than a winged car has at speed.
+function K.roadGrip(c, speed)
+  local spec, wheels, sum = c.spec, c.wheels, 0
+  for i = 1, 4 do
+    local w = wheels[i]
+    local surface = dynamics.SURFACES[w.surface] or dynamics.SURFACES.asphalt
+    -- w.road: the grip its surface leaves the wheel, as a share of tarmac's.
+    w.road = surface.grip
+    if surface.loose then
+      local grip = surface.grip * (spec.looseGrip or 1)
+      w.road = grip + (1 - grip) * c.assist.offroad
+    end
+    sum = sum + w.road
+  end
+  return sum / 4 * (1 + 0.5 * 1.2 * spec.liftArea * speed * speed / (spec.mass * G))
+end
+
 function dynamics.step(c, input, vx, vy, r, dt)
   local spec = c.spec
   local assist = c.assist
@@ -539,6 +602,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
     if w.hookX then hooked = hooked + sqrt(w.hookX * w.hookX + w.hookY * w.hookY) end
   end
   c.hookGrip = hooked * K.GUTTER_HOLD / 4
+  c.roadGrip = K.roadGrip(c, speed)
   K.kerbStrikes(c, speed, dt)
   c.unsettle = max(0, (c.unsettle or 0) - dt * K.UNSETTLE_FADE)
   updateBoost(c, input, speed, dt)
@@ -609,7 +673,7 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local loose = max(drift, holdShare(c))
   local held = holdShare(c) * assist.hold
   if (assist.esc > 0 or assist.turn > 0 or drift > 0 or held > 0) and speed > 4 and vx > 0 then
-    local yawLimit = (spec.grip * c.gripNow + c.hookGrip) * G / speed * 1.15
+    local yawLimit = (spec.grip * c.gripNow * c.roadGrip + c.hookGrip) * G / speed * 1.15
     local yawRef = max(-yawLimit, min(yawLimit, vx * math.tan(steer) / spec.wheelbase))
     local yawErr = r - yawRef
     escMoment = helpers.turnHelp(c, r, yawRef, speed, loose)
@@ -631,8 +695,8 @@ function dynamics.step(c, input, vx, vy, r, dt)
   local aeroShift = downforce * ((spec.aeroFront or spec.weightFront) - spec.weightFront) / 2
   local staticF = totalWeight * spec.weightFront / 2 + aeroShift
   local staticR = totalWeight * (1 - spec.weightFront) / 2 - aeroShift
-  local longShift = spec.mass * c.ax * spec.cgHeight / spec.wheelbase / 2 * assist.transfer
-  local latTotal = spec.mass * c.ay * spec.cgHeight / spec.track * assist.transfer
+  local longShift = spec.mass * c.roadAx * spec.cgHeight / spec.wheelbase / 2 * assist.transfer
+  local latTotal = spec.mass * c.roadAy * spec.cgHeight / spec.track * assist.transfer
   -- Off the gas, eased in, so a lift or a brake swings the tail but a car
   -- driven round on the throttle keeps its balance. It starts a slide rather
   -- than swinging one further, so it's gone by K.HOLD_ARM_BETA, in a drift (which
@@ -693,14 +757,12 @@ function dynamics.step(c, input, vx, vy, r, dt)
     local tierGrip = c.gripNow
     -- Speed grip leans on the rear (see K.SPEED_GRIP_REAR).
     if i > 2 then tierGrip = assist.grip + (tierGrip - assist.grip) * K.SPEED_GRIP_REAR end
-    local grip = w.grip * tierGrip * surface.grip
+    local grip = w.grip * tierGrip * w.road
     if w.bump > 0 then grip = grip * (1 - K.KERB_STRIKE_GRIP * w.bump) end
     if c.unsettle > 0 then grip = grip * (1 - K.UNSETTLE_GRIP * c.unsettle) end
     local roll, drag = surface.roll, surface.drag
     if surface.loose then
-      if spec.looseGrip then grip = grip * spec.looseGrip end
       local forgiven = assist.offroad
-      grip = grip + (w.grip * tierGrip - grip) * forgiven
       local penalty = (1 - forgiven) * spec.looseDrag
       if boosting then penalty = penalty * K.BOOST_LOOSE end
       roll = K.ASPHALT_ROLL + (roll - K.ASPHALT_ROLL) * penalty
@@ -844,6 +906,11 @@ function dynamics.step(c, input, vx, vy, r, dt)
     slipSum = slipSum + w.slide
   end
 
+  -- What the road does to the car, which is what tips it: pushing at the tyres,
+  -- below its middle. Everything added from here on (drag, boost, a drift's carry,
+  -- a launch, a tow) pushes at its middle and leaves the weight where it is.
+  local roadX, roadY = fxTotal, fyTotal
+
   -- Aero drag acts through the centre of the car
   local dragForce = 0.5 * 1.2 * spec.dragArea * speed * (1 - c.slipstream * K.SLIPSTREAM_DRAG_CUT)
   fxTotal = fxTotal - dragForce * vx
@@ -882,7 +949,10 @@ function dynamics.step(c, input, vx, vy, r, dt)
     local carry = assist.carry
     if assist.brakeCarry then carry = carry * (1 - (1 - assist.brakeCarry) * min(1, brakeInput * 2)) end
     -- Along the car, so the power given back is never more than `carry` of it.
-    fxTotal = fxTotal + scrub / max(speed, 1) * carry + spec.mass * assist.tow * c.slipstream * pedal
+    -- It stands for tyres that scrub less, so it's the road's too.
+    local spared = scrub / max(speed, 1) * carry
+    roadX = roadX + spared
+    fxTotal = fxTotal + spared + spec.mass * assist.tow * c.slipstream * pedal
   end
   -- A launch is a shove, not more torque, so it isn't lost to wheelspin. It only
   -- lasts while the driver stays on the throttle.
@@ -896,7 +966,10 @@ function dynamics.step(c, input, vx, vy, r, dt)
   -- Boost pushes the car itself. Sent through the tyres it would be cut by
   -- traction control just where it's wanted, in low gears and out of corners.
   local bites = boosting and not c.reverse
-  if bites then fxTotal = fxTotal + spec.boostForce end
+  if bites then
+    fxTotal = fxTotal + spec.boostForce
+    roadX = roadX + spec.boostForce * K.BOOST_TIP
+  end
   -- A drift's carry (K.DRIFT_CARRY) works the same way, boost or not.
   local carry = 0
   -- Only on the handbrake or, let go, on the gas, and only once it's a slide:
@@ -924,10 +997,13 @@ function dynamics.step(c, input, vx, vy, r, dt)
 
   c.slip = slipSum / 4
 
-  -- Filtered accelerations drive next step's weight transfer.
+  -- Filtered accelerations drive next step's weight transfer: the road's share of
+  -- them. The whole of them is for what the car and its driver feel.
   local k = 1 - math.exp(-dt / K.LOAD_LAG)
   c.ax = c.ax + (fxTotal / spec.mass - c.ax) * k
   c.ay = c.ay + (fyTotal / spec.mass - c.ay) * k
+  c.roadAx = c.roadAx + (roadX / spec.mass - c.roadAx) * k
+  c.roadAy = c.roadAy + (roadY / spec.mass - c.roadAy) * k
 
   return fxTotal, fyTotal, mzTotal
 end

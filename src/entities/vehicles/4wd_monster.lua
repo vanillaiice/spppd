@@ -24,7 +24,7 @@ return {
     vectorTorque = 800, vectorStrength = 0.8,
   },
   aero = { dragArea = 0.74, liftArea = 0.28 },
-  brakes = { handbrake = 0.6 },
+  brakes = { bias = 0.78, handbrake = 0.6 },
   boost = { push = 0.39 },
   handling = { driftHold = 2.1 },
   ecu = { preset = "road" },
