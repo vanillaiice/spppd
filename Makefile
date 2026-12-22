@@ -1,4 +1,4 @@
-.PHONY: ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-online test-online-visual listen fx physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-online test-online-visual listen fx shading physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -105,6 +105,11 @@ ai:
 # The car effects on the lot, set off and tuned by hand. See tests/fx_bench.lua.
 fx:
 	$(LOVE) . --visual fx
+
+# How the cars take the light: outline, paint and shadow on sliders. See
+# tests/shading_bench.lua.
+shading:
+	$(LOVE) . --visual shading
 
 # The cars' physics, tuned while the AI drives: car files, the handling tiers and
 # the model's constants, on the car as it laps. See tests/physics_bench.lua.
@@ -312,6 +317,7 @@ garage:
 	for file in car_plans car_sprites car_damage car_view; do \
 	  git show "$$ref:src/render/$$file.lua" > "$$old/$$file.lua"; \
 	done; \
+	git show "$$ref:src/render/car_look.lua" > "$$old/car_look.lua" 2>/dev/null || rm -f "$$old/car_look.lua"; \
 	SPPPD_GARAGE_DIR="$$old" SPPPD_GARAGE_REF=$$(git rev-parse --short "$$ref") $(LOVE) . --visual garage
 
 .PHONY: garage-sheet

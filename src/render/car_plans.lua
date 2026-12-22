@@ -15,7 +15,7 @@
 --            over the centre line, `pair` is drawn on both sides, `solo` once as
 --            written and `trace` is a line on both sides. `soft` rounds it off.
 local GLASS = { 0.06, 0.09, 0.12, 1 }
-local SHEEN = { 0.13, 0.18, 0.23, 1 }
+local SHEEN = { 0.13, 0.18, 0.23, 1, sheen = true }  -- how strong is car_look's `glass`
 local BLACK = { 0.045, 0.045, 0.055, 1 }
 local TRIM = { 0.13, 0.13, 0.15, 1 }
 local LAMP = { 0.93, 0.95, 0.9, 1 }
@@ -27,7 +27,7 @@ local AMBER = { 0.95, 0.56, 0.1, 1 }
 local SEAM = { 0, 0, 0, 0.32 }
 local SHADE = { 0, 0, 0, 0.16 }
 local DIP = { 0, 0, 0, 0.06 }
-local LIGHT = { 1, 1, 1, 0.13 }
+local LIGHT = { 1, 1, 1, 0.13, light = true }  -- a `solo` one is a reflection: car_look's `patches`
 local SEAT_TUB = { 0.2, 0.19, 0.18, 1 }
 local SEAT = { 0.07, 0.07, 0.08, 1 }
 local STRIPE = { 0.96, 0.96, 0.95, 0.92 }

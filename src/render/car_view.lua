@@ -799,7 +799,7 @@ function view.standIn(spec)
   }
 end
 
--- env, where given, is the light the car shines in (car_light).
+-- env, where given, is the light the car sits in (car_light).
 function view.draw(car, x, y, angle, alpha, env)
   alpha = alpha or 1
   if car.ghostTimer > 0 then alpha = alpha * (0.4 + 0.25 * math.sin(car.ghostTimer * 22)) end
@@ -870,7 +870,7 @@ function view.draw(car, x, y, angle, alpha, env)
     love.graphics.draw(sprite.detail, pitch, roll, 0, sprite.scale, sprite.scale, sprite.ox, sprite.oy)
   end
   if env and settings.quality ~= "low" then
-    carLight.drawShine(car, sprite, bent, x, y, angle, env, pitch, roll, alpha)
+    carLight.drawPaint(car, sprite, bent, angle, env, pitch, roll, alpha)
   end
   love.graphics.pop()
 end

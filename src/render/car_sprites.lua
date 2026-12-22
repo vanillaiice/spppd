@@ -2,6 +2,7 @@
 -- is white so the sprite can be tinted to any colour; glass, lights and details
 -- sit on a second layer.
 local plans = require("src.render.car_plans")
+local look = require("src.render.car_look")
 local textures = require("src.render.textures")
 local compat = require("src.compat")
 local imageCache = require("src.image_cache")
@@ -105,12 +106,16 @@ end
 
 -- The edge falls away evenly all round, nose and flanks alike.
 local function drawPlanPaint(poly, hl, hw)
-  love.graphics.setColor(0.62, 0.62, 0.64)
+  local dark, soft = look.edgeDark, look.edgeSoft
+  -- What's clear round the body has its edge's colour: black would bleed into the
+  -- edge as the sprite is scaled down, a dark line of its own.
+  love.graphics.clear(dark, dark, math.min(1, dark + 0.02), 0)
+  love.graphics.setColor(dark, dark, math.min(1, dark + 0.02))
   fillCoords(outlineCoords(poly, hl, hw, 0))
-  love.graphics.setColor(0.84, 0.84, 0.86)
-  fillCoords(outlineCoords(poly, hl, hw, 0.9))
+  love.graphics.setColor(soft, soft, math.min(1, soft + 0.02))
+  fillCoords(outlineCoords(poly, hl, hw, look.edgeWidth))
   love.graphics.setColor(1, 1, 1)
-  fillCoords(outlineCoords(poly, hl, hw, 2.2))
+  fillCoords(outlineCoords(poly, hl, hw, math.max(look.edgeWidth, look.edgeFade)))
 end
 
 -- The filled polygons of one plan part, in outline coordinates.
@@ -149,7 +154,9 @@ local function drawPart(part, hl, hw)
     lensShader:send("radius", edge - y)
     love.graphics.setShader(lensShader)
   end
-  love.graphics.setColor(part[1])
+  local color, alpha = part[1], part[1][4]
+  if color.sheen then alpha = look.glass elseif color.light and part.solo then alpha = alpha * look.patches end
+  love.graphics.setColor(color[1], color[2], color[3], alpha)
   for _, poly in ipairs(partPolygons(part)) do fillCoords(outlineCoords(poly, hl, hw, 0)) end
   if part.lens then love.graphics.setShader() end
   if part.trace then
@@ -208,7 +215,7 @@ end
 -- The sprites kept as PNGs (src/image_cache.lua), made once and shipped made.
 local store
 local function spriteStore()
-  store = store or imageCache.open("sprites", { "src/render/car_sprites.lua", "src/render/car_plans.lua" })
+  store = store or imageCache.open("sprites", { "src/render/car_sprites.lua", "src/render/car_plans.lua", "src/render/car_look.lua" })
   return store
 end
 
@@ -227,6 +234,8 @@ function sprites.spanOf(spec)
   return spec.length + 16 / RES
 end
 
+-- sprites.fresh: set by `make shading`, whose numbers aren't the file's, so what it
+-- draws is never kept.
 -- livery: the id of one to draw a layer for (src/render/liveries.lua), or nil.
 function sprites.get(spec, sharpness, livery)
   sprites.cache = sprites.cache or {}
@@ -235,7 +244,7 @@ function sprites.get(spec, sharpness, livery)
   if design then key = key .. "#" .. livery end
   if sprites.cache[key] then return sprites.cache[key] end
   local sharp = sharpness or SHARPNESS
-  local kept = not sharpness and spriteStore()
+  local kept = not sharpness and not sprites.fresh and spriteStore()
   local name = kept and sprites.fileName(spec)
 
   local style = STYLES[spec.bodyStyle]

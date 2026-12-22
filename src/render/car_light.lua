@@ -1,8 +1,8 @@
--- How light falls on a car: the shadow it throws, the shine on its paint, and the
+-- How light falls on a car: the shadow it throws, the shading on its paint, and the
 -- dark it leaves in another car's headlights. All of it is off on low effects,
 -- where a car keeps a plain copy of its outline for a shadow (car_view).
 local config = require("src.config")
-local textures = require("src.render.textures")
+local look = require("src.render.car_look")
 
 local light = {}
 
@@ -11,10 +11,7 @@ local CAR_HEIGHT = 1.25   -- metres to the roof of a car with its weight 0.5 m u
 local LAMP_HEIGHT = 9     -- metres up a floodlight or a street lamp hangs
 local LAMP_THROW = 2.4    -- the longest shadow a lamp throws, in car heights
 local LAMP_DARK = 0.55    -- how dark a lamp's shadow is right under it
-local CONTACT = 0.2       -- the dark right under a car, whatever the light
-local SUN_DARK = 1.25     -- a car's shadow next to the scenery's, which is env.shadowAlpha
-local LAMP_SHINE = 1.5    -- a lamp's highlight next to the sun's
-local SKY_SIZE = 900      -- world px the sky's shapes repeat over
+local LAMP_LIGHT = 1.3    -- how strongly a lamp shades a car next to the sun
 local BLOCKERS = 4        -- cars that can stand in one pair of headlights
 
 -- The car's outline dragged along the light, from its wheels to where its roof
@@ -39,30 +36,25 @@ local SWEEP = [[
   }
 ]]
 
--- Shine, as if the body were a shallow dome: a hard-edged highlight facing each
--- light, the far side in shade, and shapes of sky that slide over it as it goes.
-local SHINE = [[
-  uniform Image noise;
+-- Matte paint, as if the body were a shallow dome: it brightens evenly towards each
+-- light and darkens away from it, with no hard edge anywhere.
+local PAINT = [[
   uniform highp vec2 body;       // the car's share of its sprite
   uniform highp vec2 face;       // cos and sin of its angle
-  uniform highp vec2 skyAt;
-  uniform highp float sky;
   uniform highp vec4 lights[2];  // towards the light, and how strong
+  uniform highp vec4 look;       // lit, shade, gloss, glossSize (car_look)
   vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {
     float mask = Texel(tex, uv).a;
     highp vec2 p = (uv - 0.5) * 2.0 / body;
     highp vec2 n = vec2(p.x * abs(p.x) * 0.5, p.y * abs(p.y) * 0.95);
     highp vec3 up = normalize(vec3(n.x * face.x - n.y * face.y, n.x * face.y + n.y * face.x, 1.0));
-    float lit = 0.0;
+    highp float light = 0.0;
     for (int i = 0; i < 2; i++) {
+      highp float facing = dot(up.xy, lights[i].xy) * 2.0;
       highp float s = dot(up, normalize(lights[i].xyz + vec3(0.0, 0.0, 1.0)));
-      lit += (smoothstep(0.988, 0.993, s) * 0.16 + smoothstep(0.93, 0.95, s) * 0.05) * lights[i].w;
+      light += (facing * (facing > 0.0 ? look.x : look.y) + look.z * exp((s - 1.0) / (look.w * look.w))) * lights[i].w;
     }
-    float cloud = Texel(noise, skyAt + up.xy * 0.22).r;
-    lit += smoothstep(0.52, 0.54, cloud) * sky * (0.35 + 0.65 * length(up.xy));
-    float shade = smoothstep(0.25, 0.6, -dot(up.xy, lights[0].xy)) * 0.2 * min(1.0, lights[0].w);
-    vec3 tone = lit >= shade ? vec3(1.0) : vec3(0.0, 0.0, 0.08);
-    return vec4(tone, min(max(lit, shade), 0.8) * mask * color.a);
+    return vec4(light > 0.0 ? vec3(1.0) : vec3(0.0, 0.0, 0.08), min(abs(light), 0.8) * mask * color.a);
   }
 ]]
 
@@ -86,12 +78,12 @@ local BEAM = [[
   }
 ]]
 
-local sweepShader, shineShader, beamShader, quad
+local sweepShader, paintShader, beamShader, quad
 
 local function load()
   if quad then return end
   sweepShader = love.graphics.newShader(SWEEP)
-  shineShader = love.graphics.newShader(SHINE)
+  paintShader = love.graphics.newShader(PAINT)
   beamShader = love.graphics.newShader(BEAM)
   quad = love.graphics.newMesh({ { 0, 0, 0, 0 }, { 1, 0, 1, 0 }, { 1, 1, 1, 1 }, { 0, 1, 0, 1 } }, "fan", "static")
 end
@@ -195,10 +187,12 @@ function light.drawShadow(car, sprite, bent, x, y, angle, env, up, alpha)
   load()
   local tall = light.height(car.spec) * M
   if bent then bent:setTexture(sprite.shadow) else quad:setTexture(sprite.shadow) end
-  love.graphics.setColor(0, 0, 0, CONTACT * alpha)
-  love.graphics.draw(bent or sprite.shadow, x, y, angle, sprite.scale * 1.13, sprite.scale * 1.2, sprite.ox, sprite.oy)
+  -- As far past the nose as past the flanks, near enough.
+  local long, wide = sprite.scale * (1 + look.contactSize * 0.65), sprite.scale * (1 + look.contactSize)
+  love.graphics.setColor(0, 0, 0, look.contact * alpha)
+  love.graphics.draw(bent or sprite.shadow, x, y, angle, long, wide, sprite.ox, sprite.oy)
   local reach = tall * env.sunReach + up
-  cast(sprite, bent, x, y, angle, env.sun[1] * reach, env.sun[2] * reach, env.shadowAlpha * SUN_DARK * alpha)
+  cast(sprite, bent, x, y, angle, env.sun[1] * reach, env.sun[2] * reach, env.shadowAlpha * look.shadow * alpha)
   for _, lamp in ipairs(car.underLamps or {}) do
     if lamp.weight > 0.02 then
       local long = tall * math.min(LAMP_THROW, lamp.d / (LAMP_HEIGHT * M)) + up
@@ -207,10 +201,10 @@ function light.drawShadow(car, sprite, bent, x, y, angle, env, up, alpha)
   end
 end
 
--- Shine ----------------------------------------------------------------------
+-- Paint ----------------------------------------------------------------------
 
 local lights = { { 0, 0, 1, 0 }, { 0, 0, 1, 0 } }
-local body, face, skyAt = {}, {}, {}
+local body, face, paint = {}, {}, {}
 
 local function aim(slot, dx, dy, dz, strength)
   local n = math.sqrt(dx * dx + dy * dy + dz * dz)
@@ -218,13 +212,13 @@ local function aim(slot, dx, dy, dz, strength)
 end
 
 -- Over a car already drawn, in its own frame: px, py is how far its body leans.
-function light.drawShine(car, sprite, bent, x, y, angle, env, px, py, alpha)
+function light.drawPaint(car, sprite, bent, angle, env, px, py, alpha)
   load()
-  local sky, any = env.sky or 0, (env.sky or 0) > 0
+  local any = false
   for i = 1, 2 do
     local lamp = car.underLamps and car.underLamps[i]
     if lamp and lamp.weight > 0.02 then
-      aim(lights[i], -lamp.dx * lamp.d, -lamp.dy * lamp.d, LAMP_HEIGHT * M, LAMP_SHINE * lamp.weight)
+      aim(lights[i], -lamp.dx * lamp.d, -lamp.dy * lamp.d, LAMP_HEIGHT * M, LAMP_LIGHT * lamp.weight)
       any = true
     elseif i == 1 and env.sunHeight then
       aim(lights[1], -env.sun[1], -env.sun[2], env.sunHeight, 1)
@@ -237,16 +231,14 @@ function light.drawShine(car, sprite, bent, x, y, angle, env, px, py, alpha)
   body[1] = car.length / (sprite.ox * 2 * sprite.scale)
   body[2] = car.width / (sprite.oy * 2 * sprite.scale)
   face[1], face[2] = math.cos(angle), math.sin(angle)
-  skyAt[1], skyAt[2] = x / SKY_SIZE % 1, y / SKY_SIZE % 1
-  shineShader:send("noise", textures.noise)
-  shineShader:send("body", body)
-  shineShader:send("face", face)
-  shineShader:send("skyAt", skyAt)
-  shineShader:send("sky", sky)
-  shineShader:send("lights", lights[1], lights[2])
+  paint[1], paint[2], paint[3], paint[4] = look.lit, look.shade, look.gloss, math.max(look.glossSize, 0.01)
+  paintShader:send("body", body)
+  paintShader:send("face", face)
+  paintShader:send("look", paint)
+  paintShader:send("lights", lights[1], lights[2])
   if bent then bent:setTexture(sprite.paint) end
   love.graphics.setColor(1, 1, 1, alpha)
-  love.graphics.setShader(shineShader)
+  love.graphics.setShader(paintShader)
   love.graphics.draw(bent or sprite.paint, px, py, 0, sprite.scale, sprite.scale, sprite.ox, sprite.oy)
   love.graphics.setShader()
 end
