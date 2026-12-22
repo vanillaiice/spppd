@@ -467,9 +467,9 @@ local function lapsRow()
   return numberStepper("laps", "laps", config.LAPS_MIN, config.LAPS_MAX)
 end
 
-local function timeRow()
+local function timeRow(changed)
   return stepper("time", function() return settings.time end,
-    function(v) settings.time = v end, TIMES, TIME_NAMES)
+    function(v) settings.time = v end, TIMES, TIME_NAMES, changed)
 end
 
 local function handlingRow(id, key, changed)
@@ -2032,7 +2032,7 @@ local function voteRows()
   return rows
 end
 
--- Freestyle's car and paint, changed on the road from the pause menu. The
+-- Freestyle's car, paint, handling and time of day, changed on the road from the pause menu. The
 -- saved settings follow, so the setup screen shows them next time too.
 function menu.applyCar(index)
   local spec, color = driverCar(index)
@@ -2040,7 +2040,7 @@ function menu.applyCar(index)
   rm.swapCar(index, tuned, color, livery)
 end
 
--- With two at the screen, DRIVER picks whose car CAR and PAINT change, as in setup.
+-- With two at the screen, DRIVER picks whose CAR, PAINT and HANDLING change, as in setup.
 local function pauseCarRows(rows)
   if not rm.canSwapCars() then return false end
   local two = rm.isSplit()
@@ -2050,6 +2050,8 @@ local function pauseCarRows(rows)
   if two then rows[#rows + 1] = driverRow() end
   rows[#rows + 1] = carRow("car", keys.car, apply)
   rows[#rows + 1] = paintRow("paint", keys.hue, apply)
+  rows[#rows + 1] = handlingRow("handling", keys.assists, function() rm.setHandling(index, settings[keys.assists]) end)
+  rows[#rows + 1] = timeRow(function() rm.setTime(settings.time) end)
   return true
 end
 

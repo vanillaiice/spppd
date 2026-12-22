@@ -1463,6 +1463,31 @@ h.describe("race", function()
     race:destroy()
   end)
 
+  h.it("handling changes on the move, and drives as if it had started that way", function()
+    local race = Race.new({ mode = "freestyle", lot = true, spec = garage[3], seed = 3, startDelay = 0, assist = "arcade" })
+    local car = race.player
+    car.driver = { update = function(_, c) c.input.throttle = 1 c.input.steer = 0.3 end }
+    run(race, 3)
+    local model, speed, gear, tank = car.model, car:getSpeed(), car.model.gear, car.model.boostTank
+    model.drift, model.hold = 1, 1
+    car:setHandling("sim")
+    h.assertEq(car.model, model, "the same car")
+    h.assertNear(car:getSpeed(), speed, 1e-6, "still moving")
+    h.assertEq(model.gear, gear)
+    h.assertEq(model.boostTank, tank)
+    h.assertEq(model.drift, 0, "arcade's held drift is over")
+    h.assertEq(model.hold, 0)
+    local fresh = dynamics.new(garage[3], "sim")
+    h.assertEq(model.assist, fresh.assist)
+    h.assertEq(model.tyreC, fresh.tyreC)
+    for i, w in ipairs(model.wheels) do h.assertNear(w.tyreB, fresh.wheels[i].tyreB, 1e-9, "tyre " .. i) end
+    run(race, 2)
+    checkFinite(race)
+    race:swapCar(car, garage[4])
+    h.assertEq(car.model.assist.mode, "sim", "and a new car keeps it")
+    race:destroy()
+  end)
+
   h.it("a swap ends a wreck, and one against a wall isn't a crash", function()
     local race, car = lotRace()
     local block = lot.layout().blocks[2]

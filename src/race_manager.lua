@@ -438,7 +438,7 @@ function rm.updatePeer(slot, spec, color, setupText)
   end
 end
 
--- True when the pause menu can change the cars: freestyle, with nobody else's
+-- True when the pause menu can change the cars, handling and time: freestyle, with nobody else's
 -- race to keep to.
 function rm.canSwapCars()
   return session ~= nil and not session.demo and not session.opts.online
@@ -463,6 +463,35 @@ function rm.swapCar(index, spec, color, livery)
   elseif opts.player2 then
     opts.player2.spec, opts.player2.color, opts.player2.livery = spec, color, livery
   end
+end
+
+-- A driver's handling changed from the pause menu, on the move. RESTART keeps it.
+function rm.setHandling(index, assist)
+  if not rm.canSwapCars() then return end
+  local view = session.views[index]
+  if not view then return end
+  view.car:setHandling(assist)
+  view.paceProfile = nil
+  raceLog.event("handling", view.car, { tier = assist })
+  local opts = session.opts
+  if index == 1 then
+    opts.assist, session.assist, session.race.handling = assist, assist, assist
+  elseif opts.player2 then
+    opts.player2.assist = assist
+  end
+end
+
+-- The time of day changed from the pause menu: the same place under another sky.
+-- The cars, cones, skid marks and dents stay as they are.
+function rm.setTime(timeName)
+  if not rm.canSwapCars() or session.time == timeName then return end
+  local opts = session.opts
+  opts.time, session.time = timeName, timeName
+  session.env = environment.time(timeName)
+  session.scene = sceneFor(session.race.track, timeName,
+    opts.entry and opts.entry.builtin and opts.entry.name or nil, session.race.map)
+  for _, car in ipairs(session.race.cars) do lightsFor(car, session.env) end
+  raceLog.event("time", nil, { time = timeName })
 end
 
 -- On one driver's half, or on everyone's when it's news for all.

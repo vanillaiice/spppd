@@ -192,6 +192,12 @@ function Car:setSpec(spec, color)
   self:teleport(x, y, self.body:getAngle())
 end
 
+-- Another handling mode for the same car, which keeps moving as it was.
+function Car:setHandling(assist)
+  self.assist = assist
+  dynamics.setMode(self.model, assist)
+end
+
 -- Put the car back on the road, briefly passing through other cars.
 function Car:teleport(x, y, angle, ghostTime)
   local body = self.body

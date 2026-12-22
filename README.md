@@ -137,7 +137,7 @@ PLAY on the main menu picks one, then its setup:
   raises the multiplier, up to X5. A wall, all four wheels off the road or a wreck
   loses the combo in progress. The best score is kept for each track, car and clock.
 - **FREESTYLE**: the lot or any circuit with no clock, scored the same way, with the
-  radio and a car swap in the pause menu.
+  radio, and the car, paint, handling and time of day in the pause menu.
 
 Split screen works in RACE, ELIMINATION and FREESTYLE. Online, a room you host races
 RACE or ELIMINATION (MODE on HOST A ROOM); quick match and ranked are RACE.

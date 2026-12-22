@@ -14,12 +14,15 @@ local t = require("src.text")
 local M = {}
 
 -- Rows as buttons, columns across, with any row that has choices as a full-width
--- option. Returns how tall they came out, or with measure, only that.
-local function stack(listId, rows, x, y, w, s, columns, measure)
+-- option. Returns how tall they came out, or with measure, only that. between is
+-- the space from one line to the next, when it isn't the usual.
+local function stack(listId, rows, x, y, w, s, columns, measure, between)
   local gap = theme.gap("md", s)
+  local across = gap
+  gap = between or gap
   local bh = theme.buttonH(s)
   local cy, col = y, 0
-  local xs, cw = kit.columns(x, w, columns, gap)
+  local xs, cw = kit.columns(x, w, columns, across)
   local first = true
   for _, row in ipairs(rows) do
     local spec = common.spec(row)
@@ -201,9 +204,23 @@ function M.pause(menu, fullW, fullH)
       artW = inner - bw - gap
       buttons = stack(list, rows, 0, 0, bw, s, columns, true)
     end
+    -- Still too many, on a small phone: they start beside the heading, not under it.
+    local beside = not tall and buttons > room
+    local between
+    if beside then
+      -- The lines close up before any runs off the foot; none gets smaller.
+      local full = room + headH + gap
+      if buttons > full then
+        local bare = stack(list, rows, 0, 0, bw, s, columns, true, 0)
+        between = math.max(0, theme.gap("md", s) * (full - bare) / (buttons - bare))
+        buttons = stack(list, rows, 0, 0, bw, s, columns, true, between)
+      end
+    end
     local minArt = 150 * s
     local bodyH
-    if tall then
+    if beside then
+      bodyH = math.min(room, math.max(buttons - headH - gap, minArt))
+    elseif tall then
       bodyH = math.max(0, math.min(220 * s, room - buttons - gap))
     else
       bodyH = math.min(room, math.max(buttons, minArt))
@@ -213,17 +230,19 @@ function M.pause(menu, fullW, fullH)
     kit.panel(px, py, pw, ph, s, 1, theme.CUT * 2 * s)
     kit.kerb(px, py, pw, kerb, s)
     local ix, iy = px + pad, py + kerb + pad
-    pauseHead(heading, ix, iy, inner, s)
+    pauseHead(heading, ix, iy, beside and artW or inner, s)
     local by = iy + headH + gap
     if bodyH >= 60 * s then raceArt(ix, by, artW, bodyH, s) end
     if tall then
       stack(list, rows, ix, by + bodyH + gap, bw, s, columns)
     else
       local bx = ix + artW + gap
+      local top = beside and iy or by
+      local rowsH = by + bodyH - top
       theme.set("line")
       love.graphics.setLineWidth(math.max(1, s))
-      love.graphics.line(bx - gap / 2, by, bx - gap / 2, by + bodyH)
-      stack(list, rows, bx, by + math.max(0, (bodyH - buttons) / 2), bw, s, columns)
+      love.graphics.line(bx - gap / 2, top, bx - gap / 2, top + rowsH)
+      stack(list, rows, bx, top + math.max(0, (rowsH - buttons) / 2), bw, s, columns, false, between)
     end
     if ui.consumeBack() then
       if menu.voting then menu.voting = false else rm.setPaused(false) end

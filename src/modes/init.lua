@@ -16,7 +16,7 @@
 --   anyWay            no WRONG WAY: drive either way round
 --   lot               the playground, and city maps, as well as circuits
 --   radio             the freestyle radio and its music folder
---   carSwap           CAR and PAINT from the pause menu
+--   carSwap           CAR, PAINT, HANDLING and TIME from the pause menu
 --   split             two at one screen
 --   results           ends on the results screen, as a race does
 --   knockout          cars are knocked out (Race:knockOut): last place in danger

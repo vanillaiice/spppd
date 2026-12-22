@@ -48,6 +48,13 @@ modes.K = K
 dynamics.DEFAULT_ASSIST = modes.DEFAULT
 dynamics.ASSISTS = modes.PROFILES
 
+-- The mode's tyre curve, fitted to each wheel's own peak.
+local function fitTyres(c)
+  c.tyreC = c.assist.tyreC
+  local shape = math.tan(math.pi / (2 * c.tyreC))
+  for _, w in ipairs(c.wheels) do w.tyreB = shape / w.peakSlip end
+end
+
 function dynamics.new(spec, assist)
   local a = spec.wheelbase * (1 - spec.weightFront)
   local b = spec.wheelbase * spec.weightFront
@@ -60,7 +67,6 @@ function dynamics.new(spec, assist)
     unsettle = 0,       -- 0..1 knocked off balance (dynamics.unsettle)
     a = a, b = b,
     peakSlip = spec.frontPeakSlip or spec.peakSlip or 0.15,
-    tyreC = handling.tyreC,
 
     steer = 0,
     steerInput = 0,
@@ -119,12 +125,10 @@ function dynamics.new(spec, assist)
       { x = -b, y = t, front = false, driven = spec.drive ~= "FWD" },
     },
   }
-  local shape = math.tan(math.pi / (2 * handling.tyreC))
   for _, w in ipairs(c.wheels) do
     -- Each axle has its own tyres.
     w.grip = (w.front and spec.frontGrip or spec.rearGrip) or spec.grip
     w.peakSlip = (w.front and spec.frontPeakSlip or spec.rearPeakSlip) or spec.peakSlip or 0.15
-    w.tyreB = shape / w.peakSlip
     w.surface = "asphalt"
     w.dig = 0
     w.fz = spec.mass * G / 4
@@ -133,12 +137,22 @@ function dynamics.new(spec, assist)
     w.vy = 0
   end
 
+  fitTyres(c)
+
   c.drivenCount = spec.drive == "AWD" and 4 or 2
   rotation.reset(c)
 
   -- Handy derived numbers for the HUD and the AI.
   c.maxPower = dynamics.peakPower(spec)
   return c
+end
+
+-- Another driving mode on the move: speed, revs, gear and boost carry on. A
+-- held drift is the old mode's help, and SIM never winds one down, so it ends.
+function dynamics.setMode(c, assist)
+  c.assist = modes.resolve(c.spec, assist)
+  fitTyres(c)
+  c.drift, c.hold, c.holdTime, c.holdArmed, c.kick = 0, 0, 0, false, 0
 end
 
 dynamics.peakPower = engine.peakPower
