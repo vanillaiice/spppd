@@ -2010,6 +2010,12 @@ t("laps", { n = 3 })                   -- { one = "{n} LAP", many = "{n} LAPS" }
   the changelog, sponsors, and what the server says.
 - **The simulation doesn't load it.** `src/sim/` also runs in plain LuaJIT, so
   `Track:validate` gives keys and the editor puts them into words.
+- **Another language** is a file beside `en.lua` with the same keys, its name in
+  `text.LANGUAGES`, and how it counts and says 1ST in `RULES`. A line it hasn't got
+  falls back to English.
+- `make text` shows edits as they're saved, and `make text-check` finds text that
+  doesn't fit. Both watch what's drawn through `ui.text` and `kit.text`
+  (`tests/text_watch.lua`), so new text has to go through one of those.
 - `tests/test_text.lua` checks that every line asked for is there, none is unused, each
   language has all of them with the same blanks, and the fonts have every letter.
 

@@ -266,6 +266,19 @@ local function rankedResults()
   network.rated = network.unpackRated("1|1:2:1016:16:ok,2:1:1270:12:ok,3:3:988:-9:ok,4:4:941:-19:dnf|")
 end
 
+local function room()
+  local network = require("src.network_manager")
+  settings.seenOnlineNotes = true
+  network.status, network.role, network.roomCode, network.slot, network.leader = "lobby", "host", "K7MN2", 1, 1
+  network.me = { car = garage[3].id, paint = 1, handling = "arcade", gearbox = "auto" }
+  network.setup = { title = "HIGHLANDS", laps = 3, time = "dusk" }
+  network.peers = { [2] = { slot = 2, car = "4wd_monster", paint = 2, have = true, handling = "sport", gearbox = "manual" },
+    [3] = { slot = 3, car = "tofu_runner", paint = 5, have = false, handling = "sim", gearbox = "auto" } }
+  network.names = { [1] = "RACER7", [2] = "SPEED_DEMON1", [3] = "LATEBRAKER_1" }
+  menu.enter()
+  menu.go("online")
+end
+
 -- MY TRACKS with two saved tracks, the second waiting for its second press.
 -- Writes them to the test save folder; delete tracks/visual_*.lua after.
 local function myTracks()
@@ -642,7 +655,7 @@ local SCENES = {
     settings.looks.wedge = nil
   end,
   -- DRIFT ATTACK mid-combo at X3, or with SPPPD_END=1, time up on a new best.
-  drift = function()
+  drift = function(ended)
     race({ track = "mirage", time = "day", mode = "drift", opponents = 0, clock = 60 })
     autopilot()
     local r = rm.race()
@@ -650,18 +663,18 @@ local SCENES = {
     local d = r.player.drift
     d.total, d.combo, d.chain, d.best, d.top = 12840, 1630, 3, 6120, 4
     d.idle = -1000  -- held, so the combo shows however long the shot waits
-    if os.getenv("SPPPD_END") then
+    if ended or os.getenv("SPPPD_END") then
       r.time = 60
     else
       r.time = 20
     end
   end,
-  elimination = function()
+  elimination = function(out)
     race({ track = "mirage", time = "day", mode = "elimination", opponents = 4 })
     autopilot()
     local r = rm.race()
     r.phase = "racing"
-    if os.getenv("SPPPD_OUT") then
+    if out or os.getenv("SPPPD_OUT") then
       r.outLaps = 1
       r:knockOut(r.player)
     else
@@ -726,6 +739,13 @@ local SCENES = {
     settings.seenOnlineNotes = true
     menu.enter() settings.mode = "race" menu.go("online")
   end,
+  online = function() settings.seenOnlineNotes = true menu.enter() menu.go("online") end,
+  onlinenotes = function() menu.enter() menu.go("online") end,
+  phoneonlinenotes = function() phone() menu.enter() menu.go("online") end,
+  -- A hosted room with someone in it still getting the track. Nothing is sent.
+  room = room,
+  phoneroom = function() phone() room() end,
+  quit = function() menu.enter() require("src.menus.main").quitting = true end,
   -- TOUCH LAYOUT. SPPPD_DRAG=1 drops BOOST onto DRIFT, to see a clash.
   phonetouchlayout = function()
     phone()
@@ -872,6 +892,13 @@ end
 local waitFrames = 180
 -- The pause menu on a city map, whose streets stand in for the lap's outline.
 SCENES.citypause = SCENES.city
+SCENES.driftend = function() SCENES.drift(true) end
+SCENES.knockedout = function() SCENES.elimination(true) end
+SCENES.credits = function() menu.enter() menu.go("credits") end
+SCENES.phonecredits = function() phone() SCENES.credits() end
+SCENES.editornew = function() SCENES.editor() require("src.editor").show("new") end
+SCENES.editoropen = function() SCENES.editor() require("src.editor").show("open") end
+SCENES.editorleave = function() SCENES.editor() require("src.editor").show("leave") end
 SCENES.phoneintro = function() phone() SCENES.intro() end
 local PAUSED = { pause = true, freepause = true, phonefreepause = true, splitpause = true, phonepause = true,
   citypause = true }
@@ -940,7 +967,9 @@ function visual.start(args)
   love.draw = function()
     draw()
     if visual.overlay then visual.overlay(love.graphics.getDimensions()) end
-    if frame == waitFrames then
+    if frame == waitFrames and visual.done then
+      visual.done()
+    elseif frame == waitFrames then
       love.graphics.captureScreenshot(function(data)
         data:encode("png", out or "shot.png")
         local ok, fps = true, love.timer.getFPS()

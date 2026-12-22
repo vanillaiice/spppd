@@ -74,6 +74,7 @@ they cover.
 | `make test-full` | The same with every car lapping every track every way, in about 90 seconds. Run it before merging a change to the driving or the cars | Nothing |
 | `make test-serial` | The same in one process, in order | Nothing |
 | `make test-visual` | `tests/flow.lua`: the real game through its real input handlers, on a hidden display with no sound | Xvfb |
+| `make text-check` | Every screen drawn at desktop, small window and phone sizes, hidden, listing text that wraps, is cut off or lands on other text, in about 50 seconds. Then the same with every line longer, as a translation might be: those are only warnings. `ARGS=pause` for the scenes with that in their name, `ARGS=--unseen` for the lines no scene shows | Xvfb |
 | `make test-server` | `go vet`, then the relay's tests with the race detector | Go |
 | `make test-online` | Up to five clients racing through a real relay on this machine, with packet loss | Go |
 | `make test-online-visual` | `tests/flow_online.lua`: the real game hosting and joining against bots, hidden and silent | Go, Xvfb |
@@ -99,6 +100,7 @@ they cover.
 | `make drift-report` / `racelog-csv` / `racelog-art` / `replay` | Read a log (`LOG=<file>`, or the newest): every slide with its speed, angle, inputs and how it ended; CSV for training; the lap drawn on its track as SVG (`ART=slide` colours it by slide angle); or the race played back in the game, with Space, the arrow keys and 1-4 to pause, seek and set the speed. `make racelog` lists the logs |
 | `make fx` | The car effects bench, on the lot: boost, fire, pops, smoke and sparks, set off and tuned by hand (`tests/fx_bench.lua`) |
 | `make shading` | How the cars take the light: outline, paint, window streaks and shadow on sliders, over cars parked in six paints, at any time of day. Tab goes from close up to race size to driving, F3 compares with the saved numbers, and F6 writes them into `src/render/car_look.lua` (`tests/shading_bench.lua`) |
+| `make text` | For changing what the game says. The game, reading `src/text/en.lua` again whenever it's saved, with text that doesn't fit boxed in red. Point at a text to see its key. F2 changes language and then makes every line longer, F3 changes size (desktop, small window, phone), F4 hides the bar. `SCENE=pause` opens a scene from `tests/visual.lua` (`tests/text_bench.lua`) |
 | `make listen` | Old and new sounds side by side, with the engine on a slider |
 | `make sound-report` | Writes every sound out as a WAV and measures each one and the mix, old against new (see [SOUND.md](https://github.com/vanillaiice/spppd/blob/master/SOUND.md)) |
 | `./bin/love12 . --visual <scene> [out.png] [frames]` | Opens a scripted scene and saves a screenshot: a race at each time of day, the menus, the editor, the phone layouts and more. The scenes are the `SCENES` table in `tests/visual.lua`. `SPPPD_SIZE=853x384` sets the window, and `SPPPD_CAR` and `SPPPD_TRACK` pick the car and track in scenes that read them. Wrap it in `./bin/hidden-display` to keep it off the screen |

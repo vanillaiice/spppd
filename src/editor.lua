@@ -344,6 +344,12 @@ function editor.openEntry(entry)
   say(t("editor.opened", { track = entry.title }))
 end
 
+-- Puts a dialog up by name: open, new, import, send, leave. For tests.
+function editor.show(name)
+  overlay = name
+end
+editor.say = say
+
 function editor.openImport()
   overlay = "import"
 end
@@ -885,6 +891,17 @@ local function drawLeave(sw, sh, s)
   dialog("editor-leave", sw, sh, s, 280, t("editor.leaveTitle"), t("editor.leaveNote"), rows)
 end
 
+-- How to work the editor, over the foot of the picture: on as many lines as the
+-- window needs, up from y.
+local function drawHelp(line, x, y, w, s)
+  local font = ui.font(5 * s)
+  local _, lines = font:getWrap(line, w)
+  local step = font:getHeight() * font:getLineHeight()
+  for i, part in ipairs(lines) do
+    ui.text((part:gsub("%s+$", "")), x, y - (#lines - i) * step, 5 * s, colors.muted)
+  end
+end
+
 function editor.draw(sw, sh)
   local s = ui.scale(sw, sh)
   love.graphics.clear(0.085, 0.09, 0.1)
@@ -931,11 +948,9 @@ function editor.draw(sw, sh)
   if ui.editing and overlay ~= "send" then
     ui.text(t("editor.naming", { name = ui.editing.value .. "_" }), 0, 24 * s, 8 * s, colors.paint, "center", sw + w)
   elseif doc.map then
-    ui.text(t("editor.mapHelp"),
-      w + 8 * s, math.min(sh, barTop) - 23 * s, 5 * s, colors.muted)
+    drawHelp(t("editor.mapHelp"), w + 8 * s, math.min(sh, barTop) - 23 * s, sw - w - 16 * s, s)
   else
-    ui.text(t("editor.trackHelp"),
-      w + 8 * s, sh - 23 * s, 5 * s, colors.muted)
+    drawHelp(t("editor.trackHelp"), w + 8 * s, sh - 23 * s, sw - w - 16 * s, s)
   end
   drawStats(sw, sh, s)
 

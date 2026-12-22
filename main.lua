@@ -215,6 +215,14 @@ function love.load(args)
           require("tests.shading_bench").start()
           return
         end
+        if b == "text" then
+          require("tests.text_bench").start()
+          return
+        end
+        if b == "textcheck" then
+          require("tests.text_check").start(args)
+          return
+        end
         if b == "physics" then
           require("tests.physics_bench").start()
           return

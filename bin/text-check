@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# Finds text that doesn't fit: draws every screen in every language, and in
+# English made longer, at desktop, small window and phone sizes, and lists what
+# wraps, is cut off or lands on other text (tests/text_check.lua). Hidden and
+# silent, a few scenes at a time.
+#
+#   bin/text-check            every scene
+#   bin/text-check pause      the scenes with "pause" in their name
+#   bin/text-check --unseen   also lists the lines no scene shows
+#
+# Fails when a language the game ships has a problem. Longer English is only a
+# warning: where a translation will be tight.
+set -u
+cd "$(dirname "$0")/.."
+if [ -z "${SPPPD_TEXT_DISPLAY:-}" ]; then
+  SPPPD_TEXT_DISPLAY=1 exec ./bin/hidden-display "./bin/$(basename "$0")" "$@"
+fi
+
+unseen= filter=
+for a in "$@"; do
+  if [ "$a" = --unseen ]; then unseen=1; else filter=$a; fi
+done
+
+# Scenes from tests/visual.lua. The ones with a number are drawn after that many
+# frames instead of 12: a finish has to happen first.
+desktop="menu quit play setup trialsetup freesetup splitsetup settings keys keyswait pad wheel buttons
+  online onlinenotes room profile profiledriver tracks board rankings mytracks changelog credits
+  editor editorimport editorsend editornew editoropen editorleave editormap start intro trial drift elimination
+  pause freepause splitpause citypause results:50 rankedresults:50 driftend:120 knockedout:150 finish:180 splitfinish:80"
+phone="phonemain phoneplay phonesetup phonetrialsetup phonesettings phonetiltcontrols phonebuttons
+  phonepad phoneonline phoneonlinenotes phoneroom phonehost phoneprofile phoneprofiledriver phonetracks phoneboard
+  phonerankings phonemytracks phonechangelog phonecredits phonetouchlayout phoneintro phonepause phonefreepause phoneresults:50
+  phonerankedresults:50 phoneeditorsend touch touchbuttons touchpedals touchtilt"
+
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+export out LOVE="${LOVE:-./bin/love12}"
+
+one() {
+  scene=${1%%:*} frames=12
+  case $1 in *:*) frames=${1##*:} ;; esac
+  name="$scene-$2"
+  # A save folder of its own, with the sounds and pictures the first run made.
+  mkdir -p "$out/save"
+  if [ -d "$out/warm" ]; then cp -rl "$out/warm" "$out/save/$name"; else mkdir "$out/save/$name"; fi
+  # Twice if it crashes outright: once in a few hundred runs, Mesa's software
+  # renderer does.
+  for try in 1 2; do
+    XDG_DATA_HOME="$out/save/$name" LP_NUM_THREADS=1 SPPPD_SIZE=$2 SPPPD_FRAMES=$frames \
+      timeout 120 "$LOVE" . --visual textcheck "$scene" > "$out/$name.log" 2>&1
+    [ $? = 139 ] || break
+  done 2>/dev/null
+  if ! grep -q '^DONE|' "$out/$name.log"; then
+    echo "STOPPED|$scene|$2|$(grep -m1 -i 'error' "$out/$name.log")" >> "$out/$name.log"
+  fi
+  [ -d "$out/warm" ] && rm -rf "$out/save/$name"
+}
+export -f one
+
+one menu 1280x720
+mv "$out/save/menu-1280x720" "$out/warm"
+rm "$out"/*.log
+
+cores=$(nproc)
+{
+  for s in $desktop; do echo "$s 1280x720"; echo "$s 640x480"; done
+  for s in $phone; do echo "$s 800x360"; done
+} | grep -- "$filter" | xargs -r -P $((cores > 4 ? cores * 3 / 4 : cores)) -L1 bash -c 'one $0 $1'
+
+runs=$(ls "$out"/*.log 2>/dev/null | wc -l)
+[ "$runs" -gt 0 ] || { echo "No scene has \"$filter\" in its name"; exit 1; }
+
+# One line a problem, with the scenes it's in.
+list() {
+  awk -F'|' -v want="$1" '$1 == "TEXT" && ($2 == "longer") == (want == "longer") {
+      p = $5; for (i = 6; i <= NF; i++) p = p "|" $i
+      k = ($2 == "longer" ? "" : $2 "  ") p
+      at[k] = at[k] (at[k] ? ", " : "") $3 " " $4
+    } END { for (k in at) print "  " k "\n      " at[k] }' "$out"/*.log | paste - - | sort | tr '\t' '\n'
+}
+ships=$(list ships) longer=$(list longer) stopped=$(grep -h '^STOPPED' "$out"/*.log)
+
+if [ -n "$longer" ]; then
+  echo "Tight: these break if the words get longer."
+  echo "$longer"
+  echo
+fi
+if [ -n "$unseen" ]; then
+  echo "Lines no scene shows:"
+  comm -23 <(luajit -e 'package.path = "./?.lua;" .. package.path
+      for k in pairs(dofile("src/text/init.lua").lines("en")) do print(k) end' | sort) \
+    <(grep -h '^SHOWN|' "$out"/*.log | cut -d'|' -f2 | tr ' ' '\n' | sort -u) | paste -sd' ' | fold -sw 100 | sed 's/^/  /'
+  echo
+fi
+if [ -n "$ships" ]; then
+  echo "Doesn't fit:"
+  echo "$ships"
+  echo
+fi
+if [ -n "$stopped" ]; then
+  echo "$stopped" | sed 's/^STOPPED|/Stopped before the end: /; s/|/ /g'
+  exit 1
+fi
+if [ -n "$ships" ]; then echo "$runs screens drawn, and some text doesn't fit"; exit 1; fi
+echo "$runs screens drawn, and all the text fits"
