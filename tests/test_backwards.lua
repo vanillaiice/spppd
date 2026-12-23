@@ -146,7 +146,7 @@ h.describe("backwards", function()
     race:destroy()
   end)
 
-  h.it("the laugh flashes right, left, both, both, and gives the lights back", function()
+  h.it("the laugh flashes right, left, right, left, both, both, and gives the lights back", function()
     for _, lit in ipairs({ true, false }) do
       local car = { backwardsWin = true, lowBeam = lit, highBeam = false }
       local seen, last, t = {}, nil, 0
@@ -158,7 +158,7 @@ h.describe("backwards", function()
         last = lamps
         t = t + 1 / 60
       end
-      h.assertEq(table.concat(seen, " "), "R L LR LR")
+      h.assertEq(table.concat(seen, " "), "R L R L LR LR")
       h.assertEq(car.wink, nil)
       local left, right, high = car_view.headlamps(car)
       h.assertEq(left, lit and 1 or 0)
