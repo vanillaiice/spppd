@@ -517,7 +517,7 @@ function Race:updateProgress(car, dt)
 end
 
 -- A person's car home first and tail first is marked: it flashes its lights (src/laugh.lua)
--- and backs its way round the cool-down lap. A rival online is judged here too,
+-- and backs up until that's done. A rival online is judged here too,
 -- when their finish arrives, so every screen sees it with nothing more sent.
 function Race:tookFlag(car)
   if not (car.isPlayer or car.remote) or #self.order < 2 then return end
@@ -528,8 +528,8 @@ function Race:tookFlag(car)
   car.backwardsWin = math.cos(a) * s.tx + math.sin(a) * s.ty < BACKWARDS
 end
 
--- The car drives its own cool-down lap behind the results, backwards if it won
--- that way.
+-- The car drives its own cool-down lap behind the results, backwards at first if
+-- it won that way.
 local function coolDown(self, car)
   local new = car.backwardsWin and ReverseDriver.new or AI.new
   car.driver = new(self.track, car, { skill = 0.7 })

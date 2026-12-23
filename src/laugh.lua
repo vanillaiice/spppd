@@ -1,6 +1,6 @@
 -- The laugh of a car that won tail first (Race:tookFlag): a flash of its
--- headlights right, left, right, left, then both twice. It has no sound yet; one would have to
--- end before the results come up, as they fade the sound out.
+-- headlights right, left, right, left, then both twice. It has no sound yet; one
+-- would have to end before the results come up, as they fade the sound out.
 local laugh = {}
 
 -- When each starts and how long it lasts, in seconds from the flag, and the lamps

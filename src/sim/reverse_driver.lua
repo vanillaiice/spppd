@@ -1,9 +1,12 @@
--- Drives a car backwards round the track, behind the results of a race won tail
--- first (Race:tookFlag). It works the pedals and the wheel as a person would. A
--- car that gets turned round or stuck is handed to the ordinary AI.
+-- Keeps a car that won tail first (Race:tookFlag) going backwards while it flashes
+-- its lights (src/laugh.lua), working the pedals and the wheel as a person would.
+-- Then it turns round in two moves, the tail swung across the road and then away
+-- forwards, and the ordinary AI has it. It has it sooner if the car is knocked
+-- round or stuck.
 local config = require("src.config")
 local dynamics = require("src.sim.dynamics")
 local AI = require("src.ai_controller")
+local laugh = require("src.laugh")
 
 local ReverseDriver = {}
 ReverseDriver.__index = ReverseDriver
@@ -18,6 +21,10 @@ local YAW_GAIN = 0.3    -- radians of wheel per rad/s the car turns wrong
 local KERB_GAP = 2.2    -- metres from the edge of the road, out of the others' way
 local MOVE_OVER = 1.5   -- m/s across the road, getting there
 local TURNED_FOR = 0.5  -- seconds nose first before the AI has it
+local SWUNG = -0.1      -- the nose along the road, as a cosine, when it stops backing round
+local STRAIGHT = 0.9    -- and when it's round
+local AWAY, AWAY_GAS = 7, 0.35  -- m/s and pedal, pulling away on full lock
+local TURN_MAX = 8      -- seconds to turn round in before the AI tries instead
 local STUCK_FOR = 3     -- seconds at a standstill before it does
 
 function ReverseDriver.new(track, car, opts)
@@ -25,7 +32,7 @@ function ReverseDriver.new(track, car, opts)
     track = track, opts = opts,
     offset = (car.lateral or 0) / M,
     side = (car.lateral or 0) < 0 and -1 or 1,
-    turned = 0, stuck = 0,
+    time = 0, turned = 0, stuck = 0,
   }, ReverseDriver)
 end
 
@@ -38,9 +45,18 @@ function ReverseDriver:update(car, race, dt)
   local speed = car:getSpeed()
 
   local here = samples[index]
-  self.turned = ca * here.tx + sa * here.ty > 0 and self.turned + dt or 0
+  local along = ca * here.tx + sa * here.ty
+  self.turned = along > 0 and not self.turning and self.turned + dt or 0
   self.stuck = speed < 1 and self.stuck + dt or 0
-  if self.turned > TURNED_FOR or self.stuck > STUCK_FOR then
+  self.time = self.time + dt
+  -- Still sliding fast, it slows down first: turning then would be a spin.
+  if not self.turning and self.time > laugh.LENGTH and speed < TOO_FAST then
+    self.turning, self.turnTime = "back", 0
+    self.side = (car.lateral or 0) < 0 and -1 or 1
+  end
+  if self.turning then self.turnTime = self.turnTime + dt end
+  local done = self.turning and (along > STRAIGHT or self.turnTime > TURN_MAX)
+  if done or self.turned > TURNED_FOR or self.stuck > STUCK_FOR then
     input.handbrake = false
     car.driver = AI.new(track, car, self.opts)
     car.driver:update(car, race, dt)
@@ -49,6 +65,18 @@ function ReverseDriver:update(car, race, dt)
 
   input.ai, input.keyboard, input.autoGas = true, false, false
   input.manual, input.shiftUp, input.shiftDown, input.boost = false, false, false, false
+
+  if self.turning then
+    -- Back towards the middle of the road, then on round the same way.
+    if self.turning == "back" and along > SWUNG then self.turning = "away" end
+    input.handbrake = false
+    if self.turning == "back" then
+      input.steer, input.throttle, input.brake = self.side, 0, speed < CRUISE and 1 or 0.06
+    else
+      input.steer, input.throttle, input.brake = -self.side, speed < AWAY and AWAY_GAS or 0, 0
+    end
+    return
+  end
 
   local look = max(7, min(30, speed * 0.7 + 4))
   local target = samples[(index + math.floor(look / config.SAMPLE_SPACING + 0.5) - 1) % n + 1]

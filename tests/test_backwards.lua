@@ -90,8 +90,8 @@ h.describe("backwards", function()
   local tracks = catalog.builtin()
   for _, assist in ipairs({ "arcade", "sport", "sim" }) do
     for _, speed in ipairs({ 8, 45 }) do
-      h.it("every car keeps going backwards on the road from " .. speed .. " m/s in " .. assist, function()
-        local bad = {}
+      h.it("every car backs up through the flashes, then drives off, from " .. speed .. " m/s in " .. assist, function()
+        local bad, slowest = {}, 0
         for i, spec in ipairs(garage) do
           local track = tracks[(i - 1) % #tracks + 1].name
           local race, car = nearlyHome({ speed = speed, spec = spec, assist = assist, track = track, opponents = 0 })
@@ -99,22 +99,36 @@ h.describe("backwards", function()
           car.backwardsWin = true
           car.driver = ReverseDriver.new(race.track, car)
           finish(race, car)
-          local from, why = car.distance, nil
-          for _ = 1, 20 / DT do
+          local why, flashing = nil, 0
+          while not why and reversing(car) and not car.driver.turning do
             race:step(DT)
-            if not reversing(car) or facing(race, car) > -0.3 then why = "turned round" break end
-            if car.offTrack then why = "left the road" break end
+            flashing = flashing + DT
+            if facing(race, car) > -0.3 then why = "turned round early" end
+            if car.offTrack then why = "left the road" end
+            if flashing > 12 then why = "never stopped reversing" end
           end
-          if not why and car.distance - from < 100 * M then why = "hardly moved" end
+          if not why and flashing < laugh.LENGTH then why = "stopped reversing early" end
+          -- Then it turns round and drives off.
+          local turning = 0
+          while not why and not (facing(race, car) > 0.9 and car:getSpeed() > 10) do
+            race:step(DT)
+            turning = turning + DT
+            if car.offTrack then why = "turned off the road" end
+            if turning > 8 then why = "never drove off" end
+          end
+          slowest = math.max(slowest, turning)
+          for _ = 1, why and 0 or 2 / DT do race:step(DT) end
+          if not why and (facing(race, car) < 0.7 or car:getSpeed() < 5) then why = "didn't drive on" end
           if why then bad[#bad + 1] = spec.id .. " on " .. track .. " " .. why end
           race:destroy()
         end
+        print(string.format("        turned round and away in %.1f s at most", slowest))
         h.assertEq(table.concat(bad, ", "), "")
       end)
     end
   end
 
-  h.it("a field at racing speed gets past a car backing round, and home", function()
+  h.it("a field at racing speed gets past a car backing up and turning round, and home", function()
     local race, car = nearlyHome({ speed = 20, opponents = 5 })
     local track, back = race.track, 60
     for _, other in ipairs(race.cars) do
@@ -131,7 +145,7 @@ h.describe("backwards", function()
     end
     for _ = 1, 40 / DT do race:step(DT) end
     for _, other in ipairs(race.cars) do h.assertTrue(other.finished, other.name .. " got home") end
-    h.assertTrue(car.backwardsWin and reversing(car), "still in reverse after they've gone by")
+    h.assertTrue(car.backwardsWin and facing(race, car) > 0.7, "driving on as usual by then")
     race:destroy()
   end)
 

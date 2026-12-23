@@ -132,7 +132,7 @@ src/
   entities/vehicles/      schema.lua checks and fills in car files; one plain-data file per car (CARS.md)
 
   ai_controller.lua       AI driver
-  sim/reverse_driver.lua  Drives a car backwards behind the results
+  sim/reverse_driver.lua  Drives a car backwards after a win tail first
   race_manager.lua        The running session
   speed_cues.lua          How fast it looks and sounds: camera pull-back, buffet, blur, wind
   network_manager.lua     Client side of the relay protocol
