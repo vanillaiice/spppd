@@ -1,10 +1,10 @@
 SPPPD est un jeu de course vu de dessus. Affronte l'IA, élimine un rival à chaque tour, bats des chronos, marque des points en drift contre la montre, balade-toi en freestyle, ou cours en ligne avec jusqu'à trois amis. Téléphones et ordinateurs courent ensemble.
 
-<b>24 voitures, 11 circuits, quatre moments de la journée.</b> Du petit roadster au 16 cylindres à quatre turbos qui atteint 381 km/h, en passant par des voitures de rallye, une compacte électrique et une V8 à moteur central, chacune avec le son de son moteur. Cours de jour, au crépuscule, de nuit ou à minuit, sous les projecteurs et avec tes propres phares.
+<b>24 voitures, 12 circuits, quatre moments de la journée.</b> Du petit roadster au 16 cylindres à quatre turbos qui atteint 381 km/h, en passant par des voitures de rallye, une compacte électrique et une V8 à moteur central, chacune avec le son de son moteur. Cours de jour, au crépuscule, de nuit ou à minuit, sous les projecteurs et avec tes propres phares.
 
 <b>Glisse pour le boost.</b> La barre de boost se remplit toute seule, et trois fois plus vite quand tu es en travers. Profite de l'aspiration derrière une voiture, puis déboîte et passe devant.
 
-<b>La conduite que tu veux.</b> Arcade, le réglage de base : beaucoup de grip et un drift qui tient au frein à main. Sport ajoute un grip réaliste avec des aides à la conduite, et Sim les enlève.
+<b>La conduite que tu veux.</b> Arcade, le réglage de base : beaucoup de grip et un drift qui tient au frein à main. Sport va aussi vite avec moins d'aide, et Sim coupe l'antipatinage et le contrôle de stabilité.
 
 <b>Fait aussi pour le téléphone.</b> Des boutons, un stick ou l'inclinaison pour tourner, un gaz automatique ou des pédales de gaz et de frein, et des commandes transparentes que tu peux déplacer, redimensionner et estomper. Branche une manette et les commandes tactiles s'effacent.
 

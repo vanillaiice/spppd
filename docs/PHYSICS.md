@@ -181,7 +181,7 @@ active transfer would exceed available shaft power.
 ## Handling modes and feedback
 
 Arcade, Sport and Sim share the wheel solver. The tier tables in
-[dynamics.lua](../src/sim/dynamics.lua) change how much help surrounds it.
+[modes.lua](../src/sim/modes.lua) change how much help surrounds it.
 
 - **Traction control** trims drive at a wheel that risks spinning.
 - **ABS** reduces brake demand to keep a tyre rolling.
@@ -190,8 +190,8 @@ Arcade, Sport and Sim share the wheel solver. The tier tables in
 
 Arcade adds steering and drift assistance while the tyres still share
 their grip between braking, turning and acceleration. Sport retains ABS
-and traction control with less stability help. Sim turns those three
-controls off. Car hardware such as BOXER's centre coupling still works.
+and traction control with less stability help. Sim turns traction and
+stability control off and keeps ABS, except on the racing cars. Car hardware such as BOXER's centre coupling still works.
 
 After the tyre forces rotate back into the car frame, each wheel contributes
 `x × Fy − y × Fx` to the yaw moment. Dynamics also accounts for drag,
@@ -229,13 +229,13 @@ LUA
 
 | Mode | Speed after 0.5 s | Front left slip | Rear left slip |
 | --- | ---: | ---: | ---: |
-| Arcade | 39.9 m/s | −4.0% | −7.5% |
-| Sim | 42.0 m/s | −4.6% | −100.0% |
+| Arcade | 39.4 m/s | −5.5% | −6.4% |
+| Sim | 41.2 m/s | −5.8% | −7.9% |
 
-The Sim rear wheel has locked while the front still rolls. Try changing
-`brake = 1` to `brake = 0.25`. Check whether the rear still locks. The modes
-also differ in brake strength and load transfer, so the speed difference
-alone cannot isolate the effect of ABS.
+ABS keeps every wheel rolling a little slower than the road, near the slip where
+the tyre grips best. Try changing `brake = 1` to `brake = 0.25` and watch the slip
+shrink. The modes also differ in brake strength, grip and load transfer, so the
+speed difference alone cannot isolate one of them.
 
 For live experiments, run `SPPPD_CAR=boxer make physics`. See the
 [physics bench](../CARS.md#the-physics-bench) for controls,

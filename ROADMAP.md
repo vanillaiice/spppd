@@ -5,7 +5,7 @@ ships when it's ready, and the [changelog](CHANGELOG.md) says when it does.
 
 Each major version has a codename. 5 is **COYOTE**, after the Mustang's 5.0 litre V8.
 
-Last updated 2026-12-12.
+Last updated 2026-12-23.
 
 ## 5 COYOTE
 

@@ -39,6 +39,8 @@ version uses.
 | `src/maps/` | The city maps |
 | `src/audio.lua`, `src/music.lua` | Synthesised sound and music (see [SOUND.md](https://github.com/vanillaiice/spppd/blob/master/SOUND.md)) |
 | `src/network_manager.lua`, `src/account.lua` | Online play, through the relay |
+| `src/text/` | Everything the game says, in English and French |
+| `assets/` | Fonts and the icon, and art, sounds and songs that replace the ones the game makes |
 | `src/config.lua` | The version, and the game's constants |
 | `server/` | The relay, in Go: rooms, quick match, drivers, rankings, lap boards, the track server, the dashboard |
 | `ART.md`, `SOUND.md`, `CARS.md` | What art, sounds and cars need to be to fit the game |
@@ -71,8 +73,8 @@ they cover.
 
 | Command | What it runs | Needs |
 | --- | --- | --- |
-| `make test` | The Lua suites in `tests/test_*.lua` on every core, in about 40 seconds. The lap tests drive a fixed share of the garage on each track (every car still laps every way on several) | Nothing |
-| `make test-full` | The same with every car lapping every track every way, in about 90 seconds. Run it before merging a change to the driving or the cars | Nothing |
+| `make test` | The Lua suites in `tests/test_*.lua` on every core, in about a minute. The lap tests drive a fixed share of the garage on each track (every car still laps every way on several) | Nothing |
+| `make test-full` | The same with every car lapping every track every way, in a few minutes. Run it before merging a change to the driving or the cars | Nothing |
 | `make test-serial` | The same in one process, in order | Nothing |
 | `make test-visual` | `tests/flow.lua`: the real game through its real input handlers, on a hidden display with no sound | Xvfb |
 | `make text-check` | Every screen drawn at desktop, small window and phone sizes, hidden, listing text that wraps, is cut off or lands on other text, in every language, and English left in the others, in about 50 seconds. Then the same with every line longer, as a translation might be: those are only warnings. `ARGS=pause` for the scenes with that in their name, `ARGS=--unseen` for the lines no scene shows | Xvfb |
@@ -100,6 +102,10 @@ they cover.
 | `make physics` | The physics bench: the AI laps a car while you change its car file, its handling tier and the model's constants as it drives. F3 swaps between the car as stored and as tuned, and F6 writes the changes back. `SPPPD_CAR` and `SPPPD_TRACK` pick what it opens with. See [CARS.md](https://github.com/vanillaiice/spppd/blob/master/CARS.md#the-physics-bench) |
 | `make run-log` | Plays the game with every race logged (`src/race_log.lua`): your hands and the car's state each physics step, the field at 30 Hz, events, and marks you set with F9 (good) and F10 (bad), or R3 and D-pad left on a pad. Logs go to the save folder's `racelogs/`. `SPPPD_RACELOG=lite` logs less, and an empty `racelog.on` file in the save folder turns logging on in any build. Off otherwise, and never sent anywhere |
 | `make drift-report` / `racelog-csv` / `racelog-art` / `replay` | Read a log (`LOG=<file>`, or the newest): every slide with its speed, angle, inputs and how it ended; CSV for training; the lap drawn on its track as SVG (`ART=slide` colours it by slide angle); or the race played back in the game, with Space, the arrow keys and 1-4 to pause, seek and set the speed. `make racelog` lists the logs |
+| `make swap` | A log's hands on every car, to see how much of a slide was the car and how much the driver (`tests/swap.lua`) |
+| `make identity` | How much of each car's character the handling tiers keep (`tests/identity_bench.lua`) |
+| `make ai ARGS="league rookie,pro,ace"` | Races AI drivers with no window, on every core, to compare and tune them (see [ai-training.md](https://github.com/vanillaiice/spppd/blob/master/docs/ai-training.md)) |
+| `make garage` | The cars side by side with an older version's, from `BASE=<ref>`. `make garage-sheet` writes both as pictures to `dist/garage/` |
 | `make fx` | The car effects bench, on the lot: boost, fire, pops, smoke and sparks, set off and tuned by hand (`tests/fx_bench.lua`) |
 | `make shading` | How the cars take the light: outline, paint, window streaks and shadow on sliders, over cars parked in six paints, at any time of day. Tab goes from close up to race size to driving, F3 compares with the saved numbers, and F6 writes them into `src/render/car_look.lua` (`tests/shading_bench.lua`) |
 | `make art-check` | Lists what's wrong with the art in `assets/`, and in the game's save folder: sizes, layers that don't match, colour in a car's paint, files the game won't use. `make test` runs it too, on `assets/` (see [ART.md](https://github.com/vanillaiice/spppd/blob/master/ART.md)) |

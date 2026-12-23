@@ -39,7 +39,7 @@ Race the AI, knock them out one a lap in elimination, set time trials and chase 
 best laps on the online lap boards, score drifts against the clock, race ranked
 online, play in freestyle's lot of cones and containers or cruise any circuit with no
 clock, build your own tracks, or race up to three friends online. There are 24 cars,
-11 tracks and four times of day.
+12 tracks and four times of day.
 
 Each major version has a codename: 5 is **COYOTE**, after the 5.0 litre V8.
 
@@ -171,41 +171,52 @@ RACE or ELIMINATION (MODE on HOST A ROOM); quick match and ranked are RACE.
 - **Radio**: freestyle plays MP3, OGG, FLAC or WAV files. Drop them on the game window,
   or use MUSIC FOLDER in freestyle setup. Not on phones. Opus files play too where
   libopusfile is installed, which most Linux desktops have.
+- **Gauges** sit beside the dash: the boost, and the pedals when you press one partway.
+  The revs are a number in the rev lights, or in the dial with DASH on ROUND.
+- **French:** the game follows your device's language. LANGUAGE in SETTINGS, MORE picks
+  English or French yourself.
+- **SHARE RACE LOGS** in SETTINGS, MORE sends how you drive your offline races to the
+  server, to teach the bots. It's off unless you turn it on, and sends no name or
+  account: see [PRIVACY.md](PRIVACY.md).
+- **Your own art and sounds:** put pictures, sounds or songs in the save folder and the
+  game uses them in place of its own.
+  [ART.md](https://github.com/vanillaiice/spppd/blob/master/ART.md) and
+  [SOUND.md](https://github.com/vanillaiice/spppd/blob/master/SOUND.md) say how.
 
 ## Cars
 
 | Car | Engine | Drive | Power | Weight | 0-100 km/h | 0-200 km/h | Top speed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| HOT HATCH | 4-cyl, two cams | FWD | 224 kW (300 hp) | 1180 kg | 4.2 s | 14.2 s | 268 km/h |
-| TARTAN | Turbo 4-cyl | FWD | 244 kW (327 hp) | 1350 kg | 4.0 s | 14.0 s | 288 km/h |
-| 4WD MONSTER | Turbo 4-cyl | AWD | 311 kW (417 hp) | 1450 kg | 3.0 s | 11.2 s | 257 km/h |
+| HOT HATCH | 4-cyl, two cams | FWD | 224 kW (300 hp) | 1180 kg | 4.3 s | 14.4 s | 268 km/h |
+| TARTAN | Turbo 4-cyl | FWD | 244 kW (327 hp) | 1350 kg | 4.1 s | 14.1 s | 287 km/h |
+| 4WD MONSTER | Turbo 4-cyl | AWD | 311 kW (417 hp) | 1450 kg | 3.1 s | 11.3 s | 257 km/h |
 | BOXER | Turbo 4-cyl | AWD | 290 kW (389 hp) | 1500 kg | 3.3 s | 12.5 s | 269 km/h |
 | ROCKET | Twin-turbo 6-cyl | RWD | 360 kW (482 hp) | 1350 kg | 2.7 s | 9.0 s | 322 km/h |
-| SIX SHOOTER | Turbo 6-cyl | RWD | 393 kW (528 hp) | 1510 kg | 3.2 s | 9.6 s | 337 km/h |
+| SIX SHOOTER | Turbo 6-cyl | RWD | 393 kW (528 hp) | 1510 kg | 3.2 s | 9.8 s | 337 km/h |
 | KAIJU | Twin-turbo 6-cyl | AWD | 417 kW (559 hp) | 1560 kg | 2.8 s | 9.3 s | 326 km/h |
 | ZIGZAG | 6-cyl | RWD | 256 kW (343 hp) | 1450 kg | 3.9 s | 14.7 s | 279 km/h |
 | MUSCLE MONSTER | Supercharged 8-cyl | RWD | 601 kW (806 hp) | 1980 kg | 3.2 s | 8.6 s | 338 km/h |
 | SCREAMER | 8-cyl, mid-engined | RWD | 457 kW (613 hp) | 1560 kg | 2.8 s | 8.6 s | 339 km/h |
-| SAMURAI | 8-cyl | AWD | 349 kW (469 hp) | 1950 kg | 3.6 s | 14.0 s | 272 km/h |
+| SAMURAI | 8-cyl | AWD | 349 kW (469 hp) | 1950 kg | 3.7 s | 14.0 s | 272 km/h |
 | BIG BULL | Twin-turbo 8-cyl | AWD | 453 kW (607 hp) | 2250 kg | 3.3 s | 12.0 s | 301 km/h |
 | CYBER | Tri-motor electric | AWD | 774 kW (1038 hp) | 2160 kg | 2.5 s | 6.7 s | 327 km/h |
-| ZAPPER | Dual-motor electric, fake 4-cyl | AWD | 460 kW (617 hp) | 2100 kg | 2.9 s | 10.4 s | 275 km/h |
-| WEDGE | 12-cyl, mid-engined | RWD | 435 kW (584 hp) | 1520 kg | 2.8 s | 8.7 s | 329 km/h |
-| QUAD TURBO | Quad-turbo 16-cyl | AWD | 683 kW (916 hp) | 1950 kg | 2.2 s | 6.7 s | 380 km/h |
+| ZAPPER | Dual-motor electric, fake 4-cyl | AWD | 460 kW (617 hp) | 2100 kg | 3.0 s | 10.5 s | 275 km/h |
+| WEDGE | 12-cyl, mid-engined | RWD | 435 kW (584 hp) | 1520 kg | 2.8 s | 8.8 s | 329 km/h |
+| QUAD TURBO | Quad-turbo 16-cyl | AWD | 683 kW (916 hp) | 1950 kg | 2.3 s | 6.8 s | 380 km/h |
 | BAJA BEAST | Supercharged 8-cyl | AWD | 466 kW (625 hp) | 2900 kg | 4.0 s | 15.5 s | 274 km/h |
-| BUCKAROO | Twin-turbo 6-cyl | AWD | 288 kW (387 hp) | 1950 kg | 4.2 s | 18.5 s | 245 km/h |
-| OPEN WHEELER | Turbo 6-cyl | RWD | 502 kW (673 hp) | 920 kg | 2.9 s | 6.3 s | 336 km/h |
-| FORMULA KID | Turbo 4-cyl | RWD | 123 kW (165 hp) | 640 kg | 3.9 s | 16.6 s | 222 km/h |
-| SMILEY | 4-cyl | RWD | 150 kW (201 hp) | 960 kg | 4.2 s | 17.6 s | 252 km/h |
-| TOFU RUNNER | 4-cyl | RWD | 175 kW (235 hp) | 1040 kg | 4.1 s | 16.2 s | 257 km/h |
-| APEX | Twin-turbo rotary | RWD | 290 kW (389 hp) | 1280 kg | 3.3 s | 11.4 s | 301 km/h |
+| BUCKAROO | Twin-turbo 6-cyl | AWD | 288 kW (387 hp) | 1950 kg | 4.3 s | 18.6 s | 245 km/h |
+| OPEN WHEELER | Turbo 6-cyl | RWD | 502 kW (673 hp) | 920 kg | 3.0 s | 6.3 s | 337 km/h |
+| FORMULA KID | Turbo 4-cyl | RWD | 123 kW (165 hp) | 640 kg | 3.9 s | 16.7 s | 222 km/h |
+| SMILEY | 4-cyl | RWD | 150 kW (201 hp) | 960 kg | 4.3 s | 17.7 s | 252 km/h |
+| TOFU RUNNER | 4-cyl | RWD | 175 kW (235 hp) | 1040 kg | 4.1 s | 16.3 s | 257 km/h |
+| APEX | Twin-turbo rotary | RWD | 290 kW (389 hp) | 1280 kg | 3.3 s | 11.6 s | 301 km/h |
 | KILLER B | Twincharged 4-cyl, mid-engined | AWD | 323 kW (433 hp) | 1050 kg | 2.4 s | 8.2 s | 248 km/h |
 
 These are full-throttle runs from rest on Arcade handling, without boost or
 a launch at the lights. The race setup bars use realistic handling, which has less
-grip. On Arcade, QUAD TURBO reaches 100 km/h first in 2.2 s. OPEN WHEELER
-takes 2.9 s to reach 100 but beats both QUAD TURBO and CYBER to 200 km/h
-by 0.4 s. It has the highest power-to-weight ratio in the garage.
+grip. On Arcade, QUAD TURBO reaches 100 km/h first in 2.3 s. OPEN WHEELER
+takes 3.0 s to reach 100 but beats both QUAD TURBO and CYBER to 200 km/h
+by about 0.4 s. It has the highest power-to-weight ratio in the garage.
 
 Raw numbers aren't the whole story: corners decide most laps, and TOFU RUNNER and 4WD
 MONSTER corner harder than MUSCLE MONSTER or BIG BULL. SMILEY gives TOFU RUNNER the
@@ -305,8 +316,9 @@ clipboard; keep it safe, because without it and your devices the name can't be g
 back. You can rename every 30 days, sign a device out,
 or delete the driver.
 
-Everyone needs the same version of the game. The ONLINE screen lists what else to
-expect: it's new, you can't rejoin after leaving, and nobody checks results.
+Versions from 5.0 on race each other. Lose the connection, or leave the game for a
+moment, and it gets you back in, for up to 30 seconds. Ranked catches impossible
+driving, not every cheat. The info button on the ONLINE screen has the rest.
 
 What the official server keeps is in [PRIVACY.md](PRIVACY.md), and its rules are in
 [TERMS.md](TERMS.md). PRIVACY & TERMS on the ONLINE screen opens them.
@@ -354,7 +366,7 @@ without showing in its stats. See `ARCHITECTURE.md`.
 ## Building and testing
 
     make run-phone            # the phone game on the desktop, the mouse as one finger
-    make test                 # simulation, rules, editor, audio, about 30 seconds
+    make test                 # simulation, rules, editor, audio, about a minute
     make test LOVE=love       # the same on the system's LÖVE, e.g. 11.5, as the browser build is 11
     make test-visual          # the real game through its input handlers, hidden (Xvfb) and silent
     make test-server          # the relay

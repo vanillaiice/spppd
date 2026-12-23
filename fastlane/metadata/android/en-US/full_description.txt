@@ -1,10 +1,10 @@
 SPPPD is a top-down racing game. Race the AI, knock them out one a lap in elimination, set time trials, score drifts against the clock, drift around in freestyle, or race up to three friends online. Phones race desktops.
 
-<b>24 cars, 11 tracks, four times of day.</b> From a little roadster to a quad-turbo 16 at 381 km/h, by way of rally cars, an electric hot hatch and a mid-engined V8, each sounding like the engine it has. Race at day, dusk, night or midnight, under floodlights and your own headlights.
+<b>24 cars, 12 tracks, four times of day.</b> From a little roadster to a quad-turbo 16 at 381 km/h, by way of rally cars, an electric hot hatch and a mid-engined V8, each sounding like the engine it has. Race at day, dusk, night or midnight, under floodlights and your own headlights.
 
 <b>Slide for boost.</b> The boost bar fills on its own, and three times faster while you're sideways. Sit in someone's slipstream, then pull out and slingshot past.
 
-<b>Handling your way.</b> Arcade is the default: big grip and a held drift on the handbrake. Sport adds realistic grip with driver aids, and Sim takes the aids away.
+<b>Handling your way.</b> Arcade is the default: big grip and a held drift on the handbrake. Sport is as quick with less of the help, and Sim turns traction and stability control off.
 
 <b>Made for phones too.</b> Buttons, a stick or tilt to steer, with gas that comes on by itself or gas and brake pedals, and see-through controls you can move, resize and fade. Plug in a pad and the touch controls get out of the way.
 
