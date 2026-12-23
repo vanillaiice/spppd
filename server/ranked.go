@@ -274,13 +274,20 @@ func (r *Relay) referee(from *Client, data []byte) {
 		return
 	}
 	// sync|ROUND|SEQ|X|Y|A|VX|VY|STEER|RPM|THROTTLE|BRAKE|GEAR|FLAGS|SLIDE|DISTANCE|FINISH|CLOCK
-	parts := strings.SplitN(string(data), "|", 20)
-	if len(parts) < 18 || parts[1] != "1" {
+	var parts [18][]byte // not strings.Split: this runs for every car's every update
+	rest, more := data, true
+	for i := range parts {
+		if !more {
+			return
+		}
+		parts[i], rest, more = bytes.Cut(rest, []byte("|"))
+	}
+	if string(parts[1]) != "1" {
 		return
 	}
-	distance, err1 := strconv.ParseFloat(parts[15], 64)
-	finish, err2 := strconv.ParseFloat(parts[16], 64)
-	clock, err3 := strconv.ParseFloat(parts[17], 64)
+	distance, err1 := strconv.ParseFloat(string(parts[15]), 64)
+	finish, err2 := strconv.ParseFloat(string(parts[16]), 64)
+	clock, err3 := strconv.ParseFloat(string(parts[17]), 64)
 	if err1 != nil || err2 != nil || err3 != nil || !finite(distance) || !finite(finish) || !finite(clock) {
 		return
 	}
@@ -477,6 +484,12 @@ func (r *Relay) decide(room *Room) {
 	now := r.now()
 	if race.Void == "" {
 		r.rateSeats(rated, now)
+		// Pairs that haven't met for a day count in full again: forget them.
+		for pair, races := range r.pairs {
+			if now.Sub(races[len(races)-1]) >= pairWindow {
+				delete(r.pairs, pair)
+			}
+		}
 	}
 
 	flagged := false

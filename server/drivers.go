@@ -60,6 +60,7 @@ type Account struct {
 	Renamed  time.Time // zero until the first rename
 	Banned   bool
 	Keys     []*DeviceKey
+	Bot      bool // its name is kept for the server's own bots; see isBot
 
 	// Ranked (ranked.go). A driver who has never raced one has the starting rating.
 	Rating  float64
@@ -130,7 +131,7 @@ func (r *Relay) reservedName(name string) bool {
 // a name the relay keeps, which only the reserve key can take. Analytics and the
 // status page leave bots out, so they count only people.
 func (r *Relay) isBot(account *Account) bool {
-	return account != nil && r.reservedName(account.Name)
+	return account != nil && account.Bot
 }
 
 // people counts the drivers on the relay who aren't bots. Callers hold the lock.
@@ -308,6 +309,7 @@ func (r *Relay) addAccount(account *Account) {
 	if account.Rating == 0 {
 		account.Rating = rankedStart
 	}
+	account.Bot = r.reservedName(account.Name)
 	r.accounts[account.ID] = account
 	r.names[account.Name] = account.ID
 	r.nextDriver = max(r.nextDriver, account.ID+1)
@@ -563,7 +565,7 @@ func (r *Relay) driverAction(intent, id, proof string, parts []string, cookie st
 func (r *Relay) renameAccount(account *Account, name string, at time.Time) {
 	delete(r.names, account.Name)
 	old := account.Name
-	account.Name, account.Renamed = name, at
+	account.Name, account.Renamed, account.Bot = name, at, r.reservedName(name)
 	r.names[name] = account.ID
 	id := account.ID
 	r.write(func(s *Store) error { return s.RenameDriver(id, name, at) })

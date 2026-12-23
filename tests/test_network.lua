@@ -71,6 +71,8 @@ local function fillRoom(host, port, count, race)
   for i = 2, count do
     clients[i] = freshClient()
     clients[i].connect(host, port, "join", code, { car = garage[i].id, paint = i }, nil)
+    -- One at a time: the relay seats joins that land together in any order.
+    h.assertTrue(pump(clients, 2, function() return clients[i].slot == i end), "seat " .. i .. " should be next")
   end
   h.assertTrue(pump(clients, 8, function()
     local have = 0
