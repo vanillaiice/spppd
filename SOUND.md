@@ -35,7 +35,7 @@ the code as it stands:
 
 ### Hear it in the game
 
-This needs a version newer than 5.3.2, or the source. The game looks in its save folder
+This needs 5.4 or newer, or the source. The game looks in its save folder
 before its own files, so put your sounds there under the names below:
 
     assets/sounds/squeal.wav

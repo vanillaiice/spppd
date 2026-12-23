@@ -1,7 +1,25 @@
 # Changelog
 
-## Unreleased
+## 5.4.0 COYOTE (2026-12-23)
 
+It races 5.0 online.
+
+- **Two new cars in a new class, GT.** KAIJU is a twin-turbo six with
+  all-wheel drive that slides first and then pulls itself straight. ZIGZAG is
+  a short two-seat coupe with a big V6, no turbo and an easy tail.
+- **New track: PROVING.** A short lap by the sea with a bit of everything: a
+  fast right, esses, a sweeper and a tight hairpin.
+- **SPORT is a faster, harder ARCADE.** It has the same tyres and quick
+  shifts, so it's no longer the slower way round, but less of the help.
+- **Drifts carry more speed.** How long you can hold one depends on the car.
+- **ARCADE lets each car be itself.** The driving help eases off in the
+  middle of a corner, so cars take the same bend differently.
+- **You see more of the road ahead at speed,** and the camera no longer
+  closes in when you brake.
+- **Tyres squeal like real ones,** and you hear them over the engine. Burnouts
+  squeal too, and so do the two rivals nearest you.
+- **Gauges beside the dash:** the revs in numbers, the boost, and the pedals
+  when you press one partway.
 - **Draw a car or a tree and see it in the game.** Put your pictures in the save folder
   and they take the place of the game's own. ART.md says how, and what's wanted.
 - **Record a sound or a song and hear it in the game,** the same way. Songs get a row of
@@ -53,7 +71,8 @@
 - **SIM is a skilled driver in a road car.** Traction and stability control
   are off, but ABS stays on (not on the racing cars), the steering is held
   near the tyres' grip, and part throttle answers sooner.
-- **SPORT and SIM grip more** (1.25, was 1.15), closer to ARCADE's.
+- **SIM grips a little more** than it did.
+- Q and E, or L1 and R1, jump between panels on the home screen and ONLINE.
 
 ## 5.3.2 COYOTE (2026-12-18)
 
