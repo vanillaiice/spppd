@@ -7,7 +7,6 @@ local Track = require("src.sim.track")
 local catalog = require("src.tracks.catalog")
 local garage = require("src.entities.garage")
 local config = require("src.config")
-local audio = require("src.audio")
 local laugh = require("src.laugh")
 local car_view = require("src.render.car_view")
 
@@ -147,17 +146,15 @@ h.describe("backwards", function()
     race:destroy()
   end)
 
-  h.it("the laugh flashes right, left, both, both, with a note on each, and gives the lights back", function()
+  h.it("the laugh flashes right, left, both, both, and gives the lights back", function()
     for _, lit in ipairs({ true, false }) do
-      local car = { backwardsWin = true, lowBeam = lit, highBeam = false, horn = false }
+      local car = { backwardsWin = true, lowBeam = lit, highBeam = false }
       local seen, last, t = {}, nil, 0
       while t < 3 do
-        audio.hornStep(car, 1 / 60)
         laugh.step(car, 1 / 60)
         local left, right = car_view.headlamps(car)
         local lamps = car.wink and (left > 0 and "L" or "") .. (right > 0 and "R" or "")
         if lamps and lamps ~= last and lamps ~= "" then seen[#seen + 1] = lamps end
-        if lamps then h.assertEq(car.hornSounding, lamps ~= "", "a note with each flash") end
         last = lamps
         t = t + 1 / 60
       end

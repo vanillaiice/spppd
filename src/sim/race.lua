@@ -516,7 +516,7 @@ function Race:updateProgress(car, dt)
   end
 end
 
--- A person's car home first and tail first is marked: it laughs (src/laugh.lua)
+-- A person's car home first and tail first is marked: it flashes its lights (src/laugh.lua)
 -- and backs its way round the cool-down lap. A rival online is judged here too,
 -- when their finish arrives, so every screen sees it with nothing more sent.
 function Race:tookFlag(car)
