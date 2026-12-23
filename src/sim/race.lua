@@ -5,6 +5,7 @@ local Car = require("src.entities.car")
 local AI = require("src.ai_controller")
 local dynamics = require("src.sim.dynamics")
 local RemoteDriver = require("src.sim.remote_driver")
+local ReverseDriver = require("src.sim.reverse_driver")
 local slipstream = require("src.sim.slipstream")
 local garage = require("src.entities.garage")
 local world = require("src.world")
@@ -43,6 +44,7 @@ local AI_COLORS = {
 local WRONG_WAY_TIME = 1.2
 local SHORTCUT_JUMP = 45 * M
 local FINISH_GRACE = 25
+local BACKWARDS = -0.87  -- the nose against the way round, as a cosine: within 30 degrees
 
 -- A fence wrecks a car that loses this much speed to it, in m/s. Speed rather
 -- than force, or heavy cars would wreck first and light ones could bounce for free.
@@ -507,15 +509,30 @@ function Race:updateProgress(car, dt)
     if self.kind.laps and car.lapsDone >= self.laps and not car.finished then
       car.finished = true
       car.finishTime = self.time
+      self:tookFlag(car)
       if car.isPlayer then self:onPlayerFinished(car) end
     end
     if self.kind.onLap then self.kind.onLap(self, car) end
   end
 end
 
--- The car drives its own cool-down lap behind the results.
+-- A person's car home first and tail first is marked: it flashes its lights (src/laugh.lua)
+-- and backs up until that's done. A rival online is judged here too,
+-- when their finish arrives, so every screen sees it with nothing more sent.
+function Race:tookFlag(car)
+  if not (car.isPlayer or car.remote) or #self.order < 2 then return end
+  for _, other in ipairs(self.order) do
+    if other ~= car and other.finished and other.finishTime <= car.finishTime then return end
+  end
+  local s, a = self.track.samples[car.trackIndex or 1], car.body:getAngle()
+  car.backwardsWin = math.cos(a) * s.tx + math.sin(a) * s.ty < BACKWARDS
+end
+
+-- The car drives its own cool-down lap behind the results, backwards at first if
+-- it won that way.
 local function coolDown(self, car)
-  car.driver = AI.new(self.track, car, { skill = 0.7 })
+  local new = car.backwardsWin and ReverseDriver.new or AI.new
+  car.driver = new(self.track, car, { skill = 0.7 })
   car.input.boost = false
   -- Nobody is left to work a manual gearbox.
   car.input.manual = false

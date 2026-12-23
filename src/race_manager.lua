@@ -31,6 +31,7 @@ local colors = require("src.colors")
 local network = require("src.network_manager")
 local rumble = require("src.rumble")
 local cheats = require("src.cheats")
+local laugh = require("src.laugh")
 local garage = require("src.entities.garage")
 local modes = require("src.modes")
 local intro = require("src.race_intro")
@@ -1307,7 +1308,10 @@ function rm.update(dt)
     -- screen they go on P1's car alone.
     local car = session.views[1].car
     car.neon, car.hornTune = settings.neon, settings.tuneHorn
-    for _, car in ipairs(race.cars) do audio.hornStep(car, dt) end
+    for _, car in ipairs(race.cars) do
+      audio.hornStep(car, dt)
+      laugh.step(car, dt)
+    end
     if rm.resultsAge() then
       audio.fadeOut(dt)
     else
