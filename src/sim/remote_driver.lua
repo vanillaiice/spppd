@@ -76,6 +76,10 @@ function RemoteDriver:update(car, race, dt)
   model.reverse = state.reverse or false
   model.boostState = state.boost and "active" or "ready"
   for _, wheel in ipairs(model.wheels) do wheel.slide = state.slide or 0 end
+  -- How far sideways it is, for its tyres' sound under braking.
+  local along = math.abs(vx * math.cos(state.a) + vy * math.sin(state.a))
+  local across = math.abs(vy * math.cos(state.a) - vx * math.sin(state.a))
+  model.slideAngle = across > config.METER and math.atan2(across, along) or 0
   dynamics.showBurnout(model, math.sqrt(vx * vx + vy * vy) / config.METER)
   car.horn = state.horn or false
   -- Their game put them back on the road, so they're a ghost there. Solid here,

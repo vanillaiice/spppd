@@ -24,8 +24,11 @@ local SCRUB_MAX = 0.2
 local SCRUB_RISE = 0.42    -- volume per unit of slide past the grip limit
 -- A real drift sits at slide 1 for as long as it lasts, so this is what a slide
 -- sounds like for seconds at a time.
-local SQUEAL_MAX = 0.18
-local SQUEAL_FROM, SQUEAL_RISE = 0.55, 0.5
+local SQUEAL_MAX = 0.75
+local SQUEAL_FROM, SQUEAL_RISE = 0.55, 2.1
+audio.SQUEAL_DUCK = 0.4     -- the share of the engine that gives way to a full squeal
+audio.RIVAL_SQUEAL = 0.8   -- a rival's squeal right alongside, against your own
+audio.BRAKE_SLIDE = math.rad(10)  -- on the brakes, tyres are heard from this far sideways
 local GRIND_MAX = 0.32     -- bodywork dragging along a wall at speed
 local GRIND_IN, GRIND_OUT = 14, 6  -- its fade per second
 local LOOSE_MAX = 0.2      -- off-road layer at full speed with all four wheels off
@@ -178,13 +181,13 @@ local FLAME = { lowHz = 520, damping = 1.0, highHz = 40, gain = 0.8, body = 1.4,
 -- the top, so it's never sharp, and a chest under it, so it pushes.
 local BOOST_GAS = { lowHz = 2400, damping = 1.1, highHz = 100, gain = 0.8, body = 1.1, bodyHz = 320,
   wander = { { 2, 0.05 }, { 5, 0.03 } }, swell = { { 4, 0.07 }, { 11, 0.04 } } }
--- Past its limit a tyre grabs and lets go hundreds of times a second, so a squeal is
--- a note, not noise: a sawtooth for each tyre that's gone, a little off the others,
--- each stroke its own size by up to grit. Low for a tyre: more a rubber howl than a
--- shriek, so that it can be held through a whole drift.
-local SQUEAL = { hz = { 482, 491, 502 }, lowHz = 1500, damping = 0.9, highHz = 240, grit = 0.4 }
-local SQUEAL_DRIFT = { { 1, 0.016 }, { 3, 0.012 }, { 7, 0.008 } }
-local SQUEAL_CHATTER = { { 41, 0.12 }, { 67, 0.08 } }
+-- Past its limit a tyre grabs and lets go hundreds of times a second. Built after two
+-- recordings of real ones: a few rough notes a little apart, each wandering, a second
+-- harmonic nearly as strong, rubbing between them and almost nothing over 2.5 kHz.
+-- One steady buzzy note, the first version, sounded electronic and shrill. Whose
+-- recordings, and what they measured: SOUND.md, "Real sounds measured".
+local SQUEAL = { hz = { 790, 925, 1010 }, second = 0.7, third = 0.12, rub = 1.65, rubHz = 1300, low = 0.8, lowHz = 210,
+  top = 2300, level = 0.16 }
 
 -- A frequency f plays at 3528 * f^2 Hz and an envelope stage e lasts 2.27 * e^2
 -- seconds. Keep a lowpass cutoff under 0.3 or noise stays a bright hiss.
@@ -612,31 +615,69 @@ function audio.boostGasData()
   return bandNoise(BOOST_GAS, 1.7, 0.25)
 end
 
--- The tyres don't agree, and their pitch won't hold still. Every note lands on a whole
--- number of cycles of the loop, so it joins up with itself.
+-- Noise that moves no faster than hz, about 1 either way.
+function audio.slowNoise(rng, hz)
+  local k = 1 - math.exp(-math.pi * 2 * hz / RATE)
+  local scale = math.sqrt((2 - k) / k * 6)
+  local y, z = 0, 0
+  return function()
+    y = y + ((rng:random() * 2 - 1) - y) * k
+    z = z + (y - z) * k
+    return z * scale
+  end
+end
+
+-- White noise in, a broad band of it round hz out.
+function audio.noiseBand(hz)
+  local w = math.pi * 2 * hz / RATE
+  local alpha = math.sin(w) / 1.6
+  local a0, x1, x2, y1, y2 = 1 + alpha, 0, 0, 0, 0
+  return function(x)
+    local y = (alpha * (x - x2) + 2 * math.cos(w) * y1 - (1 - alpha) * y2) / a0
+    x2, x1, y2, y1 = x1, x, y1, y
+    return y
+  end
+end
+
+-- Tyres letting go: the notes and the rubbing SQUEAL describes.
 function audio.squealData()
-  local seconds, fadeTime = 1.5, 0.15
-  local rng = love.math.newRandomGenerator(67)
-  local filter, tune = lowpass(SQUEAL.damping)
-  local cut = highpass(SQUEAL.highHz)
-  tune(SQUEAL.lowHz)
+  local seconds, fadeTime = 3, 0.4
+  local rng = love.math.newRandomGenerator(SQUEAL.hz[1])
+  local slow = audio.slowNoise
   local notes = {}
   for k, hz in ipairs(SQUEAL.hz) do
-    notes[k] = { hz = math.floor(hz * seconds + 0.5) / seconds, at = k / #SQUEAL.hz, step = 0, size = 1 }
+    notes[k] = { hz = hz, phase = rng:random() * 2 * math.pi, wander = slow(rng, 3), rough = slow(rng, 45),
+      swell = slow(rng, 5), grab = slow(rng, 60) }
   end
-  local base = soundData(seconds + fadeTime, function(t, i)
+  local rub, chest, flutter = audio.noiseBand(SQUEAL.rubHz), audio.noiseBand(SQUEAL.lowHz), slow(rng, 25)
+  local smooth = 1 - math.exp(-math.pi * 2 * SQUEAL.top / RATE)
+  local one, two, power = 0, 0, 0
+  local base = soundData(seconds + fadeTime, function()
     local total = 0
-    for k, note in ipairs(notes) do
-      if i % 32 == 0 then
-        note.step = note.hz * (1 + wobble(SQUEAL_DRIFT, t, seconds, k * 2.1)) / RATE
-      end
-      note.at = note.at + note.step
-      if note.at >= 1 then note.at, note.size = note.at - 1, 1 - rng:random() * SQUEAL.grit end
-      total = total + (note.at * 2 - 1) * note.size
+    for _, note in ipairs(notes) do
+      note.phase = note.phase + 2 * math.pi * note.hz * (1 + 0.025 * note.wander() + 0.035 * note.rough()) / RATE
+      local size = math.max(0, 1 + 0.45 * note.swell() + 0.4 * note.grab())
+      total = total + size * (math.sin(note.phase) + SQUEAL.second * math.sin(2 * note.phase + 0.6)
+        + SQUEAL.third * math.sin(3 * note.phase))
     end
-    return cut(filter(total)) * (1 + wobble(SQUEAL_CHATTER, t, seconds)) * 0.3
+    local noise = rng:random() * 2 - 1
+    total = total * 0.33 + (rub(noise) * SQUEAL.rub + chest(noise) * SQUEAL.low) * (1 + 0.35 * flutter())
+    one = one + (total - one) * smooth
+    two = two + (one - two) * smooth
+    return two * 0.4
   end)
-  return normalised(crossfade(base, seconds, fadeTime, 0), 0.7)
+  local data = crossfade(base, seconds, fadeTime, 1)
+  -- To a set loudness, with only the rare tallest peaks rounded off.
+  local n = data:getSampleCount()
+  for i = 0, n - 1 do power = power + data:getSample(i) ^ 2 end
+  local gain = SQUEAL.level / math.sqrt(power / n)
+  for i = 0, n - 1 do
+    local v = data:getSample(i) * gain
+    local size = math.abs(v)
+    if size > 0.6 then v = v / size * (0.6 + 0.35 * math.tanh((size - 0.6) / 0.35)) end
+    data:setSample(i, v)
+  end
+  return data
 end
 
 -- Bodywork dragging along a wall: coarse noise through a few broad bands, chattering
@@ -1527,6 +1568,7 @@ function audio.load()
     local motor = get("motor")
     audio.motor = looping(motor)
     audio.rivalMotors = { looping(motor), looping(motor) }
+    audio.rivalSqueals = { audio.squeal:clone(), audio.squeal:clone() }
     -- Each one-shot's versions: most have one.
     audio.shots = {}
     local function addShot(name)
@@ -1707,6 +1749,12 @@ function audio.impact(strength, spec, who)
   if size > 0 then ch.duck = math.max(ch.duck, IMPACT_TIERS[size].duck) end
 end
 
+-- Braking in a line stays quiet. A slide is heard with the brakes on too, and so is
+-- a burnout, which is held on them.
+function audio.brakingQuietly(model)
+  return model.brake > 0.05 and (model.burnout or 0) == 0 and (model.slideAngle or 0) < audio.BRAKE_SLIDE
+end
+
 -- Sliding is worth hearing. Braking shouldn't nag every time it's used.
 function audio.scrubLevel(slide, braking)
   if braking then return 0 end
@@ -1717,6 +1765,31 @@ end
 function audio.squealLevel(slide, braking)
   if braking then return 0 end
   return math.max(0, math.min(SQUEAL_MAX, (slide - SQUEAL_FROM) * SQUEAL_RISE))
+end
+
+-- What's left of the engine under a squeal at this volume.
+function audio.squealRoom(level)
+  return 1 - audio.SQUEAL_DUCK * math.min(1, level / SQUEAL_MAX)
+end
+
+-- The furthest gone of a car's tyres on the road, sliding or spinning.
+function audio.tyreSlide(model)
+  local slide = 0
+  for _, w in ipairs(model.wheels) do
+    if w.surface == "asphalt" then slide = math.max(slide, w.slide, math.max(0, w.spin) / 14) end
+  end
+  return slide
+end
+
+-- A tyre worked harder squeals louder and lower, so the pitch sinks into a slide.
+function audio.squealPitch(slide, speed)
+  return 1.04 + math.min(0.06, speed / 800) - math.min(1, slide) * 0.1
+end
+
+-- A rival's squeal, dying away over the same distance as its engine.
+function audio.rivalSqueal(model, distance)
+  return audio.RIVAL_SQUEAL * math.max(0, 1 - distance / 500)
+    * audio.squealLevel(audio.tyreSlide(model), audio.brakingQuietly(model))
 end
 
 -- scraping is how much of the car is on a wall, 0..1. Stopped against one is silent.
@@ -2293,6 +2366,11 @@ local function updateEngineLayers(ch, dt, model, spec, revs, load, dead)
   local mix = audio.engineMix(spec, revs, load, ch.spool, ch.boost, ch.spool2)
   ch.duck = math.max(0, ch.duck - DUCK_RECOVERY * dt)
   mix.exhaust = mix.exhaust * (1 - ch.duck)
+  -- The engine shares the squeal's band and would bury it, so it all gives way.
+  local room = audio.squealRoom(ch.squeal:getVolume() / ch.gain)
+  for _, part in ipairs({ "exhaust", "turbo", "turboPrimary", "turboBoost", "blower", "motor" }) do
+    if mix[part] then mix[part] = mix[part] * room end
+  end
   local voice = audio.voiceOf(spec)
   if voice then updateExhaust(ch, dt, ch.engines[voice.key], mix, model, load, spec, dead) end
   local loud = audio.loudTurbo(spec)
@@ -2383,6 +2461,12 @@ local function updateRival(slot, dt, car, rival, distance, nearest)
     end
     fadeTo(source, active and level or 0, dt, 5)
   end
+  local squeal = audio.rivalSqueals[slot]
+  if rival then
+    place(squeal, pan)
+    squeal:setPitch(doppler * audio.squealPitch(audio.tyreSlide(rival.model), rival:getSpeed()))
+  end
+  fadeTo(squeal, rival and audio.rivalSqueal(rival.model, distance) or 0, dt, 4)
   if not nearest then return end
   local near = rival and math.max(0, 1 - distance / 500) or 0
   local rivalHorn = false
@@ -2415,20 +2499,19 @@ function audio.update(dt, car, rival, rivalDistance, who, second, nextDistance)
   updateEngineLayers(ch, dt, model, spec, revs, load, dead)
 
   local speed = car:getSpeed()
-  local slide, offRoad, kerb, scrub = 0, 0, 0, 0
+  local slide, offRoad, kerb, scrub = audio.tyreSlide(model), 0, 0, 0
   for _, w in ipairs(model.wheels) do
     if w.surface == "asphalt" then
-      slide = math.max(slide, w.slide, math.max(0, w.spin) / 14)
       scrub = math.max(scrub, speedCues.brakeScrub(speed, model.brake, w.spin))
     end
     if w.surface == "grass" or w.surface == "gravel" then offRoad = offRoad + 0.25 end
     if w.surface == "kerb" or w.surface == "gutter" then kerb = kerb + 0.25 end
   end
 
-  local braking = model.brake > 0.05
+  local braking = audio.brakingQuietly(model)
   ch.scrub:setPitch(0.9 + math.min(0.2, speed / 200))
   fadeCh(ch, ch.scrub, math.max(scrub * 0.2, audio.scrubLevel(slide, braking)), dt, 4)
-  ch.squeal:setPitch(0.96 + math.min(0.1, speed / 500) + slide * 0.04)
+  ch.squeal:setPitch(audio.squealPitch(slide, speed))
   fadeCh(ch, ch.squeal, audio.squealLevel(slide, braking), dt, 4)
   ch.grind:setPitch(0.75 + math.min(0.55, speed / 90))
   local grinding = audio.grindLevel(car.scraping or 0, speed)
@@ -2473,6 +2556,7 @@ end
 
 local function eachLoop(fn)
   for _, motor in ipairs(audio.rivalMotors) do fn(motor) end
+  for _, squeal in ipairs(audio.rivalSqueals) do fn(squeal) end
   fn(audio.rivalHorn)
   for _, engine in pairs(audio.engines) do
     for _, source in ipairs(engine.rivals) do fn(source) end

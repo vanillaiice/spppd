@@ -20,6 +20,7 @@ local garage = require("src.entities.garage")
 local settings = require("src.settings")
 local raceLog = require("src.race_log")
 local config = require("src.config")
+local dynamics = require("src.sim.dynamics")
 local car_view = require("src.render.car_view")
 
 local replay = {}
@@ -316,9 +317,11 @@ function replay.start()
         for w = 1, 4 do
           local wheel = c.wheels[w]
           wheel.slide = w > 2 and slide or slide * 0.4
-          wheel.spin = 0
           wheel.vx, wheel.vy = a[I.vx], a[I.vy]
         end
+        -- And the driven ones spinning in a burnout, for its smoke and squeal.
+        c.brake = a[I.brake]
+        dynamics.showBurnout(c, a[I.speed])
         if car == race.player then race.time = lerp(a[I.t], b[I.t], u) end
       end
       local list = others[i]
