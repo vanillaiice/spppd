@@ -1,12 +1,210 @@
 # SPPPD Sound
 
-The style guide for the game's sound, then the measurements behind it and what the
-2026-11 pass changed.
+How to make a sound for the game, then the style guide, the measurements behind it and
+what the 2026-11 pass changed.
 
 Every sound is synthesised by `src/audio.lua` and cached; the builds ship the cache
 already made. No audio files ship yet, and a sound's parameters are its source. Sounds
-recorded or made by people are wanted, to replace these a piece at a time: see
-[CONTRIBUTING.md](CONTRIBUTING.md). They have to meet this guide too.
+recorded or made by people are wanted, to replace these a piece at a time: start with
+[Making a sound for the game](#making-a-sound-for-the-game).
+
+## Making a sound for the game
+
+This section is for anyone who wants to record or make a sound: what's wanted, how long,
+and in what format. No code is needed: send the files, and wiring them in and setting
+their levels is the project's job. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules, the
+licence and how to send your work, and [ART.md](ART.md) is the same guide for art.
+
+You can skip the rest of this page, except [Rulings from play](#rulings-from-play), which
+says what has been tried and disliked. The game loads none of these files yet. One engine,
+or one sound, is a whole contribution.
+
+### Hear what's there now
+
+Download the `.love` file from the
+[latest release](https://github.com/vanillaiice/spppd/releases/latest). It's a zip: rename
+it to `.zip` and open it. Every sound is in `soundcache/` as a WAV, under the names used
+here, and the songs are in `musiccache/`. Engines go by how they're built instead of by
+car: `engineflat4cross_5450_123_unequal_2.wav` is a flat four's `mid`, with `_1` its `low`
+and `_3` its `high`. From the source on Linux, this writes them for
+the code as it stands:
+
+    ./bin/love12 . --sounds new dist/sfx/new
+
+### Format
+
+- **WAV or FLAC, 44.1 kHz, 16-bit or 24-bit, mono.** Music can be stereo.
+- **Dry:** no reverb, echo or room.
+- **Clean:** no clipping, hum, voices, birds or wind on the microphone. Peaks at about
+  -1 dBFS. Don't compress it to make it loud: the game sets how loud each sound plays.
+- **One-shots** start at once, with no silence in front, and fade to nothing over at least
+  the last 30 ms.
+- **Loops** repeat with no click, dip or swell where they join, and nothing in them stands
+  out enough to be heard coming round again.
+- **Leave out the changes of speed.** The game raises and lowers a loop's pitch and volume
+  as the car speeds up, so a loop holds one steady speed or effort.
+- **Check it on a phone's speaker.** Many people play on one, and it has almost nothing
+  under 300 Hz.
+- **Send the longer, uncut recording too,** if there is one.
+
+### Engines
+
+The most wanted of all. An engine is a set of steady recordings, each held at one RPM. The
+game fades from one to the next as the revs change, and shifts each one's pitch to fit in
+between.
+
+| File | What | Length |
+| --- | --- | --- |
+| `idle` | Ticking over, no throttle | 1 to 2 s, loop |
+| `low`, `mid`, `high` | Pulling, on the throttle, held at that RPM | 1 to 2 s each, loop |
+| `overrun` | Off the throttle, at the `mid` RPM | 1 to 2 s, loop |
+| `limiter` | Bouncing off the rev limiter | 1 to 2 s, loop |
+| `blip` | One quick stab of the throttle, for a downshift | About 0.35 s |
+| `pop_1`, `pop_2` | A small pop from the exhaust after a lift | About 0.15 s |
+| `bang_1`, `bang_2` | A bigger one, for a hard upshift | About 0.3 s |
+
+`idle`, `low`, `mid`, `high` and `overrun` make a usable engine. The rest can come later,
+or stay as they are.
+
+- **Name each file with its real RPM,** such as `mid_3150.wav`. Within 10% of the table is
+  fine, and what matters is that the number is right.
+- **Hold the revs still.** A drift of 50 rpm can be heard in a loop. Put a whole number of
+  engine cycles, two turns of the crank each, in the loop.
+- **Under load is best:** on a dynamometer, or pulling up a hill in a high gear. An engine
+  revved in neutral sounds thin. Use the same microphone, place and level for the whole set.
+- **Record the exhaust,** about a metre from the pipe and off to one side, out of the blast.
+  A second track from the engine bay is welcome, as a file of its own.
+- **Turbo and supercharger noise** plays from its own files (below), so the less of it
+  here, the better.
+- **`mid` matters most.** It's also what the cars around you play.
+- **Be safe and legal.** Record on private ground or a dyno, with somebody else driving.
+
+The RPMs, by car. An engine of the same layout and about the same size will do, and so
+will one built in a synth:
+
+| Car | File name | Engine | Idle | Low | Mid | High | Limiter |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| HOT HATCH | `hot_hatch` | 1.8 L inline four, a wilder cam from 69% of the redline | 1,100 | 1,700 | 4,750 | 7,550 | 8,600 |
+| TARTAN | `tartan` | 2.0 L inline four, one turbo | 900 | 1,350 | 3,050 | 5,450 | 6,800 |
+| 4WD MONSTER | `4wd_monster` | 2.0 L inline four, one turbo, anti-lag | 900 | 1,400 | 3,150 | 5,600 | 7,000 |
+| BOXER | `boxer` | 2.5 L flat four, unequal headers, one turbo | 900 | 1,350 | 3,050 | 5,450 | 6,800 |
+| ROCKET | `rocket` | 3.8 L flat six, two turbos, strident | 1,000 | 1,550 | 3,500 | 6,250 | 7,800 |
+| SIX SHOOTER | `six_shooter` | 3.0 L inline six, one turbo | 950 | 1,450 | 3,250 | 5,750 | 7,200 |
+| KAIJU | `kaiju` | 2.6 L inline six, two turbos, strident | 1,050 | 1,600 | 3,600 | 6,400 | 8,000 |
+| ZIGZAG | `zigzag` | 3.5 L V6, unequal headers | 1,000 | 1,500 | 3,400 | 6,000 | 7,500 |
+| MUSCLE MONSTER | `muscle_monster` | 6.2 L V8, cross-plane crank, supercharged, lumpy idle | 850 | 1,300 | 2,900 | 5,100 | 6,400 |
+| SCREAMER | `screamer` | 5.5 L V8, flat-plane crank, strident | 1,100 | 1,700 | 3,850 | 6,900 | 8,600 |
+| SAMURAI | `samurai` | 5.7 L V8, cross-plane crank, muffled | 800 | 1,250 | 2,800 | 4,950 | 6,200 |
+| BIG BULL | `big_bull` | 4.0 L V8, cross-plane crank, two turbos | 900 | 1,350 | 3,050 | 5,450 | 6,800 |
+| ZAPPER | `zapper` | Electric, playing a made-up 2.0 L four through speakers | 900 | 1,400 | 3,150 | 5,600 | 7,000 |
+| WEDGE | `wedge` | 6.5 L V12, strident | 1,100 | 1,700 | 3,850 | 6,800 | 8,500 |
+| QUAD TURBO | `quad_turbo` | 8.0 L V16, four turbos | 850 | 1,300 | 2,900 | 5,100 | 6,400 |
+| BAJA BEAST | `baja_beast` | 6.2 L V8, cross-plane crank, supercharged, lumpy idle | 800 | 1,250 | 2,800 | 4,950 | 6,200 |
+| BUCKAROO | `buckaroo` | 2.7 L V6, two turbos | 800 | 1,200 | 2,700 | 4,800 | 6,000 |
+| OPEN WHEELER | `open_wheeler` | 1.6 L V6, one turbo, race engine | 2,500 | 2,500 | 5,650 | 10,000 | 12,500 |
+| FORMULA KID | `formula_kid` | 1.6 L inline four, one turbo, race engine | 1,450 | 1,450 | 3,250 | 5,750 | 7,200 |
+| SMILEY | `smiley` | 1.8 L inline four | 1,000 | 1,500 | 3,400 | 6,000 | 7,500 |
+| TOFU RUNNER | `tofu_runner` | 1.6 L inline four, strident | 1,050 | 1,650 | 3,700 | 6,550 | 8,200 |
+| APEX | `apex` | 1.3 L 2-rotor rotary, two turbos in sequence | 1,100 | 1,700 | 3,850 | 6,800 | 8,500 |
+| KILLER B | `killer_b` | 1.8 L inline four, one turbo, supercharged, anti-lag, race engine | 1,700 | 1,700 | 3,800 | 6,700 | 8,400 |
+
+CYBER has no engine: its electric whine is `motor`, below. If this table and a car's file
+in `src/entities/vehicles/` disagree, the file is right.
+
+### Everything else
+
+"Pitched" is how far the game shifts a loop's pitch as it plays, 1 being as recorded. Make
+sure it still sounds right at both ends.
+
+**Tyres and road,** all loops:
+
+| File | What | Length | Pitched |
+| --- | --- | --- | --- |
+| `squeal` | Tyres well past their grip: a low rubber howl, not a shriek. Held for seconds at a time | 1.5 to 3 s | 0.96 to 1.1 |
+| `scrub` | Tyres starting to slide: a dull rub | 1.5 to 3 s | 0.9 to 1.1 |
+| `road` | Tyres rolling on asphalt: a dark rumble with no hiss | 1.5 to 3 s | 0.7 to 1.4 |
+| `loose` | Grass, sand and dirt: soft | 1.2 to 3 s | 0.75 to 1.1 |
+| `kerb` | Tyres rattling over a ribbed kerb, about 19 ribs a second | 1 s | 0.5 to 1.9 |
+| `wind` | Air over the car, low, in slow gusts | 3 to 5 s | 0.85 to 1.3 |
+| `grind` | Metal dragged along a barrier | 1.2 to 3 s | 0.75 to 1.3 |
+
+**Crashes,** one-shots. They have to sound like different sizes with your eyes shut, and
+two or three versions of each are welcome:
+
+| File | What | Length |
+| --- | --- | --- |
+| `scrape` | The lightest touch. Knocked-over cones use it too | 0.06 s |
+| `impact1` | A tap | 0.2 s |
+| `impact2` | A hit | 0.4 s |
+| `impact3` | A crash, with bits falling off after it | 0.85 s |
+
+The loudest moment comes in the first 10 ms. Metal is dead and dull: nothing rings.
+
+**Turbo, supercharger and boost:**
+
+| File | What | Length | Pitched |
+| --- | --- | --- | --- |
+| `turbo1`, `turbo2`, `turbo4` | One, two or four turbos at speed: air, with a faint whistle under it | 1.7 to 3 s, loop | 0.65 to 1.35 |
+| `turboboost1`, `turboboost2`, `turboboost4` | The rush on top while boost is on, brightest around 2 kHz | 1.7 to 3 s, loop | 0.9 to 1.1 |
+| `blower` | A supercharger's whine: one clean, round note, at about 1 kHz | 1.7 to 3 s, loop | 0.35 to 1.65 |
+| `motor` | An electric motor's whine, low, at about 210 Hz | 1.5 to 3 s, loop | 0.5 to 2.2 |
+| `boostgas` | Boost on a car with no turbo: a can slowly letting out air, under pressure | 1.7 to 3 s, loop | 0.9 to 1.1 |
+| `flame` | Fire roaring out of the exhaust | 1.5 to 3 s, loop | 0.9 to 1.1 |
+| `blowoff` | The valve letting go of the pressure: psssh | 0.55 s | |
+| `vent` | The flutter with no valve: stu-tu-tu | 0.6 s | |
+
+**The car and the game:**
+
+| File | What | Length |
+| --- | --- | --- |
+| `horn` | A two-note car horn, held. Pitched 0.7 to 1.25, lower on a heavier car | 0.5 to 1 s, loop |
+| `shift` | The clunk of a gear going in | 0.14 s |
+| `whoosh` | A trackside board flicking past at speed | 0.55 s |
+| `startup` | The splash screen: a V8 flaring up | 1.7 s |
+| `beep` | Each red start light | 0.23 s |
+| `go` | Lights out: the same voice, an octave up | 0.64 s |
+| `lap` | A lap done | 0.4 s |
+| `finish` | Crossing the line | 0.95 s |
+| `click`, `select` | Moving in a menu, and choosing | 0.02 s, 0.07 s |
+
+`beep` to `select` are the game talking, not the car, and share one voice: chiptune today.
+Replace them as a set, so they still match.
+
+**Music** plays in the menus, as a loop of 30 seconds to 2 minutes. Mono or stereo, any
+style that sits behind menu clicks and can be heard for ten minutes without wearing out.
+Give it a name: it gets a row in SETTINGS, SONG. Original music only, not a cover.
+
+### Files
+
+Put finished files under `assets/`, which goes into every build, and projects and uncut
+recordings under `art/`, which doesn't:
+
+    assets/sounds/squeal.wav
+    assets/sounds/engines/boxer/idle_900.wav
+    assets/sounds/engines/boxer/mid_3050.wav
+    assets/music/night_shift.flac
+    art/sounds/boxer_uncut.flac
+
+Several versions of a sound end in `_1`, `_2` and so on. Link to anything over 20 MB
+instead of adding it.
+
+### Before you send it
+
+- [ ] Recorded or made by you, with no AI and no sample packs, beyond what
+      [CONTRIBUTING.md](CONTRIBUTING.md) allows.
+- [ ] 44.1 kHz, mono, dry, and peaking at about -1 dBFS with nothing clipped.
+- [ ] A loop played for a minute shows no join and doesn't tire you.
+- [ ] A one-shot starts at once and ends in silence.
+- [ ] Engine files have their RPM in the name.
+- [ ] You've heard it on a phone.
+- [ ] You've said how you made it, what it replaces, and the name to credit.
+
+**To measure it the way the project does,** put your files in a folder and run
+`pip install -r tests/sound/requirements.txt`, then
+`python3 tests/sound/analyze.py <folder>`. It prints levels, spectrum and envelopes, and
+takes every file for a one-shot. It's optional.
+
+## Reading the rest
 
 **How to read the numbers.** "Measured" means a tool produced the figure from the
 rendered samples or from the real `audio.update`. "Inferred" means it's reasoning from
@@ -57,7 +255,8 @@ These came from the user playing the game. Measurements don't overrule them.
 - NA engines aim at the startup's flare. Compare octave by octave at the same rpm.
 - More cylinders are rougher, against real physics, by choice.
 - Braking doesn't make the tyres sound: it would nag every corner.
-- Downshifts stay silent, and the startup stays as it is.
+- A downshift off the gas gets one clean rev blip, and nothing else: no clunk. This
+  replaces an earlier ruling that downshifts stay silent. The startup stays as it is.
 - Speed isn't static. "Horrible and static/white noise" was road and wind, which were
   white noise with a gentle slope, pitched up as the car went faster. No steady sound
   is broadband, and speed must not brighten one.
@@ -216,6 +415,7 @@ moment. `--sounds new` prints its times separately.
 | `engine<voice>_idle` | `engineData` | Near idle, throttle shut | Loop, pitch follows rpm |
 | `engine<voice>_overrun` | `engineData` | Throttle shut | Loop, pitch follows rpm |
 | `engine<voice>_limiter` | `engineData` | `model.limiting` | Loop, fades in at 30 per second |
+| `engine<voice>_blip` | `blipData` | A downshift off the gas | One-shot, pitched to the revs the gear lands at, the engine ducked under it |
 | `turbo1,2,4` | `turboData` | On power, by car | Loop, pitch and volume from pressure |
 | `blower` | `blowerData` | Supercharged cars | Loop, pitch and volume from revs |
 | `motor` | `motorData` | CYBER, and a rival CYBER | Loop, pitch from revs |
@@ -224,14 +424,18 @@ moment. `--sounds new` prints its times separately.
 | `grind` | `grindData` | Touching a barrier or car | Loop, volume from contact and speed |
 | `road` | `bandNoise` | Moving | Loop, pitch and volume from speed |
 | `wind` | `bandNoise` | Over 18 m/s | Loop, from speed and slipstream |
-| `loose` | `bandNoise` | Grass, gravel, kerbs | Loop, from share of wheels and speed |
+| `loose` | `bandNoise` | Grass, gravel | Loop, from share of wheels and speed |
+| `kerb` | `kerbData` | Kerbs and gutters | Loop, pitch and volume from speed |
 | `boostgas` | `bandNoise` | Boost on an NA car | Loop, pitch and level sag as the tank empties |
 | `turboboost1`, `2`, `4` | `bandNoise` | Boost on a turbo car | Loop, pitch and level sag as the tank empties, with a blow-off when it stops |
+| `flame` | `flameData` | The top-gear fire, and the flame cheat | Loop, volume from the fire |
 | `horn` | `hornData` | H, B, Circle or the HORN button | Loop, pitch from mass. Rival has its own |
 | `impact1,2,3` | `crashData` | Crash, by strength | One-shot, 2 voices each, ±6% pitch, pitch from mass |
 | `scrape` | sfxr | A graze, strength under 0.15 | One-shot, 2 voices, ±6% pitch |
 | `shift` | model | Upshift | One-shot at 0.55, ±7% pitch |
 | `blowoff` | model | Pressure dumped | One-shot, volume from pressure, pitch from turbos, ±7% |
+| `vent` | model | Pressure dumped with no valve (`blowoff = "flutter"`) | One-shot, as `blowoff` |
+| `whoosh` | model | A board passing at speed, and the race intro | One-shot, volume, pitch and side from the pass |
 | `pop<car>_<n>` | model | Crackle, after a lift | One-shot, each car its own (`audio.backfireOf`): a ripple of pulses spaced as its cylinders fire, through its own pipes; a turbo dulls it, anti-lag rings, a big engine whumps. Two takes each |
 | `bang<car>_<n>` | model | Anti-lag, a hard upshift, the top-gear fire | One-shot: the car's ripple hit harder through bigger pipes, then again behind it (three times with anti-lag) |
 | `beep`, `go` | sfxr | Start lights | One-shot at 0.6 and 0.7 |

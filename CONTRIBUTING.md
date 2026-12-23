@@ -19,49 +19,22 @@ project's job.
 
 ### Art
 
-What the game draws now, and where:
-
-| What | Where it's drawn now |
-| --- | --- |
-| Cars: a drawing for each, seen from above | `src/render/car_plans.lua`, `src/render/car_sprites.lua` |
-| Ground: asphalt, kerbs, grass, sand, dirt | `src/render/textures.lua`, `src/render/track_renderer.lua` |
-| Trees, shrubs, palms, buildings | `src/render/textures.lua`, `src/render/environment.lua`, `src/render/map_renderer.lua` |
-| Sponsor boards on the fences | `src/render/boards.lua` |
-| Smoke, sparks, dirt | `src/render/textures.lua` |
-| The app icon | `icons/` |
-
-To fit the game:
-
-- **Seen from straight above.** The camera looks straight down at the track.
-- **PNG with a transparent background**, plus the source file (Krita, Aseprite, GIMP,
-  Inkscape, or whatever you drew it in), so someone else can change it later.
-- **Cars** at 44 pixels per metre or more. Each car's length and width are in its
-  file in `src/entities/vehicles/`. Put the body in white or light grey on a layer of
-  its own, so the game can paint it any colour, and put the glass, lights and
-  details on a second layer.
-- **Ground textures** tile seamlessly, at power-of-two sizes such as 256 or 512 pixels
-  square, which the browser version needs.
-- **Phones come first.** The Galaxy A04 is the slowest phone the game has to run
-  well on, so keep sizes modest.
+Cars, trees, ground, smoke and the app icon, as PNGs plus the file you drew them in.
+Everything on the track is seen from straight above.
+**[ART.md](https://github.com/vanillaiice/spppd/blob/master/ART.md) is the spec**: every
+picture that's wanted, with its size, layers and file name, where to get today's to draw
+over, and a checklist.
 
 A new look for the whole game is fine too. Agree on the style first on the Discord or
 in an issue, so the cars, the ground and the trees still match each other.
 
 ### Sound
 
-Every sound is synthesised in `src/audio.lua`.
-[SOUND.md](https://github.com/vanillaiice/spppd/blob/master/SOUND.md) is the style
-guide: what each sound is for, and the levels it has to sit at in the mix.
-
 Engines are wanted most, then tyre squeal, crashes, boost and turbo, the menu sounds,
-and music.
-
-- **WAV or FLAC**, 44.1 kHz, 16-bit or better, mono. Music can be stereo.
-- **Dry and clean:** no reverb, no clipping, and the silence trimmed.
-- **Loops** that loop seamlessly: road noise, wind, a held engine note.
-- **Engines** as steady recordings held at known RPMs, several from idle to the
-  redline, both on and off the throttle. Write down each one's RPM. The game blends
-  between them as the revs change.
+and music, as mono WAV or FLAC at 44.1 kHz, dry and clean.
+**[SOUND.md](https://github.com/vanillaiice/spppd/blob/master/SOUND.md#making-a-sound-for-the-game)
+is the spec**: every sound that's wanted, with its length and file name, the RPMs each
+engine is recorded at, and a checklist.
 
 Recording a real car is fine if you recorded it, and so is a synth if you made the
 sound.
@@ -79,8 +52,10 @@ sound.
   name you give, in the README and in the changelog of the release it ships in. The
   [store grant](#all-your-code-are-belong-to-us) below applies too.
 
-**To send it,** open a pull request that adds the files under `assets/`, saying what
-they replace. If you don't use git, post it on the Discord or attach it to an issue.
+**To send it,** open a pull request that adds the finished files under `assets/` and the
+source files under `art/`, saying what they replace. If you don't use git, post it on the
+Discord or attach it to an issue. Not sure it fits? Show it half done: that's the best
+time to ask.
 
 ## Code, tracks and cars
 

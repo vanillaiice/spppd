@@ -41,6 +41,7 @@ version uses.
 | `src/network_manager.lua`, `src/account.lua` | Online play, through the relay |
 | `src/config.lua` | The version, and the game's constants |
 | `server/` | The relay, in Go: rooms, quick match, drivers, rankings, lap boards, the track server, the dashboard |
+| `ART.md`, `SOUND.md`, `CARS.md` | What art, sounds and cars need to be to fit the game |
 | `tests/` | Test suites, visual scenes and the dev benches |
 | `bin/` | Scripts the Makefile runs |
 | `android/` | The Android build |
