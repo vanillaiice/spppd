@@ -56,7 +56,7 @@ The game has these layers. Each one uses its own layer and those below it:
  Input               input  touch  ui
  Network             network_manager
  ───────────────────────────────────────────────────────────────────
- Rules               sim/race  sim/slipstream  sim/remote_driver  ai_controller
+ Rules               sim/race  sim/slipstream  sim/remote_driver  sim/reverse_driver  ai_controller
  World               entities/car  world (Box2D)
  Pure models         sim/dynamics  sim/track  entities/vehicles/*  config
 ```
@@ -132,6 +132,7 @@ src/
   entities/vehicles/      schema.lua checks and fills in car files; one plain-data file per car (CARS.md)
 
   ai_controller.lua       AI driver
+  sim/reverse_driver.lua  Drives a car backwards behind the results
   race_manager.lua        The running session
   speed_cues.lua          How fast it looks and sounds: camera pull-back, buffet, blur, wind
   network_manager.lua     Client side of the relay protocol

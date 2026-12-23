@@ -263,6 +263,17 @@ function view.lampLevel(car, corner)
   return 1
 end
 
+-- The headlights: how bright the left and right burn, 0..1, and whether they're
+-- on high beam. A laughing car (src/laugh.lua) flashes them itself.
+function view.headlamps(car)
+  local left, right = view.lampLevel(car, "noseL"), view.lampLevel(car, "noseR")
+  if car.wink then
+    return car.wink:find("L") and left or 0, car.wink:find("R") and right or 0, true
+  end
+  if not (car.lowBeam or car.highBeam) then return 0, 0, false end
+  return left, right, car.highBeam
+end
+
 -- Bits flying off the car at a point on it, out away from its middle. A wall
 -- throws them back the way they came instead, fanned out along it.
 local function shatter(car, lx, ly, count, offWall)
@@ -988,6 +999,7 @@ function view.drawLamps(car, x, y, angle)
   local beams = car.lowBeam or car.highBeam
   local _, head, tail = sprites.layout(car.spec)
   local tx, ty = -hl * tail[1], hw * tail[2]
+  local left, right, high = view.headlamps(car)
   for side = -1, 1, 2 do
     local s = side < 0 and "L" or "R"
     local back = view.lampLevel(car, "tail" .. s)
@@ -1001,9 +1013,9 @@ function view.drawLamps(car, x, y, angle)
       end
       if reversing then lamp(x, y, angle, -hl, hw * 0.3 * side, 1, 1, 1, 0.8 * back, 1.8 * M) end
     end
-    local front = view.lampLevel(car, "nose" .. s)
-    if beams and front > 0 then
-      local b = car.highBeam and 1 or 0.7
+    local front = side < 0 and left or right
+    if front > 0 then
+      local b = high and 1 or 0.7
       lamp(x, y, angle, hl * head[1], hw * head[2] * side, 1, 0.96, 0.82, b * front, 2.6 * M)
     end
   end
@@ -1024,15 +1036,21 @@ function view.drawBeams(car, x, y, angle, beams, cars)
   local hl = car.length / 2
   local ca, sa = math.cos(angle), math.sin(angle)
   -- Each lamp is half the beam, so one out or flickering dims it.
-  local front = (view.lampLevel(car, "noseL") + view.lampLevel(car, "noseR")) / 2
+  local left, right, high = view.headlamps(car)
+  local front = (left + right) / 2
   local back = (view.lampLevel(car, "tailL") + view.lampLevel(car, "tailR")) / 2
-  if (car.lowBeam or car.highBeam) and front > 0 then
-    local on = car.highBeam and beams.high or beams.low
+  if front > 0 then
+    local on = high and beams.high or beams.low
     local beam = textures.beam
     local bw, bh = beam:getDimensions()
     local p = on.power * front
     love.graphics.setColor(p, p * 0.96, p * 0.86, 1)
     local nx, ny = x + ca * hl, y + sa * hl
+    -- One of a laugh's flashes comes from its own side.
+    if car.wink then
+      local off = (right - left) * car.width * 0.35
+      nx, ny = nx - sa * off, ny + ca * off
+    end
     if settings.quality ~= "low" then carLight.beginBeam(car, cars, nx, ny, angle, on.length, on.width) end
     love.graphics.draw(beam, nx, ny, angle, on.length * M / bw, on.width * M / bh, 0, bh / 2)
     love.graphics.setShader()

@@ -101,6 +101,7 @@ function RemoteDriver:update(car, race, dt)
   if state.finish and state.finish > 0 and not car.finished then
     car.finished = true
     car.finishTime = state.finish
+    race:tookFlag(car)
   end
 end
 
