@@ -155,6 +155,7 @@ src/
   render/car_look.lua     The numbers for how cars take the light (`make shading`)
   render/speed_lines.lua  Streaks of air past the car at speed
   assets.lua              Art from assets/, in place of what the game draws
+  sound_files.lua         Sounds and songs from assets/, in place of what the game makes
   render/car_sprites.lua  Draws car sprites from their plans, or takes them from assets/
   render/car_plans.lua    Hand-drawn top views of the cars
   render/environment.lua  Time of day and track themes
@@ -1552,7 +1553,7 @@ Where `assets/cars/<body>/` holds a `paint.png` and a `detail.png`, those are us
 at whatever scale they come at (`sprite.ppm`), and the shadow is made from the paint's
 shape. `textures.lua` takes single textures from `assets/textures/` the same way.
 `src/assets.lua` finds them and turns away any that won't fit, saying why on the terminal
-and in the save folder's `art-problems.txt`; the drawn one is used then, as it is when
+and in the save folder's `asset-problems.txt`; the drawn one is used then, as it is when
 there's no file. [ART.md](ART.md) is the spec, and `make art-check` checks against it.
 
 `car_light.lua` puts the car in the light, on high effects only:
@@ -1615,7 +1616,15 @@ range that changed. Only the quads written this race are drawn.
 
 ## 12. Sound
 
-No audio files ship with the game. Everything is synthesised once and cached.
+No audio files ship with the game yet. Everything is synthesised once and cached.
+
+A file in `assets/sounds/`, or in the same folder in the save folder, is used in place of
+the sound of that name, and a song in `assets/music/` joins the menu's. `src/sound_files.lua`
+finds them. `audio.takes` asks it first, and gets every version of a one-shot. The mix
+counts on each sound's loudness, so a file has to match the one it replaces, K-weighted: a
+loop over its whole length, a one-shot over its loudest 0.1 s. `make sound-level` does that
+to the repository's files beforehand, and one from the save folder is matched as it loads.
+Songs stream off the disk. Engines, blips and backfires aren't loaded from files yet.
 `SOUND.md` is the style guide, with the levels a new sound has to meet, and the
 measurements behind them.
 

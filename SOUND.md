@@ -4,7 +4,8 @@ How to make a sound for the game, then the style guide, the measurements behind 
 what the 2026-11 pass changed.
 
 Every sound is synthesised by `src/audio.lua` and cached; the builds ship the cache
-already made. No audio files ship yet, and a sound's parameters are its source. Sounds
+already made. A sound's parameters are its source. A file in `assets/sounds/` takes a
+sound's place (`src/sound_files.lua`), but none ship yet. Sounds
 recorded or made by people are wanted, to replace these a piece at a time: start with
 [Making a sound for the game](#making-a-sound-for-the-game).
 
@@ -16,8 +17,9 @@ their levels is the project's job. [CONTRIBUTING.md](CONTRIBUTING.md) has the ru
 licence and how to send your work, and [ART.md](ART.md) is the same guide for art.
 
 You can skip the rest of this page, except [Rulings from play](#rulings-from-play), which
-says what has been tried and disliked. The game loads none of these files yet. One engine,
-or one sound, is a whole contribution.
+says what has been tried and disliked. You can [hear yours in the
+game](#hear-it-in-the-game) before you send it, except an engine: those aren't loaded from
+files yet. One engine, or one sound, is a whole contribution.
 
 ### Hear what's there now
 
@@ -30,6 +32,28 @@ and `_3` its `high`. From the source on Linux, this writes them for
 the code as it stands:
 
     ./bin/love12 . --sounds new dist/sfx/new
+
+### Hear it in the game
+
+This needs a version newer than 5.3.2, or the source. The game looks in its save folder
+before its own files, so put your sounds there under the names below:
+
+    assets/sounds/squeal.wav
+    assets/sounds/impact2_1.wav
+    assets/sounds/impact2_2.wav
+    assets/music/night_shift.ogg
+
+MUSIC FOLDER, in FREESTYLE's setup, opens `music` inside the save folder: `assets` goes
+next to it. Start the game again to hear a change. Your sound plays as loud as the one it
+replaces, however loud the file is, and a one-shot with several versions plays them at
+random. A song shows up in SETTINGS, SONG. If a file can't be used, the game plays its own
+instead, and `asset-problems.txt` in the save folder says why. Take your files out again to
+go back.
+
+With the source, `make sound-check` lists what's wrong with your files, there or in the
+repository's own `assets/`. Files in the repository play as they are, so run
+`make sound-level` on them first: it writes them again, in place, as loud as they have to
+be, sounds as WAV and songs as Ogg Vorbis (with `ffmpeg`). Keep your originals.
 
 ### Format
 
@@ -182,10 +206,11 @@ recordings under `art/`, which doesn't:
     assets/sounds/squeal.wav
     assets/sounds/engines/boxer/idle_900.wav
     assets/sounds/engines/boxer/mid_3050.wav
-    assets/music/night_shift.flac
+    assets/music/night_shift.ogg
     art/sounds/boxer_uncut.flac
 
-Several versions of a sound end in `_1`, `_2` and so on. Link to anything over 20 MB
+Several versions of a one-shot end in `_1`, `_2` and so on. A song's name is up to 16 small
+letters, digits and `_`, and it can come as WAV, FLAC or Ogg. Link to anything over 20 MB
 instead of adding it.
 
 ### Before you send it

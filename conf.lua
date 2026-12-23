@@ -48,7 +48,7 @@ function love.conf(t)
   end
 
   -- `love . --test` runs the simulation tests without opening a window.
-  if hasArg("--test") or hasArg("--sounds") then
+  if hasArg("--test") or hasArg("--sounds") or hasArg("--sound-level") then
     -- Each shard of a parallel run saves into its own folder.
     local shard = (os.getenv("SPPPD_TEST_SHARD") or ""):match("^(%d+)/")
     t.identity = shard and ("spppd-test-" .. shard) or "spppd-test"
@@ -62,8 +62,8 @@ function love.conf(t)
     t.modules.window = false
     t.modules.graphics = false
     t.modules.audio = false
-  elseif hasArg("--racelog") or hasArg("--art-check") then
-    -- Reads the player's own race logs, or art, so the game's own save folder; no window.
+  elseif hasArg("--racelog") or hasArg("--art-check") or hasArg("--sound-check") then
+    -- Reads the player's own race logs, art or sounds, so the game's own save folder; no window.
     t.window = nil
     t.modules.window = false
     t.modules.graphics = false

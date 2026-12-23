@@ -647,13 +647,15 @@ local LANGUAGES = { "auto", unpack(t.LANGUAGES) }
 local LANGUAGE_NAMES = setmetatable({}, { __index = function(_, k) return k == "auto" and t("language.auto") or t.NAMES[k] end })
 
 function menu.settingsTabs()
+  local songNames = {}
+  for id, song in pairs(music.TAKES) do songNames[id] = song.name end
   local audioRows = {
     volumeRow(),
     hinted(toggle("music", "music"), t("hint.music")),
     stepper("song", function() return music.take() end, function(v)
       settings.musicTake = v
       music.setTake(v)
-    end, music.ORDER, { a = music.TAKES.a.name, b = music.TAKES.b.name, c = music.TAKES.c.name }),
+    end, music.ORDER, songNames),
   }
   local view = {
     hinted(stepper("camera", function() return settings.camera end, function(v) settings.camera = v end,

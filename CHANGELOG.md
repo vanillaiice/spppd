@@ -4,6 +4,8 @@
 
 - **Draw a car or a tree and see it in the game.** Put your pictures in the save folder
   and they take the place of the game's own. ART.md says how, and what's wanted.
+- **Record a sound or a song and hear it in the game,** the same way. Songs get a row of
+  their own in SETTINGS, SONG. SOUND.md says how.
 - **Change HANDLING and TIME while you drive in FREESTYLE.** They're in the pause
   menu, under CAR and PAINT. The car keeps its speed, and the skid marks stay.
 - **The game speaks French.** It follows your device's language, or pick one with

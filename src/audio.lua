@@ -1,6 +1,6 @@
--- All sound is synthesised, on the first launch only: no audio files ship with the
--- game, and src/sound_cache.lua keeps the results. The one exception is the
--- player's own music, which src/radio.lua plays.
+-- Sound is synthesised, on the first launch only, and src/sound_cache.lua keeps the
+-- results. A file somebody made, in assets/sounds, takes the place of one
+-- (src/sound_files.lua). The player's own music is src/radio.lua's.
 -- A piston engine is the startup's engine model rendered at a few speeds for each
 -- cylinder count, so it keeps its exhaust note at any rpm. Turbos, a supercharger
 -- or an electric motor are layers worked out from the car's spec.
@@ -16,7 +16,7 @@ local garage = require("src.entities.garage")
 local engine = require("src.sim.engine")
 local unpack = unpack or table.unpack
 
-local audio = { ready = false, spool = 0, duck = 0 }
+local audio = { ready = false, spool = 0, duck = 0, files = require("src.sound_files") }
 local voices = {}  -- audio.voiceOf's results, by key
 
 local RATE = 44100
@@ -1405,11 +1405,15 @@ end
 
 local jobs
 
--- The sound called name, from the cache or rendered now.
-local function get(name)
+-- Every version of the sound called name: somebody's files, or the game's own one, from
+-- the cache or rendered now.
+function audio.takes(name)
   local job = jobs[name]
-  return cache.get(name, job.render, unpack(job.args))
+  local function own() return cache.get(name, job.render, unpack(job.args)) end
+  return audio.files.get(name, own) or { own() }
 end
+
+local function get(name) return audio.takes(name)[1] end
 
 local function loop(name)
   return looping(get(name))
@@ -1489,6 +1493,7 @@ function audio.load()
   local ok, err = pcallYielding(function()
     jobs = {}
     for _, job in ipairs(audio.jobs()) do jobs[job.name] = job end
+    audio.files.refresh()
     cache.open({ "src/audio.lua", "src/lib/sfxr.lua" })
     if not cache.complete then audio.prerender() end
     audio.scrub = loop("scrub")
@@ -1522,9 +1527,15 @@ function audio.load()
     local motor = get("motor")
     audio.motor = looping(motor)
     audio.rivalMotors = { looping(motor), looping(motor) }
+    -- Each one-shot's versions: most have one.
     audio.shots = {}
-    for _, name in ipairs(SHOT_NAMES) do audio.shots[name] = shot(name) end
-    audio.shots.startup = shot("startup")
+    local function addShot(name)
+      audio.shots[name] = {}
+      for i, data in ipairs(audio.takes(name)) do audio.shots[name][i] = love.audio.newSource(data, "static") end
+      breathe()
+    end
+    for _, name in ipairs(SHOT_NAMES) do addShot(name) end
+    addShot("startup")
     -- Each car's pops and bangs: every take, BACKFIRE.pool times over, taken in turn.
     audio.backfires = {}
     audio.eachBackfire(function(params)
@@ -1542,9 +1553,11 @@ function audio.load()
     -- impacts[0] is the graze, then the sizes of crash. Each size can overlap itself.
     audio.impacts = {}
     for size = 0, #IMPACT_TIERS do
-      local data = get(size == 0 and "scrape" or "impact" .. size)
-      audio.impacts[size] = {}
-      for i = 1, 2 do audio.impacts[size][i] = love.audio.newSource(data, "static") end
+      local pool = {}
+      for _, data in ipairs(audio.takes(size == 0 and "scrape" or "impact" .. size)) do
+        for _ = 1, 2 do pool[#pool + 1] = love.audio.newSource(data, "static") end
+      end
+      audio.impacts[size] = pool
     end
     cache.finish()
     audio.lastImpact, audio.lastSize = 0, 0
@@ -1621,9 +1634,19 @@ function audio.backfire(spec, kind, volume, pitch, pan)
   s:play()
 end
 
+-- One of a sound's sources at random, and one that isn't playing if there is any.
+function audio.pick(pool)
+  local first = #pool > 1 and love.math.random(#pool) or 1
+  for i = 0, #pool - 1 do
+    local s = pool[(first + i - 1) % #pool + 1]
+    if not s:isPlaying() then return s end
+  end
+  return pool[first]
+end
+
 function audio.play(name, volume, pitch)
   if not audio.ready then return end
-  local s = audio.shots[name]
+  local s = audio.shots[name] and audio.pick(audio.shots[name])
   if not s then return end
   s:stop()
   s:setVolume(volume or 1)
@@ -1657,10 +1680,7 @@ function audio.knock(impulse)
   if now - (audio.lastKnock or 0) < KNOCK_GAP then return end
   audio.lastKnock = now
   local pool = audio.impacts[0]
-  local free = pool[1]
-  for _, s in ipairs(pool) do
-    if not s:isPlaying() then free = s end
-  end
+  local free = audio.pick(pool)
   free:stop()
   free:setVolume(KNOCK_LEVEL * math.min(1, 0.3 + impulse / 150))
   free:setPitch(KNOCK_PITCH * audio.variedPitch(0.1))
@@ -1679,10 +1699,7 @@ function audio.impact(strength, spec, who)
   if now - audio.lastImpact < IMPACT_GAP and size <= audio.lastSize then return end
   audio.lastImpact, audio.lastSize = now, size
   local pool = audio.impacts[size]
-  local free = pool[1]
-  for _, s in ipairs(pool) do
-    if not s:isPlaying() then free = s end
-  end
+  local free = audio.pick(pool)
   free:stop()
   free:setVolume(volume * (0.92 + love.math.random() * 0.08))
   free:setPitch(audio.variedPitch(0.06) * (spec and audio.impactPitch(spec) or 1))
@@ -2167,7 +2184,7 @@ end
 -- its side: pan -1 to 1.
 function audio.whoosh(volume, pitch, pan)
   if not audio.ready or not audio.shots.whoosh then return end
-  local s = audio.shots.whoosh
+  local s = audio.pick(audio.shots.whoosh)
   s:stop()
   s:setVolume(volume)
   s:setPitch(pitch)

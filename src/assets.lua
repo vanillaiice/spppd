@@ -5,7 +5,7 @@
 local assets = {}
 
 local CARS, TEXTURES = "assets/cars", "assets/textures"
-local PROBLEMS = "art-problems.txt"  -- in the save folder, for a player with no terminal
+local PROBLEMS = "asset-problems.txt"  -- in the save folder, for a player with no terminal
 
 -- Clear space round a car on its canvas, in metres on each side: 16 px at 44 to
 -- the metre.
@@ -23,14 +23,14 @@ local MIN_TEXTURE, MAX_TEXTURE = 32, 512
 
 assets.problems = {}
 
--- Said once, on the terminal and in the save folder.
-local function problem(path, text)
+-- Said once, on the terminal and in the save folder. src/sound_files.lua uses it too.
+function assets.problem(path, text)
   if assets.problems[path] then return end
   assets.problems[path] = text
   local lines = {}
   for p, t in pairs(assets.problems) do lines[#lines + 1] = p .. ": " .. t end
   table.sort(lines)
-  print("art not used, " .. path .. ": " .. text)
+  print("not used, " .. path .. ": " .. text)
   pcall(love.filesystem.write, PROBLEMS, table.concat(lines, "\n") .. "\n")
 end
 
@@ -39,6 +39,8 @@ function assets.reset()
   assets.problems = {}
   if love.filesystem.getInfo(PROBLEMS) then love.filesystem.remove(PROBLEMS) end
 end
+
+local problem = assets.problem
 
 local function read(path)
   if not love.filesystem.getInfo(path, "file") then return nil, "missing" end

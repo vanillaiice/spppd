@@ -47,7 +47,7 @@ before its own files, so put your pictures there under the names in [Files](#fil
 
 MUSIC FOLDER, in FREESTYLE's setup, opens `music` inside the save folder: `assets` goes
 next to it. Start the game again to see a change. If a picture can't be used, the game draws
-its own instead, and `art-problems.txt` in the save folder says why. Take your files out
+its own instead, and `asset-problems.txt` in the save folder says why. Take your files out
 again to go back.
 
 With the source, put them in the repository's own `assets/`. `make art-check` lists what's

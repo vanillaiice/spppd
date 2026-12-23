@@ -109,16 +109,26 @@ return function(which, folder)
 
   local record = { names = {}, order = {}, loops = {}, sources = {} }
   local stub = { open = function() end, finish = function() end }
-  function stub.get(name, render, ...)
-    local started = love.timer.getTime()
-    local data = render(...)
-    local took = love.timer.getTime() - started
+  local function keep(name, data, took)
     record.names[data] = name
     record.order[#record.order + 1] = { data = data, name = name, took = took }
     local file = assert(io.open(folder .. "/" .. name .. ".wav", "wb"))
     file:write(realCache.wav(data))
     file:close()
+  end
+  function stub.get(name, render, ...)
+    local started = love.timer.getTime()
+    local data = render(...)
+    keep(name, data, love.timer.getTime() - started)
     return data
+  end
+  -- Files somebody made, in place of the game's own.
+  local soundFiles = require("src.sound_files")
+  local getFiles = soundFiles.get
+  function soundFiles.get(name, own)
+    local takes = getFiles(name, own)
+    for i, data in ipairs(takes or {}) do keep(i == 1 and name or name .. "_" .. i, data, 0) end
+    return takes
   end
 
   package.loaded["src.sound_cache"] = stub

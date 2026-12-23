@@ -81,9 +81,9 @@ h.describe("assets", function()
       with(case[1], function()
         h.assertEq(assets.car(spec), nil)
         h.assertTrue((assets.problems[case[2]] or ""):find(case[3], 1, true), case[3])
-        h.assertTrue(love.filesystem.read("art-problems.txt"):find(case[3], 1, true), "in the save folder")
+        h.assertTrue(love.filesystem.read("asset-problems.txt"):find(case[3], 1, true), "in the save folder")
       end)
-      h.assertEq(love.filesystem.getInfo("art-problems.txt"), nil, "cleared by the next launch")
+      h.assertEq(love.filesystem.getInfo("asset-problems.txt"), nil, "cleared by the next launch")
     end
   end)
 

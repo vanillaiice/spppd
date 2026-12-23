@@ -117,6 +117,18 @@ for i, a in ipairs(arg or {}) do
     end
     return
   end
+  -- `love . --sound-check` does the same for the sounds and songs, and `--sound-level`
+  -- brings the ones in the source to the level they have to play at.
+  if a == "--sound-check" or a == "--sound-level" then
+    function love.load()
+      local check = require("tests.sound_check")
+      local ok
+      if a == "--sound-level" then ok = check.level() else ok = check.run() end
+      require("src.assets").reset()
+      love.event.quit(ok and 0 or 1)
+    end
+    return
+  end
   if a == "--test" then
     function love.load(args)
       local filter
@@ -186,6 +198,7 @@ function love.load(args)
   if not input.setBindings(settings.keys, settings.padButtons) then
     settings.keys, settings.padButtons = input.keyChanges(), input.buttonChanges()
   end
+  music.addFiles()
   music.setTake(settings.musicTake)
   -- A fixed SPPPD_SIZE window (make run-phone, recording) stays that size.
   if settings.fullscreen and not os.getenv("SPPPD_SIZE") then love.window.setFullscreen(true, "desktop") end

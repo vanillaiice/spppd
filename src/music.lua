@@ -1,5 +1,5 @@
 -- The menu's music: a little tracker that renders a song from the notes below.
--- Like every other sound it's synthesised, never shipped as a file. It renders a
+-- Songs somebody made, in assets/music, join them (music.addFiles). It renders a
 -- slice at a time while the menu is up, so the first launch doesn't wait for it,
 -- and keeps the result in the save folder, so later launches don't render at all.
 --
@@ -11,6 +11,8 @@
 --   drums  one string per drum, "x" hits
 -- The last bar's tails wrap round into the first, so the loop has no seam.
 local cache = require("src.sound_cache")
+local assets = require("src.assets")
+local files = require("src.sound_files")
 
 local music = {}
 
@@ -24,7 +26,7 @@ local SLICE = 0.004        -- seconds of rendering a frame may spend
 local ROOT = "musiccache"
 local TAU = math.pi * 2
 
-music.RATE = RATE
+music.RATE, music.PEAK, music.TARGET_RMS = RATE, PEAK, TARGET_RMS
 
 -- Voices -------------------------------------------------------------------------
 -- attack, decay and release in seconds; sustain is the share the decay falls to.
@@ -139,6 +141,16 @@ end
 
 music.TAKES = { a = A, b = B, c = C }
 music.ORDER = { "a", "b", "c" }
+
+-- Adds the songs in assets/music, each with a row of its own in SETTINGS, SONG.
+function music.addFiles()
+  for _, song in ipairs(files.songs()) do
+    if not music.TAKES[song.id] then
+      music.TAKES[song.id] = song
+      music.ORDER[#music.ORDER + 1] = song.id
+    end
+  end
+end
 
 -- Notes --------------------------------------------------------------------------
 
@@ -435,6 +447,25 @@ local source
 local level = 0
 local broken = false
 
+-- What the source plays and how loud: a rendered song, or a file off the disk as it
+-- goes, since a whole one is 20 MB. One in the save folder is brought to the others'
+-- level here (`make sound-level` does the game's). nil if a file can't be played.
+function music.ready(id)
+  local song = music.TAKES[id]
+  if not song.path then return { from = music.data(id), kind = "static", gain = 1 } end
+  local ok, level, peak = pcall(function()
+    if not files.isPreview(song.path) then
+      love.sound.newDecoder(song.path)
+      return TARGET_RMS, PEAK
+    end
+    -- Lua 5.1 (the browser) can't wait inside a pcall.
+    return files.songLevel(song.path, jit and breathe)
+  end)
+  if not ok then return assets.problem(song.path, "can't be read as a song") end
+  if level < 0.001 then return assets.problem(song.path, "there's nothing in it but silence") end
+  return { from = song.path, kind = "stream", gain = math.min(TARGET_RMS / level, PEAK / peak) }
+end
+
 function music.take()
   return take
 end
@@ -471,13 +502,13 @@ function music.update(dt, play, prepare)
   if broken or not love.audio then return end
   if not source and (play or prepare) then
     if datas[take] then
-      source = love.audio.newSource(datas[take], "static")
+      source = love.audio.newSource(datas[take].from, datas[take].kind)
       source:setLooping(true)
       source:setVolume(0)
       level = 0
     else
       local id = take
-      job = job or coroutine.create(function() return music.data(id) end)
+      job = job or coroutine.create(function() return music.ready(id) end)
       local ok, result = music.step(job, SLICE)
       if not ok then
         print("music disabled: " .. tostring(result))
@@ -486,6 +517,7 @@ function music.update(dt, play, prepare)
       end
       if coroutine.status(job) == "dead" then
         datas[id], job = result, nil
+        if not result then music.setTake(music.ORDER[1]) end
       end
     end
   end
@@ -496,7 +528,7 @@ function music.update(dt, play, prepare)
   elseif level > target then
     level = math.max(target, level - dt * LEVEL / FADE_OUT)
   end
-  source:setVolume(level)
+  source:setVolume(level * datas[take].gain)
   if level > 0 and not source:isPlaying() then
     source:play()
   elseif level <= 0 and source:isPlaying() then
