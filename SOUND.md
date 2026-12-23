@@ -144,7 +144,7 @@ sure it still sounds right at both ends.
 
 | File | What | Length | Pitched |
 | --- | --- | --- | --- |
-| `squeal` | Tyres well past their grip: a low rubber howl, not a shriek. Held for seconds at a time | 1.5 to 3 s | 0.96 to 1.1 |
+| `squeal` | Tyres well past their grip: a few rough notes that wander and clash round 900 Hz, not one clean one. Held for seconds at a time | 1.5 to 3 s | 0.94 to 1.1 |
 | `scrub` | Tyres starting to slide: a dull rub | 1.5 to 3 s | 0.9 to 1.1 |
 | `road` | Tyres rolling on asphalt: a dark rumble with no hiss | 1.5 to 3 s | 0.7 to 1.4 |
 | `loose` | Grass, sand and dirt: soft | 1.2 to 3 s | 0.75 to 1.1 |
@@ -261,7 +261,7 @@ change to either file leaves the other's renders alone.
 | Stepped noise (sfxr's sample-and-hold) | Crunch, grit, anything mechanical breaking |
 | White noise through a low-pass and a high-pass, moving | Air and rubber: road, wind, off-road, scrub, boost, turbo |
 | Noise ringing in resonators | Pipes, dead metal. Never a clean sine for a mechanical sound |
-| Sawtooths a little off each other | Rubber stick-slipping: the squeal |
+| Sines a little off each other, each wandering and flickering, over a band of noise | Rubber stick-slipping: the squeal |
 | Sines | Only things that really whine: thump under a crash, and a turbo's faint whistle, which must wander |
 | A sine with a touch of its 2nd and 3rd harmonics | The supercharger's whine, and nothing else |
 | Slides that fall, noise that coarsens as it dies | How things end |
@@ -291,8 +291,17 @@ These came from the user playing the game. Measurements don't overrule them.
 - Boost is "smooth like a can slowly releasing air, but with pressure", never "too
   strident". Smooth roll-off, a chest under it, a swell in, a slow sigh out.
 - The takes picked by ear, each out of three: speed is rumble and air, not mostly air
-  and not rumble alone. Slide is a low rubber howl, not a higher squeal and not a
+  and not rumble alone. Slide was a low rubber howl until 2026-12-23 (below), not a higher squeal and not a
   scuff alone. Boost is gas with a chest, not a deeper push and not an airier can.
+
+- The squeal has to be heard over the engine. Raising it alone wasn't enough (2026-12-23):
+  the two share a band. So the engine and what feeds it give up to 40% (`audio.SQUEAL_DUCK`) while it lasts. A burnout squeals too, and
+  so do the two nearest rivals, panned and with Doppler (`audio.RIVAL_SQUEAL`).
+
+- The squeal is built like a real one (2026-12-23). The buzzy 490 Hz howl was "too high
+  pitched", yet two recordings of real tyres sit higher, at 900 to 1050 Hz: what read as
+  shrill was one steady note with a clean ladder of harmonics. Out of three takes the one
+  at the real pitch was picked over two lower ones. It sinks as the slide deepens.
 
 - Boost sounds like what feeds the engine, not one sound for every car. An NA car keeps
   the gas. A supercharger's whine and CYBER's motor get louder and climb. A turbo car
@@ -347,8 +356,8 @@ different kind of sound.
 | Band | Owner |
 | --- | --- |
 | 60 Hz to 1 kHz | Engine. Crash thumps pass through. Road and wind sit under it, quietly |
-| 300 Hz to 1 kHz | The engine's phone presence. Keep this strong. The tyre howl's note sits in it, at about 520 Hz, and so does the turbo's whistle, at 470 to 680 Hz under full pressure |
-| 1 to 2.5 kHz | The howl's harmonics, the turbo's air, menus, the top of the boost |
+| 300 Hz to 1 kHz | The engine's phone presence. Keep this strong. The tyres' notes sit at the top of it, at 790 to 1010 Hz, and so does the turbo's whistle, at 470 to 680 Hz under full pressure |
+| 1 to 2.5 kHz | The squeal's second harmonic, the turbo's air, menus, the top of the boost |
 | 3 kHz and up | Nothing steady. Only crash edges and other things that are over quickly |
 
 ### Levels
@@ -444,8 +453,8 @@ moment. `--sounds new` prints its times separately.
 | `turbo1,2,4` | `turboData` | On power, by car | Loop, pitch and volume from pressure |
 | `blower` | `blowerData` | Supercharged cars | Loop, pitch and volume from revs |
 | `motor` | `motorData` | CYBER, and a rival CYBER | Loop, pitch from revs |
-| `scrub` | `bandNoise` | Sliding off the brakes or slipping under heavy braking at speed | Loop, volume from slide, pitch from speed |
-| `squeal` | `squealData` | Well past the limit, off the brakes | Loop, volume from slide, pitch from speed and slide |
+| `scrub` | `bandNoise` | Sliding, off the brakes or over 10 degrees sideways, or in a burnout, or slipping under heavy braking at speed | Loop, volume from slide, pitch from speed |
+| `squeal` | `squealData` | Well past the limit, off the brakes or over 10 degrees sideways, or in a burnout | Loop, volume from slide, pitch from speed and slide |
 | `grind` | `grindData` | Touching a barrier or car | Loop, volume from contact and speed |
 | `road` | `bandNoise` | Moving | Loop, pitch and volume from speed |
 | `wind` | `bandNoise` | Over 18 m/s | Loop, from speed and slipstream |
@@ -640,8 +649,8 @@ TAB swaps old and new at any moment, on
 the same car at the same rpm. `[` and `]` change car.
 
 1. **Speed, slide and boost in a race.** These were picked on the bench, away from a
-   real lap. Does a long drift wear? `SQUEAL_MAX` sets it. Does the howl get lost under a
-   loud engine, now that it shares the engine's band? Does boost still feel like a
+   real lap. Does a long drift wear? `SQUEAL_MAX` sets it. Does the howl carry over a
+   loud engine, and does the engine's dip under it (`audio.SQUEAL_DUCK`) sound natural? Does boost still feel like a
    reward over a flat-out engine? `BOOST_GAS_LEVEL` sets it.
 2. **Crashes:** keys 1 to 6, on SAMURAI then TOFU RUNNER. Can you tell a tap from a hit
    from a crash with your eyes shut? Does anything ring like a pan? `CRASHES` and
@@ -684,6 +693,18 @@ the same car at the same rpm. `[` and `]` change car.
    character values (crackle, lope, muffled, flywheel, whistle, blow-off) wait for one.
    On `make listen`, `P` plays one pop and `O` a lift's worth of crackle. HOT HATCH is
    now a 1.8 L high-revver with a cam switch, its note harder and howling past it.
+
+## Real sounds measured
+
+Recordings the game's own sounds were checked against. Nothing of theirs is in the game:
+they were measured, and the sound was then made from scratch in `src/audio.lua`. Thanks
+to the people who recorded and shared them.
+
+| For | Reference | What it told us |
+| --- | --- | --- |
+| Tyre squeal | [Car tire squeal skid loop](https://opengameart.org/content/car-tire-squeal-skid-loop) by audible-edge (Tom Haigh), CC BY 3.0 | Several rough notes at once, the strongest at 914, 1418 and 1840 Hz, with noise between them and little over 2.5 kHz |
+| Tyre squeal | [Car tire skid squealing](https://opengameart.org/content/car-tire-skid-squealing) by Mike Koenig (SoundBible), CC BY 3.0 | One main note at about 1010 Hz that flutters in level, and a weaker second harmonic |
+| Tyre squeal | [US patent 8078300](https://patents.google.com/patent/US8078300B2/en), squealing sounds for a driving game | More load on a tyre makes it louder and lower, so ours sinks as a slide deepens |
 
 ## Measuring again
 

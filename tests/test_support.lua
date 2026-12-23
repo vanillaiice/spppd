@@ -1145,6 +1145,34 @@ h.describe("audio", function()
     h.assertEq(audio.scrubLevel(0.8, true), 0)
   end)
 
+  h.it("a slide is heard on the brakes, braking in a line isn't", function()
+    h.assertTrue(audio.brakingQuietly({ brake = 1, slideAngle = math.rad(2) }))
+    h.assertTrue(not audio.brakingQuietly({ brake = 1, slideAngle = math.rad(25) }))
+    h.assertTrue(not audio.brakingQuietly({ brake = 0, slideAngle = 0 }))
+    h.assertTrue(not audio.brakingQuietly({ brake = 1, slideAngle = 0, burnout = 1 }), "a burnout is held on them")
+  end)
+
+  h.it("a squeal sinks as the slide deepens", function()
+    h.assertTrue(audio.squealPitch(1, 28) < audio.squealPitch(0.6, 28))
+  end)
+
+  h.it("the engine gives way to a squeal", function()
+    h.assertEq(audio.squealRoom(0), 1)
+    h.assertBetween(audio.squealRoom(audio.squealLevel(1, false)), 0.5, 0.7)
+  end)
+
+  h.it("a rival's tyres are heard close by, and in its burnout", function()
+    local function model(slide, spin, brake, burnout)
+      local wheels = {}
+      for i = 1, 4 do wheels[i] = { surface = "asphalt", slide = slide, spin = spin } end
+      return { wheels = wheels, brake = brake, burnout = burnout, slideAngle = 0 }
+    end
+    h.assertTrue(audio.rivalSqueal(model(1, 0, 0, 0), 24) > audio.rivalSqueal(model(1, 0, 0, 0), 240), "nearer is louder")
+    h.assertEq(audio.rivalSqueal(model(1, 0, 0, 0), 500), 0, "too far")
+    h.assertEq(audio.rivalSqueal(model(0, 0, 0, 0), 24), 0, "gripping")
+    h.assertTrue(audio.rivalSqueal(model(0, 30, 1, 1), 24) > 0, "a burnout")
+  end)
+
   h.it("tyres squeal only well past the limit, and more the further past", function()
     h.assertEq(audio.squealLevel(0.5, false), 0, "hard cornering is only a scrub")
     h.assertTrue(audio.scrubLevel(0.5, false) > 0, "which is still heard")
@@ -1179,15 +1207,15 @@ h.describe("audio", function()
       end
       return same / total
     end
-    h.assertTrue(alike(90) > 0.5, "one cycle on it should repeat: " .. alike(90))
+    h.assertTrue(alike(47) > 0.4, "one cycle on it should repeat: " .. alike(47))
     h.assertTrue(alike(2400) < 0.7, "stays too steady: " .. alike(2400))
     local _, pitch = windowOf(data, 0.2, 1.2)
-    h.assertBetween(pitch, 400, 1000, "a howl, under the ear's sharpest band")
+    h.assertBetween(pitch, 700, 1300, "as real tyres measure, under the ear's sharpest band")
   end)
 
   h.it("a drift can be held without wearing", function()
     h.assertEq(audio.squealLevel(1, false), audio.squealLevel(0.99, false), "the most it gets to")
-    h.assertTrue(audio.squealLevel(1, false) <= 0.25, "a real slide sits here for seconds")
+    h.assertTrue(audio.squealLevel(1, false) <= 0.75, "a real slide sits here for seconds")
   end)
 
   h.it("grinding along a wall loops and hasn't been clipped", function()
