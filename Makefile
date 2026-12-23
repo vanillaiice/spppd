@@ -1,4 +1,4 @@
-.PHONY: ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server bench-server test-online test-online-visual listen fx text text-check shading physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: art-check ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server bench-server test-online test-online-visual listen fx text text-check shading physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -125,6 +125,10 @@ shading:
 # the model's constants, on the car as it laps. See tests/physics_bench.lua.
 physics:
 	$(LOVE) . --visual physics
+
+# What's wrong with the art in assets/, and in the game's save folder. See ART.md.
+art-check:
+	$(LOVE) . --art-check
 
 # Measures every sound and the mix, old against new. See SOUND.md.
 # pip install -r tests/sound/requirements.txt first.

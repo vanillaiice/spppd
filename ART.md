@@ -5,8 +5,10 @@ needed: send the pictures, and wiring them in is the project's job.
 [CONTRIBUTING.md](CONTRIBUTING.md) has the rules, the licence and how to send your work,
 and [SOUND.md](SOUND.md) is the same guide for sound.
 
-The game draws everything in code today, and loads none of these files yet. One car or
-one tree is a whole contribution.
+The game draws everything in code today. A car, a tree or a puff of smoke in `assets/`
+takes the drawn one's place, and [you can see yours in the game](#see-it-in-the-game)
+before you send it. Ground, props and liveries aren't loaded from files yet. One car or one
+tree is a whole contribution.
 
 ## In short
 
@@ -34,6 +36,23 @@ Draw over them, or start from nothing. A car newer than the release isn't in the
 From the source on Linux, `LOVE=./bin/love12 ./bin/bake dist/templates` writes the same
 folders for the code as it stands.
 
+## See it in the game
+
+This needs a version newer than 5.3.2, or the source. The game looks in its save folder
+before its own files, so put your pictures there under the names in [Files](#files):
+
+    assets/cars/wedge/paint.png
+    assets/cars/wedge/detail.png
+    assets/textures/tree1.png
+
+MUSIC FOLDER, in FREESTYLE's setup, opens `music` inside the save folder: `assets` goes
+next to it. Start the game again to see a change. If a picture can't be used, the game draws
+its own instead, and `art-problems.txt` in the save folder says why. Take your files out
+again to go back.
+
+With the source, put them in the repository's own `assets/`. `make art-check` lists what's
+wrong with them, and `make garage` shows each car beside the one it replaces.
+
 ## Scale
 
 Everything is measured in metres. On screen, a metre is about 26 pixels in a 1080p window
@@ -41,7 +60,8 @@ with the camera at its closest, about 11 on a small phone, and fewer as the came
 pulls back at speed. On that phone a car is about 50 pixels long: strong shapes read, and
 thin lines vanish. Look at your work at a quarter of its size before you send it.
 
-You can draw bigger than the sizes here and scale down. Keep the big one as the source.
+You can draw bigger than the sizes here and scale down. Keep the big one as the source. A
+finished car may be anything from 40 to 100 pixels per metre, its margin in proportion.
 
 ## Cars
 
@@ -61,9 +81,6 @@ Two PNGs of the same size, which line up exactly:
 - **No light from one side.** Cars turn, and the game shades the paint as they do, so a
   highlight or shadow painted on one side would turn with the car. A slightly darker edge
   all the way round is fine: today's is about 2.5 pixels of light grey.
-- **Clean edges:** where `paint.png` is transparent, keep the colour under it light grey,
-  not black, or a dark line shows round the car when it's scaled down. If your program
-  can't, leave it, and say so.
 - **Leave out the wheels, the shadow and the lights' glow.** The game draws the wheels
   under the body, 0.68 x 0.26 m each, and turns the front ones, so an open-wheeled car
   needs clear space where they show. Lamps are drawn unlit.
@@ -137,8 +154,8 @@ each is placed at 0.75 to 1.45 times that.
 - **Light comes from the top left** on all of these except `palm` and `conifer`. The game
   turns those two at random, so light them evenly.
 - **Solid middles, crisp edges.** The shadow is the picture's own shape in black.
-- They stand by the hundred, so a tree has to look good next to copies of itself. Two or
-  three versions of one help.
+- They stand by the hundred, so a tree has to look good next to copies of itself.
+- **Other sizes** work if they're square, with sides of 32, 64, 128, 256 or 512 pixels.
 
 The game builds these from plain shapes today, so there's no picture to replace yet, but
 one would be used. Draw them at 32 pixels per metre:

@@ -154,7 +154,8 @@ src/
   render/car_light.lua    Car shadows, the light on the paint, cars in headlight beams
   render/car_look.lua     The numbers for how cars take the light (`make shading`)
   render/speed_lines.lua  Streaks of air past the car at speed
-  render/car_sprites.lua  Draws car sprites from their plans
+  assets.lua              Art from assets/, in place of what the game draws
+  render/car_sprites.lua  Draws car sprites from their plans, or takes them from assets/
   render/car_plans.lua    Hand-drawn top views of the cars
   render/environment.lua  Time of day and track themes
   render/textures.lua     Generated textures
@@ -1546,6 +1547,13 @@ scenery type and barrier colours.
 - **`paint`** is white, so one sprite can be tinted any colour.
 - **`detail`** has glass, lamps, panel lines and the rest of the plan's parts.
 - **`shadow`** is a soft blob.
+
+Where `assets/cars/<body>/` holds a `paint.png` and a `detail.png`, those are used instead,
+at whatever scale they come at (`sprite.ppm`), and the shadow is made from the paint's
+shape. `textures.lua` takes single textures from `assets/textures/` the same way.
+`src/assets.lua` finds them and turns away any that won't fit, saying why on the terminal
+and in the save folder's `art-problems.txt`; the drawn one is used then, as it is when
+there's no file. [ART.md](ART.md) is the spec, and `make art-check` checks against it.
 
 `car_light.lua` puts the car in the light, on high effects only:
 

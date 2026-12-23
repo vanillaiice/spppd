@@ -1,8 +1,10 @@
--- Procedural textures: nothing here needs an asset file. They're made once and
--- kept as PNGs (src/image_cache.lua), which the builds ship already made.
+-- Procedural textures: nothing here needs an asset file, but one in assets/ takes a
+-- texture's place (src/assets.lua). They're made once and kept as PNGs
+-- (src/image_cache.lua), which the builds ship already made.
 local textures = {}
 local compat = require("src.compat")
 local imageCache = require("src.image_cache")
+local assets = require("src.assets")
 
 -- WebGL 1 (the browser build) can't mipmap a texture whose sides aren't powers of
 -- two. Such a texture goes without there.
@@ -281,7 +283,7 @@ function textures.load()
   textures.loaded = true
   local datas = textures.datas()
   local images = {}
-  for _, t in ipairs(LIST) do images[t[1]] = t[2](datas[t[1]]) end
+  for _, t in ipairs(LIST) do images[t[1]] = t[2](assets.texture(t[1]) or datas[t[1]]) end
   textures.blob, textures.smoke, textures.spark = images.blob, images.smoke, images.spark
   textures.noise = images.noise
   textures.tree = { images.tree1, images.tree2, images.tree3 }

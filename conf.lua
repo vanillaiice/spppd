@@ -62,8 +62,8 @@ function love.conf(t)
     t.modules.window = false
     t.modules.graphics = false
     t.modules.audio = false
-  elseif hasArg("--racelog") then
-    -- Reads the player's own race logs, so the game's own save folder; no window.
+  elseif hasArg("--racelog") or hasArg("--art-check") then
+    -- Reads the player's own race logs, or art, so the game's own save folder; no window.
     t.window = nil
     t.modules.window = false
     t.modules.graphics = false

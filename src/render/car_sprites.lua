@@ -1,4 +1,5 @@
--- Draws each car model once into canvases, from its plan in car_plans.lua. Paint
+-- Each car model as sprites: somebody's art where assets/ has it (src/assets.lua),
+-- otherwise drawn once into canvases, from its plan in car_plans.lua. Paint
 -- is white so the sprite can be tinted to any colour; glass, lights and details
 -- sit on a second layer.
 local plans = require("src.render.car_plans")
@@ -7,6 +8,7 @@ local textures = require("src.render.textures")
 local compat = require("src.compat")
 local imageCache = require("src.image_cache")
 local soundCache = require("src.sound_cache")
+local assets = require("src.assets")
 
 local sprites = {}
 
@@ -226,6 +228,27 @@ function sprites.fileName(spec)
   return spec.id .. "-" .. soundCache.key({ shape, spec.exhaust or "split" }):sub(1, 10)
 end
 
+-- White wherever the picture is solid: a car's shape, for its shadow.
+local shapeShader
+
+-- A car's two layers as somebody drew them (src/assets.lua).
+local function artLayers(art)
+  local edge = look.edgeDark
+  -- What's clear round the body has a body's edge colour, as in drawPlanPaint.
+  art.paint:mapPixel(function(_, _, r, g, b, a)
+    if a == 0 then return edge, edge, edge, 0 end
+    return r, g, b, a
+  end)
+  local function image(data)
+    local mipmaps = textures.canMipmap(data:getDimensions())
+    local picture = love.graphics.newImage(data, { mipmaps = mipmaps })
+    picture:setFilter("linear", "linear")
+    if mipmaps then picture:setMipmapFilter("linear") end
+    return picture
+  end
+  return image(art.paint), image(art.detail)
+end
+
 -- sharpness: canvas px per sprite px, for drawing a car far bigger than a race
 -- does (the app icon). Leave it out in the game.
 -- How long a car's sprite is, margin and all, in metres of car: what a size
@@ -243,14 +266,17 @@ function sprites.get(spec, sharpness, livery)
   local key = sharpness and spec.id .. "@" .. sharpness or spec.id
   if design then key = key .. "#" .. livery end
   if sprites.cache[key] then return sprites.cache[key] end
-  local sharp = sharpness or SHARPNESS
-  local kept = not sharpness and not sprites.fresh and spriteStore()
+  -- Art comes at a size of its own, whatever sharpness asks for.
+  local art = assets.car(spec)
+  local sharp = art and art.ppm / RES or sharpness or SHARPNESS
+  local kept = not art and not sharpness and not sprites.fresh and spriteStore()
   local name = kept and sprites.fileName(spec)
 
   local style = STYLES[spec.bodyStyle]
   local hl, hw = spec.length * RES / 2, spec.width * RES / 2
   local poly = bodyOutline(style, hl, hw)
   local width, height = (spec.length * RES + 16) * sharp, (spec.width * RES + 16) * sharp
+  if art then width, height = art.paint:getDimensions() end
 
   local function layer(part, draw, fresh)
     local data = kept and not fresh and kept:load(name .. "-" .. part)
@@ -277,18 +303,30 @@ function sprites.get(spec, sharpness, livery)
     return canvas
   end
 
+  local paint, detail
+  if art then paint, detail = artLayers(art) end
+  local function drawShadow()
+    if art then
+      shapeShader = shapeShader or love.graphics.newShader([[
+        vec4 effect(vec4 c, Image tex, vec2 uv, vec2 screen) { return vec4(c.rgb, c.a * Texel(tex, uv).a); }
+      ]])
+      love.graphics.setShader(shapeShader)
+    end
+    for i = 1, 8 do
+      love.graphics.setColor(1, 1, 1, 0.13)
+      local grow = 0.92 + i * 0.022
+      if art then love.graphics.draw(paint, 0, 0, 0, grow / sharp, grow / sharp, width / 2, height / 2)
+      else fillPoly(poly, hl, hw, grow) end
+    end
+  end
+
   local sprite = {
     scale = 12 / RES / sharp, -- canvas px to world px (see config.METER)
     ox = width / 2, oy = height / 2,
     ppm = RES * sharp, -- canvas px per metre of car
-    paint = layer("paint", function() drawPlanPaint(poly, hl, hw) end),
-    detail = layer("detail", function() drawDetails(style, hl, hw, spec.exhaust) end),
-    shadow = layer("shadow", function()
-      for i = 1, 8 do
-        love.graphics.setColor(1, 1, 1, 0.13)
-        fillPoly(poly, hl, hw, 0.92 + i * 0.022)
-      end
-    end),
+    paint = paint or layer("paint", function() drawPlanPaint(poly, hl, hw) end),
+    detail = detail or layer("detail", function() drawDetails(style, hl, hw, spec.exhaust) end),
+    shadow = layer("shadow", drawShadow),
   }
   -- Liveries aren't shipped made: drawn when a car first wears one.
   if design then sprite.livery = layer("livery", function() design.draw(hl, hw) end, true) end

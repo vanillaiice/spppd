@@ -107,6 +107,16 @@ for i, a in ipairs(arg or {}) do
     end
     return
   end
+  -- `love . --art-check` lists what's wrong with the art in assets/, here and in the
+  -- save folder: make art-check.
+  if a == "--art-check" then
+    function love.load()
+      local ok = require("tests.art_check").run()
+      require("src.assets").reset()
+      love.event.quit(ok and 0 or 1)
+    end
+    return
+  end
   if a == "--test" then
     function love.load(args)
       local filter
@@ -171,6 +181,7 @@ function love.load(args)
   -- up the on-screen keyboard.
   if not love.keyboard.hasScreenKeyboard() then love.keyboard.setTextInput(true) end
   settings.load()
+  require("src.assets").reset()
   require("src.account").load()
   if not input.setBindings(settings.keys, settings.padButtons) then
     settings.keys, settings.padButtons = input.keyChanges(), input.buttonChanges()

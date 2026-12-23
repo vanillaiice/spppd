@@ -1,0 +1,120 @@
+local h = require("tests.harness")
+local assets = require("src.assets")
+local check = require("tests.art_check")
+local garage = require("src.entities.garage")
+
+local spec = garage.byId("wedge")
+
+-- A plain body on its canvas, at ppm pixels to the metre.
+local function body(ppm, paint)
+  local w = math.floor((spec.length + assets.MARGIN * 2) * ppm)
+  local t = math.floor((spec.width + assets.MARGIN * 2) * ppm)
+  local data = love.image.newImageData(w, t)
+  local hl, hw = spec.length / 2 * ppm, spec.width / 2 * ppm
+  data:mapPixel(function(x, y)
+    if math.abs(x + 0.5 - w / 2) <= hl and math.abs(y + 0.5 - t / 2) <= hw then
+      return paint[1], paint[2], paint[3], 1
+    end
+    return 0, 0, 0, 0
+  end)
+  return data
+end
+
+local GREY, RED = { 1, 1, 1 }, { 1, 0, 0 }
+
+-- Runs fn with these files in the save folder, then takes them away again.
+local function with(files, fn)
+  local fs = love.filesystem
+  local made = {}
+  for path, data in pairs(files) do
+    fs.createDirectory(path:match("^(.*)/"))
+    assert(fs.write(path, type(data) == "string" and data or data:encode("png")))
+    made[#made + 1] = path
+  end
+  local print_ = print
+  print = function() end
+  local ok, err = pcall(fn)
+  print = print_
+  for _, path in ipairs(made) do fs.remove(path) end
+  for _, dir in ipairs({ "assets/cars/wedge", "assets/cars/nonsuch", "assets/cars", "assets/textures", "assets" }) do
+    fs.remove(dir)
+  end
+  assets.reset()
+  if not ok then error(err, 0) end
+end
+
+local PAINT, DETAIL = "assets/cars/wedge/paint.png", "assets/cars/wedge/detail.png"
+
+h.describe("assets", function()
+  h.it("the art that ships is all as ART.md asks", function()
+    local found = check.all()
+    assets.reset()
+    h.assertEq(table.concat(found, "\n"), "")
+  end)
+
+  h.it("a car with no art is drawn as ever, and nothing is said", function()
+    h.assertEq(assets.car(garage.byId("apex")), nil)
+    h.assertEq(next(assets.problems), nil)
+  end)
+
+  h.it("a car's two layers are used, at the size they come at", function()
+    for _, ppm in ipairs({ 44, 88 }) do
+      with({ [PAINT] = body(ppm, GREY), [DETAIL] = body(ppm, RED) }, function()
+        local art = assets.car(spec)
+        h.assertTrue(art, "used at " .. ppm)
+        h.assertTrue(math.abs(art.ppm - ppm) < 0.3, "its scale")
+        h.assertEq(#check.car(spec, art), 0, "nothing wrong with it")
+      end)
+    end
+  end)
+
+  h.it("art that can't be used leaves the drawn car, and says why once", function()
+    local good = body(44, GREY)
+    local cases = {
+      { { [PAINT] = good }, DETAIL, "missing" },
+      { { [PAINT] = good, [DETAIL] = body(50, RED) }, DETAIL, "but paint.png is" },
+      { { [PAINT] = "not a png", [DETAIL] = good }, PAINT, "can't be read" },
+      { { [PAINT] = love.image.newImageData(200, 200), [DETAIL] = love.image.newImageData(200, 200) }, PAINT, "216 x 120" },
+      { { [PAINT] = body(200, GREY), [DETAIL] = body(200, RED) }, PAINT, "pixels to the metre" },
+    }
+    for _, case in ipairs(cases) do
+      with(case[1], function()
+        h.assertEq(assets.car(spec), nil)
+        h.assertTrue((assets.problems[case[2]] or ""):find(case[3], 1, true), case[3])
+        h.assertTrue(love.filesystem.read("art-problems.txt"):find(case[3], 1, true), "in the save folder")
+      end)
+      h.assertEq(love.filesystem.getInfo("art-problems.txt"), nil, "cleared by the next launch")
+    end
+  end)
+
+  h.it("the check finds colour in the paint, and a body of the wrong size", function()
+    local art = { paint = body(44, RED), detail = body(44, RED), ppm = 44 }
+    h.assertTrue(table.concat(check.car(spec, art), "\n"):find("colour", 1, true))
+    art.paint = body(44, GREY)
+    local short = {}
+    for k, v in pairs(spec) do short[k] = v end
+    short.length = spec.length - 0.5
+    h.assertTrue(table.concat(check.car(short, art), "\n"):find("the car is", 1, true))
+  end)
+
+  h.it("a texture of the right size takes the drawn one's place", function()
+    local tree = love.image.newImageData(256, 256)
+    with({ ["assets/textures/tree1.png"] = tree, ["assets/textures/tree2.png"] = love.image.newImageData(100, 100),
+      ["assets/textures/smoke.png"] = love.image.newImageData(128, 128) }, function()
+      h.assertEq(assets.texture("tree1"):getWidth(), 256)
+      h.assertEq(assets.texture("tree2"), nil, "not a power of two")
+      h.assertEq(assets.texture("smoke"), nil, "a size of its own")
+      h.assertEq(assets.texture("palm"), nil, "not there")
+      h.assertEq(assets.problems["assets/textures/palm.png"], nil, "which is no fault")
+    end)
+  end)
+
+  h.it("the check names files the game won't use", function()
+    local tree = love.image.newImageData(64, 64)
+    with({ ["assets/cars/nonsuch/paint.png"] = tree, ["assets/textures/hedge.png"] = tree }, function()
+      local text = table.concat((check.all()), "\n")
+      h.assertTrue(text:find("assets/cars/nonsuch", 1, true))
+      h.assertTrue(text:find("hedge.png", 1, true))
+    end)
+  end)
+end)
