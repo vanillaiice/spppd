@@ -24,8 +24,8 @@ local SCRUB_MAX = 0.2
 local SCRUB_RISE = 0.42    -- volume per unit of slide past the grip limit
 -- A real drift sits at slide 1 for as long as it lasts, so this is what a slide
 -- sounds like for seconds at a time.
-local SQUEAL_MAX = 0.75
-local SQUEAL_FROM, SQUEAL_RISE = 0.55, 2.1
+local SQUEAL_MAX = 0.64
+local SQUEAL_FROM, SQUEAL_RISE = 0.55, 1.8
 audio.SQUEAL_DUCK = 0.4     -- the share of the engine that gives way to a full squeal
 audio.RIVAL_SQUEAL = 0.8   -- a rival's squeal right alongside, against your own
 audio.BRAKE_SLIDE = math.rad(10)  -- on the brakes, tyres are heard from this far sideways
@@ -1418,6 +1418,7 @@ function audio.jobs()
   end
   add("scrub", audio.scrubData)
   add("squeal", audio.squealData)
+  add("burnout", audio.squealData)  -- only heard without its recording
   add("grind", audio.grindData)
   add("road", audio.roadData)
   add("loose", audio.looseData)
@@ -1538,7 +1539,7 @@ function audio.load()
     cache.open({ "src/audio.lua", "src/lib/sfxr.lua" })
     if not cache.complete then audio.prerender() end
     audio.scrub = loop("scrub")
-    audio.squeal, audio.burnout = loop("squeal"), loop("squeal")
+    audio.squeal, audio.burnout = loop("squeal"), loop("burnout")
     audio.grind = loop("grind")
     audio.road = loop("road")
     audio.loose = loop("loose")
@@ -1605,7 +1606,6 @@ function audio.load()
     cache.finish()
     audio.lastImpact, audio.lastSize = 0, 0
     audio.ready = true
-    audio.setTyreTake(1)
   end)
   if not ok then print("audio disabled: " .. tostring(err)) end
 end
@@ -2585,56 +2585,6 @@ local function eachLoop(fn)
     for _, source in ipairs(engine.rivals) do fn(source) end
   end
   for _, ch in ipairs(channels) do eachChannelLoop(ch, fn) end
-end
-
--- Takes of the tyres to pick from while racing, on F8 (main.lua). Only on the
--- real-tyres branch: the one picked moves to assets/sounds and the rest go.
-audio.TYRE_TAKES = {
-  { name = "B  ADAPTED", squeal = "drift_blend", burnout = "burnout_low" },
-  { name = "A  DIRECT", squeal = "drift_direct", burnout = "burnout_direct" },
-  { name = "C  BURNOUT ONLY", burnout = "burnout_low" },
-  { name = "TODAY'S" },
-}
-
--- Swaps the tyres' sounds for a take's, mid-slide if need be. Returns its name.
-function audio.setTyreTake(index)
-  if not audio.ready then return nil end
-  local take = audio.TYRE_TAKES[index]
-  audio.tyreTake = index
-  audio.tyreData = audio.tyreData or {}
-  local function data(file)
-    local key = file or "own"
-    if not audio.tyreData[key] then
-      local own = audio.tyreData.own or get("squeal")
-      audio.tyreData.own = own
-      if file then
-        local raw = love.sound.newSoundData("assets/tyre_takes/" .. file .. ".wav")
-        audio.tyreData[key] = audio.files.scaled(raw, (audio.files.gain(raw, own, true)))
-      end
-    end
-    return audio.tyreData[key]
-  end
-  local function swap(list, key, file)
-    local old = list[key]
-    local new = love.audio.newSource(data(file), "static")
-    new:setLooping(true)
-    new:setVolume(old:getVolume())
-    new:setPitch(old:getPitch())
-    new:setRelative(old:isRelative())
-    new:setPosition(old:getPosition())
-    if old:isPlaying() then new:play() end
-    old:stop()
-    list[key] = new
-  end
-  for _, ch in ipairs(channels) do
-    swap(ch, "squeal", take.squeal)
-    swap(ch, "burnout", take.burnout)
-  end
-  for slot = 1, 2 do
-    swap(audio.rivalSqueals, slot, take.squeal)
-    swap(audio.rivalBurnouts, slot, take.burnout)
-  end
-  return take.name
 end
 
 function audio.silence()

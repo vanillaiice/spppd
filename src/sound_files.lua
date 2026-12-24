@@ -23,7 +23,7 @@ local function chip(length) return { to = length, chip = true } end
 -- What can be replaced, and the seconds SOUND.md asks for. rises: it needn't start at
 -- once. chip: a square wave will do, flat top, sudden end and all.
 files.SOUNDS = {
-  squeal = loop(1.5, 3), scrub = loop(1.5, 3), road = loop(1.5, 3), loose = loop(1.2, 3),
+  squeal = loop(1.5, 3), burnout = loop(1.5, 3), scrub = loop(1.5, 3), road = loop(1.5, 3), loose = loop(1.2, 3),
   kerb = loop(1, 1), wind = loop(3, 5), grind = loop(1.2, 3),
   scrape = shot(0.06), impact1 = shot(0.2), impact2 = shot(0.4), impact3 = shot(0.85),
   turbo1 = loop(1.7, 3), turbo2 = loop(1.7, 3), turbo4 = loop(1.7, 3),

@@ -5,7 +5,7 @@ what the 2026-11 pass changed.
 
 Every sound is synthesised by `src/audio.lua` and cached; the builds ship the cache
 already made. A sound's parameters are its source. A file in `assets/sounds/` takes a
-sound's place (`src/sound_files.lua`), but none ship yet. Sounds
+sound's place (`src/sound_files.lua`): the tyres' `squeal` and `burnout` do. Sounds
 recorded or made by people are wanted, to replace these a piece at a time: start with
 [Making a sound for the game](#making-a-sound-for-the-game).
 
@@ -25,7 +25,8 @@ files yet. One engine, or one sound, is a whole contribution.
 
 Download the `.love` file from the
 [latest release](https://github.com/vanillaiice/spppd/releases/latest). It's a zip: rename
-it to `.zip` and open it. Every sound is in `soundcache/` as a WAV, under the names used
+it to `.zip` and open it. The recorded ones are in `assets/sounds/`, and every sound the game
+makes is in `soundcache/` as a WAV, under the names used
 here, and the songs are in `musiccache/`. Engines go by how they're built instead of by
 car: `engineflat4cross_5450_123_unequal_2.wav` is a flat four's `mid`, with `_1` its `low`
 and `_3` its `high`. From the source on Linux, this writes them for
@@ -145,6 +146,7 @@ sure it still sounds right at both ends.
 | File | What | Length | Pitched |
 | --- | --- | --- | --- |
 | `squeal` | Tyres well past their grip: a few rough notes that wander and clash round 900 Hz, not one clean one. Held for seconds at a time | 1.5 to 3 s | 0.94 to 1.1 |
+| `burnout` | Tyres spinning on the spot: denser and higher than the squeal, about 1130 Hz. Held for seconds | 1.5 to 3 s | 0.9 to 1.1 |
 | `scrub` | Tyres starting to slide: a dull rub | 1.5 to 3 s | 0.9 to 1.1 |
 | `road` | Tyres rolling on asphalt: a dark rumble with no hiss | 1.5 to 3 s | 0.7 to 1.4 |
 | `loose` | Grass, sand and dirt: soft | 1.2 to 3 s | 0.75 to 1.1 |
@@ -356,7 +358,7 @@ different kind of sound.
 | Band | Owner |
 | --- | --- |
 | 60 Hz to 1 kHz | Engine. Crash thumps pass through. Road and wind sit under it, quietly |
-| 300 Hz to 1 kHz | The engine's phone presence. Keep this strong. The tyres' notes sit at the top of it, at 790 to 1010 Hz, and so does the turbo's whistle, at 470 to 680 Hz under full pressure |
+| 300 Hz to 1 kHz | The engine's phone presence. Keep this strong. The tyres' notes sit at the top of it, at about 980 Hz, and so does the turbo's whistle, at 470 to 680 Hz under full pressure |
 | 1 to 2.5 kHz | The squeal's second harmonic, the turbo's air, menus, the top of the boost |
 | 3 kHz and up | Nothing steady. Only crash edges and other things that are over quickly |
 
@@ -372,7 +374,7 @@ then through the assumed phone corner. The VOLUME setting defaults to 0.8, -1.9 
 | Engine, at cruise | -15 ±2, phone -19 ±3 |
 | Engine, idling | -25 ±2, phone -33 to -38. Electric is exempt: it's silent at rest |
 | Engine, lift off | At least 3 dB under cruise |
-| Tyres in a full drift | -27, phone -27 |
+| Tyres in a full drift | -28, phone -28 |
 | Grinding along a wall | -22, phone -22 |
 | Road | -29 at 40 m/s, -24 at 70 |
 | Wind | -28 at 70 m/s, -36 at 40 |
@@ -694,9 +696,22 @@ the same car at the same rpm. `[` and `]` change car.
    On `make listen`, `P` plays one pop and `O` a lift's worth of crackle. HOT HATCH is
    now a 1.8 L high-revver with a cam switch, its note harder and howling past it.
 
+## Recordings in the game
+
+| Sound | Made from | By | Licence |
+| --- | --- | --- | --- |
+| `burnout` | [Nissan Maxima burnout](https://freesound.org/people/audible-edge/sounds/71740/), its steady part, slowed to about 1130 Hz | audible-edge (Tom Haigh) | CC0 |
+| `squeal` | [screeching tyres / tires](https://freesound.org/people/johnnydekk/sounds/614627/), a hot water bottle dragged over tiles: two stretches laid over each other, evened out, with a dull rub under them | johnnydekk | CC0 |
+
+`python3 tests/sound/tyre_loops.py` cuts both again from the uncut files. Without the two
+in `assets/sounds/`, the game's own squeal plays for both.
+
+Picked on 2026-12-24, in races, over both recordings at their own pitch and over the
+synthesised squeal, then turned down 15%.
+
 ## Real sounds measured
 
-Recordings the game's own sounds were checked against. Nothing of theirs is in the game:
+Recordings the game's own sounds were checked against. Nothing of these is in the game:
 they were measured, and the sound was then made from scratch in `src/audio.lua`. Thanks
 to the people who recorded and shared them.
 

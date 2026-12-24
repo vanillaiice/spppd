@@ -394,6 +394,9 @@ Copyright (C) 2026 vanillaiice
 - The relay in `server/` is under the [GNU Affero General Public License, version
   3](server/LICENSE). If you run a modified copy for others to use over a network, you
   must offer them its source.
+- The tyre sounds are made from recordings by
+  [audible-edge](https://freesound.org/people/audible-edge/sounds/71740/) and
+  [johnnydekk](https://freesound.org/people/johnnydekk/sounds/614627/), both CC0. Thank you!
 - The Press Start 2P font stays under the [SIL Open Font License
   1.1](assets/fonts/OFL.txt).
 - `src/lib/sfxr.lua` is [sfxr.lua](https://github.com/nucular/sfxrlua), under its own

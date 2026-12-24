@@ -2,7 +2,7 @@
 
     python3 tests/sound/tyre_loops.py <maxima burnout.wav> <screeching tyres.wav> <folder>
 
-Loudness is matched in the game, so files only have to peak under -1 dBFS.
+Then `make sound-level` on assets/sounds, to match the sounds they replace.
 """
 import subprocess
 import sys
@@ -78,18 +78,16 @@ def main(maxima, bottle, folder):
         wavfile.write(folder / (name + ".wav"), RATE, np.round(x * 32767).astype("<i2"))
 
     spin = level(band(read(maxima, 3.62, 5.56), 260, 6000), 0.15, 0.8, 9)
-    write("burnout_direct", join(spin, 0.3))
     # 1520 Hz down to about 1120: played slower, like a tyre worked harder.
-    write("burnout_low", join(level(resample_poly(spin, 27, 20), 0.15, 0.3, 9), 0.35))
+    write("burnout", join(level(resample_poly(spin, 27, 20), 0.15, 0.3, 9), 0.35))
 
     def slide(start):
         x = band(read(bottle, start, start + 3.3), 260, 4500)
         return even(join(level(x, 0.09, 0.75, 14), 0.35))
 
     one, two = slide(51.2), slide(28.0)  # at about 970 and 1020 Hz
-    write("drift_direct", one)
     # Real tyres are several rough notes at once, clashing, with rubbing between them.
-    write("drift_blend", one + 0.75 * two + 0.75 * rubbing(len(one)))
+    write("squeal", one + 0.75 * two + 0.75 * rubbing(len(one)))
 
 
 if __name__ == "__main__":
