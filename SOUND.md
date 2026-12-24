@@ -374,7 +374,7 @@ then through the assumed phone corner. The VOLUME setting defaults to 0.8, -1.9 
 | Engine, at cruise | -15 ±2, phone -19 ±3 |
 | Engine, idling | -25 ±2, phone -33 to -38. Electric is exempt: it's silent at rest |
 | Engine, lift off | At least 3 dB under cruise |
-| Tyres in a full drift | -28, phone -28 |
+| Tyres in a full drift | -27.5, phone -27.5 |
 | Grinding along a wall | -22, phone -22 |
 | Road | -29 at 40 m/s, -24 at 70 |
 | Wind | -28 at 70 m/s, -36 at 40 |
@@ -707,7 +707,7 @@ the same car at the same rpm. `[` and `]` change car.
 in `assets/sounds/`, the game's own squeal plays for both.
 
 Picked on 2026-12-24, in races, over both recordings at their own pitch and over the
-synthesised squeal, then turned down 15%.
+synthesised squeal, then turned down 7% (15% was too quiet).
 
 ## Real sounds measured
 

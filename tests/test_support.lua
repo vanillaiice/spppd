@@ -1223,7 +1223,7 @@ h.describe("audio", function()
 
   h.it("a drift can be held without wearing", function()
     h.assertEq(audio.squealLevel(1, false), audio.squealLevel(0.99, false), "the most it gets to")
-    h.assertTrue(audio.squealLevel(1, false) <= 0.64, "a real slide sits here for seconds")
+    h.assertTrue(audio.squealLevel(1, false) <= 0.7, "a real slide sits here for seconds")
   end)
 
   h.it("grinding along a wall loops and hasn't been clipped", function()
