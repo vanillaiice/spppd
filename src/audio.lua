@@ -29,6 +29,13 @@ local SQUEAL_FROM, SQUEAL_RISE = 0.55, 1.95
 audio.SQUEAL_DUCK = 0.4     -- the share of the engine that gives way to a full squeal
 audio.RIVAL_SQUEAL = 0.8   -- a rival's squeal right alongside, against your own
 audio.BRAKE_SLIDE = math.rad(10)  -- on the brakes, tyres are heard from this far sideways
+-- Tyres letting go all at once chirp: slide past CHIRP_AT within CHIRP_RISE seconds of
+-- gripping, after CHIRP_REST of grip, and CHIRP_GAP since the last. On seven logged
+-- races that's about 8 a minute, two thirds of them the handbrake's.
+audio.CHIRP_GRIP, audio.CHIRP_AT, audio.CHIRP_RISE = 0.35, 0.7, 0.1
+audio.CHIRP_REST, audio.CHIRP_GAP = 0.8, 2
+audio.CHIRP_LEVEL = 0.6
+audio.CHIRP_DUCK = 0.3
 local GRIND_MAX = 0.32     -- bodywork dragging along a wall at speed
 local GRIND_IN, GRIND_OUT = 14, 6  -- its fade per second
 local LOOSE_MAX = 0.2      -- off-road layer at full speed with all four wheels off
@@ -678,6 +685,19 @@ function audio.squealData()
     data:setSample(i, v)
   end
   return data
+end
+
+-- One squeak of a tyre, for when its recordings aren't there.
+function audio.chirpData()
+  local seconds = 0.2
+  local rng = love.math.newRandomGenerator(1250)
+  local rough, rub, phase = audio.slowNoise(rng, 45), audio.noiseBand(1300), 0
+  return soundData(seconds, function(t)
+    local u = t / seconds
+    phase = phase + 2 * math.pi * (1280 - 180 * u) * (1 + 0.03 * rough()) / RATE
+    local size = math.min(1, t / 0.004) * math.cos(math.min(1, math.max(0, 2 * u - 1)) * math.pi / 2) ^ 2
+    return 0.3 * size * (math.sin(phase) + 0.4 * math.sin(2 * phase + 0.6) + 0.8 * rub(rng:random() * 2 - 1))
+  end)
 end
 
 -- Bodywork dragging along a wall: coarse noise through a few broad bands, chattering
@@ -1419,6 +1439,7 @@ function audio.jobs()
   add("scrub", audio.scrubData)
   add("squeal", audio.squealData)
   add("burnout", audio.squealData)  -- only heard without its recording
+  add("chirp", audio.chirpData)
   add("grind", audio.grindData)
   add("road", audio.roadData)
   add("loose", audio.looseData)
@@ -1580,6 +1601,7 @@ function audio.load()
     end
     for _, name in ipairs(SHOT_NAMES) do addShot(name) end
     addShot("startup")
+    addShot("chirp")
     -- Each car's pops and bangs: every take, BACKFIRE.pool times over, taken in turn.
     audio.backfires = {}
     audio.eachBackfire(function(params)
@@ -1793,6 +1815,23 @@ end
 function audio.burnoutShare(model)
   if (model.burnout or 0) > 0 or (model.burnLaunch or 0) > 0 then return 1 end
   return 0
+end
+
+-- Whether tyres sliding this much, dt on from last time, have just let go all at once.
+-- state carries what it needs from one call to the next.
+function audio.chirpStep(state, slide, dt)
+  state.since = (state.since or math.huge) + dt
+  if slide < audio.CHIRP_GRIP then
+    state.grip, state.lost = (state.grip or 0) + dt, 0
+    return false
+  end
+  state.lost = (state.lost or math.huge) + dt
+  if slide < audio.CHIRP_AT then return false end
+  local rested = (state.grip or 0) >= audio.CHIRP_REST
+  state.grip = 0
+  if not rested or state.lost > audio.CHIRP_RISE or state.since < audio.CHIRP_GAP then return false end
+  state.since = 0
+  return true
 end
 
 -- Tyres lit up spin up to their note as the sound comes in.
@@ -2533,6 +2572,11 @@ function audio.update(dt, car, rival, rivalDistance, who, second, nextDistance)
   ch.squeal:setPitch(audio.squealPitch(slide, speed))
   local tyres, lit = audio.squealLevel(slide, braking), audio.burnoutShare(model)
   fadeCh(ch, ch.squeal, tyres * (1 - lit), dt, 4)
+  ch.chirpState = ch.chirpState or {}
+  if audio.chirpStep(ch.chirpState, slide, dt) and tyres > 0 and lit == 0 then
+    audio.play("chirp", audio.CHIRP_LEVEL * (0.6 + 0.4 * math.min(1, speed / 30)) * ch.gain, 0.95 * audio.variedPitch(0.06))
+    ch.duck = math.max(ch.duck, audio.CHIRP_DUCK)
+  end
   ch.burnout:setPitch(audio.burnoutPitch(ch.burnout:getVolume() / ch.gain))
   fadeCh(ch, ch.burnout, tyres * lit, dt, 4)
   ch.grind:setPitch(0.75 + math.min(0.55, speed / 90))

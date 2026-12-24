@@ -25,7 +25,7 @@ local function chip(length) return { to = length, chip = true } end
 files.SOUNDS = {
   squeal = loop(1.5, 3), burnout = loop(1.5, 3), scrub = loop(1.5, 3), road = loop(1.5, 3), loose = loop(1.2, 3),
   kerb = loop(1, 1), wind = loop(3, 5), grind = loop(1.2, 3),
-  scrape = shot(0.06), impact1 = shot(0.2), impact2 = shot(0.4), impact3 = shot(0.85),
+  chirp = shot(0.25), scrape = shot(0.06), impact1 = shot(0.2), impact2 = shot(0.4), impact3 = shot(0.85),
   turbo1 = loop(1.7, 3), turbo2 = loop(1.7, 3), turbo4 = loop(1.7, 3),
   turboboost1 = loop(1.7, 3), turboboost2 = loop(1.7, 3), turboboost4 = loop(1.7, 3),
   blower = loop(1.7, 3), motor = loop(1.5, 3), boostgas = loop(1.7, 3), flame = loop(1.5, 3),
