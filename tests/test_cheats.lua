@@ -71,30 +71,39 @@ h.describe("cheats", function()
     h.assertTrue(not cheats.take("flames"))
   end)
 
-  h.it("the burst fires its whole magazine at its rate, a wreck stops it, and electric cars have none", function()
+  h.it("the burst fires one explosion and two rounds, a wreck stops it, and electric cars have none", function()
     local car_view = require("src.render.car_view")
     local garage = require("src.entities.garage")
     -- No particles without a window.
     local vfx = require("src.vfx_manager")
-    local saved = {}
+    local saved = { density = vfx.density }
+    vfx.density = 1
     for _, k in ipairs({ "backfire", "flame", "embers", "exhaustAir", "tyreSmoke", "dust", "scrape", "smokeBurst", "steamBurst", "shatter", "clods" }) do
       saved[k], vfx[k] = vfx[k], function() end
     end
     local ok, err = pcall(function()
-      for id, magazine in pairs({ rocket = 30, cyber = 0, zapper = 0 }) do
+      for id, magazine in pairs({ rocket = 25, cyber = 0, zapper = 0 }) do
         local race = require("src.sim.race").new({ mode = "race", laps = 1, opponents = 0, spec = garage.byId(id),
           track = require("src.sim.track").new(require("src.tracks.catalog").find("mirage").def),
           assist = "arcade", seed = 7, startDelay = 0.2 })
         local car = race.player
         car_view.burst(car)
-        local shots, time = 0, 0
+        local shots, time, booms, pauses, last = 0, 0, 0, 0, nil
         while car_view.shotsLeft(car) > 0 and time < 10 do
           local before = car.fx.pops or 0
           car_view.updateFx(car, 1 / 60)
           shots, time = shots + (car.fx.pops or 0) - before, time + 1 / 60
+          local fired = car_view.fired(car)
+          if fired then
+            if fired == "boom" then booms = booms + 1 h.assertEq(shots, 1, "the explosion comes first") end
+            if last and time - last > 0.3 then pauses = pauses + 1 end
+            last = time
+          end
         end
         h.assertEq(shots, magazine, id)
-        h.assertTrue(magazine == 0 or time > 2.3 and time < 3, "took " .. time)
+        h.assertTrue(magazine == 0 or time > 2.6 and time < 3.4, "took " .. time)
+        h.assertEq(booms, magazine > 0 and 1 or 0)
+        h.assertEq(pauses, magazine > 0 and 2 or 0, "after the explosion, and between the rounds")
         car_view.burst(car)
         car_view.updateFx(car, 1 / 60)
         car.remoteWreck = true
@@ -102,6 +111,7 @@ h.describe("cheats", function()
         h.assertEq(car_view.shotsLeft(car), 0)
       end
     end)
+    vfx.density = nil
     for k, f in pairs(saved) do vfx[k] = f end
     if not ok then error(err, 0) end
   end)

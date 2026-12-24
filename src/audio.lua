@@ -1315,6 +1315,35 @@ function audio.backfireData(params, kind, variant)
   return normalised(data, 0.85)
 end
 
+-- What the burst code (src/render/car_view.lua) puts under a car's own bangs. kick:
+-- Hz it starts and settles at, how fast it falls and dies; noise: cutoff it starts
+-- and settles at, how fast it closes and dies; rumble: a long tail's level; crack:
+-- the snap at the front; level: as audio.play's.
+audio.BLASTS = {
+  boom = { seconds = 1.7, kick = { 135, 34, 14, 3.6 }, noise = { 5200, 160, 9, 4.2 }, rumble = 0.5, crack = 1, drive = 3.2, level = 1 },
+  shot = { seconds = 0.2, kick = { 190, 62, 38, 20 }, noise = { 3800, 400, 40, 38 }, rumble = 0, crack = 0.5, drive = 1.8, level = 0.5 },
+}
+function audio.blastData(kind)
+  local b = audio.BLASTS[kind]
+  local rng = love.math.newRandomGenerator(kind == "boom" and 61 or 67)
+  local tone, tune = lowpass(1.4)
+  local low, tuneLow = lowpass(1.4)
+  tuneLow(110)
+  local phase, k, n, block = 0, b.kick, b.noise, dcBlock()
+  local data = soundData(b.seconds, function(t, i)
+    phase = phase + (k[2] + (k[1] - k[2]) * math.exp(-k[3] * t)) / RATE
+    if i % 32 == 0 then tune(n[2] + (n[1] - n[2]) * math.exp(-n[3] * t)) end
+    local white = rng:random() * 2 - 1
+    -- The rumble rolls rather than hisses, and swells in behind the hit.
+    local rumble = low(white) * 6 * b.rumble * math.min(1, t / 0.08) * math.exp(-2.2 * t)
+    local v = math.sin(phase * math.pi * 2) * math.exp(-k[4] * t) + tone(white) * 1.6 * math.exp(-n[4] * t)
+      + white * b.crack * math.exp(-t / 0.004) + rumble
+    -- Driven hard, so the deep end still has something a phone can play.
+    return block(math.atan(v * b.drive) * 0.6) * math.min(1, t / 0.0005) * math.min(1, (b.seconds - t) / 0.05)
+  end)
+  return normalised(data, 0.95)
+end
+
 -- The shots every game loads.
 local SHOT_NAMES = { "beep", "go", "click", "select", "shift", "lap", "blowoff", "vent", "finish", "whoosh" }
 
@@ -1458,6 +1487,7 @@ function audio.jobs()
       end
     end
   end)
+  for kind in pairs(audio.BLASTS) do add("blast" .. kind, audio.blastData, kind) end
   add("startup", audio.startupData)
   for size = 0, #IMPACT_TIERS do
     local name = size == 0 and "scrape" or "impact" .. size
@@ -1616,6 +1646,12 @@ function audio.load()
       end
       audio.backfires[params.key] = set
     end)
+    -- The burst code's, enough of each that a round overlaps itself.
+    audio.blasts = {}
+    for kind in pairs(audio.BLASTS) do
+      local first = shot("blast" .. kind)
+      audio.blasts[kind] = { first, first:clone(), first:clone(), first:clone() }
+    end
     -- impacts[0] is the graze, then the sizes of crash. Each size can overlap itself.
     audio.impacts = {}
     for size = 0, #IMPACT_TIERS do
@@ -1697,6 +1733,18 @@ function audio.backfire(spec, kind, volume, pitch, pan)
   place(s, pan or 0)
   s:setVolume(math.min(1, (volume or 1) * BACKFIRE[kind].level))
   s:setPitch(pitch or 1)
+  s:play()
+end
+
+-- One of the burst code's (kind is BLASTS'): the car's own bang over a blast.
+function audio.blast(spec, kind, volume, pitch, pan)
+  if not audio.ready then return end
+  audio.backfire(spec, "bang", volume, kind == "boom" and 0.7 or pitch, pan)
+  local s = audio.pick(audio.blasts[kind])
+  s:stop()
+  place(s, pan or 0)
+  s:setVolume(math.min(1, volume * audio.BLASTS[kind].level))
+  s:setPitch(kind == "boom" and 1 or pitch)
   s:play()
 end
 
@@ -2471,7 +2519,12 @@ function audio.rivalEffects(car, rival, distance)
   if not fx or not (fx.bang or fx.justPopped) or distance >= 360 then return end
   local kind = (fx.bang or fx.bigPop) and "bang" or "pop"
   local pitch = fx.bang and 0.85 or audio.variedPitch(0.06)
-  audio.backfire(rival.spec, kind, 0.78 * (1 - distance / 360), pitch, rivalPan(car, rival))
+  local volume, pan = 0.78 * (1 - distance / 360), rivalPan(car, rival)
+  if fx.shotKind and fx.justPopped and fx.shotPop == fx.pops then
+    audio.blast(rival.spec, fx.shotKind, volume, pitch, pan)
+  else
+    audio.backfire(rival.spec, kind, volume, pitch, pan)
+  end
 end
 
 function audio.rivalMotion(state, dt, car, rival, distance)
@@ -2612,7 +2665,9 @@ function audio.update(dt, car, rival, rivalDistance, who, second, nextDistance)
   local pops = car.fx and car.fx.pops
   if pops and pops ~= ch.pops then
     -- Fewer than before is another car, not a pop.
-    if ch.pops and pops > ch.pops and not dead then
+    if ch.pops and pops > ch.pops and not dead and car.fx.shotPop == pops then
+      audio.blast(car.spec, car.fx.shotKind, ch.gain, audio.variedPitch(0.06))
+    elseif ch.pops and pops > ch.pops and not dead then
       audio.backfire(car.spec, car.fx.bigPop and "bang" or "pop", ch.gain, audio.variedPitch(0.06))
     end
     ch.pops = pops

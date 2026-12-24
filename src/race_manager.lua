@@ -1309,6 +1309,14 @@ function rm.update(dt)
     updateWhoosh(view)
   end
   for _, car in ipairs(race.cars) do car_view.updateFx(car, dt, session.alpha) end
+  -- The burst code's explosion jolts its own driver's view, and each shot nudges it.
+  for i, view in ipairs(session.views) do
+    local fired = car_view.fired(view.car)
+    if fired then
+      view.cam.trauma = math.max(view.cam.trauma, fired == "boom" and 0.9 or 0.35)
+      if fired == "boom" then rumble.crash(0.7, i) else rumble.kerb(0.5, i) end
+    end
+  end
   vfx.update(dt)
   wreckage.update(dt)
 

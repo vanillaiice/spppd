@@ -39,9 +39,16 @@ local TOP_HOLD = 0.5       -- seconds of flat-out, not gaining, that is top spee
 -- The two pipes the flame cheat puts out the back: how far past the bumper they
 -- reach, where they start under it, how far apart and how wide, in metres.
 local PIPE_OUT, PIPE_IN, PIPE_SPREAD, PIPE_WIDTH = 0.45, 0.25, 0.32, 0.3
--- The burst cheat: this many bangs, this many a second, each gap off by up to
--- BURST_JITTER of itself either way so it doesn't tick like a machine.
-local BURST_SHOTS, BURST_RATE, BURST_JITTER = 30, 11, 0.12
+-- The burst cheat: one explosion, then so many rounds of so many bangs, at rate a
+-- second. after: the pause behind the explosion; pause: between rounds; jitter: how
+-- far each gap is off, as a share of itself, so it doesn't tick like a machine.
+-- The explosion's flash is boom times a bang's size and lasts boomTime times as long.
+local BURST = {
+  rounds = 2, shots = 12, rate = 11, jitter = 0.12, after = 0.6, pause = 0.4,
+  boom = 2.2, boomTime = 3, fire = 24, sparks = 30, smoke = 6,
+}
+BURST.total = 1 + BURST.rounds * BURST.shots  -- a look packet carries up to 30
+view.BURST = BURST
 local NEON_PULSE = 2.2     -- radians a second
 -- A crackling engine (engine.crackle) pops off the throttle: from a lift above
 -- CRACKLE_FROM of the redline, for CRACKLE_TIME seconds, up to CRACKLE_RATE pops a
@@ -154,7 +161,7 @@ end
 function view.burst(car, shots)
   local fx = fxOf(car)
   if #exhaustTips(car, fx) == 0 then return end
-  fx.shots, fx.shotTimer = shots or BURST_SHOTS, 0
+  fx.shots, fx.shotTimer = shots or BURST.total, 0
 end
 
 -- How a car's pops look, from its engine, as shares of POP's: anti-lag burns hot
@@ -208,6 +215,28 @@ function view.pop(car, big)
   local vx, vy = car.body:getLinearVelocity()
   for _, tip in ipairs(tips) do popAt(car, fx, tip, big, x, y, math.cos(a), math.sin(a), vx, vy) end
   fx.pops, fx.bigPop = (fx.pops or 0) + 1, big
+end
+
+-- The burst cheat's explosion: a bang out of every pipe with a far bigger ball of
+-- fire, sparks and black smoke behind it.
+local function explode(car, fx, tips, x, y, ca, sa, vx, vy)
+  local back, share = math.atan2(-sa, -ca), 1 / #tips
+  for _, tip in ipairs(tips) do
+    popAt(car, fx, tip, true, x, y, ca, sa, vx, vy)
+    local flash = fx.flashes[#fx.flashes]
+    flash.size, flash.life = flash.size * BURST.boom, flash.life * BURST.boomTime
+    local tx, ty = x + tip[1] * ca - tip[2] * sa, y + tip[1] * sa + tip[2] * ca
+    vfx.flame(tx, ty, vx - ca * FLAME_JET * 1.4, vy - sa * FLAME_JET * 1.4,
+      math.max(2, math.floor(BURST.fire * share * vfx.density)))
+    vfx.embers(tx, ty, back, math.ceil(BURST.sparks * share))
+    vfx.smokeBurst(tx, ty, vx * 0.6, vy * 0.6, BURST.smoke * share)
+  end
+end
+
+-- What the burst cheat fired this frame, "boom" or "shot", or nil.
+function view.fired(car)
+  local fx = car.fx
+  return fx and fx.justPopped and fx.shotPop == fx.pops and fx.shotKind or nil
 end
 
 -- Boost's air: a puff from every pipe as it lights, then a jet that eases off
@@ -638,10 +667,18 @@ function view.updateFx(car, dt, alpha)
   if (fx.shots or 0) > 0 then
     fx.shotTimer = fx.shotTimer - dt
     if fx.shotTimer <= 0 then
-      popAt(car, fx, tips[fx.shots % #tips + 1], true, x, y, ca, sa, vx, vy)
+      -- How many went before this one: none, and it's the explosion.
+      local fired = BURST.total - fx.shots
+      if fired == 0 then
+        explode(car, fx, tips, x, y, ca, sa, vx, vy)
+      else
+        popAt(car, fx, tips[fired % #tips + 1], true, x, y, ca, sa, vx, vy)
+      end
       fx.pops, fx.bigPop = (fx.pops or 0) + 1, true
+      fx.shotPop, fx.shotKind = fx.pops, fired == 0 and "boom" or "shot"
       fx.shots = fx.shots - 1
-      local gap = (1 + BURST_JITTER * (2 * love.math.random() - 1)) / BURST_RATE
+      local gap = (1 + BURST.jitter * (2 * love.math.random() - 1)) / BURST.rate
+      if fired % BURST.shots == 0 then gap = fired == 0 and BURST.after or BURST.pause end
       -- What the frame ran over comes off the next gap, so the rate holds at any fps.
       fx.shotTimer = math.max(0, fx.shotTimer + gap)
     end
