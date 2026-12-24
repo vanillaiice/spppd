@@ -156,7 +156,7 @@ local function exhaustTips(car, fx)
   return fx.tips
 end
 
--- The burst cheat: bangs in quick succession out of the tailpipes in turn. An
+-- The burst cheat: bangs in quick succession out of every tailpipe at once. An
 -- electric car has none, and nothing to fire.
 function view.burst(car, shots)
   local fx = fxOf(car)
@@ -662,7 +662,7 @@ function view.updateFx(car, dt, alpha)
     fx.blaze, fx.burstRearm, fx.topSpeed, fx.bang = 0, BLAZE_REARM, speed, true
   end
 
-  -- The burst cheat, one tailpipe a shot. A swap to a car with none ends it.
+  -- The burst cheat. A swap to a car with none ends it.
   if dead or #tips == 0 then fx.shots = 0 end
   if (fx.shots or 0) > 0 then
     fx.shotTimer = fx.shotTimer - dt
@@ -672,7 +672,7 @@ function view.updateFx(car, dt, alpha)
       if fired == 0 then
         explode(car, fx, tips, x, y, ca, sa, vx, vy)
       else
-        popAt(car, fx, tips[fired % #tips + 1], true, x, y, ca, sa, vx, vy)
+        pop(true)
       end
       fx.pops, fx.bigPop = (fx.pops or 0) + 1, true
       fx.shotPop, fx.shotKind = fx.pops, fired == 0 and "boom" or "shot"

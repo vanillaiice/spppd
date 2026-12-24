@@ -81,13 +81,16 @@ h.describe("cheats", function()
     for _, k in ipairs({ "backfire", "flame", "embers", "exhaustAir", "tyreSmoke", "dust", "scrape", "smokeBurst", "steamBurst", "shatter", "clods" }) do
       saved[k], vfx[k] = vfx[k], function() end
     end
+    local spits = 0
+    vfx.backfire = function() spits = spits + 1 end
     local ok, err = pcall(function()
-      for id, magazine in pairs({ rocket = 25, cyber = 0, zapper = 0 }) do
+      for id, magazine in pairs({ rocket = 25, wedge = 25, cyber = 0, zapper = 0 }) do
         local race = require("src.sim.race").new({ mode = "race", laps = 1, opponents = 0, spec = garage.byId(id),
           track = require("src.sim.track").new(require("src.tracks.catalog").find("mirage").def),
           assist = "arcade", seed = 7, startDelay = 0.2 })
         local car = race.player
         car_view.burst(car)
+        spits = 0
         local shots, time, booms, pauses, last = 0, 0, 0, 0, nil
         while car_view.shotsLeft(car) > 0 and time < 10 do
           local before = car.fx.pops or 0
@@ -101,6 +104,7 @@ h.describe("cheats", function()
           end
         end
         h.assertEq(shots, magazine, id)
+        h.assertEq(spits, magazine * #car.fx.tips, id .. " fires every tailpipe each time")
         h.assertTrue(magazine == 0 or time > 2.6 and time < 3.4, "took " .. time)
         h.assertEq(booms, magazine > 0 and 1 or 0)
         h.assertEq(pauses, magazine > 0 and 2 or 0, "after the explosion, and between the rounds")
