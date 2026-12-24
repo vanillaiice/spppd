@@ -1173,6 +1173,14 @@ h.describe("audio", function()
     h.assertTrue(audio.rivalSqueal(model(0, 30, 1, 1), 24) > 0, "a burnout")
   end)
 
+  h.it("a burnout has its own sound, through the launch out of it", function()
+    h.assertEq(audio.burnoutShare({ burnout = 0, burnLaunch = 0 }), 0, "a drift is the squeal's")
+    h.assertEq(audio.burnoutShare({ burnout = 0.6, burnLaunch = 0 }), 1)
+    h.assertEq(audio.burnoutShare({ burnout = 0, burnLaunch = 0.3 }), 1, "let go, still spinning")
+    h.assertTrue(audio.burnoutPitch(0.1) < audio.burnoutPitch(0.75), "it spins up")
+    h.assertEq(audio.burnoutPitch(0.75), 1)
+  end)
+
   h.it("tyres squeal only well past the limit, and more the further past", function()
     h.assertEq(audio.squealLevel(0.5, false), 0, "hard cornering is only a scrub")
     h.assertTrue(audio.scrubLevel(0.5, false) > 0, "which is still heard")
@@ -1215,7 +1223,7 @@ h.describe("audio", function()
 
   h.it("a drift can be held without wearing", function()
     h.assertEq(audio.squealLevel(1, false), audio.squealLevel(0.99, false), "the most it gets to")
-    h.assertTrue(audio.squealLevel(1, false) <= 0.75, "a real slide sits here for seconds")
+    h.assertTrue(audio.squealLevel(1, false) <= 0.7, "a real slide sits here for seconds")
   end)
 
   h.it("grinding along a wall loops and hasn't been clipped", function()

@@ -56,7 +56,7 @@ h.describe("sound files", function()
   end)
 
   h.it("a sound with no file is the game's own, and nothing is said", function()
-    h.assertEq(files.get("squeal", error), nil)
+    h.assertEq(files.get("scrub", error), nil)
     h.assertEq(next(assets.problems), nil)
   end)
 
