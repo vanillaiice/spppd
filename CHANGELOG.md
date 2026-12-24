@@ -3,7 +3,8 @@
 ## Unreleased
 
 - **Tyres from real recordings.** Drifts have more grit, and a burnout has a sound of
-  its own. Made from recordings by
+  its own. They chirp when they let go all at once, as on the handbrake. Made from
+  recordings by
   [thaighaudio](https://freesound.org/people/thaighaudio/) and
   [johnnydekk](https://freesound.org/people/johnnydekk/sounds/614627/). Thank you!
 

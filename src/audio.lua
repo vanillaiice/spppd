@@ -36,7 +36,6 @@ audio.CHIRP_GRIP, audio.CHIRP_AT, audio.CHIRP_RISE = 0.35, 0.7, 0.1
 audio.CHIRP_REST, audio.CHIRP_GAP = 0.8, 2
 audio.CHIRP_LEVEL = 0.6
 audio.CHIRP_DUCK = 0.3
-audio.chirps = true
 local GRIND_MAX = 0.32     -- bodywork dragging along a wall at speed
 local GRIND_IN, GRIND_OUT = 14, 6  -- its fade per second
 local LOOSE_MAX = 0.2      -- off-road layer at full speed with all four wheels off
@@ -2574,7 +2573,7 @@ function audio.update(dt, car, rival, rivalDistance, who, second, nextDistance)
   local tyres, lit = audio.squealLevel(slide, braking), audio.burnoutShare(model)
   fadeCh(ch, ch.squeal, tyres * (1 - lit), dt, 4)
   ch.chirpState = ch.chirpState or {}
-  if audio.chirpStep(ch.chirpState, slide, dt) and tyres > 0 and lit == 0 and audio.chirps then
+  if audio.chirpStep(ch.chirpState, slide, dt) and tyres > 0 and lit == 0 then
     audio.play("chirp", audio.CHIRP_LEVEL * (0.6 + 0.4 * math.min(1, speed / 30)) * ch.gain, 0.95 * audio.variedPitch(0.06))
     ch.duck = math.max(ch.duck, audio.CHIRP_DUCK)
   end
