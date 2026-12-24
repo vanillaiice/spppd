@@ -318,6 +318,8 @@ end
 local FADE_IN = 0.35
 local shownScreen, shownAt = nil, 0
 
+local tyreNote
+
 function love.draw()
   local sw, sh = love.graphics.getDimensions()
   if state.screen == "splash" then
@@ -343,6 +345,11 @@ function love.draw()
     love.graphics.rectangle("fill", 0, 0, sw, sh)
   end
 
+  -- Which tyre sounds F8 has just picked (audio.TYRE_TAKES).
+  if tyreNote and love.timer.getTime() < tyreNote.till then
+    require("src.ui.kit").toast("TYRES: " .. tyreNote.name, sw / 2, sh * 0.2, math.max(1, sh / 720))
+  end
+
   if ui.played then
     audio.play(ui.played, 0.3, audio.variedPitch(0.03))
     ui.played = nil
@@ -364,6 +371,11 @@ function love.keypressed(key, scancode, isRepeat)
     touch.active = false
     -- Marks for the race log (src/race_log.lua), when one is being kept.
     if (key == "f9" or key == "f10") and not isRepeat then rm.mark(key == "f9" and "good" or "bad") end
+    if key == "f8" then
+      local name = not isRepeat and audio.setTyreTake((audio.tyreTake or 0) % #audio.TYRE_TAKES + 1)
+      if name then tyreNote = { name = name, till = love.timer.getTime() + 2 } end
+      return
+    end
     -- Any key but pause cuts the look over the field short.
     if key ~= input.keyFor("pause") and key ~= input.fixedKeyFor("pause") then rm.skipIntro() end
   end

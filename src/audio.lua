@@ -1538,7 +1538,7 @@ function audio.load()
     cache.open({ "src/audio.lua", "src/lib/sfxr.lua" })
     if not cache.complete then audio.prerender() end
     audio.scrub = loop("scrub")
-    audio.squeal = loop("squeal")
+    audio.squeal, audio.burnout = loop("squeal"), loop("squeal")
     audio.grind = loop("grind")
     audio.road = loop("road")
     audio.loose = loop("loose")
@@ -1569,6 +1569,7 @@ function audio.load()
     audio.motor = looping(motor)
     audio.rivalMotors = { looping(motor), looping(motor) }
     audio.rivalSqueals = { audio.squeal:clone(), audio.squeal:clone() }
+    audio.rivalBurnouts = { audio.burnout:clone(), audio.burnout:clone() }
     -- Each one-shot's versions: most have one.
     audio.shots = {}
     local function addShot(name)
@@ -1604,6 +1605,7 @@ function audio.load()
     cache.finish()
     audio.lastImpact, audio.lastSize = 0, 0
     audio.ready = true
+    audio.setTyreTake(1)
   end)
   if not ok then print("audio disabled: " .. tostring(err)) end
 end
@@ -1784,6 +1786,18 @@ end
 -- A tyre worked harder squeals louder and lower, so the pitch sinks into a slide.
 function audio.squealPitch(slide, speed)
   return 1.04 + math.min(0.06, speed / 800) - math.min(1, slide) * 0.1
+end
+
+-- The share of the tyres' sound that's a burnout: held on the brake, and the launch
+-- out of one while they still spin.
+function audio.burnoutShare(model)
+  if (model.burnout or 0) > 0 or (model.burnLaunch or 0) > 0 then return 1 end
+  return 0
+end
+
+-- Tyres lit up spin up to their note as the sound comes in.
+function audio.burnoutPitch(volume)
+  return 0.9 + 0.1 * math.min(1, volume / SQUEAL_MAX)
 end
 
 -- A rival's squeal, dying away over the same distance as its engine.
@@ -2209,7 +2223,7 @@ local function fadeCh(ch, source, target, dt, rate)
 end
 
 -- The loops a driver's channel has one of each of. The rival's are the first's alone.
-local LOOP_KEYS = { "scrub", "squeal", "grind", "road", "loose", "kerb", "wind", "boostGas", "blower", "motor", "horn", "flame" }
+local LOOP_KEYS = { "scrub", "squeal", "burnout", "grind", "road", "loose", "kerb", "wind", "boostGas", "blower", "motor", "horn", "flame" }
 -- Two at a screen each hear their own car a little to their own side, and a
 -- little quieter, so two engines together aren't louder than one alone was.
 local SPLIT_PAN = 0.5    -- sideways share of a unit distance: about 30 degrees
@@ -2367,7 +2381,7 @@ local function updateEngineLayers(ch, dt, model, spec, revs, load, dead)
   ch.duck = math.max(0, ch.duck - DUCK_RECOVERY * dt)
   mix.exhaust = mix.exhaust * (1 - ch.duck)
   -- The engine shares the squeal's band and would bury it, so it all gives way.
-  local room = audio.squealRoom(ch.squeal:getVolume() / ch.gain)
+  local room = audio.squealRoom((ch.squeal:getVolume() + ch.burnout:getVolume()) / ch.gain)
   for _, part in ipairs({ "exhaust", "turbo", "turboPrimary", "turboBoost", "blower", "motor" }) do
     if mix[part] then mix[part] = mix[part] * room end
   end
@@ -2461,12 +2475,17 @@ local function updateRival(slot, dt, car, rival, distance, nearest)
     end
     fadeTo(source, active and level or 0, dt, 5)
   end
-  local squeal = audio.rivalSqueals[slot]
+  local squeal, burnout = audio.rivalSqueals[slot], audio.rivalBurnouts[slot]
   if rival then
     place(squeal, pan)
+    place(burnout, pan)
+    burnout:setPitch(doppler * audio.burnoutPitch(burnout:getVolume() / audio.RIVAL_SQUEAL))
     squeal:setPitch(doppler * audio.squealPitch(audio.tyreSlide(rival.model), rival:getSpeed()))
   end
-  fadeTo(squeal, rival and audio.rivalSqueal(rival.model, distance) or 0, dt, 4)
+  local tyres = rival and audio.rivalSqueal(rival.model, distance) or 0
+  local lit = rival and audio.burnoutShare(rival.model) or 0
+  fadeTo(squeal, tyres * (1 - lit), dt, 4)
+  fadeTo(burnout, tyres * lit, dt, 4)
   if not nearest then return end
   local near = rival and math.max(0, 1 - distance / 500) or 0
   local rivalHorn = false
@@ -2512,7 +2531,10 @@ function audio.update(dt, car, rival, rivalDistance, who, second, nextDistance)
   ch.scrub:setPitch(0.9 + math.min(0.2, speed / 200))
   fadeCh(ch, ch.scrub, math.max(scrub * 0.2, audio.scrubLevel(slide, braking)), dt, 4)
   ch.squeal:setPitch(audio.squealPitch(slide, speed))
-  fadeCh(ch, ch.squeal, audio.squealLevel(slide, braking), dt, 4)
+  local tyres, lit = audio.squealLevel(slide, braking), audio.burnoutShare(model)
+  fadeCh(ch, ch.squeal, tyres * (1 - lit), dt, 4)
+  ch.burnout:setPitch(audio.burnoutPitch(ch.burnout:getVolume() / ch.gain))
+  fadeCh(ch, ch.burnout, tyres * lit, dt, 4)
   ch.grind:setPitch(0.75 + math.min(0.55, speed / 90))
   local grinding = audio.grindLevel(car.scraping or 0, speed)
   fadeCh(ch, ch.grind, grinding, dt, grinding * ch.gain > ch.grind:getVolume() and GRIND_IN or GRIND_OUT)
@@ -2557,11 +2579,62 @@ end
 local function eachLoop(fn)
   for _, motor in ipairs(audio.rivalMotors) do fn(motor) end
   for _, squeal in ipairs(audio.rivalSqueals) do fn(squeal) end
+  for _, burnout in ipairs(audio.rivalBurnouts) do fn(burnout) end
   fn(audio.rivalHorn)
   for _, engine in pairs(audio.engines) do
     for _, source in ipairs(engine.rivals) do fn(source) end
   end
   for _, ch in ipairs(channels) do eachChannelLoop(ch, fn) end
+end
+
+-- Takes of the tyres to pick from while racing, on F8 (main.lua). Only on the
+-- real-tyres branch: the one picked moves to assets/sounds and the rest go.
+audio.TYRE_TAKES = {
+  { name = "B  ADAPTED", squeal = "drift_blend", burnout = "burnout_low" },
+  { name = "A  DIRECT", squeal = "drift_direct", burnout = "burnout_direct" },
+  { name = "C  BURNOUT ONLY", burnout = "burnout_low" },
+  { name = "TODAY'S" },
+}
+
+-- Swaps the tyres' sounds for a take's, mid-slide if need be. Returns its name.
+function audio.setTyreTake(index)
+  if not audio.ready then return nil end
+  local take = audio.TYRE_TAKES[index]
+  audio.tyreTake = index
+  audio.tyreData = audio.tyreData or {}
+  local function data(file)
+    local key = file or "own"
+    if not audio.tyreData[key] then
+      local own = audio.tyreData.own or get("squeal")
+      audio.tyreData.own = own
+      if file then
+        local raw = love.sound.newSoundData("assets/tyre_takes/" .. file .. ".wav")
+        audio.tyreData[key] = audio.files.scaled(raw, (audio.files.gain(raw, own, true)))
+      end
+    end
+    return audio.tyreData[key]
+  end
+  local function swap(list, key, file)
+    local old = list[key]
+    local new = love.audio.newSource(data(file), "static")
+    new:setLooping(true)
+    new:setVolume(old:getVolume())
+    new:setPitch(old:getPitch())
+    new:setRelative(old:isRelative())
+    new:setPosition(old:getPosition())
+    if old:isPlaying() then new:play() end
+    old:stop()
+    list[key] = new
+  end
+  for _, ch in ipairs(channels) do
+    swap(ch, "squeal", take.squeal)
+    swap(ch, "burnout", take.burnout)
+  end
+  for slot = 1, 2 do
+    swap(audio.rivalSqueals, slot, take.squeal)
+    swap(audio.rivalBurnouts, slot, take.burnout)
+  end
+  return take.name
 end
 
 function audio.silence()
