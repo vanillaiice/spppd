@@ -700,7 +700,7 @@ the same car at the same rpm. `[` and `]` change car.
 
 | Sound | Made from | By | Licence |
 | --- | --- | --- | --- |
-| `burnout` | [Nissan Maxima burnout](https://freesound.org/people/audible-edge/sounds/71740/), its steady part, slowed to about 1130 Hz | audible-edge (Tom Haigh) | CC0 |
+| `burnout` | [Nissan Maxima burnout](https://freesound.org/people/audible-edge/sounds/71740/), its steady part, slowed to about 1130 Hz | [thaighaudio](https://freesound.org/people/thaighaudio/) (Tom Haigh), who was audible-edge | CC0 |
 | `squeal` | [screeching tyres / tires](https://freesound.org/people/johnnydekk/sounds/614627/), a hot water bottle dragged over tiles: two stretches laid over each other, evened out, with a dull rub under them | johnnydekk | CC0 |
 
 `python3 tests/sound/tyre_loops.py` cuts both again from the uncut files. Without the two

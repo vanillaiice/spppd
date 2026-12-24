@@ -460,7 +460,7 @@ return {
     title = "CRÉDITS",
     by = "Créé par VANILLAIICE",
     fonts = "Polices : Press Start 2P par CodeMan38, Barlow par Jeremy Tribby",
-    sounds = "Enregistrements des pneus : audible-edge et johnnydekk, sur Freesound",
+    sounds = "Enregistrements des pneus : thaighaudio et johnnydekk, sur Freesound",
     engine = "Fait avec LOVE",
   },
   changelog = { title = "NOUVEAUTÉS", missing = "Pas de liste des nouveautés dans cette version." },

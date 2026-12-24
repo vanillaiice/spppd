@@ -467,7 +467,7 @@ return {
     title = "CREDITS",
     by = "Created by VANILLAIICE",
     fonts = "Fonts: Press Start 2P by CodeMan38, Barlow by Jeremy Tribby",
-    sounds = "Tyre recordings: audible-edge and johnnydekk, on Freesound",
+    sounds = "Tyre recordings: thaighaudio and johnnydekk, on Freesound",
     engine = "Built with LOVE",
   },
   changelog = { title = "CHANGELOG", missing = "No changelog in this build." },

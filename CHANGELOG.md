@@ -4,7 +4,7 @@
 
 - **Tyres from real recordings.** Drifts have more grit, and a burnout has a sound of
   its own. Made from recordings by
-  [audible-edge](https://freesound.org/people/audible-edge/sounds/71740/) and
+  [thaighaudio](https://freesound.org/people/thaighaudio/) and
   [johnnydekk](https://freesound.org/people/johnnydekk/sounds/614627/). Thank you!
 
 ## 5.4.0 COYOTE (2026-12-23)
