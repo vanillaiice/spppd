@@ -221,6 +221,7 @@ function M.credits(_, w, h, s)
   local lines = {
     { "label", t("credits.by"), "text" },
     { "body", t("credits.fonts"), "dim" },
+    { "body", t("credits.sounds"), "dim" },
     { "body", t("credits.engine"), "dim" },
   }
   for _, l in ipairs(lines) do
