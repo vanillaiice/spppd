@@ -39,6 +39,9 @@ local TOP_HOLD = 0.5       -- seconds of flat-out, not gaining, that is top spee
 -- The two pipes the flame cheat puts out the back: how far past the bumper they
 -- reach, where they start under it, how far apart and how wide, in metres.
 local PIPE_OUT, PIPE_IN, PIPE_SPREAD, PIPE_WIDTH = 0.45, 0.25, 0.32, 0.3
+-- The burst cheat: this many bangs, this many a second, each gap off by up to
+-- BURST_JITTER of itself either way so it doesn't tick like a machine.
+local BURST_SHOTS, BURST_RATE, BURST_JITTER = 30, 11, 0.12
 local NEON_PULSE = 2.2     -- radians a second
 -- A crackling engine (engine.crackle) pops off the throttle: from a lift above
 -- CRACKLE_FROM of the redline, for CRACKLE_TIME seconds, up to CRACKLE_RATE pops a
@@ -102,13 +105,23 @@ local LAMP_END = 0.4       -- share of half the length from the middle: hits nea
 local function fxOf(car)
   car.fx = car.fx or {
     trails = { {}, {}, {}, {} }, gear = 1, popTimer = 0, boost = 0, clock = 0, dents = {}, debrisAt = -1,
-    owner = {}, missing = {}, wheelGone = {}, lost = 0, lamps = {},
+    owner = {}, missing = {}, wheelGone = {}, lost = 0, lamps = {}, pops = 0,
   }
   return car.fx
 end
 
 function view.flames(car, seconds)
   fxOf(car).flameTime = seconds
+end
+
+-- The burst cheat: bangs in quick succession out of the tailpipes in turn.
+function view.burst(car, shots)
+  local fx = fxOf(car)
+  fx.shots, fx.shotTimer = shots or BURST_SHOTS, 0
+end
+
+function view.shotsLeft(car)
+  return car.fx and car.fx.shots or 0
 end
 
 local function flaming(car)
@@ -616,6 +629,23 @@ function view.updateFx(car, dt, alpha)
   if not dead and fx.topHeld >= TOP_HOLD and not fx.topSpeed and fx.burstRearm <= 0 and #tips > 0 then
     pop(true)
     fx.blaze, fx.burstRearm, fx.topSpeed, fx.bang = 0, BLAZE_REARM, speed, true
+  end
+
+  -- The burst cheat, one tailpipe a shot. A car with none fires from where the
+  -- flame cheat's pipes would be.
+  if dead then fx.shots = 0 end
+  if (fx.shots or 0) > 0 then
+    fx.shotTimer = fx.shotTimer - dt
+    if fx.shotTimer <= 0 then
+      local tip = tips[fx.shots % math.max(1, #tips) + 1]
+      if not tip then tip = { pipeTip(car, fx.shots % 2 * 2 - 1) } end
+      popAt(car, fx, tip, true, x, y, ca, sa, vx, vy)
+      fx.pops, fx.bigPop = (fx.pops or 0) + 1, true
+      fx.shots = fx.shots - 1
+      local gap = (1 + BURST_JITTER * (2 * love.math.random() - 1)) / BURST_RATE
+      -- What the frame ran over comes off the next gap, so the rate holds at any fps.
+      fx.shotTimer = math.max(0, fx.shotTimer + gap)
+    end
   end
   fx.justPopped = fx.pops ~= previousPops
 

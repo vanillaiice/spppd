@@ -170,11 +170,12 @@ end
 
 -- Cheat codes that change how a car looks or sounds: neon, the tune horn, and the
 -- flames, as a count of how many times they've been lit and the seconds left on
--- the last. A packet of its own, so a game without them ignores it, and sent twice
+-- the last, then the same for the burst of bangs and the shots left in it, which
+-- games from before it leave out. A packet of its own, so a game without them ignores it, and sent twice
 -- a second, so a lost one costs half a second of fire at most.
 function network.packLook(l)
-  return string.format("look|%d|%d|%d|%d|%.2f", l.round or 0, l.neon and 1 or 0, l.tune and 1 or 0,
-    l.flames or 0, l.flameLeft or 0)
+  return string.format("look|%d|%d|%d|%d|%.2f|%d|%d", l.round or 0, l.neon and 1 or 0, l.tune and 1 or 0,
+    l.flames or 0, l.flameLeft or 0, l.bursts or 0, l.shotsLeft or 0)
 end
 
 function network.unpackLook(str)
@@ -182,8 +183,11 @@ function network.unpackLook(str)
   if not known then return nil end
   local round, neon, tune, flames, left = known:match("^look|(%d+)|([01])|([01])|(%d+)|([%d%.]+)$")
   if not round then return nil end
+  local parts = split(str)
+  local function count(part) return tonumber(part and part:match("^%d+$")) or 0 end
   return { round = tonumber(round), neon = neon == "1", tune = tune == "1", flames = tonumber(flames),
-    flameLeft = math.min(5, tonumber(left) or 0) }
+    flameLeft = math.min(5, tonumber(left) or 0),
+    bursts = count(parts[7]), shotsLeft = math.min(30, count(parts[8])) }
 end
 
 -- Who I am, what I've got and what I want: car, paint, whether I hold the track,

@@ -1687,7 +1687,8 @@ end
 -- overlaps instead of cutting itself off.
 function audio.backfire(spec, kind, volume, pitch, pan)
   if not audio.ready then return end
-  local set = audio.backfires[audio.backfireKey(spec)]
+  -- A silent electric car only ever bangs by the burst code, on a borrowed sound.
+  local set = audio.backfires[audio.backfireKey(spec) or audio.backfireKey(garage.byId("4wd_monster"))]
   if not set then return end
   local list = set[kind]
   local turn = set.turn[kind] % #list + 1
@@ -2611,7 +2612,8 @@ function audio.update(dt, car, rival, rivalDistance, who, second, nextDistance)
   -- Pops and bangs out of the pipes, as src/render/car_view.lua lights them.
   local pops = car.fx and car.fx.pops
   if pops and pops ~= ch.pops then
-    if ch.pops and not dead then
+    -- Fewer than before is another car, not a pop.
+    if ch.pops and pops > ch.pops and not dead then
       audio.backfire(car.spec, car.fx.bigPop and "bang" or "pop", ch.gain, audio.variedPitch(0.06))
     end
     ch.pops = pops
