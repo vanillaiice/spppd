@@ -13,10 +13,11 @@ local cheats = {
     [2311943435] = "flames",   -- fire from the exhaust, once
     [2333404357] = "tuneHorn", -- the horn plays a tune
     [1556052575] = "neon",     -- a glow under the car
+    [4104728595] = "burst",    -- a magazine of bangs from the exhaust, once
   },
-  LENGTHS = { 3, 5 },  -- the word lengths there are codes for
+  LENGTHS = { 3, 4, 5 },  -- the word lengths there are codes for
   FLAME_TIME = 3,      -- seconds of fire
-  flamesArmed = false,
+  armed = {},          -- what goes off at the next lights, by effect
 }
 
 local MEMORY = 8  -- letters kept, at least as long as the longest word
@@ -51,13 +52,14 @@ function cheats.enter(word)
   return cheats.CODES[cheats.hash(word)]
 end
 
+local ONCE = { flames = "FLAMES ARMED", burst = "LOADED" }
 local TOGGLES = { tuneHorn = "TUNE HORN", neon = "NEON" }
 
 -- Turns an effect on, or a toggle off again. Returns what to tell the player.
 function cheats.apply(effect)
-  if effect == "flames" then
-    cheats.flamesArmed = true
-    return "FLAMES ARMED"
+  if ONCE[effect] then
+    cheats.armed[effect] = true
+    return ONCE[effect]
   end
   settings[effect] = not settings[effect]
   settings.save()
@@ -65,15 +67,15 @@ function cheats.apply(effect)
 end
 
 -- True once per arming.
-function cheats.takeFlames()
-  local armed = cheats.flamesArmed
-  cheats.flamesArmed = false
+function cheats.take(effect)
+  local armed = cheats.armed[effect] or false
+  cheats.armed[effect] = nil
   return armed
 end
 
 function cheats.reset()
   typed = ""
-  cheats.flamesArmed = false
+  cheats.armed = {}
 end
 
 return cheats

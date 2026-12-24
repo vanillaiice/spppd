@@ -559,13 +559,22 @@ local function lightFlames()
   session.lookTimer = 0
 end
 
--- A cheat code typed in the race. Flames go off at once; a toggle says so.
+-- The same for the burst of bangs.
+local function fireBurst()
+  car_view.burst(session.race.player)
+  session.burstsFired = (session.burstsFired or 0) + 1
+  session.lookTimer = 0
+end
+
+local ONCE = { flames = lightFlames, burst = fireBurst }
+
+-- A cheat code typed in the race. Fire goes off at once; a toggle says so.
 function rm.cheat(effect, label)
   if not session or session.demo then return end
   session.lookTimer = 0
-  if effect == "flames" then
-    cheats.takeFlames()
-    lightFlames()
+  if ONCE[effect] then
+    cheats.take(effect)
+    ONCE[effect]()
   else
     rm.setToast(label, colors.marshal, 1.6)
   end
@@ -1129,7 +1138,7 @@ local function updateOnline(dt)
     session.lookTimer = LOOK_INTERVAL
     local fx = race.player.fx
     network.sendLook({ neon = settings.neon, tune = settings.tuneHorn, flames = session.flamesLit or 0,
-      flameLeft = fx and fx.flameTime or 0 })
+      flameLeft = fx and fx.flameTime or 0, bursts = session.burstsFired or 0, shotsLeft = car_view.shotsLeft(race.player) })
   end
   -- The others' cheats, as their games last said.
   for _, car in ipairs(race.cars) do
@@ -1140,6 +1149,10 @@ local function updateOnline(dt)
         car_view.flames(car, look.flameLeft)
       end
       car.flamesLit = look.flames
+      if look.bursts > (car.burstsFired or 0) and look.shotsLeft > 0 then
+        car_view.burst(car, look.shotsLeft)
+      end
+      car.burstsFired = look.bursts
     end
   end
 
@@ -1260,8 +1273,10 @@ function rm.update(dt)
       if race.justStarted then
         race.justStarted = false
         audio.play("go", 0.7)
-        -- A flame code entered in the menus goes off with the lights.
-        if cheats.takeFlames() then lightFlames() end
+        -- A fire code entered in the menus goes off with the lights.
+        for effect, go in pairs(ONCE) do
+          if cheats.take(effect) then go() end
+        end
         for _, view in ipairs(session.views) do
           local launch = view.car.model.launch
           if launch >= 0.85 then
@@ -1294,6 +1309,14 @@ function rm.update(dt)
     updateWhoosh(view)
   end
   for _, car in ipairs(race.cars) do car_view.updateFx(car, dt, session.alpha) end
+  -- The burst code's explosion jolts its own driver's view, and each shot nudges it.
+  for i, view in ipairs(session.views) do
+    local fired = car_view.fired(view.car)
+    if fired then
+      view.cam.trauma = math.max(view.cam.trauma, fired == "boom" and 0.9 or 0.35)
+      if fired == "boom" then rumble.crash(0.7, i) else rumble.kerb(0.5, i) end
+    end
+  end
   vfx.update(dt)
   wreckage.update(dt)
 
