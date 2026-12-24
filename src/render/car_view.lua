@@ -114,12 +114,6 @@ function view.flames(car, seconds)
   fxOf(car).flameTime = seconds
 end
 
--- The burst cheat: bangs in quick succession out of the tailpipes in turn.
-function view.burst(car, shots)
-  local fx = fxOf(car)
-  fx.shots, fx.shotTimer = shots or BURST_SHOTS, 0
-end
-
 function view.shotsLeft(car)
   return car.fx and car.fx.shots or 0
 end
@@ -153,6 +147,14 @@ local function exhaustTips(car, fx)
     end
   end
   return fx.tips
+end
+
+-- The burst cheat: bangs in quick succession out of the tailpipes in turn. An
+-- electric car has none, and nothing to fire.
+function view.burst(car, shots)
+  local fx = fxOf(car)
+  if #exhaustTips(car, fx) == 0 then return end
+  fx.shots, fx.shotTimer = shots or BURST_SHOTS, 0
 end
 
 -- How a car's pops look, from its engine, as shares of POP's: anti-lag burns hot
@@ -631,15 +633,12 @@ function view.updateFx(car, dt, alpha)
     fx.blaze, fx.burstRearm, fx.topSpeed, fx.bang = 0, BLAZE_REARM, speed, true
   end
 
-  -- The burst cheat, one tailpipe a shot. A car with none fires from where the
-  -- flame cheat's pipes would be.
-  if dead then fx.shots = 0 end
+  -- The burst cheat, one tailpipe a shot. A swap to a car with none ends it.
+  if dead or #tips == 0 then fx.shots = 0 end
   if (fx.shots or 0) > 0 then
     fx.shotTimer = fx.shotTimer - dt
     if fx.shotTimer <= 0 then
-      local tip = tips[fx.shots % math.max(1, #tips) + 1]
-      if not tip then tip = { pipeTip(car, fx.shots % 2 * 2 - 1) } end
-      popAt(car, fx, tip, true, x, y, ca, sa, vx, vy)
+      popAt(car, fx, tips[fx.shots % #tips + 1], true, x, y, ca, sa, vx, vy)
       fx.pops, fx.bigPop = (fx.pops or 0) + 1, true
       fx.shots = fx.shots - 1
       local gap = (1 + BURST_JITTER * (2 * love.math.random() - 1)) / BURST_RATE

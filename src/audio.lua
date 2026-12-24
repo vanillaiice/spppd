@@ -1687,8 +1687,7 @@ end
 -- overlaps instead of cutting itself off.
 function audio.backfire(spec, kind, volume, pitch, pan)
   if not audio.ready then return end
-  -- A silent electric car only ever bangs by the burst code, on a borrowed sound.
-  local set = audio.backfires[audio.backfireKey(spec) or audio.backfireKey(garage.byId("4wd_monster"))]
+  local set = audio.backfires[audio.backfireKey(spec)]
   if not set then return end
   local list = set[kind]
   local turn = set.turn[kind] % #list + 1

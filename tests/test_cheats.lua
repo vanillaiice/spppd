@@ -71,7 +71,7 @@ h.describe("cheats", function()
     h.assertTrue(not cheats.take("flames"))
   end)
 
-  h.it("the burst fires its whole magazine at its rate, and a wreck stops it", function()
+  h.it("the burst fires its whole magazine at its rate, a wreck stops it, and electric cars have none", function()
     local car_view = require("src.render.car_view")
     local garage = require("src.entities.garage")
     -- No particles without a window.
@@ -81,8 +81,7 @@ h.describe("cheats", function()
       saved[k], vfx[k] = vfx[k], function() end
     end
     local ok, err = pcall(function()
-      -- One car with pipes and one without.
-      for _, id in ipairs({ "rocket", "cyber" }) do
+      for id, magazine in pairs({ rocket = 30, cyber = 0, zapper = 0 }) do
         local race = require("src.sim.race").new({ mode = "race", laps = 1, opponents = 0, spec = garage.byId(id),
           track = require("src.sim.track").new(require("src.tracks.catalog").find("mirage").def),
           assist = "arcade", seed = 7, startDelay = 0.2 })
@@ -94,8 +93,8 @@ h.describe("cheats", function()
           car_view.updateFx(car, 1 / 60)
           shots, time = shots + (car.fx.pops or 0) - before, time + 1 / 60
         end
-        h.assertEq(shots, 30)
-        h.assertTrue(time > 2.3 and time < 3, "took " .. time)
+        h.assertEq(shots, magazine, id)
+        h.assertTrue(magazine == 0 or time > 2.3 and time < 3, "took " .. time)
         car_view.burst(car)
         car_view.updateFx(car, 1 / 60)
         car.remoteWreck = true
