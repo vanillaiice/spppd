@@ -69,6 +69,19 @@ def rubbing(n):
     return even(out)
 
 
+# Short squeaks that stand alone, and how long each is kept (s).
+CHIRPS = ((7.614, 0.17), (43.437, 0.2), (49.653, 0.2), (63.312, 0.24))
+
+
+def chirp(x, length):
+    """One squeak, at once and dying away over its second half."""
+    x = x[:int(length * RATE)].copy()
+    n = len(x) // 2
+    x[-n:] *= np.cos(np.linspace(0, np.pi / 2, n)) ** 2
+    x[:88] *= np.linspace(0, 1, 88)
+    return x
+
+
 def main(maxima, bottle, folder):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -88,6 +101,8 @@ def main(maxima, bottle, folder):
     one, two = slide(51.2), slide(28.0)  # at about 970 and 1020 Hz
     # Real tyres are several rough notes at once, clashing, with rubbing between them.
     write("squeal", one + 0.75 * two + 0.75 * rubbing(len(one)))
+    for i, (start, length) in enumerate(CHIRPS, 1):
+        write("chirp_%d" % i, chirp(band(read(bottle, start - 0.2, start + 0.6), 300, 5000)[int(0.2 * RATE):], length))
 
 
 if __name__ == "__main__":

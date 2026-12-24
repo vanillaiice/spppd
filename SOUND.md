@@ -159,6 +159,7 @@ two or three versions of each are welcome:
 
 | File | What | Length |
 | --- | --- | --- |
+| `chirp` | A tyre letting go all at once: one short squeak, about 1200 to 1300 Hz. Several versions | 0.17 to 0.25 s |
 | `scrape` | The lightest touch. Knocked-over cones use it too | 0.06 s |
 | `impact1` | A tap | 0.2 s |
 | `impact2` | A hit | 0.4 s |
@@ -702,8 +703,9 @@ the same car at the same rpm. `[` and `]` change car.
 | --- | --- | --- | --- |
 | `burnout` | [Nissan Maxima burnout](https://freesound.org/people/audible-edge/sounds/71740/), its steady part, slowed to about 1130 Hz | [thaighaudio](https://freesound.org/people/thaighaudio/) (Tom Haigh), who was audible-edge | CC0 |
 | `squeal` | [screeching tyres / tires](https://freesound.org/people/johnnydekk/sounds/614627/), a hot water bottle dragged over tiles: two stretches laid over each other, evened out, with a dull rub under them | johnnydekk | CC0 |
+| `chirp` | The same, four short squeaks of it. Played when a tyre lets go at once (`audio.chirpStep`): the handbrake, a hard launch, a shift | johnnydekk | CC0 |
 
-`python3 tests/sound/tyre_loops.py` cuts both again from the uncut files. Without the two
+`python3 tests/sound/tyre_loops.py` cuts them again from the uncut files. Without the loops
 in `assets/sounds/`, the game's own squeal plays for both.
 
 Picked on 2026-12-24, in races, over both recordings at their own pitch and over the

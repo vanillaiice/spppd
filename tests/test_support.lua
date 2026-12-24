@@ -1181,6 +1181,21 @@ h.describe("audio", function()
     h.assertEq(audio.burnoutPitch(0.75), 1)
   end)
 
+  h.it("tyres chirp when they let go at once, and don't nag", function()
+    local function count(slides)  -- each a slide and how long it's held
+      local state, n = {}, 0
+      for _, s in ipairs(slides) do
+        for _ = 1, math.floor(s[2] * 60 + 0.5) do if audio.chirpStep(state, s[1], 1 / 60) then n = n + 1 end end
+      end
+      return n
+    end
+    h.assertEq(count({ { 0, 1 }, { 1, 2 } }), 1, "once, however long the slide")
+    h.assertEq(count({ { 0, 1 }, { 0.5, 0.5 }, { 1, 1 } }), 0, "eased into")
+    h.assertEq(count({ { 0, 1 }, { 1, 0.5 }, { 0, 0.3 }, { 1, 0.5 } }), 1, "no grip in between")
+    h.assertEq(count({ { 0, 1 }, { 1, 0.2 }, { 0, 1 }, { 1, 0.2 } }), 1, "too soon after")
+    h.assertEq(count({ { 0, 1 }, { 1, 1 }, { 0, 1.5 }, { 1, 1 } }), 2)
+  end)
+
   h.it("tyres squeal only well past the limit, and more the further past", function()
     h.assertEq(audio.squealLevel(0.5, false), 0, "hard cornering is only a scrub")
     h.assertTrue(audio.scrubLevel(0.5, false) > 0, "which is still heard")
