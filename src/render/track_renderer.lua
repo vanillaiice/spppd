@@ -9,6 +9,8 @@ local compat = require("src.compat")
 local water = require("src.render.water")
 local carLight = require("src.render.car_light")
 local trackStore = require("src.sim.track_store")
+local props = require("src.render.props")
+local unpack = table.unpack or unpack
 
 local renderer = {}
 local BUSHES  -- the textures that stand low, once they're loaded
@@ -518,7 +520,11 @@ local function buildGridBoxes(track)
   return rectMesh(rects)
 end
 
-local function buildBoxes(boxes, env)
+local function buildBoxes(boxes, env, list)
+  if list.has("container") then
+    for _, box in ipairs(boxes) do list.add("container", box.x, box.y, { color = box.color, tall = box.h }) end
+    return nil
+  end
   local rects = {}
   local sx, sy = env.sun[1] * env.shadowLength, env.sun[2] * env.shadowLength
   local w, h, edge = 12.2 * M, 2.5 * M, 1.5
@@ -531,7 +537,9 @@ local function buildBoxes(boxes, env)
   return rectMesh(rects)
 end
 
-local function buildStand(st, env)
+local function buildStand(st, env, list)
+  -- Its front row is at the top of the picture, which has to face the road.
+  if list.add("stand", st.x, st.y, { angle = st.angle, flip = st.side == "l" }) then return nil end
   local CROWD = { { 0.98, 0.25, 0.25 }, { 0.2, 0.55, 0.98 }, { 0.99, 0.85, 0.2 }, { 0.98, 0.98, 0.98 }, { 0.98, 0.45, 0.75 } }
   local rects = {}
   local frame = { st.x, st.y, st.angle }
@@ -586,6 +594,21 @@ local function lamplight(self)
   return carLight.lamps(self.pools, POOL_RANGE * M)
 end
 
+-- The truss over the start, bay by bay, with its panel of lamps, in the frame of the
+-- start line. nil when it has no picture.
+local function buildGantry(atlas, start, env)
+  -- The sun, as the start line sees it.
+  local c, s = math.cos(start.angle), math.sin(start.angle)
+  local turned = setmetatable({ sun = { env.sun[1] * c + env.sun[2] * s, env.sun[2] * c - env.sun[1] * s } }, { __index = env })
+  local list = props.list(atlas, turned)
+  if not (list.has("gantry") and list.has("lights")) then return nil end
+  local span = start.w + 4 * M
+  local bays = math.floor(span / (2.4 * M) + 0.5)
+  for i = 1, bays do list.add("gantry", 0, (i - 0.5 - bays / 2) * 2.4 * M) end
+  list.add("lights", 0, 0)
+  return list.mesh()
+end
+
 -- trackName is a built-in track's name, which its sold boards are filed under;
 -- nil for one of the player's own.
 function renderer.load(track, timeName, trackName)
@@ -625,11 +648,17 @@ function renderer.load(track, timeName, trackName)
   self.boardList = boardList
   self.boards = boards.build(boardList, trackName, track.title, self.env, addRect, rectMesh)
   local submerged
-  self.water, submerged = water.circuit(track)
+  local names = { "gantry", "lights", unpack(water.PROPS[track.theme] or {}) }
+  if track.stand then names[#names + 1] = "stand" end
+  if self.theme.scenery == "containers" and not water.PROPS[track.theme] then names[#names + 1] = "container" end
+  self.atlas = props.atlas(names)
+  local list = props.list(self.atlas, self.env)
+  self.water, submerged = water.circuit(track, self.atlas, self.env)
   self.batches, self.boxes = buildScenery(track, self.theme, submerged)
   self.gridBoxes = buildGridBoxes(track)
-  self.boxMesh = buildBoxes(self.boxes, self.env)
-  self.standMesh = track.stand and buildStand(track.stand, self.env) or nil
+  self.boxMesh = buildBoxes(self.boxes, self.env, list)
+  self.standMesh = track.stand and buildStand(track.stand, self.env, list) or nil
+  self.props = list.mesh()
 
   -- Floodlights around the lap for night racing.
   self.floods = {}
@@ -644,6 +673,7 @@ function renderer.load(track, timeName, trackName)
 
   local start = track.samples[1]
   self.start = { x = start.x, y = start.y, angle = math.atan2(start.ty, start.tx), w = start.w }
+  self.gantry = buildGantry(self.atlas, self.start, self.env)
   -- Unlit circuits still light the grid, which marks every lap.
   self.pools = { { x = start.x, y = start.y } }
   if self.env.studs then self.studs = buildStuds(track) end
@@ -731,6 +761,16 @@ local function drawPillars(layout, env)
   end
 end
 
+-- The containers and stacks of tyres of a playground or a city map, in one mesh. nil
+-- when either has no picture.
+function renderer.standing(atlas, layout, env, colors)
+  local list = props.list(atlas, env)
+  if not (list.has("container") and list.has("tyres")) then return nil end
+  props.containers(list, layout.blocks, colors)
+  for _, p in ipairs(layout.pillars) do list.add("tyres", p.x, p.y, { size = p.r / (2.39 * M) }) end
+  return list.mesh()
+end
+
 -- Cones move, so they're drawn where they are, and only near the screen.
 function renderer.drawCones(self, cones)
   local sw, sh = viewSize()
@@ -742,7 +782,8 @@ function renderer.drawCones(self, cones)
   local r = lot.CONE_RADIUS
   for _, cone in ipairs(cones) do
     local x, y = cone.body:getPosition()
-    if (x - cx) ^ 2 + (y - cy) ^ 2 < reach then
+    if (x - cx) ^ 2 + (y - cy) ^ 2 < reach
+      and not props.draw(self.atlas, "cone", x, y, cone.body:getAngle(), r / (0.4 * M), env) then
       love.graphics.setColor(0, 0, 0, env.shadowAlpha)
       -- Drawn bigger than it is to hit, so it reads from the chase camera.
       love.graphics.circle("fill", x + sx, y + sy, r * 2)
@@ -778,7 +819,9 @@ function renderer.loadApron(timeName)
 
   self.layout = lot.layout()
   lotWall(self, self.layout)
-  self.blockMesh = lotBlocks(self.layout, self.env)
+  self.atlas = props.atlas({ "container", "tyres", "cone" })
+  self.props = renderer.standing(self.atlas, self.layout, self.env, LOT_COLORS)
+  if not self.props then self.blockMesh = lotBlocks(self.layout, self.env) end
 
   self.floods, self.pools = {}, {}
   for x = -8, 8 do
@@ -814,8 +857,11 @@ function renderer.loadApron(timeName)
     love.graphics.setColor(1, 1, 1)
     love.graphics.draw(self.wallEdge)
     love.graphics.draw(self.wall)
-    love.graphics.draw(self.blockMesh)
-    drawPillars(self.layout, self.env)
+    if self.props then love.graphics.draw(self.props)
+    else
+      love.graphics.draw(self.blockMesh)
+      drawPillars(self.layout, self.env)
+    end
   end
 
   self.drawCones = renderer.drawCones
@@ -879,6 +925,7 @@ function renderer:drawGround()
   for _, batch in pairs(self.batches) do love.graphics.draw(batch) end
   if self.boxMesh then love.graphics.draw(self.boxMesh) end
   if self.standMesh then love.graphics.draw(self.standMesh) end
+  if self.props then love.graphics.draw(self.props) end
 end
 
 -- How bright the gantry's lamp i is, 0 to 1, from Race:startLights: lit ones
@@ -897,6 +944,17 @@ function renderer:drawOverhead(lit, out)
   love.graphics.translate(st.x, st.y)
   love.graphics.rotate(st.angle)
   local span = st.w / 2 + 2 * M
+  if self.gantry then
+    love.graphics.setColor(1, 1, 1)
+    love.graphics.draw(self.gantry)
+    for i = 1, 5 do
+      local k = lampLevel(i, lit or 0, out)
+      love.graphics.setColor(0.24 + 0.76 * k, 0.05 + 0.05 * k, 0.05 + 0.03 * k)
+      love.graphics.circle("fill", 0, (i - 3) * M * 1.1, M * 0.33)
+    end
+    love.graphics.pop()
+    return
+  end
   local sx = env.sun[1] * 16
   love.graphics.setColor(0, 0, 0, env.shadowAlpha)
   love.graphics.rectangle("fill", -M * 0.5 + sx, -span, M, span * 2)

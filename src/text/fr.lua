@@ -35,6 +35,7 @@ return {
     clock = "DURÉE",
     difficulty = "DIFFICULTÉ",
     time = "MOMENT",
+    garage = "GARAGE",
     radio = "RADIO",
     musicFolder = "DOSSIER MUSIQUE",
     start = "DÉPART",

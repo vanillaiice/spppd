@@ -1,0 +1,25 @@
+#!/bin/sh
+# Runs one Blender script, and never more than one Blender on the computer at a time:
+# it waits for any other, then gives this one 4 threads, low priority and a ceiling on
+# its memory that the system enforces, with no swap. Called by bin/blender-cars and
+# bin/blender-world.
+#   bin/blender-safe <script.py> [args...]
+set -eu
+B=${BLENDER:-blender-5.3}
+CAP_MB=${CAP_MB:-2500}
+script=$1
+shift
+# The other projects' renders take the same lock.
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/xyz-render.lock"
+flock -w 600 9 || { echo "Another render has held the lock for ten minutes." >&2; exit 1; }
+tries=0
+while pgrep -x "$(basename "$B")|blender" >/dev/null 2>&1; do
+  tries=$((tries + 1))
+  [ "$tries" -le 120 ] || { echo "Another Blender is still running; not starting a second." >&2; exit 1; }
+  sleep 5
+done
+free=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
+[ "$free" -ge $((CAP_MB + 1500)) ] || { echo "Only $free MB of memory free; not starting." >&2; exit 1; }
+systemd-run --user --scope --quiet -p MemoryMax="${CAP_MB}M" -p MemorySwapMax=0 \
+  nice -n 15 "$B" -b --factory-startup -t 4 -P "$script" -- "$@" 9>&- 2>&1 \
+  | grep -E --line-buffered 'MADE|Error|error|File |line ' || true

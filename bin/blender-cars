@@ -1,0 +1,10 @@
+#!/bin/sh
+# Makes the cars modelled in Blender: assets/cars/<car>/ paint, detail and normal
+# pictures, and the model the garage shows. bin/blender-safe keeps it to one Blender.
+#   bin/blender-cars [car...]        all of them without a name
+set -eu
+cd "$(dirname "$0")/.."
+work=${WORK:-$(mktemp -d)}
+[ $# -gt 0 ] || set -- $(cd art/blender/cars && ls *.py | sed "s/\.py$//")
+bin/blender-safe art/blender/build.py "$work" "$@"
+for car in "$@"; do python3 art/blender/paint.py "$work" "$car"; done

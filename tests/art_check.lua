@@ -7,6 +7,7 @@ local schema = require("src.entities.vehicles.schema")
 
 local check = {}
 
+local CAR_FILES = { ["paint.png"] = true, ["detail.png"] = true, ["normal.png"] = true, ["model.bin"] = true }
 local WHITE = { blob = true, smoke = true, beam = true }  -- the game colours these
 
 local function set(list)
@@ -83,8 +84,8 @@ function check.texture(name, data)
   return faults
 end
 
--- Everything wrong in assets/, as a list of lines, and how many cars and textures
--- there are.
+-- Everything wrong in assets/, as a list of lines, and how many cars, textures and
+-- props there are.
 function check.all()
   local found = {}
   local function add(path, text) found[#found + 1] = path .. ": " .. text end
@@ -99,7 +100,7 @@ function check.all()
     else
       cars = cars + 1
       for _, file in ipairs(fs.getDirectoryItems(folder)) do
-        if file ~= "paint.png" and file ~= "detail.png" then
+        if not CAR_FILES[file] then
           add(folder .. "/" .. file, "the game doesn't use it: source files go in art/")
         end
       end
@@ -125,16 +126,31 @@ function check.all()
     end
   end
 
+  local props = 0
+  for _, file in ipairs(fs.getDirectoryItems("assets/props")) do
+    local path = "assets/props/" .. file
+    local name = file:match("^(.*)%.png$")
+    if not (name and assets.PROPS[name]) then
+      add(path, "the game doesn't use it: see ART.md for the names, and source files go in art/")
+    else
+      props = props + 1
+      local data = assets.prop(name)
+      if data and not check.solid(data) then add(path, "it's empty") end
+      -- The gantry is laid end to end, so it does reach.
+      if data and name ~= "gantry" and check.touchesEdge(data) then add(path, "it reaches the edge of its canvas") end
+    end
+  end
+
   for path, text in pairs(assets.problems) do add(path, text) end
   table.sort(found)
-  return found, cars, textures
+  return found, cars, textures, props
 end
 
 -- Prints it all. False when there's anything wrong.
 function check.run()
-  local found, cars, textures = check.all()
+  local found, cars, textures, props = check.all()
   for _, line in ipairs(found) do print(line) end
-  print(("%d cars and %d textures in assets/, %s"):format(cars, textures,
+  print(("%d cars, %d textures and %d props in assets/, %s"):format(cars, textures, props,
     #found == 0 and "nothing wrong" or #found .. " things to fix"))
   return #found == 0
 end

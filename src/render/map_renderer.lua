@@ -9,6 +9,7 @@ local environment = require("src.render.environment")
 local map = require("src.maps.map")
 local track_renderer = require("src.render.track_renderer")
 local carLight = require("src.render.car_light")
+local props = require("src.render.props")
 
 local mr = {}
 
@@ -42,6 +43,7 @@ local ROOFS = {
   { 0.86, 0.84, 0.78 }, { 0.72, 0.76, 0.86 }, { 0.93, 0.78, 0.62 }, { 0.66, 0.72, 0.62 },
   { 0.84, 0.66, 0.66 }, { 0.62, 0.64, 0.74 }, { 0.95, 0.9, 0.7 },
 }
+local ROOF_PLANT = { "roof_ac", "roof_fans", "roof_hut", "roof_tank", "roof_glass", "roof_solar", "roof_vents", "roof_ac" }
 local BOXES = { { 0.93, 0.2, 0.2 }, { 0.1, 0.5, 0.92 }, { 0.98, 0.72, 0.1 }, { 0.12, 0.72, 0.5 }, { 0.95, 0.95, 0.97 } }
 
 -- Triangles ------------------------------------------------------------------------
@@ -217,7 +219,7 @@ end
 -- A building cell: lots of different heights, each a roof with an edge, a
 -- parapet and a box or two on top. The shadow goes the sun's way, longer for a
 -- taller building.
-local function buildingCell(shadows, roofs, def, cx, cy, cell, env)
+local function buildingCell(shadows, roofs, def, cx, cy, cell, env, list)
   local ox, oy = cx * cell, cy * cell
   local split = floor(map.hash(cx, cy, 7) * 4)    -- 0 whole, 1 across, 2 down, 3 quarters
   local lots = {}
@@ -250,8 +252,26 @@ local function buildingCell(shadows, roofs, def, cx, cy, cell, env)
     rect(roofs, l[1], l[2], l[3], l[4], { colour[1] * 0.86, colour[2] * 0.86, colour[3] * 0.86 })
     local p = 0.7 * M
     rect(roofs, l[1] + p, l[2] + p, l[3] - 2 * p, l[4] - 2 * p, colour)
-    -- Plant on the roof: a box or two, sized to the lot.
-    local boxes = 1 + floor(map.hash(cx, cy, k * 11) * 2)
+    -- The parapet's own shadow along the two sides nearer the sun.
+    rect(roofs, l[1] + p, l[2] + p, l[3] - 2 * p, 0.45 * M, { 0, 0, 0 }, 0.16)
+    rect(roofs, l[1] + p, l[2] + p + 0.45 * M, 0.45 * M, l[4] - 2 * p - 0.45 * M, { 0, 0, 0 }, 0.16)
+    -- Plant on the roof: something in two of its bays out of three, 8 m or so across.
+    local plant = list.has("roof_hut")
+    if plant then
+      local across, down = max(1, floor(l[3] / (8.5 * M))), max(1, floor(l[4] / (8.5 * M)))
+      local bw, bh = (l[3] - 2 * p) / across, (l[4] - 2 * p) / down
+      for i = 0, across - 1 do
+        for j = 0, down - 1 do
+          local seed = cx * 5 + i + k * 17
+          if map.hash(seed, cy * 5 + j, 21) < 0.65 then
+            local name = ROOF_PLANT[floor(map.hash(cy * 5 + j, seed, 23) * #ROOF_PLANT) + 1]
+            local dx, dy = map.hash(seed, cy + j, 25) - 0.5, map.hash(seed, cy + j, 27) - 0.5
+            list.add(name, l[1] + p + (i + 0.5) * bw + dx * 1.2 * M, l[2] + p + (j + 0.5) * bh + dy * 2 * M)
+          end
+        end
+      end
+    end
+    local boxes = plant and 0 or 1 + floor(map.hash(cx, cy, k * 11) * 2)
     for b = 1, boxes do
       local bw, bh = (2 + map.hash(k, b, cx) * 3) * M, (2 + map.hash(cy, b, k) * 2) * M
       local bx = l[1] + 2 * p + map.hash(cx + b, cy, k) * max(0, l[3] - 4 * p - bw)
@@ -313,7 +333,29 @@ end
 
 local water = require("src.render.water")
 
-local function buildChunks(built, env)
+-- The pictures a map needs: what its water is dressed with, if it has any.
+local function propNames(built)
+  local names, seen = { "container", "tyres", "cone" }, {}
+  for _, name in ipairs(ROOF_PLANT) do
+    if not seen[name] then names[#names + 1] = name end
+    seen[name] = true
+  end
+  for cy = 0, built.def.h - 1 do
+    for cx = 0, built.def.w - 1 do
+      local kind = map.WATER[map.at(built.def, cx, cy)]
+      if kind and not seen[kind] then
+        seen[kind] = true
+        for _, name in ipairs(water.PROPS[kind]) do
+          if not seen[name] and name ~= "container" then names[#names + 1] = name end
+          seen[name] = true
+        end
+      end
+    end
+  end
+  return names
+end
+
+local function buildChunks(built, env, atlas)
   local def, cell = built.def, built.cell
   local chunks = {}
   local cw, ch = math.ceil(def.w / CHUNK), math.ceil(def.h / CHUNK)
@@ -323,6 +365,7 @@ local function buildChunks(built, env)
     for kx = 0, cw - 1 do
       local hasWater = false
       local ground, layers, shadows, roofs = {}, { ink = {}, tar = {}, paint = {} }, {}, {}
+      local list = props.list(atlas, env)
       for cy = ky * CHUNK, min(def.h, (ky + 1) * CHUNK) - 1 do
         for cx = kx * CHUNK, min(def.w, (kx + 1) * CHUNK) - 1 do
           local kind = map.at(def, cx, cy)
@@ -331,10 +374,10 @@ local function buildChunks(built, env)
             roadCell(layers, roadsAt[cy * def.w + cx], cell)
           elseif map.WATER[kind] then
             hasWater = true
-            water.cell(ground, map, def, cx, cy, map.WATER[kind])
+            water.cell(ground, map, def, cx, cy, map.WATER[kind], list)
           elseif kind == map.BUILDING then
             rect(ground, cx * cell, cy * cell, cell, cell, COLORS.lot)
-            buildingCell(shadows, roofs, def, cx, cy, cell, env)
+            buildingCell(shadows, roofs, def, cx, cy, cell, env, list)
           end
         end
       end
@@ -350,7 +393,7 @@ local function buildChunks(built, env)
       chunks[#chunks + 1] = {
         x0 = kx * CHUNK * cell, y0 = ky * CHUNK * cell,
         x1 = (kx + 1) * CHUNK * cell, y1 = (ky + 1) * CHUNK * cell,
-        hasWater = hasWater, ground = mesh(ground), shadows = mesh(shadows), roofs = mesh(roofs),
+        hasWater = hasWater, ground = mesh(ground), shadows = mesh(shadows), roofs = mesh(roofs), props = list.mesh(),
       }
     end
   end
@@ -386,9 +429,11 @@ function mr.load(built, timeName)
   self.map = built
   self.theme = { dust = { 0.8, 0.82, 0.86 } }
   self.env = environment.time(timeName)
-  self.chunks = buildChunks(built, self.env)
+  self.atlas = props.atlas(propNames(built))
+  self.chunks = buildChunks(built, self.env, self.atlas)
   self.fence = fenceMesh(built.bounds)
-  self.containers = containerMesh(built.props.blocks, self.env)
+  self.props = track_renderer.standing(self.atlas, built.props, self.env, BOXES)
+  if not self.props then self.containers = containerMesh(built.props.blocks, self.env) end
   self.trees = treeBatches(built.trees)
   self.layout = built.props
   if self.env.lights and not self.env.sunHeight then
@@ -421,9 +466,13 @@ function mr.load(built, timeName)
     end)
     visible(function(c) if c.shadows then love.graphics.draw(c.shadows) end end)
     visible(function(c) if c.roofs then love.graphics.draw(c.roofs) end end)
+    visible(function(c) if c.props then love.graphics.draw(c.props) end end)
     if self.fence then love.graphics.draw(self.fence) end
-    if self.containers then love.graphics.draw(self.containers) end
-    track_renderer.drawPillars(self.layout, self.env)
+    if self.props then love.graphics.draw(self.props)
+    else
+      if self.containers then love.graphics.draw(self.containers) end
+      track_renderer.drawPillars(self.layout, self.env)
+    end
   end
 
   self.drawCones = track_renderer.drawCones

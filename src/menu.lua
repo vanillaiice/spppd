@@ -565,8 +565,15 @@ local function setupRows()
         return t("value.songs", { n = #radio.tracks })
       end, activate = function() radio.openFolder() end, hint = t("hint.musicFolder", { formats = MUSIC_FORMATS }) }
   end
+  rows[#rows + 1] = { id = "garage", activate = function() menu.go("garage") end }
   rows[#rows + 1] = { id = "start", activate = function() menu.startRace() end }
   return rows
+end
+
+-- The car being set up, to look at close.
+local function garageRows()
+  local keys = driverKeys(splitting())
+  return { carRow("car", keys.car), paintRow("paint", keys.hue) }
 end
 
 -- Where a phone enters cheat codes. The answer shows in the row for a moment.
@@ -1751,6 +1758,7 @@ local SCREENS = {
   host = { rows = hostRows },
   tracks = { rows = tracksRows },
   mytracks = { rows = myTracksRows },
+  garage = { rows = garageRows },
   board = { rows = boardRows },
   rankings = { rows = rankingsRows },
 }
@@ -1815,6 +1823,7 @@ local DRAW = {
   profile = function(...) screens().profile(...) end,
   tracks = function(...) screens().tracks(...) end,
   mytracks = function(...) screens().mytracks(...) end,
+  garage = function(...) require("src.menus.garage").draw(...) end,
   board = function(...) screens().board(...) end,
   rankings = function(...) screens().rankings(...) end,
   changelog = function(...) screens().changelog(...) end,
@@ -1827,7 +1836,7 @@ local DRAW = {
 
 -- Where BACK goes from each screen; anywhere not listed goes to the main menu.
 local UP = { play = "main", setup = "play", host = "online", profile = "online", buttons = "controls", keys = "controls", pad = "controls", wheel = "controls",
-  mytracks = "tracks", board = "setup", rankings = "online" }
+  mytracks = "tracks", garage = "setup", board = "setup", rankings = "online" }
 
 -- Back from the screen showing: the header's BACK, Escape, a pad's B and
 -- Android's back button all come here.

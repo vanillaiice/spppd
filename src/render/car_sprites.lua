@@ -208,10 +208,12 @@ function sprites.polygons(spec)
 end
 
 -- How far the wheels sit from where the physics puts them, in metres, and where
--- the lamps are as fractions of the half length and half width.
+-- the lamps are as fractions of the half length and half width. Then how wide the
+-- wheels are drawn, in metres.
 function sprites.layout(spec)
   local style = STYLES[spec.bodyStyle]
-  return style.axleShift or 0, style.headlamp or { 0.92, 0.66 }, style.taillamp or { 1, 0.62 }
+  return style.axleShift or 0, style.headlamp or { 0.92, 0.66 }, style.taillamp or { 1, 0.62 },
+    style.wheelWidth or 0.26
 end
 
 -- The sprites kept as PNGs (src/image_cache.lua), made once and shipped made.
@@ -246,7 +248,7 @@ local function artLayers(art)
     if mipmaps then picture:setMipmapFilter("linear") end
     return picture
   end
-  return image(art.paint), image(art.detail)
+  return image(art.paint), image(art.detail), art.normal and image(art.normal) or nil
 end
 
 -- sharpness: canvas px per sprite px, for drawing a car far bigger than a race
@@ -303,8 +305,8 @@ function sprites.get(spec, sharpness, livery)
     return canvas
   end
 
-  local paint, detail
-  if art then paint, detail = artLayers(art) end
+  local paint, detail, normal
+  if art then paint, detail, normal = artLayers(art) end
   local function drawShadow()
     if art then
       shapeShader = shapeShader or love.graphics.newShader([[
@@ -325,6 +327,7 @@ function sprites.get(spec, sharpness, livery)
     ox = width / 2, oy = height / 2,
     ppm = RES * sharp, -- canvas px per metre of car
     paint = paint or layer("paint", function() drawPlanPaint(poly, hl, hw) end),
+    normal = normal, -- which way each spot faces, for the light (car_light)
     detail = detail or layer("detail", function() drawDetails(style, hl, hw, spec.exhaust) end),
     shadow = layer("shadow", drawShadow),
   }

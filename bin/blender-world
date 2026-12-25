@@ -1,0 +1,9 @@
+#!/bin/sh
+# Makes the trees, bushes and rocks modelled in Blender: assets/textures/<name>.png.
+#   bin/blender-world [name...]      all of them without a name
+set -eu
+cd "$(dirname "$0")/.."
+work=${WORK:-$(mktemp -d)}
+[ $# -gt 0 ] || set -- tree1 tree2 tree3 pine cypress conifer palm shrub oleander heather gorse rock
+bin/blender-safe art/blender/world.py "$work" "$@"
+for name in "$@"; do python3 art/blender/world_ink.py "$work" "$name"; done
