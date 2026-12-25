@@ -1,0 +1,12 @@
+#!/bin/sh
+# One picture of a car made in Blender, with no window: its model from all round, and
+# below, the car drawn in code, then the pictures that replace it, then those in the sun.
+#   bin/blender-sheet <car> <out.png>
+set -eu
+cd "$(dirname "$0")/.."
+name=sheet-$1-$$.png
+log=$(mktemp)
+SPPPD_CAR=$1 SPPPD_SIZE=1600x1000 SDL_VIDEODRIVER=offscreen SDL_VIDEO_DRIVER=offscreen ALSOFT_DRIVERS=null \
+  timeout -k 2 60 ./bin/love12 . --visual carsheet "$name" 10 >"$log" 2>&1 || { cat "$log" >&2; exit 1; }
+mv "${XDG_DATA_HOME:-$HOME/.local/share}/love/spppd-test/$name" "$2"
+rm -f "$log"

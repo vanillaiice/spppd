@@ -74,6 +74,12 @@ Two PNGs of the same size, which line up exactly:
 | `paint.png` | The body, in white and light greys. The game multiplies it by the player's colour, so white comes out as the pure colour and grey as a darker one |
 | `detail.png` | Everything that keeps its own colour: glass, lights, grille, vents, wing, stripes, tailpipes. Black at low opacity makes panel gaps and creases |
 
+A third is optional: `normal.png`, the same size, says which way each spot of the car faces,
+so the sun falls on its real shape. Red is how far it leans to the nose and green how far to
+the bottom of the picture (half is upright), and blue is how the light breaks: full for
+hard-edged tones, none for an even fade. Without it the game shades the car as a shallow
+dome. A 3D program makes one easily, and nobody has to paint it by hand.
+
 - **Nose to the right,** with the car centred on the canvas.
 - **Canvas:** the car's length and width at 44 pixels per metre, plus 16 pixels clear on
   every side. The table below has each one. Mirrors, wings and tailpipes may reach into
@@ -97,6 +103,12 @@ from the centre line, as a share of half the car's width:
 | `split` | One each side, 60% out |
 | `quad` | Two each side, 50% and 74% out |
 | `none` | None |
+
+All 24 cars are modelled in Blender. Each has a file in
+`art/blender/cars/`, and `bin/blender-cars <car>` makes its three pictures from that, and
+the `model.bin` the GARAGE screen shows. `bin/blender-sheet <car> out.png` puts it all in
+one picture, beside the car the game draws in code. They need Blender 5.3, and Python with
+NumPy, SciPy and Pillow. Only one Blender runs at a time, with a limit on its memory.
 
 The garage:
 
@@ -157,17 +169,37 @@ each is placed at 0.75 to 1.45 times that.
 - They stand by the hundred, so a tree has to look good next to copies of itself.
 - **Other sizes** work if they're square, with sides of 32, 64, 128, 256 or 512 pixels.
 
-The game builds these from plain shapes today, so there's no picture to replace yet, but
-one would be used. Draw them at 32 pixels per metre:
+Today's are modelled in Blender: the shapes are in `art/blender/world.py` and the colours in
+`art/blender/world_ink.py`, and `bin/blender-world <name>` makes them.
 
-| What | Size |
-| --- | --- |
-| Shipping container, white, to be painted | 12.2 x 2.5 m |
-| Grandstand with a crowd | 62 x 8 m |
-| Traffic cone | 1.6 m across, as drawn |
-| Stack of tyres | 5 m across |
-| City roof, with its vents and boxes | About 18 x 18, 18 x 38 or 38 x 38 m |
-| Sponsor board background, without lettering | 20 x 2.4 m |
+## Buildings and props
+
+In `assets/props/`, 16 to 64 pixels to the metre; today's are mostly at 32. Any scale will
+do as long as the shape of the canvas is right.
+
+| File | What | Canvas |
+| --- | --- | --- |
+| `stand` | Grandstand with a crowd, its front row at the top | 62.4 x 8.6 m |
+| `container` | Shipping container, **white**: the game paints it | 12.5 x 2.8 m |
+| `cone`, `tyres` | Traffic cone, and a stack of tyres 4.8 m across | 1.6 x 1.6, 5 x 5 m |
+| `gantry` | One bay of the truss over the start, top and bottom joining up | 1.5 x 2.4 m |
+| `lights` | Its panel of five lamps, unlit, 1.1 m apart | 1.4 x 6 m |
+| `crane`, `shed`, `tank`, `bollard` | The quay | 13 x 24.6, 30.8 x 12.8, 8.6 x 8.6, 2 x 2 m |
+| `tent_red`, `tent_blue`, `lodge`, `hut`, `table` | By the lake | 6.8 x 7.8 (both tents), 18 x 10, 10.8 x 6.8, 3.2 x 2.6 m |
+| `jetty`, `lilies`, `buoy` | On the lake. `buoy` is **white** | 7.6 x 13, 4.8 x 3.8, 1.2 x 1.2 m |
+| `villa`, `fountain`, `searock`, `lounger` | The coast. `lounger` is **white** | 28 x 13, 8.4 x 8.4, 6 x 6, 1.5 x 3 m |
+| `parasol_red`, `_orange`, `_blue`, `_pink` | Parasols | 3.8 x 3.8 m |
+| `roof_ac`, `roof_fans`, `roof_hut`, `roof_tank` | On the city's roofs | 3.4 x 2.8, 4.8 x 2.8, 4.6 x 3.8, 3.8 x 3.8 m |
+| `roof_glass`, `roof_solar`, `roof_vents` | The same | 5 x 3.2, 6.2 x 4.2, 3 x 3 m |
+
+- **The top of the picture faces the road** on buildings, and they turn with it. So one side
+  of a roof can be darker, but paint no shadows on them: they'd point the wrong way.
+- **Light comes from the top left** on `tank`, `fountain`, `searock`, `bollard`, the parasols
+  and everything on a roof, which never turn.
+- The game adds the shadow on the ground.
+
+Today's are modelled in Blender: `art/blender/props.py` has the shapes,
+`art/blender/props_ink.py` the colours, and `bin/blender-props <name>` makes them.
 
 Boards carry supporters' names in the game's own lettering, so they need no logos.
 

@@ -1,12 +1,23 @@
 -- Small top-down landmarks, drawn in metres in the local frame of a shore.
 -- x runs along the road, y away from it. These are all baked at load time.
+-- p.prop puts a picture of the thing there (src/render/props.lua), and says false
+-- when there isn't one: then it's drawn here from plain shapes.
 local art = {}
 local pi = math.pi
 local white, ink, shade = 0xfff6db, 0x263549, 0x38475b
 local sunshades = { 0xff5949, 0xfda629, 0x248ecc, 0xee557a }
 local cargo = { 0xeb5836, 0x35a9af, 0xfeb535, 0x4467a8, 0xd65440 }
 
+local UPRIGHT = { upright = true }
+local PARASOLS = { [0xff5949] = "parasol_red", [0xe44433] = "parasol_red", [0xf54941] = "parasol_red", [0xfda629] = "parasol_orange",
+  [0x248ecc] = "parasol_blue", [0x238bd7] = "parasol_blue", [0xee557a] = "parasol_pink" }
+
+local function rgb(hex)
+  return { math.floor(hex / 65536) / 255, math.floor(hex / 256) % 256 / 255, hex % 256 / 255 }
+end
+
 local function parasol(p, x, y, r, color)
+  if p.prop(PARASOLS[color], x, y, { upright = true, size = r / 1.75 }) then return end
   p.disc(x + 0.4, y + 0.45, r + 0.12, 0xb79470)
   for i = 0, 9 do
     local a, b = pi * i / 5, pi * (i + 1) / 5
@@ -17,6 +28,7 @@ local function parasol(p, x, y, r, color)
 end
 
 local function tree(p, x, y, r)
+  if p.prop("tree" .. math.floor(x + y) % 3 + 1, x, y, { upright = true, size = r / 4 }) then return end
   p.disc(x + 0.5, y + 0.6, r, 0x376347)
   p.disc(x, y, r, 0x174e43)
   p.disc(x, y, r * 0.89, 0x247850)
@@ -40,13 +52,17 @@ function art.park(p, n, zone)
   if zone == "regatta" or n % 4 == 0 then
     for k = 0, 3 do
       local x = 4 + k * 8
-      roof(p, x, 4, 6, 6, k % 2 == 0 and 0xda462f or 0x277895, white)
-      p.rect(x + 1, 3, 4, 0.65, ink)
+      if not p.prop(k % 2 == 0 and "tent_red" or "tent_blue", x + 3, 6.6) then
+        roof(p, x, 4, 6, 6, k % 2 == 0 and 0xda462f or 0x277895, white)
+        p.rect(x + 1, 3, 4, 0.65, ink)
+      end
     end
   elseif n % 3 == 0 then
-    roof(p, 11, 4, 17, 9, 0x813e32, 0xc86b42)
-    p.rect(23, 5, 2, 2, ink)
-    p.rect(23.25, 5.25, 1.5, 1.5, 0xe0ad78)
+    if not p.prop("lodge", 19.5, 8.5) then
+      roof(p, 11, 4, 17, 9, 0x813e32, 0xc86b42)
+      p.rect(23, 5, 2, 2, ink)
+      p.rect(23.25, 5.25, 1.5, 1.5, 0xe0ad78)
+    end
     tree(p, 6, 7, 4)
     tree(p, 34, 9, 4.5)
   else
@@ -55,8 +71,10 @@ function art.park(p, n, zone)
     end
     for i = 1, 3 do
       local x = 8 * i + 1
-      p.rect(x, 3, 3, 1.7, 0x87502d)
-      p.rect(x, 3.25, 3, 0.9, 0xe1a751)
+      if not p.prop("table", x + 1.5, 3.9) then
+        p.rect(x, 3, 3, 1.7, 0x87502d)
+        p.rect(x, 3.25, 3, 0.9, 0xe1a751)
+      end
     end
   end
 end
@@ -66,15 +84,18 @@ function art.lake(p, n, zone)
     for row = 1, 3 do
       local y = 2 + row * 5
       for x = 2, 39, 5 do
-        p.disc(x + 0.14, y + 0.18, 0.47, 0x145673)
-        p.disc(x, y, 0.42, x % 2 == 0 and 0xff5938 or white)
+        local color = x % 2 == 0 and 0xff5938 or white
+        if not p.prop("buoy", x, y, { upright = true, color = rgb(color) }) then
+          p.disc(x + 0.14, y + 0.18, 0.47, 0x145673)
+          p.disc(x, y, 0.42, color)
+        end
       end
     end
   else
     for i = 1, 3 do
       local x = 4 + (i * 13 + n * 7) % 32
       local y = 6 + (i + n * 3) % 5
-      for j = 1, 5 do
+      for j = 1, p.prop("lilies", x, y, UPRIGHT) and 0 or 5 do
         local a, b = x + math.cos(j * 4) * 1.5, y + math.sin(j * 4)
         p.disc(a, b, 0.82, 0x127266)
         p.disc(a, b - 0.12, 0.65, 0x80bc43)
@@ -93,6 +114,7 @@ function art.lake(p, n, zone)
 end
 
 local function container(p, x, y, color)
+  if p.prop("container", x + 6, y + 1.2, { color = rgb(color) }) then return end
   p.rect(x + 0.3, y + 0.35, 12.3, 2.7, shade)
   p.rect(x - 0.12, y - 0.12, 12.24, 2.64, ink)
   p.rect(x, y, 12, 2.4, color)
@@ -109,6 +131,7 @@ function art.yard(p, n, zone)
   end
   p.rect(2, 3.7, 36, 0.25, 0xffcb30)
   if zone == "sheds" or n % 4 == 2 then
+    if p.prop("shed", 20, 11) then return end
     roof(p, 5, 5, 30, 12, 0x455673, 0x7894ab)
     for x = 8, 32, 4 do
       p.rect(x, 6, 1.7, 3.6, 0xb7e5ed)
@@ -126,6 +149,14 @@ end
 function art.crane(p)
   -- Twin trusses, a rotating foot and a suspended spreader over the basin.
   local yellow = 0xffb324
+  -- The modelled one stands astride a pier of its own.
+  if p.has("crane") then
+    p.rect(11.7, 0, 14.6, 9.3, 0x1b3b52)
+    p.rect(12, 0, 14, 8.7, 0x8f9bab)
+    p.rect(12, 8.1, 14, 0.6, 0xffc434)
+    p.prop("crane", 19, 12)
+    return
+  end
   p.rect(15, 2, 10, 7, 0x14344e)
   p.rect(14, 0, 10, 7, ink)
   p.rect(14.5, 0.5, 9, 6, 0xdd5b25)
@@ -153,9 +184,11 @@ function art.terrace(p, n, zone)
     for i = 1, 3 do p.rect(6, 2.5 + 2.5 * i, 28, 0.2, 0x269ec6) end
     for x = 8, 32, 6 do parasol(p, x, 14, 1.8, 0x238bd7) end
   else
-    roof(p, 5, 4, 27, 11, 0xbd5034, 0xee8954)
-    for i = 0, 16 do
-      p.rect(5 + i * 1.55, 4, 1.55, 2.2, i % 2 == 0 and 0xef5941 or white)
+    if not p.prop("villa", 18.5, 9.6) then
+      roof(p, 5, 4, 27, 11, 0xbd5034, 0xee8954)
+      for i = 0, 16 do
+        p.rect(5 + i * 1.55, 4, 1.55, 2.2, i % 2 == 0 and 0xef5941 or white)
+      end
     end
     for i = 1, 3 do parasol(p, 3 + i * 8, 2, 1.7, 0xe44433) end
     tree(p, 35, 6, 3.2)
@@ -166,8 +199,12 @@ function art.beach(p, n)
   for k = 0, 4 do
     local x, y = 4 + k * 7.5, 2 + (k + n) % 2
     local color = sunshades[(k + n) % #sunshades + 1]
-    p.rect(x - 1.6, y + 1.2, 1.3, 2.8, white)
-    p.rect(x + 0.3, y + 1.2, 1.3, 2.8, color)
+    if p.prop("lounger", x - 1, y + 2.6, { color = rgb(white) }) then
+      p.prop("lounger", x + 1, y + 2.6, { color = rgb(color) })
+    else
+      p.rect(x - 1.6, y + 1.2, 1.3, 2.8, white)
+      p.rect(x + 0.3, y + 1.2, 1.3, 2.8, color)
+    end
     parasol(p, x, y, 1.75, color)
   end
 end
@@ -177,9 +214,11 @@ function art.rocks(p, n)
     local x, y = i * 5, 5 + (i * 17 + n) % 4
     local r = 1 + (i + n) % 3
     p.disc(x, y, r + 0.45, 0xc4fff4)
-    p.disc(x, y, r, 0x715954)
-    p.disc(x - 0.25, y - 0.45, r * 0.8, 0xb98262)
-    p.disc(x - 0.55, y - 0.65, r * 0.5, 0xf5c088)
+    if not p.prop("searock", x, y, { upright = true, size = r / 2.3 }) then
+      p.disc(x, y, r, 0x715954)
+      p.disc(x - 0.25, y - 0.45, r * 0.8, 0xb98262)
+      p.disc(x - 0.55, y - 0.65, r * 0.5, 0xf5c088)
+    end
   end
 end
 
@@ -188,7 +227,9 @@ function art.endBank(p, kind)
   if kind == "quay" then
     p.rect(0, 0, 40, 2, ink)
     for x = 0, 38, 2 do p.rect(x, 0, 1, 1, 0xffc434) end
-    for x = 4, 36, 8 do p.disc(x, 2, 0.9, ink) end
+    for x = 4, 36, 8 do
+      if not p.prop("bollard", x, 2, UPRIGHT) then p.disc(x, 2, 0.9, ink) end
+    end
   else
     for x = 2, 38, 4 do
       local r = 2.5 + x % 3
@@ -198,8 +239,11 @@ function art.endBank(p, kind)
         if x % 8 == 2 then tree(p, x, 0, r * 0.8) end
       else
         p.disc(x, 1, r + 0.6, 0xaffff2)
-        p.disc(x, 0, r, 0xb78366)
-        p.disc(x, 0, r * 0.77, 0xffde96)
+        -- Its loose stones reach 3 m out, and these can stand right at a fence.
+        if not p.prop("searock", x, 0, { upright = true, size = r / 3 }) then
+          p.disc(x, 0, r, 0xb78366)
+          p.disc(x, 0, r * 0.77, 0xffde96)
+        end
       end
     end
   end
@@ -212,7 +256,7 @@ function art.bend(p, kind, n)
     if n % 3 == 0 then
       container(p, -6, -2, cargo[n % #cargo + 1])
       container(p, -6, 1, cargo[(n + 2) % #cargo + 1])
-    else
+    elseif not p.prop("tank", 0, 0, UPRIGHT) then
       p.disc(0.4, 0.6, 4.1, shade)
       p.disc(0, 0, 4, ink)
       p.disc(0, 0, 3.7, 0xe6e9d6)
@@ -222,13 +266,15 @@ function art.bend(p, kind, n)
     end
   elseif kind == "coast" and n % 2 == 0 then
     p.rect(-5, -4, 10, 8, white)
-    p.disc(0, 0, 3.6, 0x1d80ae)
-    p.disc(0, 0, 3.2, 0x69deeb)
-    p.disc(0, 0, 1.2, white)
+    if not p.prop("fountain", 0, 0, { upright = true, size = 0.9 }) then
+      p.disc(0, 0, 3.6, 0x1d80ae)
+      p.disc(0, 0, 3.2, 0x69deeb)
+      p.disc(0, 0, 1.2, white)
+    end
     parasol(p, -4, 2.4, 1.6, 0xf54941)
     parasol(p, 4, -2.4, 1.6, 0xf54941)
   elseif kind == "lake" and n % 4 == 0 then
-    roof(p, -5, -3, 10, 6, 0x823f29, 0xe67f46)
+    if not p.prop("hut", 0, 0) then roof(p, -5, -3, 10, 6, 0x823f29, 0xe67f46) end
   else
     tree(p, -2, -1, 3.2)
     tree(p, 2, 1, 3.7)

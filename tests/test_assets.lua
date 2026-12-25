@@ -3,7 +3,10 @@ local assets = require("src.assets")
 local check = require("tests.art_check")
 local garage = require("src.entities.garage")
 
-local spec = garage.byId("wedge")
+-- A car of the game's in all but name: every real one has art that ships.
+local spec = {}
+for k, v in pairs(garage.byId("wedge")) do spec[k] = v end
+spec.id, spec.bodyStyle = "testcar", "testcar"
 
 -- A plain body on its canvas, at ppm pixels to the metre.
 local function body(ppm, paint)
@@ -36,14 +39,14 @@ local function with(files, fn)
   local ok, err = pcall(fn)
   print = print_
   for _, path in ipairs(made) do fs.remove(path) end
-  for _, dir in ipairs({ "assets/cars/wedge", "assets/cars/nonsuch", "assets/cars", "assets/textures", "assets" }) do
+  for _, dir in ipairs({ "assets/cars/testcar", "assets/cars/nonsuch", "assets/cars", "assets/textures", "assets/props", "assets" }) do
     fs.remove(dir)
   end
   assets.reset()
   if not ok then error(err, 0) end
 end
 
-local PAINT, DETAIL = "assets/cars/wedge/paint.png", "assets/cars/wedge/detail.png"
+local PAINT, DETAIL = "assets/cars/testcar/paint.png", "assets/cars/testcar/detail.png"
 
 h.describe("assets", function()
   h.it("the art that ships is all as ART.md asks", function()
@@ -53,7 +56,7 @@ h.describe("assets", function()
   end)
 
   h.it("a car with no art is drawn as ever, and nothing is said", function()
-    h.assertEq(assets.car(garage.byId("apex")), nil)
+    h.assertEq(assets.car(spec), nil)
     h.assertEq(next(assets.problems), nil)
   end)
 
@@ -66,6 +69,43 @@ h.describe("assets", function()
         h.assertEq(#check.car(spec, art), 0, "nothing wrong with it")
       end)
     end
+  end)
+
+  h.it("a picture of which way it faces is used if it fits, and the car does without if not", function()
+    local NORMAL = "assets/cars/testcar/normal.png"
+    with({ [PAINT] = body(44, GREY), [DETAIL] = body(44, RED), [NORMAL] = body(44, GREY) }, function()
+      h.assertTrue(assets.car(spec).normal)
+    end)
+    with({ [PAINT] = body(44, GREY), [DETAIL] = body(44, RED), [NORMAL] = body(50, GREY) }, function()
+      local art = assets.car(spec)
+      h.assertTrue(art and not art.normal, "the rest still used")
+      h.assertTrue((assets.problems[NORMAL] or ""):find("but paint.png is", 1, true))
+    end)
+  end)
+
+  h.it("every model for the garage is whole", function()
+    local count = 0
+    for _, car in ipairs(garage) do
+      local bytes = assets.carModel(car)
+      if bytes then
+        count = count + 1
+        h.assertEq(bytes:sub(1, 4), "SPM1")
+        local corners, n = love.data.unpack("<I2I4", bytes, 5)
+        h.assertEq(#bytes, 10 + corners * 10 + n * 2, car.id)
+        local long, wide = 0, 0
+        for i = 0, corners - 1 do
+          local x, y = love.data.unpack("<i2i2", bytes, 11 + i * 10)
+          long, wide = math.max(long, math.abs(x) / 1000), math.max(wide, math.abs(y) / 1000)
+        end
+        -- A spare wheel, a bull bar or a mirror may stick out past the body.
+        local pastEnd, pastSide = long - car.length / 2, wide - car.width / 2
+        h.assertTrue(pastEnd > -0.02 and pastEnd < 0.3 and pastSide > -0.02 and pastSide < 0.3, car.id .. " is its real size")
+        for i = 0, n - 1 do
+          h.assertTrue(love.data.unpack("<I2", bytes, 11 + corners * 10 + i * 2) < corners, car.id)
+        end
+      end
+    end
+    h.assertEq(count, #garage, "one for every car")
   end)
 
   h.it("art that can't be used leaves the drawn car, and says why once", function()
@@ -104,9 +144,19 @@ h.describe("assets", function()
       h.assertEq(assets.texture("tree1"):getWidth(), 256)
       h.assertEq(assets.texture("tree2"), nil, "not a power of two")
       h.assertEq(assets.texture("smoke"), nil, "a size of its own")
-      h.assertEq(assets.texture("palm"), nil, "not there")
-      h.assertEq(assets.problems["assets/textures/palm.png"], nil, "which is no fault")
+      h.assertEq(assets.texture("beam"), nil, "not there")
+      h.assertEq(assets.problems["assets/textures/beam.png"], nil, "which is no fault")
     end)
+  end)
+
+  h.it("a prop has to be the shape of its canvas", function()
+    with({ ["assets/props/cone.png"] = love.image.newImageData(64, 40) }, function()
+      h.assertEq(assets.prop("cone"), nil)
+      h.assertTrue((assets.problems["assets/props/cone.png"] or ""):find("1.6 x 1.6 m", 1, true))
+      h.assertEq(assets.prop("nonsuch"), nil)
+    end)
+    local data = assets.prop("stand")
+    h.assertTrue(data:getWidth() > data:getHeight())
   end)
 
   h.it("the check names files the game won't use", function()

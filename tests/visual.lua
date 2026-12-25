@@ -641,6 +641,99 @@ local SCENES = {
     if os.getenv("SPPPD_WAIT") then menu.startWheel("brake") end
   end,
   play = function() menu.enter() menu.go("play") end,
+  -- The cars modelled in Blender, each at four headings, for how the light falls.
+  -- SPPPD_TIME for day or dusk. The last two of each have been in a crash.
+  modelled = function()
+    race({ track = "mirage", mode = "trial", opponents = 0 })
+    local view = require("src.render.car_view")
+    local env = require("src.render.environment").time(os.getenv("SPPPD_TIME") or "day")
+    local cars = {}
+    for i, id in ipairs({ "4wd_monster", "rocket", "open_wheeler" }) do
+      for j = 1, 4 do
+        local car = view.standIn(garage.byId(id))
+        if j > 2 then
+          view.mend(car)
+          require("src.render.car_damage").dent(car.fx.dents, car.length / 2, car.width / 3, 0.4)
+          car.fx.dentsChanged = true
+        end
+        cars[#cars + 1] = { car, 170 + (j - 1) * 330, 170 + (i - 1) * 270, (j - 1) * 1.1 }
+      end
+    end
+    visual.overlay = function()
+      love.graphics.push("all")
+      love.graphics.reset()
+      love.graphics.clear(0.33, 0.34, 0.45)
+      local k = 48 / require("src.config").METER
+      love.graphics.scale(k)
+      for _, c in ipairs(cars) do view.drawShadow(c[1], c[2] / k, c[3] / k, c[4], env) end
+      for _, c in ipairs(cars) do view.draw(c[1], c[2] / k, c[3] / k, c[4], 1, env) end
+      love.graphics.pop()
+    end
+  end,
+  -- One car's model from all round, its pictures from above, and the car drawn in code
+  -- that it takes over from: SPPPD_CAR. bin/blender-sheet.
+  carsheet = function()
+    race({ track = "mirage", mode = "trial", opponents = 0 })
+    local spec = garage.byId(os.getenv("SPPPD_CAR") or "rocket")
+    local model, sprites, art = require("src.render.car_model"), require("src.render.car_sprites"), require("src.assets")
+    local view, env = require("src.render.car_view"), require("src.render.environment").time("day")
+    local new = sprites.get(spec)
+    local find = art.car
+    sprites.cache, art.car = nil, function() end
+    local old = sprites.get(spec)
+    sprites.cache, art.car = nil, find
+    visual.overlay = function()
+      love.graphics.push("all")
+      love.graphics.reset()
+      love.graphics.clear(0.33, 0.34, 0.45)
+      for i, a in ipairs({ -1.15, -0.45, 0, 2.2, 2.75, math.pi / 2 }) do
+        local x, y = 265 + (i - 1) % 3 * 535, 190 + math.floor((i - 1) / 3) * 330
+        model.draw(spec, spec.color, { x = x, y = y, angle = a, height = i == 3 and 0.04 or 0.33, look = 0.55, away = 9.5, scale = 100 }, 1600, 1000)
+      end
+      local k = 100 / require("src.config").METER
+      for i, sprite in ipairs({ old, new }) do
+        local x, y = 265 + (i - 1) * 535, 860
+        love.graphics.setColor(spec.color)
+        love.graphics.draw(sprite.paint, x, y, 0, sprite.scale * k, sprite.scale * k, sprite.ox, sprite.oy)
+        love.graphics.setColor(1, 1, 1)
+        love.graphics.draw(sprite.detail, x, y, 0, sprite.scale * k, sprite.scale * k, sprite.ox, sprite.oy)
+      end
+      love.graphics.push()
+      love.graphics.scale(k * 0.62)
+      for i = 0, 1 do
+        local x, y = (1190 + i * 270) / k / 0.62, 860 / k / 0.62
+        local car = view.standIn(spec)
+        view.drawShadow(car, x, y, -1.2 + i * 1.9, env)
+        view.draw(car, x, y, -1.2 + i * 1.9, 1, env)
+      end
+      love.graphics.pop()
+      love.graphics.pop()
+    end
+  end,
+  -- One of them on the road among the others: SPPPD_CAR, SPPPD_TRACK, SPPPD_TIME.
+  modelledrace = function()
+    race({ track = os.getenv("SPPPD_TRACK") or "mirage", spec = garage.byId(os.getenv("SPPPD_CAR") or "rocket"),
+      time = os.getenv("SPPPD_TIME") })
+    autopilot()
+  end,
+  -- Parked on the road SPPPD_AT of the way round SPPPD_TRACK (0 to 1), for what's beside it.
+  roadside = function()
+    race({ track = os.getenv("SPPPD_TRACK") or "harbour", mode = "trial", opponents = 0, time = os.getenv("SPPPD_TIME") or "day" })
+    local r = rm.race()
+    local s = r.track.samples[math.floor((tonumber(os.getenv("SPPPD_AT") or "") or 0) * (r.track.count - 1)) + 1]
+    r.player:teleport(s.x, s.y, math.atan2(s.ty, s.tx))
+    rm.syncCamera(1)
+    r.player.driver = { update = function(_, c) c.input.throttle, c.input.handbrake = 0, true end }
+  end,
+  garage3d = function()
+    settings.car = os.getenv("SPPPD_CAR") or "rocket"
+    local bay = require("src.menus.garage")
+    bay.start = tonumber(os.getenv("SPPPD_ANGLE") or "") or bay.start
+    menu.enter()
+    settings.mode = "race"
+    menu.go("setup")
+    menu.go("garage")
+  end,
   -- ELIMINATION a lap in: last place gone, the next in danger. SPPPD_OUT=1 knocks
   -- you out instead, for the banner and the results.
   -- Liveries (5.x groundwork): the test-only stripe on a car, in yellow.

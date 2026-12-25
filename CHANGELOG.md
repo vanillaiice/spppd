@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **New bodies for all 24 cars, made in 3D.** The sun falls on their real shape as
+  they turn, and each keeps what you knew it by.
+- **New scenery, made the same way.** Trees, palms, bushes and rocks on every track,
+  a grandstand with a real crowd, and a new waterfront: cranes, sheds, tents,
+  villas and parasols. New cones, tyres and containers in FREESTYLE, and roofs
+  with something on them in the city.
+- **GARAGE, in a race's setup.** Your car on a turntable: turn it with a finger or
+  the mouse, and try its paint.
 - **Tyres from real recordings.** Drifts have more grit, and a burnout has a sound of
   its own. They chirp when they let go all at once, as on the handbrake. Made from
   recordings by

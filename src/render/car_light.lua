@@ -58,6 +58,32 @@ local PAINT = [[
   }
 ]]
 
+-- The same for a car with a picture of which way each spot of it faces: the light falls
+-- on its real shape. Blue says how it breaks: 1 in hard-edged tones, 0 evenly.
+local FORM = [[
+  uniform Image normals;
+  uniform highp vec2 face;
+  uniform highp vec4 lights[2];
+  uniform highp vec4 look;
+  vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {
+    float mask = Texel(tex, uv).a;
+    highp vec4 map = Texel(normals, uv);
+    highp vec2 n = map.xy * 2.0 - 1.0;
+    highp float up = sqrt(max(1.0 - dot(n, n), 0.0));
+    n = vec2(n.x * face.x - n.y * face.y, n.x * face.y + n.y * face.x);
+    highp float light = 0.0;
+    for (int i = 0; i < 2; i++) {
+      // 1 is what falls on something flat.
+      highp float r = up + dot(n, lights[i].xy) / max(lights[i].z, 0.45);
+      highp float hard = look.x * smoothstep(1.06, 1.12, r)
+        - look.y * (0.8 * (1.0 - smoothstep(0.77, 0.83, r)) + 0.6 * (1.0 - smoothstep(0.52, 0.58, r)));
+      highp float even = (r - 1.0) * (r > 1.0 ? look.x * 2.8 : look.y * 2.4);
+      light += mix(even, hard, map.z) * lights[i].w;
+    }
+    return vec4(light > 0.0 ? vec3(1.0) : vec3(0.0, 0.0, 0.08), min(abs(light), 0.6) * mask * color.a);
+  }
+]]
+
 -- A headlight beam with cars standing in it, each leaving the road past it dark.
 local BEAM = [[
   uniform highp vec2 span;     // the beam's length and width, in metres
@@ -78,12 +104,13 @@ local BEAM = [[
   }
 ]]
 
-local sweepShader, paintShader, beamShader, quad
+local sweepShader, paintShader, formShader, beamShader, quad
 
 local function load()
   if quad then return end
   sweepShader = love.graphics.newShader(SWEEP)
   paintShader = love.graphics.newShader(PAINT)
+  formShader = love.graphics.newShader(FORM)
   beamShader = love.graphics.newShader(BEAM)
   quad = love.graphics.newMesh({ { 0, 0, 0, 0 }, { 1, 0, 1, 0 }, { 1, 1, 1, 1 }, { 0, 1, 0, 1 } }, "fan", "static")
 end
@@ -232,13 +259,14 @@ function light.drawPaint(car, sprite, bent, angle, env, px, py, alpha)
   body[2] = car.width / (sprite.oy * 2 * sprite.scale)
   face[1], face[2] = math.cos(angle), math.sin(angle)
   paint[1], paint[2], paint[3], paint[4] = look.lit, look.shade, look.gloss, math.max(look.glossSize, 0.01)
-  paintShader:send("body", body)
-  paintShader:send("face", face)
-  paintShader:send("look", paint)
-  paintShader:send("lights", lights[1], lights[2])
+  local shader = sprite.normal and formShader or paintShader
+  if sprite.normal then shader:send("normals", sprite.normal) else shader:send("body", body) end
+  shader:send("face", face)
+  shader:send("look", paint)
+  shader:send("lights", lights[1], lights[2])
   if bent then bent:setTexture(sprite.paint) end
   love.graphics.setColor(1, 1, 1, alpha)
-  love.graphics.setShader(paintShader)
+  love.graphics.setShader(shader)
   love.graphics.draw(bent or sprite.paint, px, py, 0, sprite.scale, sprite.scale, sprite.ox, sprite.oy)
   love.graphics.setShader()
 end

@@ -608,6 +608,7 @@ plans.tofu_runner = {
 -- side of a narrow tub with sidepods, a long nose and a wing at each end.
 plans.open_wheeler = {
   corner = 0.04,
+  wheelWidth = 0.36,  -- metres, for tyres in full view
   outline = {
     { -1, 0.5 }, { -0.86, 0.5 }, { -0.84, 0.16, 0.02 }, { -0.7, 0.16 }, { -0.5, 0.32, 0.3 }, { -0.28, 0.44, 0.3 },
     { 0.0, 0.44, 0.2 }, { 0.06, 0.28 }, { 0.14, 0.2 }, { 0.4, 0.16 }, { 0.62, 0.1 }, { 0.82, 0.07 },
@@ -639,6 +640,7 @@ plans.open_wheeler = {
 -- raised round nose, short sidepods, a one-piece front wing and a small rear one.
 plans.formula_kid = {
   corner = 0.05,
+  wheelWidth = 0.3,
   outline = {
     { -1, 0.4 }, { -0.88, 0.4 }, { -0.86, 0.14, 0.02 }, { -0.66, 0.16 }, { -0.46, 0.3, 0.3 }, { -0.2, 0.38, 0.3 },
     { 0.02, 0.36, 0.2 }, { 0.08, 0.22 }, { 0.4, 0.17 }, { 0.7, 0.13 }, { 0.84, 0.12, 0.05 },

@@ -4,14 +4,24 @@ local unpack = table.unpack or unpack
 local M = require("src.config").METER
 local settings = require("src.settings")
 local art = require("src.render.waterfront")
+local props = require("src.render.props")
 local water = {}
+-- The pictures each kind of shore is dressed with (src/render/props.lua).
+local TREES = { "tree1", "tree2", "tree3" }
+water.PROPS = {
+  lake = { "tent_red", "tent_blue", "lodge", "hut", "table", "jetty", "lilies", "buoy", unpack(TREES) },
+  quay = { "container", "crane", "shed", "tank", "bollard" },
+  coast = { "villa", "fountain", "searock", "lounger", "parasol_red", "parasol_orange", "parasol_blue", "parasol_pink", unpack(TREES) },
+}
 local styles = {
   lake = { base = 0x218f9e, glint = 0x70d7c6 },
   quay = { base = 0x244e6b, glint = 0x518598 },
   coast = { base = 0x0b94c3, glint = 0x81e5df },
 }
 
-local function painter(vertices, point)
+local function noProp() return false end
+
+local function painter(vertices, point, list)
   local u, v = 0, 0
   local function vertex(x, y, color)
     local a, b = point(x, y)
@@ -51,7 +61,12 @@ local function painter(vertices, point)
     rect(x, y, w, h, color)
     u, v = 0, 0
   end
-  return { rect = rect, strip = strip, disc = disc, tri = tri, ripple = ripple }
+  local prop, has = noProp, noProp
+  if list then
+    prop = function(...) return list.along(point, ...) end
+    has = list.has
+  end
+  return { rect = rect, strip = strip, disc = disc, tri = tri, ripple = ripple, prop = prop, has = has }
 end
 
 local function surface(vertices, point, style, size, seed, step)
@@ -74,8 +89,8 @@ local function surface(vertices, point, style, size, seed, step)
   end
 end
 
-local function bank(vertices, point, kind, size, jetty, zone, n)
-  local p = painter(vertices, point)
+local function bank(vertices, point, kind, size, jetty, zone, n, list)
+  local p = painter(vertices, point, list)
   local rect, strip, disc = p.rect, p.strip, p.disc
   n = n or 0
   if kind == "lake" then
@@ -98,7 +113,7 @@ local function bank(vertices, point, kind, size, jetty, zone, n)
       p.ripple(x, wave(x) + 2.6, 2.3, 0.16, 0xa3f8d8, 0.48)
     end
     art.lake(p, n, zone)
-    if jetty then
+    if jetty and not p.prop("jetty", size / 2 + 1.8, 6.2) then
       local mid = size / 2
       rect(mid - 1.8, 2, 3.3, 11, 0x195664)
       rect(mid - 1.5, 0, 3, 12, 0x613b2d)
@@ -117,9 +132,11 @@ local function bank(vertices, point, kind, size, jetty, zone, n)
       rect(x, 2, 1, 3, 0x316980)
     end
     for x = 4, size - 3, 8 do
-      disc(x, 2, 0.85, 0x111c2b)
-      disc(x, 2, 0.55, 0x455465)
-      disc(x, 2, 0.35, 0x162c3a)
+      if not p.prop("bollard", x, 2, { upright = true }) then
+        disc(x, 2, 0.85, 0x111c2b)
+        disc(x, 2, 0.55, 0x455465)
+        disc(x, 2, 0.35, 0x162c3a)
+      end
       disc(x, 0.5, 0.45, 0x172437)
       disc(x, 0.5, 0.29, 0xee8236)
     end
@@ -158,7 +175,8 @@ local function bank(vertices, point, kind, size, jetty, zone, n)
   end
 end
 
-function water.cell(vertices, map, def, cx, cy, kind)
+-- list collects the props, if there are any (props.list).
+function water.cell(vertices, map, def, cx, cy, kind, list)
   local size = map.CELL
   local function point(x, y) return (cx * size + x) * M, (cy * size + y) * M end
   surface(vertices, point, styles[kind], size, cy * def.w + cx, size)
@@ -172,7 +190,7 @@ function water.cell(vertices, map, def, cx, cy, kind)
       if jetty and kind == "quay" and seed % 4 == 0 then zone = "cranes" end
       if jetty and kind == "coast" and seed % 3 == 0 then zone = "beach" end
       bank(vertices, function(u, v) return point(x - dy * u - dx * v, y + dx * u - dy * v) end,
-        kind, size, jetty, zone, seed)
+        kind, size, jetty, zone, seed, list)
       jetty = false
     end
   end
@@ -193,7 +211,8 @@ local dry = { park = true, yard = true, sheds = true, terrace = true, pool = tru
 
 -- Build an entire lap in 40 m sections. Renderers can consume one at a
 -- time to keep the working set small. Geometry tests keep the whole list.
-function water.circuitGeometry(track, emit)
+-- newList makes the list a section's props go in, handed to emit with it.
+function water.circuitGeometry(track, emit, newList)
   local kind = track.theme
   local style = styles[kind]
   if not style then return end
@@ -201,6 +220,7 @@ function water.circuitGeometry(track, emit)
   for _, s in ipairs(track.samples) do turn = turn + s.k end
   local outside = turn >= 0 and "l" or "r"
   local vertices, occupied = {}, { l = {}, r = {} }
+  local list = newList and newList()
   local size, length = 40, track.length / M
   local count = math.max(1, math.floor(length / size + 0.5))
   local function index(m) return math.floor(m * track.count / length) % track.count + 1 end
@@ -270,14 +290,14 @@ function water.circuitGeometry(track, emit)
           local fixture = aligned(7 + i * 13, 6 + (n + i) % 3, 0)
           local x, y = fixture(0, 0)
           if not lastX or (x - lastX)^2 + (y - lastY)^2 > (11 * M)^2 then
-            art.bend(painter(vertices, fixture), kind, n + i)
+            art.bend(painter(vertices, fixture, list), kind, n + i)
             lastX, lastY = x, y
           end
         end
         return
       end
     end
-    inland[kind](painter(vertices, rigid), n, zone)
+    inland[kind](painter(vertices, rigid, list), n, zone)
   end
 
   local section, plan = 1, {}
@@ -295,11 +315,11 @@ function water.circuitGeometry(track, emit)
     local base, point, zone = piece.base, piece.point, piece.zone
     if piece.wet then
       surface(vertices, point, style, size, n, 2)
-      bank(vertices, point, kind, size, n % 5 == 0, zone, n)
+      bank(vertices, point, kind, size, n % 5 == 0, zone, n, list)
       for side = -1, 1, 2 do
         if not plan[(n + side) % count].wet then
           local edge = side < 0 and 0 or size
-          art.endBank(painter(vertices, function(x, y) return point(edge - side * y, x) end), kind)
+          art.endBank(painter(vertices, function(x, y) return point(edge - side * y, x) end, list), kind)
         end
       end
       mark(base, outside, size)
@@ -317,8 +337,8 @@ function water.circuitGeometry(track, emit)
       end
     end
     if emit and #vertices > 0 then
-      emit(vertices)
-      vertices = {}
+      emit(vertices, list)
+      vertices, list = {}, newList and newList()
     end
   end
   local function submerged(item)
@@ -349,18 +369,22 @@ function water.begin()
   love.graphics.setShader(shader)
 end
 
-function water.circuit(track)
+function water.circuit(track, atlas, env)
   if not styles[track.theme] then return end
   local chunks = {}
-  local _, submerged = water.circuitGeometry(track, function(vertices)
+  local _, submerged = water.circuitGeometry(track, function(vertices, list)
     local x0, y0, x1, y1 = math.huge, math.huge, -math.huge, -math.huge
     for _, v in ipairs(vertices) do
       x0, y0 = math.min(x0, v[1]), math.min(y0, v[2])
       x1, y1 = math.max(x1, v[1]), math.max(y1, v[2])
     end
-    chunks[#chunks + 1] = { x0 = x0, y0 = y0, x1 = x1, y1 = y1,
+    for _, v in ipairs(list.solid) do
+      x0, y0 = math.min(x0, v[1]), math.min(y0, v[2])
+      x1, y1 = math.max(x1, v[1]), math.max(y1, v[2])
+    end
+    chunks[#chunks + 1] = { props = list.mesh(), x0 = x0, y0 = y0, x1 = x1, y1 = y1,
       mesh = love.graphics.newMesh(vertices, "triangles", "static") }
-  end)
+  end, function() return props.list(atlas, env) end)
   return chunks, submerged
 end
 
@@ -371,13 +395,15 @@ function water.draw(chunks, w, h)
   local u, v = g.inverseTransformPoint(w, 0)
   local rx = math.max(math.abs(x - a), math.abs(x - u)) + M
   local ry = math.max(math.abs(y - b), math.abs(y - v)) + M
+  local function seen(c) return c.x1 > x - rx and c.x0 < x + rx and c.y1 > y - ry and c.y0 < y + ry end
   water.begin()
   for _, c in ipairs(chunks) do
-    if c.x1 > x - rx and c.x0 < x + rx and c.y1 > y - ry and c.y0 < y + ry then
-      g.draw(c.mesh)
-    end
+    if seen(c) then g.draw(c.mesh) end
   end
   g.setShader()
+  for _, c in ipairs(chunks) do
+    if c.props and seen(c) then g.draw(c.props) end
+  end
 end
 
 return water

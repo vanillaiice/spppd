@@ -791,12 +791,12 @@ end
 
 -- Drawing ----------------------------------------------------------------
 
-local function drawWheel(wheel, steer, shift)
+local function drawWheel(wheel, steer, shift, wide)
   love.graphics.push()
   love.graphics.translate((wheel.x + shift) * M, wheel.y * M)
   if wheel.front then love.graphics.rotate(steer) end
   love.graphics.setColor(0.03, 0.03, 0.035)
-  love.graphics.rectangle("fill", -0.34 * M, -0.13 * M, 0.68 * M, 0.26 * M, 2)
+  love.graphics.rectangle("fill", -0.34 * M, -wide / 2 * M, 0.68 * M, wide * M, 2)
   love.graphics.pop()
 end
 
@@ -903,9 +903,9 @@ function view.draw(car, x, y, angle, alpha, env)
     local grow = 1 + hopHeight(fx) * HOP_GROWTH
     love.graphics.scale(grow, grow)
   end
-  local shift = sprites.layout(car.spec)
+  local shift, _, _, wide = sprites.layout(car.spec)
   for i = 1, 4 do
-    if not (fx and fx.wheelGone[i]) then drawWheel(model.wheels[i], model.steer, shift) end
+    if not (fx and fx.wheelGone[i]) then drawWheel(model.wheels[i], model.steer, shift, wide) end
   end
   if flaming(car) then drawPipes(car, alpha) end
   -- The chassis, where bodywork has come off.

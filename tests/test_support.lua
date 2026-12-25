@@ -43,6 +43,59 @@ h.describe("environment", function()
     end
   end)
 
+  h.it("nothing on a waterfront reaches over a fence", function()
+    local water, props = require("src.render.water"), require("src.render.props")
+    local M = require("src.config").METER
+    local assets = require("src.assets")
+    -- The furthest solid pixels of a picture in 16 directions, as shares of its canvas:
+    -- the clear corners of a round thing may well hang over.
+    local function outline(data)
+      local w, h2 = data:getDimensions()
+      local best = {}
+      for y = 0, h2 - 1, 2 do
+        for x = 0, w - 1, 2 do
+          local _, _, _, alpha = data:getPixel(x, y)
+          if alpha > 0.5 then
+            for k = 1, 16 do
+              local reach = (x - w / 2) * math.cos(k * math.pi / 8) + (y - h2 / 2) * math.sin(k * math.pi / 8)
+              if not best[k] or reach > best[k][1] then best[k] = { reach, x / w, y / h2 } end
+            end
+          end
+        end
+      end
+      return best
+    end
+    local pieces, outlines, n = {}, {}, 0
+    local names = { "tree1", "tree2", "tree3" }
+    for name in pairs(assets.PROPS) do names[#names + 1] = name end
+    for _, name in ipairs(names) do
+      local size = assets.PROPS[name] or { 8.5, 8.5 }
+      -- u0 says which piece a corner belongs to.
+      n = n + 1
+      outlines[n] = { name = name, points = outline(assets.PROPS[name] and assets.prop(name) or assets.texture(name)) }
+      pieces[name] = { wide = size[1] * M, deep = size[2] * M, tall = 1, u0 = n, v0 = 0, u1 = n, v1 = 1 }
+    end
+    local env = require("src.render.environment").time("day")
+    for _, id in ipairs({ "boat", "harbour", "riviera" }) do
+      local track = Track.new(catalog.find(id).def)
+      local count = 0
+      water.circuitGeometry(track, function(_, list)
+        for k = 1, #list.solid, 4 do
+          count = count + 1
+          local a, b, d = list.solid[k], list.solid[k + 1], list.solid[k + 3]
+          local of = outlines[a[3]]
+          for _, q in ipairs(of.points) do
+            local x = a[1] + (b[1] - a[1]) * q[2] + (d[1] - a[1]) * q[3]
+            local y = a[2] + (b[2] - a[2]) * q[2] + (d[2] - a[2]) * q[3]
+            local i, _, _, off, side = track:locate(x, y)
+            h.assertTrue(off > track.samples[i]["barrier" .. side], id .. " has a " .. of.name .. " over the fence")
+          end
+        end
+      end, function() return props.list({ pieces = pieces }, env) end)
+      h.assertTrue(count > 100, id .. " has its props")
+    end
+  end)
+
   h.it("water follows the outer bank of a circuit drawn either way", function()
     local model = require("src.editor_model")
     local def = model.definition(model.new())
