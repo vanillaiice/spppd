@@ -4,6 +4,8 @@ How to build, run, test and tune SPPPD from source. Read
 [CONTRIBUTING.md](CONTRIBUTING.md) first for what's wanted and the rules a change has
 to follow. [ARCHITECTURE.md](https://github.com/vanillaiice/spppd/blob/master/ARCHITECTURE.md)
 explains how the game works inside.
+The [how-to guides](https://github.com/vanillaiice/spppd/blob/master/docs/howto/README.md)
+go through common changes step by step.
 
 Everything runs through `make`. Run each target from the repository's root.
 
