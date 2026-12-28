@@ -1,0 +1,11 @@
+#!/bin/sh
+# Makes .glb files of the cars for other 3D engines, in dist/models/cars (or $OUT), and
+# checks each by reading it back. Pictures of them go to $SHOTS.
+#   bin/blender-export [car...]        all of them without a name
+set -eu
+cd "$(dirname "$0")/.."
+out=${OUT:-$PWD/dist/models/cars}
+shots=${SHOTS:-$(mktemp -d)}
+[ $# -gt 0 ] || set -- $(cd art/blender/cars && ls *.py | sed "s/\.py$//")
+bin/blender-safe art/blender/export.py "$out" "$shots" "$@"
+echo "Models in $out, pictures in $shots"

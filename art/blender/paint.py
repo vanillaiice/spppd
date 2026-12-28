@@ -93,4 +93,5 @@ def main(work, name):
     save(f"{folder}/normal.png", rgb, alpha)
 
 
-main(*sys.argv[1:3])
+if __name__ == "__main__":
+    main(*sys.argv[1:3])
