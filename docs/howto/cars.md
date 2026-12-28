@@ -80,13 +80,11 @@ LUA
 1. Add `"pebble"` to `schema.BODIES`, and set `looks.body = "pebble"`.
 2. Give it a drawing in code, before `return plans` in `car_plans.lua`. To start with:
    `plans.pebble = plans.hot_hatch`.
-3. For a wing in GARAGE, add a line to `src/render/part_spots.lua`: x and z of the deck
-   and half the wing's width, in metres.
-4. Copy the nearest model: `cp art/blender/cars/hot_hatch.py art/blender/cars/pebble.py`.
-5. `bin/blender-cars pebble` (about 5 s) writes `paint.png`, `detail.png`, `normal.png` and
+3. Copy the nearest model: `cp art/blender/cars/hot_hatch.py art/blender/cars/pebble.py`.
+4. `bin/blender-cars pebble` (about 5 s) writes `paint.png`, `detail.png`, `normal.png` and
    `model.bin` to `assets/cars/pebble/`. It should print `MADE pebble ... corners`.
-6. `bin/blender-sheet pebble sheet.png` puts every view in one picture.
-7. `make art-check`.
+5. `bin/blender-sheet pebble sheet.png` puts every view in one picture.
+6. `make art-check`.
 
 ### Reading a model file
 
