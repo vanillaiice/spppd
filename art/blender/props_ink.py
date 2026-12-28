@@ -56,5 +56,6 @@ def main(work, name):
         f"{ROOT}/assets/props/{name}.png", optimize=True)
 
 
-for piece in sys.argv[2:]:
-    main(sys.argv[1], piece)
+if __name__ == "__main__":
+    for piece in sys.argv[2:]:
+        main(sys.argv[1], piece)

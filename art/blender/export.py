@@ -33,15 +33,16 @@ def linear(c):
     return tuple(v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4 for v in c)
 
 
-def materials():
+def materials(colors=COLORS, gloss=GLOSS, solid=True):
+    """solid: nothing is a bare sheet, so no face needs a back."""
     for name in kit.MATS:
         m = bpy.data.materials[name]
         m.use_nodes = True
-        m.use_backface_culling = True
+        m.use_backface_culling = solid
         b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-        c = (*linear(COLORS[name]), 1)
+        c = (*linear(colors[name]), 1)
         b.inputs["Base Color"].default_value = m.diffuse_color = c
-        b.inputs["Metallic"].default_value, b.inputs["Roughness"].default_value = GLOSS.get(name, (0, .55))
+        b.inputs["Metallic"].default_value, b.inputs["Roughness"].default_value = gloss.get(name, (0, .55))
 
 
 def join(objects, name):
@@ -152,11 +153,12 @@ def check(name, path, size):
         "; ".join(bad) or "OK"), flush=True)
 
 
-def pictures(path, out):
-    """As another engine would draw it: back faces missing, one sun, a plain floor."""
+def pictures(path, out, size=None, middle=.55, views=("front", "rear", "side")):
+    """As another engine would draw it: back faces missing, one sun, a plain floor. size: how many
+    metres have to fit, or None for a car."""
     s = bpy.context.scene
     for m in bpy.data.materials:
-        if not m.use_nodes:
+        if not m.use_nodes or not m.use_backface_culling:
             continue
         n, l = m.node_tree.nodes, m.node_tree.links
         end = next(x for x in n if x.type == "OUTPUT_MATERIAL")
@@ -181,7 +183,7 @@ def pictures(path, out):
     light.data.energy, light.data.angle = 3, .05
     light.rotation_euler = (math.radians(40), math.radians(25), 0)
     floor = bpy.data.objects.new("floor", bpy.data.meshes.new("floor"))
-    floor.data.from_pydata([(-40, -40, 0), (40, -40, 0), (40, 40, 0), (-40, 40, 0)], [], [(0, 1, 2, 3)])
+    floor.data.from_pydata([(-300, -300, 0), (300, -300, 0), (300, 300, 0), (-300, 300, 0)], [], [(0, 1, 2, 3)])
     grey = bpy.data.materials.new("floor")
     grey.use_nodes = True
     next(x for x in grey.node_tree.nodes if x.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (.18, .18, .19, 1)
@@ -190,9 +192,14 @@ def pictures(path, out):
     for o in (light, floor, cam):
         s.collection.objects.link(o)
     s.camera, cam.data.lens = cam, 50
+    cam.data.clip_end = 1000
     for view, at in (("front", (4.6, -6.2, 2.0)), ("rear", (-4.6, 6.2, 2.4)), ("side", (8.0, 0, 1.0))):
+        if view not in views:
+            continue
+        if size:
+            at = tuple(k * size / 4.4 for k in at)
         cam.location = at
-        cam.rotation_euler = (Vector((0, 0, .55)) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
+        cam.rotation_euler = (Vector((0, 0, middle)) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
         s.render.filepath = "%s-%s.png" % (out, view)
         bpy.ops.render.render(write_still=True)
 
