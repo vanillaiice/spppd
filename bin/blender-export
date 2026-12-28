@@ -1,11 +1,22 @@
 #!/bin/sh
-# Makes .glb files of the cars for other 3D engines, in dist/models/cars (or $OUT), and
-# checks each by reading it back. Pictures of them go to $SHOTS.
-#   bin/blender-export [car...]        all of them without a name
+# Makes .glb files of the cars, props and plants for other 3D engines, in dist/models (or
+# $OUT), and checks each by reading it back. Pictures of them go to $SHOTS.
+#   bin/blender-export [name...]       or cars, props, plants; all of them without a name
 set -eu
 cd "$(dirname "$0")/.."
-out=${OUT:-$PWD/dist/models/cars}
+out=${OUT:-$PWD/dist/models}
 shots=${SHOTS:-$(mktemp -d)}
-[ $# -gt 0 ] || set -- $(cd art/blender/cars && ls *.py | sed "s/\.py$//")
-bin/blender-safe art/blender/export.py "$out" "$shots" "$@"
+plants="tree1 tree2 tree3 pine cypress conifer palm shrub oleander heather gorse rock"
+[ $# -gt 0 ] || set -- cars props plants
+cars= world=
+for name in "$@"; do
+  case $name in
+    cars) cars="$cars $(cd art/blender/cars && ls *.py | sed "s/\.py$//")" ;;
+    props) world="$world $(python3 -B -c 'import sys; sys.path.insert(0, "art/blender"); import props_list; print(*props_list.SIZES)')" ;;
+    plants) world="$world $plants" ;;
+    *) if [ -f "art/blender/cars/$name.py" ]; then cars="$cars $name"; else world="$world $name"; fi ;;
+  esac
+done
+[ -z "$cars" ] || bin/blender-safe art/blender/export.py "$out/cars" "$shots" $cars
+[ -z "$world" ] || bin/blender-safe art/blender/export_world.py "$out" "$shots" $world
 echo "Models in $out, pictures in $shots"
