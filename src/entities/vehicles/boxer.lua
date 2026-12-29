@@ -1,4 +1,4 @@
--- A four-door rally saloon with a turbo flat four slung low up front, so it
+-- A two-door rally saloon with a turbo flat four slung low up front, so it
 -- rumbles. Road tyres and a big wing: more at home on tarmac than its classmate.
 -- A rear-biased centre diff and a stiff rear one, with nothing steering the
 -- rear axle: it stays planted and you rotate it yourself, on a lift or the
