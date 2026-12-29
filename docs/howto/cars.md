@@ -10,7 +10,7 @@ The example, PEBBLE, was built this way and passed the whole test suite.
 | `src/entities/vehicles/schema.lua` | Checks a car file and works out the rest |
 | `src/entities/garage.lua` | `FILES`, the list of cars |
 | `src/render/car_plans.lua` | Drawings made in code, one per body |
-| `art/blender/cars/<body>.py` | The model |
+| `blender/cars/<body>.py` in `../models/toys` | The model |
 
 ## Add a car
 
@@ -80,11 +80,15 @@ LUA
 1. Add `"pebble"` to `schema.BODIES`, and set `looks.body = "pebble"`.
 2. Give it a drawing in code, before `return plans` in `car_plans.lua`. To start with:
    `plans.pebble = plans.hot_hatch`.
-3. Copy the nearest model: `cp art/blender/cars/hot_hatch.py art/blender/cars/pebble.py`.
-4. `bin/blender-cars pebble` (about 5 s) writes `paint.png`, `detail.png`, `normal.png` and
-   `model.bin` to `assets/cars/pebble/`. It should print `MADE pebble ... corners`.
-5. `bin/blender-sheet pebble sheet.png` puts every view in one picture.
+3. The models are in their own repository, `models`, checked out beside this one. In
+   its `toys/`, copy the nearest: `cp blender/cars/hot_hatch.py blender/cars/pebble.py`.
+4. Still there, `bin/cars pebble` (about 5 s) writes `paint.png`, `detail.png`, `normal.png`
+   and `model.bin` to `cars/pebble/`. It should print `MADE pebble ... corners`.
+5. Back here, `bin/import-models --draft`, and `bin/blender-sheet pebble sheet.png` puts every
+   view in one picture.
 6. `make art-check`.
+7. When it's right, commit it in `models`, then `bin/import-models` here and commit
+   `assets/` with `MODELS.lock`.
 
 ### Reading a model file
 
