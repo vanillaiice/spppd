@@ -102,6 +102,16 @@ Metres: x to the nose, y to the car's **left**, z up. In `build()`:
 - `across` (over the middle), `both` (each side) and `line` lay glass, lamps and seams on
   that surface from the `top`, `left`, `front`, `back` or `quarter`.
 
+The race's pictures and the 3D model are drawn by two functions in the file. `seen_from_above`
+draws everything on, for the race. `assembled` cuts the garage's model and the `.glb` files:
+
+- `Skin(body, cabin)` joins the shells into one skin. `s.done()` does the cutting, so decals come after it.
+- `s.panel("door", outline, "left", both=True)` cuts a panel out, with a gap round it.
+- `s.glass`, `s.pocket` (a mouth or vent), `s.insert` (a lamp in its pocket) and `s.handle` go in the same skin.
+- An outline has to land on one surface. If it runs over an edge, the build stops and says `in pieces`.
+- Keep a door's front edge behind the windscreen: seen from the side, the screen's corner is there too.
+- `bin/export pebble` checks the result: `OK`, or what has a hole or hangs in mid air.
+
 **Changing `SIZE` alone isn't enough.** It only stretches the shell. Lamps, spoilers and
 tailpipes keep their own coordinates and stick out, and a test says the painted body isn't
 the car's size. Move those coordinates too.
