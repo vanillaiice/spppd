@@ -242,8 +242,8 @@ end
 
 -- Bits of a car thrown off at x, y: outward along nx, ny, on top of the car's own
 -- velocity vx, vy (px/s), fanned spread radians either side. Most are paint,
--- some black plastic, a few glass.
-function vfx.shatter(x, y, nx, ny, vx, vy, count, paint, spread)
+-- some black plastic, a few glass. scale makes them smaller or bigger.
+function vfx.shatter(x, y, nx, ny, vx, vy, count, paint, spread, scale)
   local list = vfx.debris
   local random = love.math.random
   count = math.floor(count * vfx.density + 0.5)
@@ -263,6 +263,7 @@ function vfx.shatter(x, y, nx, ny, vx, vy, count, paint, spread)
     local dx = nx * math.cos(turn) - ny * math.sin(turn)
     local dy = nx * math.sin(turn) + ny * math.cos(turn)
     local size = roll < 0.85 and (0.25 + random() * 0.3) or (0.12 + random() * 0.12)
+    size = size * (scale or 1)
     local piece = {
       x = x, y = y, z = 0.4 + random() * 0.4,
       vx = vx * (0.4 + random() * 0.3) + dx * out, vy = vy * (0.4 + random() * 0.3) + dy * out,

@@ -13,7 +13,7 @@
 | `src/render/car_view.lua` | A car: body, wheels, smoke, flames, lamps |
 | `src/vfx_manager.lua` | Particles |
 | `src/skid_manager.lua` | Tyre marks |
-| `art/blender/` | The models that the pictures in `assets/` come from |
+| `../models/toys` | Another repository: the models that the pictures in `assets/` come from |
 
 ## The order of a frame
 
@@ -93,7 +93,7 @@ for each.
 
 A satellite dish for city roofs. It needs Blender 5 (see [cars](cars.md)).
 
-1. `art/blender/props.py`, a function with the prop's name. Sizes are metres, z is up:
+1. In `models/toys`, `blender/props.py`, a function with the prop's name. Sizes are metres, z is up:
 
    ```python
    def roof_dish():
@@ -106,17 +106,17 @@ A satellite dish for city roofs. It needs Blender 5 (see [cars](cars.md)).
 
    `turned` spins a list of (radius, height) points round, as on a lathe. The colours are `MATS`
    in `props_list.py`.
-2. `SIZES` in `art/blender/props_list.py`: `"roof_dish": (3, 3, 40)`. Metres wide, metres deep,
+2. There too, `SIZES` in `blender/props_list.py`: `"roof_dish": (3, 3, 40)`. Metres wide, metres deep,
    pixels to the metre (16 to 64).
 3. `assets.PROPS` in `src/assets.lua`: `roof_dish = { 3, 3 }`. The same size, or it's refused.
 4. `TALL` in `src/render/props.lua`: `roof_dish = 0.6`, how long its shadow is.
 5. Somewhere that uses it. For a roof, `ROOF_PLANT` in `src/render/map_renderer.lua`.
-6. `./bin/blender-props roof_dish`: a few seconds, and `assets/props/roof_dish.png` is there.
-   Open it.
+6. In `models/toys`, `bin/props roof_dish`: a few seconds, and `props/roof_dish.png`
+   is there. Open it, then `bin/import-models --draft` here.
 7. `make art-check`, then `SPPPD_MAP=downtown ./bin/hidden-display ./bin/love12 . --visual city
    city.png`.
 
-Trees and bushes go through `art/blender/world.py`, `./bin/blender-world <name>`,
+Trees and bushes go through `blender/world.py` and `bin/world <name>` in `models/toys`, then
 `assets.TEXTURES`, and the `theme.scenery` branches in `track_renderer.lua`, which say how many
 of each a theme grows.
 

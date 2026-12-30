@@ -1,0 +1,38 @@
+#!/bin/sh
+# Copies the cars, props and plants from toys/ in the models repository into assets/. That
+# repository is their source: change them there, never here. MODELS.lock notes the commit.
+#   bin/import-models [--draft] [folder]   the folder is ../models, or $MODELS
+# --draft copies the files as they are, committed or not, and leaves MODELS.lock alone.
+set -eu
+cd "$(dirname "$0")/.."
+draft=
+[ "${1:-}" != --draft ] || { draft=1; shift; }
+from=${1:-${MODELS:-../models}}
+[ -d "$from/toys/cars" ] || { echo "No models in $from" >&2; exit 1; }
+if [ "$draft" ]; then
+  tree=$from
+else
+  [ -z "$(git -C "$from" status --porcelain -- toys)" ] || {
+    echo "$from has changes that aren't committed: commit them, or use --draft." >&2; exit 1; }
+  commit=$(git -C "$from" rev-parse HEAD)
+  tree=$(mktemp -d)
+  trap 'rm -rf "$tree"' EXIT
+  git -C "$from" archive -o "$tree/models.tar" "$commit" toys
+  tar -xf "$tree/models.tar" -C "$tree"
+fi
+for kind in cars props textures; do
+  source=$kind
+  [ "$kind" != textures ] || source=plants
+  mkdir -p "assets/$kind"
+  cp -r "$tree/toys/$source/." "assets/$kind/"
+  # Files the models don't have are left for you to look at.
+  (cd "assets/$kind" && find . -type f) | while read -r file; do
+    [ -e "$tree/toys/$source/$file" ] || echo "Not in the models: assets/$kind/${file#./}"
+  done
+done
+if [ "$draft" ]; then
+  echo "Copied a draft from $from"
+else
+  echo "$commit" > MODELS.lock
+  echo "Imported $commit"
+fi

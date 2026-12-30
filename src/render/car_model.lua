@@ -1,4 +1,4 @@
--- A car's model, for the garage: made in Blender (art/blender), read from
+-- A car's model, for the garage: made in Blender (the models repository, toys/), read from
 -- assets/cars/<body>/model.bin and drawn as a real shape in a few flat tones with an
 -- ink line round it. Only the garage uses it. In a race a car is its pictures.
 local assets = require("src.assets")
@@ -6,12 +6,13 @@ local compat = require("src.compat")
 
 local model = {}
 
--- What each part is made of, in the order of MATS in art/blender/kit.py. The first
+-- What each part is made of, in the order of MATS in toys/blender/kit.py there. The first
 -- wears the car's paint.
 local MATERIALS = {
   false, { .085, .125, .18 }, { .045, .045, .055 }, { .13, .13, .155 }, { .90, .95, 1 }, { .93, .10, .08 },
   { .95, .56, .10 }, { .05, .05, .07 }, { .72, .75, .80 }, { .96, .84, .16 }, { .1, .1, .11 }, { .8, .8, .84 }, { .93, .93, .95 },
-  { .06, .13, .36 }, { .26, .60, .86 }, { .82, .10, .10 }, { .62, .43, .27 },
+  { .06, .13, .36 }, { .26, .60, .86 }, { .82, .10, .10 }, { .62, .43, .27 }, { .42, .45, .50 },
+  { .74, .54, .20 },
 }
 local HEAD, CORNER = 10, 10  -- bytes
 local INK = { 0.10, 0.10, 0.16 }

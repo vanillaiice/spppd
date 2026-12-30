@@ -2,6 +2,8 @@
 -- would draw for itself, and one that's missing or wrong leaves the game's own.
 -- LÖVE looks in the save folder before the game, so a file put there, under the same
 -- path, shows up in any build. ART.md says what each file has to be.
+local json = require("src.lib.json")
+
 local assets = {}
 
 local CARS, TEXTURES, PROPS = "assets/cars", "assets/textures", "assets/props"
@@ -110,6 +112,65 @@ function assets.carModel(spec)
   local path = CARS .. "/" .. spec.bodyStyle .. "/model.bin"
   if not love.filesystem.getInfo(path, "file") then return nil end
   return love.filesystem.read(path), path
+end
+
+local function isPoint(p)
+  return type(p) == "table" and type(p[1]) == "number" and type(p[2]) == "number" and type(p[3]) == "number"
+end
+
+-- Where a car's fire and light come from, or nil: the ends of its tailpipes and its lamps, by
+-- name, in metres from its middle on the floor: forward, left, up. See ART.md.
+function assets.carPoints(spec)
+  local path = CARS .. "/" .. spec.bodyStyle .. "/points.json"
+  if not love.filesystem.getInfo(path, "file") then return nil end
+  local ok, points = pcall(json.decode, (love.filesystem.read(path)))
+  if not ok or type(points) ~= "table" then return problem(path, "can't be read as JSON") end
+  if type(points.exhaust) ~= "table" then return problem(path, "has no exhaust list, which may be empty") end
+  for i, pipe in ipairs(points.exhaust) do
+    if type(pipe) ~= "table" or not isPoint(pipe.at) then return problem(path, ("pipe %d has no place"):format(i)) end
+  end
+  for name, lamp in pairs(points) do
+    if name ~= "exhaust" and not (type(lamp) == "table" and isPoint(lamp.at) and isPoint(lamp.size)) then
+      return problem(path, name .. " needs its place and size")
+    end
+  end
+  return points
+end
+
+local function isBox(b, n)
+  if type(b) ~= "table" or #b ~= n then return false end
+  for _, v in ipairs(b) do if type(v) ~= "number" then return false end end
+  return true
+end
+
+-- What a crash can knock off a car, lowest first, or nil: each has a name, at (its corner on
+-- the car's picture) and on and off, its places on the broken_*.png sheets.
+function assets.carPieces(spec)
+  local path = CARS .. "/" .. spec.bodyStyle .. "/pieces.json"
+  if not love.filesystem.getInfo(path, "file") then return nil end
+  local ok, found = pcall(json.decode, (love.filesystem.read(path)))
+  if not ok or type(found) ~= "table" or type(found.pieces) ~= "table" then return problem(path, "can't be read as a list of pieces") end
+  for i, p in ipairs(found.pieces) do
+    if type(p) ~= "table" or type(p.name) ~= "string" or not (isBox(p.at, 2) and isBox(p.on, 4) and isBox(p.off, 4)) then
+      return problem(path, ("piece %d needs its name, at, on and off"):format(i))
+    end
+  end
+  return found.pieces
+end
+
+-- The sheets those are on: { paint =, detail =, normal = } as ImageData, or nil.
+function assets.carBroken(spec)
+  local folder, out = CARS .. "/" .. spec.bodyStyle, {}
+  for _, layer in ipairs({ "paint", "detail", "normal" }) do
+    local path = folder .. "/broken_" .. layer .. ".png"
+    local data, why = read(path)
+    if not data then return problem(path, why) end
+    if out.paint and (data:getWidth() ~= out.paint:getWidth() or data:getHeight() ~= out.paint:getHeight()) then
+      return problem(path, "isn't the size of broken_paint.png")
+    end
+    out[layer] = data
+  end
+  return out
 end
 
 -- What's wrong with a texture's size, or nil.

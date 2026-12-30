@@ -10,7 +10,7 @@ The example, PEBBLE, was built this way and passed the whole test suite.
 | `src/entities/vehicles/schema.lua` | Checks a car file and works out the rest |
 | `src/entities/garage.lua` | `FILES`, the list of cars |
 | `src/render/car_plans.lua` | Drawings made in code, one per body |
-| `art/blender/cars/<body>.py` | The model |
+| `blender/cars/<body>.py` in `../models/toys` | The model |
 
 ## Add a car
 
@@ -80,11 +80,18 @@ LUA
 1. Add `"pebble"` to `schema.BODIES`, and set `looks.body = "pebble"`.
 2. Give it a drawing in code, before `return plans` in `car_plans.lua`. To start with:
    `plans.pebble = plans.hot_hatch`.
-3. Copy the nearest model: `cp art/blender/cars/hot_hatch.py art/blender/cars/pebble.py`.
-4. `bin/blender-cars pebble` (about 5 s) writes `paint.png`, `detail.png`, `normal.png` and
-   `model.bin` to `assets/cars/pebble/`. It should print `MADE pebble ... corners`.
-5. `bin/blender-sheet pebble sheet.png` puts every view in one picture.
+3. The models are in their own repository, `models`, checked out beside this one. In
+   its `toys/`, copy the nearest: `cp blender/cars/hot_hatch.py blender/cars/pebble.py`.
+4. Still there, `bin/cars pebble` (about 20 s) writes `paint.png`, `detail.png`, `normal.png`,
+   `model.bin` and `points.json` (where its fire and light come from) to `cars/pebble/`. It should print `MADE pebble ... corners`.
+5. Back here, `bin/import-models --draft`, and `bin/blender-sheet pebble sheet.png` puts every
+   view in one picture.
 6. `make art-check`.
+7. When it's right, commit it in `models`, then `bin/import-models` here and commit
+   `assets/` with `MODELS.lock`.
+
+`pieces.json` and the three `broken_*.png` are the panels a crash knocks off. `bin/cars` in the models repo makes them
+when the car's script has an `ENGINE` line (`"front"`, `"rear"` or `"none"`), and `src/render/car_pieces.lua` picks which ones go.
 
 ### Reading a model file
 
@@ -97,6 +104,22 @@ Metres: x to the nose, y to the car's **left**, z up. In `build()`:
 - `kit.arches` cuts the wheel arches. `kit.surface(...)` picks what decals land on.
 - `across` (over the middle), `both` (each side) and `line` lay glass, lamps and seams on
   that surface from the `top`, `left`, `front`, `back` or `quarter`.
+
+The race's pictures are taken of the 3D model from straight above, so they always match. Lamps an upright
+nose or tail would hide are folded over the edge (`fold` in `paint.py`). `assembled` cuts the panels:
+
+- `Skin(body, cabin)` joins the shells into one skin. `s.done()` does the cutting, so decals come after it.
+- `s.panel("door", outline, "left", both=True)` cuts a panel out, with a gap round it.
+- Keep 3 cm of paint between a panel's gap and a window: a door is drawn from the side and a windscreen from above, so
+  they can cross without looking it. `bin/export` says "a gap 0 mm from the seal" when they do.
+- `s.glass`, `s.pocket` (a mouth or vent), `s.insert` (a lamp in its pocket) and `s.handle` go in the same skin.
+  `s.lamp` is an insert with a dark housing round it. Lamps are named by colour and end of the car;
+  `name="fog"`, `"marker"` or `"brake_light"` overrides that.
+- `s.popup(outline)` makes a pop-up headlight each side: lid, housing and lamp on a hinge. `up=True` shows it open in GARAGE.
+- `s.paint` is a stripe: the skin itself in another colour. Make it before the glass and mouths it runs up to.
+- An outline has to land on one surface. If it runs over an edge, the build stops and says `in pieces`.
+- Keep a door's front edge behind the windscreen: seen from the side, the screen's corner is there too.
+- `bin/export pebble` checks the result: `OK`, or what has a hole or hangs in mid air.
 
 **Changing `SIZE` alone isn't enough.** It only stretches the shell. Lamps, spoilers and
 tailpipes keep their own coordinates and stick out, and a test says the painted body isn't

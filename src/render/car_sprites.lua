@@ -207,13 +207,53 @@ function sprites.polygons(spec)
   return list, hl + 8, hw + 8
 end
 
--- How far the wheels sit from where the physics puts them, in metres, and where
--- the lamps are as fractions of the half length and half width. Then how wide the
--- wheels are drawn, in metres.
+-- How far the wheels sit from where the physics puts them, and how wide they're
+-- drawn, in metres.
 function sprites.layout(spec)
   local style = STYLES[spec.bodyStyle]
-  return style.axleShift or 0, style.headlamp or { 0.92, 0.66 }, style.taillamp or { 1, 0.62 },
-    style.wheelWidth or 0.26
+  return style.axleShift or 0, style.wheelWidth or 0.26
+end
+
+-- Where fire and light come out of a car, in metres from its middle, forward and to
+-- the right: { tips, head, tail, reverse, brake }. tips has every tailpipe's end; head,
+-- tail and reverse are the left lamp and the right one; brake is the lamp up in the
+-- middle, on a car that has it. They come from the car's points.json, and a car
+-- without one gets the usual places.
+local TIP_BEHIND = 0.1  -- past the back bumper
+function sprites.points(spec)
+  local found = assets.carPoints(spec)
+  local hl, hw = spec.length / 2, spec.width / 2
+  local tips = {}
+  if found and spec.exhaust ~= "none" then
+    for i, pipe in ipairs(found.exhaust) do
+      -- piece: what a crash knocks it off with (src/render/car_pieces.lua).
+      tips[i] = { pipe.at[1], -pipe.at[2], piece = pipe.name and pipe.name:gsub("_tip", ""):gsub("_%d+$", "") }
+    end
+  end
+  if not tips[1] then
+    for i, share in ipairs(sprites.EXHAUST_TIPS[spec.exhaust or "split"] or sprites.EXHAUST_TIPS.split) do
+      tips[i] = { -hl - TIP_BEHIND, share * hw }
+    end
+  end
+  local function pair(name, x, y)
+    local left, right = found and found[name .. "_left"], found and found[name .. "_right"]
+    if left and right then
+      return { { left.at[1], -left.at[2] }, { right.at[1], -right.at[2] } }
+    end
+    local bar = found and found[name]
+    if bar then  -- one lamp across the car shines near both its ends
+      x, y = bar.at[1], bar.size[2] * 0.4
+    end
+    return { { x, -y }, { x, y } }
+  end
+  local brake = found and found.brake_light
+  return {
+    tips = tips,
+    head = pair("headlight", hl * 0.92, hw * 0.66),
+    tail = pair("tail_light", -hl, hw * 0.62),
+    reverse = pair("reverse", -hl, hw * 0.3),
+    brake = brake and { brake.at[1], -brake.at[2] },
+  }
 end
 
 -- The sprites kept as PNGs (src/image_cache.lua), made once and shipped made.

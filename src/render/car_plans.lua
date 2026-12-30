@@ -10,7 +10,6 @@
 -- axleShift  metres to move the drawn wheels, because physics measures axles
 --            from the centre of mass, and that isn't the middle of a rear-engined
 --            or mid-engined body
--- headlamp, taillamp  where the night glow sits
 -- parts      painted in order on top of the body. `across` is a half shape closed
 --            over the centre line, `pair` is drawn on both sides, `solo` once as
 --            written and `trace` is a line on both sides. `soft` rounds it off.
@@ -45,7 +44,6 @@ local plans = {}
 -- pushed right forward and a chevron wing over wide hips.
 plans.wedge = {
   corner = 0.05, axleShift = -0.32,
-  headlamp = { 0.76, 0.52 }, taillamp = { 1, 0.66 },
   outline = {
     { -1, 0.84 }, { -0.93, 1, 0.1 }, { -0.4, 1, 0.08 }, { -0.3, 0.9, 0.12 }, { 0.2, 0.9, 0.12 },
     { 0.3, 0.95, 0.08 }, { 0.66, 0.95 }, { 0.975, 0.64 }, { 1, 0.56 }, { 1, 0 },
@@ -89,7 +87,6 @@ plans.wedge = {
 -- hips, with its lamps on the tips of the wings and a tail that overhangs.
 plans.rocket = {
   corner = 0.5, axleShift = -0.19,
-  headlamp = { 0.84, 0.68 }, taillamp = { 0.97, 0.66 },
   outline = {
     { -1, 0.54 }, { -0.95, 0.82 }, { -0.78, 0.97 }, { -0.52, 1 }, { -0.28, 0.98 }, { -0.04, 0.94 }, { 0.2, 0.94 },
     { 0.42, 0.98 }, { 0.62, 0.99 }, { 0.82, 0.92 }, { 0.95, 0.74 }, { 1, 0.46 }, { 1, 0 },
@@ -130,7 +127,6 @@ plans.rocket = {
 -- a tall wing on the boot.
 plans["4wd_monster"] = {
   corner = 0.1, axleShift = 0.13,
-  headlamp = { 0.88, 0.72 }, taillamp = { 1, 0.68 },
   outline = {
     { -1, 0.78 }, { -0.97, 0.9, 0.2 }, { -0.84, 0.95 }, { -0.8, 1 }, { -0.4, 1 }, { -0.34, 0.95 }, { 0.36, 0.95 },
     { 0.42, 1 }, { 0.76, 1 }, { 0.84, 0.97 }, { 0.97, 0.84 }, { 1, 0.6 }, { 1, 0 },
@@ -175,7 +171,6 @@ plans["4wd_monster"] = {
 -- and a carbon bonnet whatever the paint.
 plans.hot_hatch = {
   corner = 0.3, axleShift = 0.12,
-  headlamp = { 0.88, 0.6 }, taillamp = { 0.97, 0.76 },
   outline = {
     { -1, 0.6 }, { -0.98, 0.84 }, { -0.88, 0.96 }, { -0.66, 1 }, { -0.2, 0.99 }, { 0.2, 0.98 },
     { 0.52, 0.95 }, { 0.78, 0.86 }, { 0.93, 0.72 }, { 1, 0.44 }, { 1, 0 },
@@ -220,7 +215,6 @@ plans.hot_hatch = {
 -- as long as the car with a rack on it, and steel at both ends.
 plans.samurai = {
   corner = 0.09, axleShift = 0.18,
-  headlamp = { 0.96, 0.62 }, taillamp = { 1, 0.76 },
   outline = {
     { -1, 0.9 }, { -0.96, 0.95 }, { -0.8, 0.95 }, { -0.78, 1 }, { -0.36, 1 }, { -0.34, 0.95 }, { 0.42, 0.95 },
     { 0.44, 1 }, { 0.82, 1 }, { 0.86, 0.95 }, { 0.98, 0.88 }, { 1, 0.72 }, { 1, 0 },
@@ -270,7 +264,6 @@ plans.samurai = {
 -- that narrows hard, and a coupe's falling roof over very wide hips.
 plans.big_bull = {
   corner = 0.06, axleShift = 0.19,
-  headlamp = { 0.86, 0.74 }, taillamp = { 0.96, 0.72 },
   outline = {
     { -1, 0.64 }, { -0.95, 0.86 }, { -0.82, 0.95 }, { -0.76, 1 }, { -0.36, 1 }, { -0.28, 0.93 }, { 0.36, 0.93 },
     { 0.44, 0.99 }, { 0.8, 0.98 }, { 0.92, 0.82 }, { 1, 0.6 }, { 1, 0 },
@@ -311,7 +304,6 @@ plans.big_bull = {
 -- wrapped round the corners.
 plans.smiley = {
   corner = 0.3, axleShift = 0,
-  headlamp = { 0.82, 0.58 }, taillamp = { 0.97, 0.66 },
   outline = {
     { -1, 0.38 }, { -0.985, 0.62 }, { -0.94, 0.8 }, { -0.86, 0.92 }, { -0.72, 0.98 }, { -0.56, 1 }, { -0.36, 0.98 }, { -0.1, 0.95 },
     { 0.2, 0.95 }, { 0.42, 0.98 }, { 0.62, 0.97 }, { 0.78, 0.9 }, { 0.9, 0.76 }, { 0.97, 0.56 }, { 1, 0.3 }, { 1, 0 },
@@ -356,7 +348,6 @@ plans.smiley = {
 -- a hoop of a wing, and lamps across a round tail.
 plans.apex = {
   corner = 0.25, axleShift = 0,
-  headlamp = { 0.8, 0.62 }, taillamp = { 0.95, 0.6 },
   outline = {
     { -1, 0.22 }, { -0.985, 0.5 }, { -0.955, 0.7 }, { -0.9, 0.83 }, { -0.8, 0.93 }, { -0.62, 1 },
     { -0.4, 0.98 }, { -0.2, 0.92 }, { 0.12, 0.91 }, { 0.36, 0.96 }, { 0.56, 0.97 }, { 0.7, 0.93 },
@@ -405,7 +396,6 @@ plans.apex = {
 -- ring of lamp across the tail.
 plans.muscle_monster = {
   corner = 0.12, axleShift = 0,
-  headlamp = { 0.95, 0.72 }, taillamp = { 1, 0.7 },
   outline = {
     { -1, 0.8 }, { -0.98, 0.93 }, { -0.9, 0.99 }, { -0.62, 1 }, { -0.3, 0.97 }, { 0.3, 0.97 },
     { 0.62, 1 }, { 0.88, 0.99 }, { 0.97, 0.94 }, { 1, 0.84 }, { 1, 0 },
@@ -444,7 +434,6 @@ plans.muscle_monster = {
 -- of glass from the screen over the roof to the tail.
 plans.cyber = {
   corner = 0.3, axleShift = 0,
-  headlamp = { 0.9, 0.74 }, taillamp = { 0.98, 0.62 },
   outline = {
     { -1, 0.56 }, { -0.97, 0.78 }, { -0.88, 0.92 }, { -0.64, 1 }, { -0.3, 0.98 }, { 0.2, 0.96 },
     { 0.56, 0.98 }, { 0.78, 0.94 }, { 0.92, 0.82 }, { 0.98, 0.62 }, { 1, 0.3 }, { 1, 0 },
@@ -481,7 +470,6 @@ plans.cyber = {
 -- the engine, and one bar of lamp across the tail under a wide wing.
 plans.quad_turbo = {
   corner = 0.28, axleShift = -0.2,
-  headlamp = { 0.88, 0.62 }, taillamp = { 0.98, 0.7 },
   outline = {
     { -1, 0.66 }, { -0.97, 0.86 }, { -0.86, 0.97 }, { -0.62, 1 }, { -0.32, 0.98 }, { -0.04, 0.9 },
     { 0.3, 0.9 }, { 0.58, 0.94 }, { 0.8, 0.88 }, { 0.94, 0.7 }, { 1, 0.4 }, { 1, 0 },
@@ -523,7 +511,6 @@ plans.quad_turbo = {
 -- amber lamps along the roof, and an open bed ribbed along its floor.
 plans.baja_beast = {
   corner = 0.08, axleShift = 0,
-  headlamp = { 0.97, 0.78 }, taillamp = { 1, 0.8 },
   outline = {
     { -1, 0.9 }, { -0.98, 0.95 }, { -0.88, 0.95 }, { -0.86, 1 }, { -0.48, 1 }, { -0.46, 0.94 }, { 0.36, 0.94 },
     { 0.38, 1 }, { 0.8, 1 }, { 0.82, 0.95 }, { 0.97, 0.92 }, { 1, 0.8 }, { 1, 0 },
@@ -569,7 +556,6 @@ plans.baja_beast = {
 -- and a long hatch glass.
 plans.tofu_runner = {
   corner = 0.14, axleShift = 0,
-  headlamp = { 0.78, 0.58 }, taillamp = { 1, 0.66 },
   outline = {
     { -1, 0.8 }, { -0.98, 0.93 }, { -0.9, 0.98 }, { -0.5, 1 }, { 0.5, 1 },
     { 0.86, 0.98 }, { 0.97, 0.9 }, { 1, 0.72 }, { 1, 0 },
@@ -668,7 +654,6 @@ plans.formula_kid = {
 -- round hips and a tall hoop wing over a short tail.
 plans.six_shooter = {
   corner = 0.35, axleShift = 0,
-  headlamp = { 0.86, 0.66 }, taillamp = { 0.97, 0.64 },
   outline = {
     { -1, 0.3 }, { -0.985, 0.58 }, { -0.95, 0.78 }, { -0.86, 0.93 }, { -0.7, 1 }, { -0.5, 0.99 },
     { -0.3, 0.9 }, { 0.2, 0.88 }, { 0.4, 0.94 }, { 0.58, 0.95 }, { 0.74, 0.89 }, { 0.86, 0.77 },
@@ -717,7 +702,6 @@ plans.six_shooter = {
 -- middle of the bonnet, and a tall wing on posts over the boot.
 plans.boxer = {
   corner = 0.2, axleShift = 0.2,
-  headlamp = { 0.9, 0.7 }, taillamp = { 0.99, 0.74 },
   outline = {
     { -1, 0.6 }, { -0.985, 0.8 }, { -0.94, 0.92 }, { -0.84, 0.96 }, { -0.78, 1 }, { -0.4, 1 },
     { -0.32, 0.94 }, { 0.34, 0.94 }, { 0.42, 1 }, { 0.74, 1 }, { 0.82, 0.96 }, { 0.92, 0.88 },
@@ -764,7 +748,6 @@ plans.boxer = {
 -- joined by a red line through the grille, a long roof and a thick back pillar.
 plans.tartan = {
   corner = 0.25, axleShift = 0.23,
-  headlamp = { 0.95, 0.68 }, taillamp = { 0.98, 0.72 },
   outline = {
     { -1, 0.7 }, { -0.99, 0.86 }, { -0.95, 0.94 }, { -0.86, 0.98 }, { -0.5, 1 }, { 0.3, 0.99 },
     { 0.6, 0.98 }, { 0.82, 0.94 }, { 0.94, 0.86 }, { 0.99, 0.7 }, { 1, 0.4 }, { 1, 0 },
@@ -803,7 +786,6 @@ plans.tartan = {
 -- intakes cut in ahead of the hips, the engine under glass, and a wide tail.
 plans.screamer = {
   corner = 0.08, axleShift = -0.3,
-  headlamp = { 0.88, 0.72 }, taillamp = { 0.98, 0.7 },
   outline = {
     { -1, 0.62 }, { -0.98, 0.84 }, { -0.9, 0.96 }, { -0.78, 1 }, { -0.42, 1 }, { -0.3, 0.94 },
     { 0.2, 0.9 }, { 0.36, 0.94 }, { 0.72, 0.95 }, { 0.9, 0.84 }, { 0.97, 0.68 }, { 1, 0.44 }, { 1, 0 },
@@ -850,7 +832,6 @@ plans.screamer = {
 -- racing stripes in three colours down both sides.
 plans.killer_b = {
   corner = 0.12, axleShift = -0.24,
-  headlamp = { 0.97, 0.66 }, taillamp = { 0.99, 0.72 },
   outline = {
     { -1, 0.72 }, { -0.98, 0.88 }, { -0.92, 0.92 }, { -0.86, 1 }, { -0.38, 1 }, { -0.32, 0.92 },
     { 0.36, 0.92 }, { 0.42, 1 }, { 0.82, 1 }, { 0.88, 0.92 }, { 0.98, 0.86 }, { 1, 0.6 }, { 1, 0 },
@@ -896,7 +877,6 @@ plans.killer_b = {
 -- flares, a hardtop in panels with rounded edges and the spare on the back door.
 plans.buckaroo = {
   corner = 0.22, axleShift = 0.2,
-  headlamp = { 0.97, 0.68 }, taillamp = { 0.99, 0.78 },
   outline = {
     { -1, 0.74 }, { -0.99, 0.86 }, { -0.95, 0.91 }, { -0.86, 0.92 }, { -0.82, 0.99, 0.12 }, { -0.32, 0.99, 0.12 },
     { -0.28, 0.92 }, { 0.36, 0.92 }, { 0.4, 0.99, 0.12 }, { 0.84, 0.99, 0.12 }, { 0.88, 0.93 }, { 0.95, 0.9 },
@@ -943,7 +923,6 @@ plans.buckaroo = {
 -- the doors, a glass roof and a spoiler curling off it.
 plans.zapper = {
   corner = 0.2, axleShift = 0.07,
-  headlamp = { 0.96, 0.66 }, taillamp = { 0.97, 0.6 },
   outline = {
     { -1, 0.58 }, { -0.99, 0.76 }, { -0.96, 0.87 }, { -0.9, 0.94 }, { -0.8, 0.98 }, { -0.62, 1 },
     { -0.44, 0.98 }, { -0.2, 0.95 }, { 0.3, 0.95 }, { 0.5, 0.99 }, { 0.7, 0.99 }, { 0.84, 0.95 },
@@ -993,7 +972,6 @@ plans.zapper = {
 -- arches, a tall carbon wing on posts, and four round lamps across the tail.
 plans.kaiju = {
   corner = 0.14, axleShift = 0.1,
-  headlamp = { 0.92, 0.66 }, taillamp = { 0.99, 0.6 },
   outline = {
     { -1, 0.66 }, { -0.99, 0.84 }, { -0.95, 0.94 }, { -0.86, 0.98 }, { -0.78, 1 }, { -0.42, 1 },
     { -0.36, 0.95 }, { 0.3, 0.95 }, { 0.36, 1 }, { 0.76, 1 }, { 0.86, 0.97 }, { 0.95, 0.9 },
@@ -1056,7 +1034,6 @@ plans.kaiju = {
 -- lamps climbing up its corners.
 plans.zigzag = {
   corner = 0.3, axleShift = 0.05,
-  headlamp = { 0.92, 0.66 }, taillamp = { 0.97, 0.66 },
   outline = {
     { -1, 0.5 }, { -0.985, 0.7 }, { -0.94, 0.84 }, { -0.86, 0.94 }, { -0.74, 0.99 }, { -0.58, 1 },
     { -0.44, 0.97 }, { -0.3, 0.9 }, { 0.12, 0.87 }, { 0.32, 0.92 }, { 0.62, 0.94 }, { 0.82, 0.9 },

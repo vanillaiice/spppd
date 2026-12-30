@@ -31,6 +31,24 @@ h.describe("modes", function()
     h.assertTrue(not modes.has("freestyle", "opponents") and not modes.has("trial", "opponents"))
   end)
 
+  h.it("setup offers GARAGE, but not in the browser, which comes without the models", function()
+    local web = require("src.web")
+    local was = web.on
+    local function offered()
+      for _, row in ipairs(menu.rows("setup")) do
+        if row.id == "garage" then return true end
+      end
+      return false
+    end
+    web.on = false
+    local desktop = offered()
+    web.on = true
+    local browser = offered()
+    web.on = was
+    h.assertTrue(desktop)
+    h.assertTrue(not browser)
+  end)
+
   h.it("picking a mode on PLAY opens its setup, with its rows", function()
     local saved = settings.mode
     local function labels()

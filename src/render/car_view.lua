@@ -6,6 +6,7 @@ local vfx = require("src.vfx_manager")
 local speedCues = require("src.speed_cues")
 local skids = require("src.skid_manager")
 local damage = require("src.render.car_damage")
+local carPieces = require("src.render.car_pieces")
 local wreckage = require("src.render.wreckage")
 local carLight = require("src.render.car_light")
 local settings = require("src.settings")
@@ -72,10 +73,6 @@ local POP_FLASHES = 8      -- at most this many lit on a car at once
 local AIR_BURST = 8
 local AIR_RATE = 110
 local AIR_JET = 420
--- Each layout's pipes, as shares of half the car's width across the tail.
-local EXHAUST_TIPS = sprites.EXHAUST_TIPS
-view.EXHAUST_TIPS = EXHAUST_TIPS
-local TIP_BEHIND = 0.1     -- m past the back bumper the air starts
 -- Share of a burning tyre's slip speed its smoke is thrown back with. The smoke
 -- keeps a fifth of what it's given and slows fast, so a full burnout's trails
 -- about a car length behind.
@@ -85,6 +82,7 @@ local BURNOUT_THROW = 1.5
 -- few bits without wrecking, but at most every DEBRIS_GAP seconds.
 local WRECK_SMOKE = 8
 local WRECK_DEBRIS = 12
+local CHIPS = 0.45         -- the bits' size off a car whose real parts come off: only chips are left to add
 local HIT_DEBRIS = 0.35
 view.HIT_DEBRIS = HIT_DEBRIS  -- the race log notes hits this hard, for replays
 local DEBRIS_GAP = 0.25
@@ -143,15 +141,33 @@ local function neonColor(car)
   return push(c[1]), push(c[2]), push(c[3])
 end
 
--- The tailpipe ends, in the car's own frame, for boost's air. Worked out again
--- when freestyle swaps the car.
-local function exhaustTips(car, fx)
-  if fx.tipsFor ~= car.spec then
-    fx.tips, fx.tipsFor = {}, car.spec
-    local hw = car.width / 2
-    for i, share in ipairs(EXHAUST_TIPS[car.spec.exhaust or "split"] or EXHAUST_TIPS.split) do
-      fx.tips[i] = { -car.length / 2 - TIP_BEHIND * M, share * hw }
+-- sprites.points in px, once for each spec: freestyle swaps a car's.
+local pointsFor = setmetatable({}, { __mode = "k" })
+local function pointsOf(spec)
+  local points = pointsFor[spec]
+  if not points then
+    local function px(p) return p and { p[1] * M, p[2] * M } end
+    local found = sprites.points(spec)
+    points = { tips = {}, brake = px(found.brake) }
+    for i, tip in ipairs(found.tips) do
+      points.tips[i] = px(tip)
+      points.tips[i].piece = tip.piece
     end
+    for _, name in ipairs({ "head", "tail", "reverse" }) do
+      points[name] = { px(found[name][1]), px(found[name][2]) }
+    end
+    pointsFor[spec] = points
+  end
+  return points
+end
+
+-- The ends of the tailpipes still on the car, in its own frame.
+local function exhaustTips(car, fx)
+  fx.tips = pointsOf(car.spec).tips
+  if fx.gone then
+    local left = {}
+    for _, tip in ipairs(fx.tips) do if not fx.gone[tip.piece] then left[#left + 1] = tip end end
+    fx.tips = left
   end
   return fx.tips
 end
@@ -328,7 +344,8 @@ local function shatter(car, lx, ly, count, offWall)
   if len < 1e-6 then nx, ny, len = 1, 0, 1 end
   local vx, vy = car.body:getLinearVelocity()
   local away = offWall and -1 or 1
-  vfx.shatter(wx, wy, away * nx / len, away * ny / len, vx, vy, count, car.color, offWall and 1.4 or 1.1)
+  vfx.shatter(wx, wy, away * nx / len, away * ny / len, vx, vy, count, car.color, offWall and 1.4 or 1.1,
+    carPieces.of(car.spec) and CHIPS or 1)
 end
 
 -- A contact at wx, wy in the world, strength being impulse / 9000, against a
@@ -363,6 +380,7 @@ end
 -- Whole again: after a wreck, a reset, or another car swapped in.
 function view.mend(car)
   local fx = fxOf(car)
+  fx.gone, fx.opened = nil, nil
   fx.owner, fx.missing, fx.wheelGone, fx.lost, fx.lamps = {}, {}, {}, 0, {}
   fx.dents, fx.dentsChanged, fx.wreckAt = {}, true, nil
 end
@@ -422,6 +440,7 @@ local function tearOff(car, fx, name, power)
   if not cells then return false end
   fx.missing[#fx.missing + 1] = name
   fx.dentsChanged = true
+  sprite = fx.opened or sprite
   local mesh, cx, cy = damage.pieceMesh(grid, fx.dents, fx.owner, cells)
   local lx, ly = (cx - sprite.ox) / sprite.ppm, (cy - sprite.oy) / sprite.ppm
   local x, y = car:toWorld(lx, ly)
@@ -438,6 +457,36 @@ local function tearOff(car, fx, name, power)
   return true
 end
 
+-- Knocks real parts off the car (src/render/car_pieces.lua), a list of names, and throws
+-- them as hard as power. Returns whether any came off.
+local function knockOff(car, fx, names, power)
+  if not names[1] then return false end
+  fx.gone = fx.gone or {}
+  for _, name in ipairs(names) do
+    fx.gone[name] = true
+    if name:find("^headlight") then fx.lamps[name:find("left") and "noseL" or "noseR"] = "out" end
+  end
+  if not love.graphics or not carPieces.ready(car.spec) then return true end
+  local whole = sprites.get(car.spec, nil, car.livery and car.livery.id)
+  fx.opened = carPieces.opened(whole, car.spec, fx.gone)
+  local vx, vy = car.body:getLinearVelocity()
+  for _, name in ipairs(names) do
+    local part, lx, ly = carPieces.bit(whole, car.spec, name)
+    local x, y = car:toWorld(lx, ly)
+    local nx, ny = outFrom(car, x, y, lx)
+    local kick = random(2, 5.5) * power * M
+    wreckage.add({
+      x = x, y = y, a = car.body:getAngle(), part = part, color = car.color,
+      vx = vx * random(0.7, 0.95) + nx * kick, vy = vy * random(0.7, 0.95) + ny * kick,
+      va = random(-6, 6) * power, z = 0.4, vz = random(2.5, 5) * power,
+      -- A door starts edge on, as it sat, and falls open; a bonnet starts flat.
+      tumble = part.turns and 1.25 or 0, spinOver = random(5, 11) * (part.turns and -1 or love.math.random() < 0.5 and -1 or 1),
+      life = BIT_LIFE, loud = car.isPlayer,
+    })
+  end
+  return true
+end
+
 -- Where a crash is put down to, in car metres: the last hard contact, or the nose.
 local function hitPoint(car, fx)
   local last = fx.lastHit
@@ -451,12 +500,16 @@ function view.stagger(car, hit)
   local lx, ly = hitPoint(car, fx)
   local name = (lx >= 0 and "nose" or "tail") .. (ly < 0 and "L" or "R")
   local power = 0.6 + 0.4 * math.min(1, (hit or 8) / 15)
-  if fx.lost < MAX_LOST and not hasLost(fx, name) and tearOff(car, fx, name, power) then
+  if carPieces.of(car.spec) then
+    if fx.lost < MAX_LOST and knockOff(car, fx, { carPieces.next(car.spec, fx.gone or {}, lx, ly) }, power) then
+      fx.lost = fx.lost + 1
+    end
+  elseif fx.lost < MAX_LOST and not hasLost(fx, name) and tearOff(car, fx, name, power) then
     fx.lost = fx.lost + 1
   end
   -- The lamp went with the corner, or took the knock if it's still on.
   local corner = lampCorner(car, lx, ly)
-  if corner then fx.lamps[corner] = hasLost(fx, name) and "out" or "flicker" end
+  if corner and fx.lamps[corner] ~= "out" then fx.lamps[corner] = hasLost(fx, name) and "out" or "flicker" end
   damage.dent(fx.dents, lx, ly, 0.2)
   fx.dentsChanged = true
   shatter(car, lx, ly, 6, true)
@@ -475,6 +528,16 @@ local function startWreck(car, fx)
   fx.hop = 0
   local wx, wy = car:toWorld(lx * 0.6, ly * 0.6)
   local vx, vy = car.body:getLinearVelocity()
+  local square = math.abs(ly) < car.width / 2 / M * SQUARE_ON
+  local real = carPieces.of(car.spec)
+  if real then
+    local names = carPieces.wreck(car.spec, fx.gone or {}, lx, ly, square)
+    if hit >= SPLIT_HIT then
+      names = {}
+      for _, p in ipairs(real.list) do if not (fx.gone and fx.gone[p.name]) then names[#names + 1] = p.name end end
+    end
+    knockOff(car, fx, names, hit >= SPLIT_HIT and 1.3 or 1)
+  end
   if hit >= SPLIT_HIT then
     tearOff(car, fx, nose and "frontHalf" or "rearHalf", 1.3)
     for i = 1, 4 do throwWheel(car, fx, i, 1.2) end
@@ -483,8 +546,10 @@ local function startWreck(car, fx)
     vfx.flame(mx, my, vx * 0.4, vy * 0.4, 26)
     vfx.smokeBurst(mx, my, vx * 0.3, vy * 0.3, 4)
   else
-    tearOff(car, fx, nose and "front" or "rear", 1)
-    local square = math.abs(ly) < car.width / 2 / M * SQUARE_ON
+    -- A single-seater has no bumper to take the end off with.
+    if not real or not real.byName[nose and "bumper_front" or "bumper_rear"] and carPieces.zone(car.spec, lx) ~= "side" then
+      tearOff(car, fx, nose and "front" or "rear", 1)
+    end
     for i, w in ipairs(car.model.wheels) do
       if w.front == nose and (square or (w.y < 0) == (ly < 0)) then throwWheel(car, fx, i, 1) end
     end
@@ -583,6 +648,10 @@ function view.updateFx(car, dt, alpha)
   end
   blowAir(car, fx, boosting and not fx.boosting, dt, x, y, a)
   fx.boosting = boosting
+  if fx.partsFor ~= car.spec then
+    fx.partsFor = car.spec
+    if love.graphics then carPieces.ready(car.spec) end
+  end
   local back = a + math.pi
 
   local ca, sa = math.cos(a), math.sin(a)
@@ -903,7 +972,7 @@ function view.draw(car, x, y, angle, alpha, env)
     local grow = 1 + hopHeight(fx) * HOP_GROWTH
     love.graphics.scale(grow, grow)
   end
-  local shift, _, _, wide = sprites.layout(car.spec)
+  local shift, wide = sprites.layout(car.spec)
   for i = 1, 4 do
     if not (fx and fx.wheelGone[i]) then drawWheel(model.wheels[i], model.steer, shift, wide) end
   end
@@ -922,6 +991,7 @@ function view.draw(car, x, y, angle, alpha, env)
     love.graphics.pop()
     return
   end
+  sprite = fx and fx.opened or sprite
   love.graphics.setColor(c[1], c[2], c[3], alpha)
   if bent then
     bent:setTexture(sprite.paint)
@@ -1058,32 +1128,35 @@ end
 function view.drawLamps(car, x, y, angle)
   -- A wreck's lights are out.
   if wrecked(car) then return end
-  local hl, hw = car.length / 2, car.width / 2
   local model = car.model
   local braking = model.brake > 0.05
   local reversing = model.reverse
   local beams = car.lowBeam or car.highBeam
-  local _, head, tail = sprites.layout(car.spec)
-  local tx, ty = -hl * tail[1], hw * tail[2]
+  local points = pointsOf(car.spec)
   local left, right, high = view.headlamps(car)
-  for side = -1, 1, 2 do
-    local s = side < 0 and "L" or "R"
+  for i = 1, 2 do
+    local s = i == 1 and "L" or "R"
+    local tx, ty = points.tail[i][1], points.tail[i][2]
     local back = view.lampLevel(car, "tail" .. s)
     if back > 0 then
       if braking then
         -- A tight hot centre inside each diffuse red pool.
-        lamp(x, y, angle, tx, ty * side, 1, .32, .16, .95 * back, .88 * M)
-        lamp(x, y, angle, tx, ty * side, 1, 0.08, 0.05, back, 3.4 * M)
+        lamp(x, y, angle, tx, ty, 1, .32, .16, .95 * back, .88 * M)
+        lamp(x, y, angle, tx, ty, 1, 0.08, 0.05, back, 3.4 * M)
       elseif beams then
-        lamp(x, y, angle, tx, ty * side, 0.7, 0.05, 0.04, 0.7 * back, 2.2 * M)
+        lamp(x, y, angle, tx, ty, 0.7, 0.05, 0.04, 0.7 * back, 2.2 * M)
       end
-      if reversing then lamp(x, y, angle, -hl, hw * 0.3 * side, 1, 1, 1, 0.8 * back, 1.8 * M) end
+      if reversing then lamp(x, y, angle, points.reverse[i][1], points.reverse[i][2], 1, 1, 1, 0.8 * back, 1.8 * M) end
     end
-    local front = side < 0 and left or right
+    local front = i == 1 and left or right
     if front > 0 then
       local b = high and 1 or 0.7
-      lamp(x, y, angle, hl * head[1], hw * head[2] * side, 1, 0.96, 0.82, b * front, 2.6 * M)
+      lamp(x, y, angle, points.head[i][1], points.head[i][2], 1, 0.96, 0.82, b * front, 2.6 * M)
     end
+  end
+  if braking and points.brake then
+    local back = math.max(view.lampLevel(car, "tailL"), view.lampLevel(car, "tailR"))
+    lamp(x, y, angle, points.brake[1], points.brake[2], 1, .15, .08, .8 * back, 1.2 * M)
   end
   if flaming(car) then
     for side = -1, 1, 2 do

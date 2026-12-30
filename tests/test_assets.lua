@@ -2,6 +2,7 @@ local h = require("tests.harness")
 local assets = require("src.assets")
 local check = require("tests.art_check")
 local garage = require("src.entities.garage")
+local sprites = require("src.render.car_sprites")
 
 -- A car of the game's in all but name: every real one has art that ships.
 local spec = {}
@@ -106,6 +107,40 @@ h.describe("assets", function()
       end
     end
     h.assertEq(count, #garage, "one for every car")
+  end)
+
+  h.it("fire and light come from where the model has them", function()
+    for _, car in ipairs(garage) do
+      h.assertTrue(assets.carPoints(car), car.id .. " has its points")
+      local points = sprites.points(car)
+      h.assertEq(#points.tips == 0, car.exhaust == "none", car.id)
+      h.assertTrue(points.head[1][2] < 0 and points.head[2][2] > 0, car.id .. ": left, then right")
+      h.assertTrue(points.tail[1][2] < 0 and points.tail[2][2] > 0, car.id .. ": left, then right")
+    end
+    h.assertEq(#sprites.points(garage.byId("killer_b")).tips, 2, "its two pipes in the middle")
+    local corner = sprites.points(garage.byId("tofu_runner")).tips
+    h.assertTrue(#corner == 1 and corner[1][2] > 0, "one pipe, on the right")
+  end)
+
+  h.it("a car with no points, or with ones that can't be used, gets the usual places", function()
+    local POINTS = "assets/cars/testcar/points.json"
+    local plain = {}
+    for k, v in pairs(spec) do plain[k] = v end
+    plain.exhaust = "corner"
+    h.assertEq(#sprites.points(plain).tips, 1)
+    h.assertEq(next(assets.problems), nil)
+    for text, why in pairs({ ["{"] = "JSON", ["{}"] = "exhaust list", ['{"exhaust":[{}]}'] = "no place",
+      ['{"exhaust":[],"headlight_left":{"at":[1,1,1]}}'] = "place and size" }) do
+      with({ [POINTS] = text }, function()
+        h.assertEq(#sprites.points(plain).tips, 1, why)
+        h.assertTrue((assets.problems[POINTS] or ""):find(why, 1, true), why)
+      end)
+    end
+    with({ [POINTS] = '{"exhaust":[{"at":[-1.9,0.4,0.3]}],"tail_light":{"at":[-2,0,0.7],"size":[0.1,1.5,0.1]}}' }, function()
+      local points = sprites.points(plain)
+      h.assertEq(points.tips[1][2], -0.4, "left is up the picture")
+      h.assertTrue(math.abs(points.tail[2][2] - 0.6) < 1e-9, "a bar shines near its ends")
+    end)
   end)
 
   h.it("art that can't be used leaves the drawn car, and says why once", function()

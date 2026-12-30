@@ -1,10 +1,12 @@
 local h = require("tests.harness")
+local assets = require("src.assets")
 local damage = require("src.render.car_damage")
 local garage = require("src.entities.garage")
 local Track = require("src.sim.track")
 local Race = require("src.sim.race")
 local catalog = require("src.tracks.catalog")
 local car_view = require("src.render.car_view")
+local car_pieces = require("src.render.car_pieces")
 local wreckage = require("src.render.wreckage")
 local vfx = require("src.vfx_manager")
 
@@ -67,17 +69,22 @@ h.describe("crash damage", function()
     h.assertEq(#a + #b, g.cols * g.rows)
   end)
 
-  local function withCar(fn)
+  -- A car with no pieces.json, or the one called id with its own.
+  local function withCar(fn, id)
+    local carPieces, spec = assets.carPieces, {}
+    for k, v in pairs(garage.byId(id or "hot_hatch")) do spec[k] = v end
+    if not id then assets.carPieces = function() end end
     local saved = {}
     for _, k in ipairs({ "dust", "scrape", "smokeBurst", "steamBurst", "shatter", "flame", "clods" }) do
       saved[k], vfx[k] = vfx[k], function() end
     end
     local race = Race.new({ mode = "race", track = Track.new(catalog.find("mirage").def), laps = 1, opponents = 0,
-      spec = garage.byId("hot_hatch"), seed = 7, startDelay = 0.2 })
+      spec = spec, seed = 7, startDelay = 0.2 })
     wreckage.clear()
     local ok, err = pcall(fn, race.player)
     for k, f in pairs(saved) do vfx[k] = f end
     race:destroy()
+    assets.carPieces = carPieces
     if not ok then error(err, 0) end
   end
 
@@ -180,6 +187,67 @@ h.describe("crash damage", function()
       h.assertEq(car.fx.missing[1], "frontHalf")
       h.assertEq(wheelsGone(car), "FL FR RL RR")
     end)
+  end)
+
+  h.it("a car with real parts loses the ones that were hit, and comes back whole", function()
+    withCar(function(car)
+      local function lost()
+        local names = {}
+        for name in pairs(car.fx and car.fx.gone or {}) do names[#names + 1] = name end
+        table.sort(names)
+        return table.concat(names, " ")
+      end
+      local function crash(lx, ly, hit)
+        car.wreck = nil
+        car_view.updateFx(car, 1 / 60)
+        h.assertEq(lost(), "", "whole")
+        hitAt(car, lx, ly)
+        car.wreck, car.wreckHit = 1, hit
+        car_view.updateFx(car, 1 / 60)
+      end
+      hitAt(car, 2, -0.6)
+      car_view.stagger(car, 10)
+      h.assertEq(lost(), "bumper_front")
+      hitAt(car, 2, -0.6)
+      car_view.stagger(car, 10)
+      h.assertEq(lost(), "bumper_front headlight_left")
+      h.assertEq(car_view.lampLevel(car, "noseL"), 0, "and its light with it")
+      car.wreck = 1
+      car_view.updateFx(car, 1 / 60)
+      crash(0.2, 0.8, 18)
+      h.assertEq(lost(), "door_right mirror_right")
+      crash(-2, 0, 18)
+      h.assertEq(lost(), "boot bumper_rear exhaust_left exhaust_right wing")
+      crash(2, 0.5, 18)
+      h.assertEq(lost(), "bonnet bumper_front headlight_right")
+      h.assertEq(wheelsGone(car), "FR")
+      crash(2, 0.5, 30)
+      h.assertEq(#car_pieces.of(car.spec).list, select(2, lost():gsub("%S+", "")), "the lot")
+      h.assertEq(car.fx.missing[1], "frontHalf")
+    end, "rocket")
+  end)
+
+  h.it("every car has real parts to lose, wherever it's hit", function()
+    for _, spec in ipairs(garage) do
+      local set = car_pieces.of(spec)
+      h.assertTrue(set, spec.id)
+      local along = spec.length / 2 * 0.9
+      for _, lx in ipairs({ along, -along }) do
+        h.assertTrue(car_pieces.next(spec, {}, lx, 0.5), spec.id .. " at " .. lx)
+        h.assertTrue(#car_pieces.wreck(spec, {}, lx, 0.5, false) > 0, spec.id)
+      end
+      local gone, count = {}, 0
+      for _, name in ipairs(car_pieces.wreck(spec, {}, along, 0, true)) do gone[name] = true end
+      for _ in pairs(gone) do count = count + 1 end
+      h.assertEq(count, #car_pieces.wreck(spec, {}, along, 0, true), spec.id .. ": none twice")
+      h.assertTrue(assets.carBroken(spec), spec.id .. " has their pictures")
+      local w, height = assets.carBroken(spec).paint:getDimensions()
+      for _, p in ipairs(set.list) do
+        for _, box in ipairs({ p.on, p.off }) do
+          h.assertTrue(box[1] >= 0 and box[2] >= 0 and box[1] + box[3] <= w and box[2] + box[4] <= height, spec.id .. " " .. p.name)
+        end
+      end
+    end
   end)
 
   h.it("bits bounce, slide to a stop and are cleared away", function()

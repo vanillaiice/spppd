@@ -565,7 +565,8 @@ local function setupRows()
         return t("value.songs", { n = #radio.tracks })
       end, activate = function() radio.openFolder() end, hint = t("hint.musicFolder", { formats = MUSIC_FORMATS }) }
   end
-  rows[#rows + 1] = { id = "garage", activate = function() menu.go("garage") end }
+  -- The browser build comes without the models, to load sooner: bin/web-build.
+  if not web.on then rows[#rows + 1] = { id = "garage", activate = function() menu.go("garage") end } end
   rows[#rows + 1] = { id = "start", activate = function() menu.startRace() end }
   return rows
 end

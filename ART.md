@@ -93,7 +93,25 @@ dome. A 3D program makes one easily, and nobody has to paint it by hand.
 - **Crashes** tear and dent your picture by themselves. No damaged version is needed.
 - **No real badges, names or number plates.**
 
-Tailpipes sit at the back bumper, where the game's fire and air come out. Distances are
+`points.json`, also optional, says where the car's fire and light come from, in metres from the
+middle of the car on the floor: forward, left, up.
+
+```json
+{
+ "exhaust": [{"at": [-2.3, -0.49, 0.27]}],
+ "headlight_left": {"at": [2.1, 0.6, 0.6], "size": [0.1, 0.3, 0.1]}
+}
+```
+
+`exhaust` has the end of every tailpipe, or nothing for an electric car. The game also uses
+`headlight`, `tail_light` and `reverse`, each with `_left` and `_right` (or neither for one lamp across
+the car), and `brake_light`. For the cars modelled in Blender it's written by itself, with more lamps than the
+game lights so far.
+
+`pieces.json` and the three `broken_*.png` are what a crash knocks off the car: the car without its
+panels, and every panel by itself. `bin/cars` makes them for a car whose script says where its `ENGINE` is. A car without them tears along jagged lines instead.
+
+Without `points.json` the lamps get usual places, and tailpipes sit at the back bumper. Distances are
 from the centre line, as a share of half the car's width:
 
 | Tailpipes | Where |
@@ -104,11 +122,11 @@ from the centre line, as a share of half the car's width:
 | `quad` | Two each side, 50% and 74% out |
 | `none` | None |
 
-All 24 cars are modelled in Blender. Each has a file in
-`art/blender/cars/`, and `bin/blender-cars <car>` makes its three pictures from that, and
-the `model.bin` the GARAGE screen shows. `bin/blender-sheet <car> out.png` puts it all in
-one picture, beside the car the game draws in code. They need Blender 5.3, and Python with
-NumPy, SciPy and Pillow. Only one Blender runs at a time, with a limit on its memory.
+All 24 cars are modelled in Blender, in the `models` repository, under `toys/`. Each has
+a file in its `blender/cars/`, and `bin/cars <car>` there makes the three pictures and the
+`model.bin` the GARAGE screen shows. Here, `bin/import-models` copies them into `assets/`,
+and `bin/blender-sheet <car> out.png` puts it all in one picture, beside the car the game
+draws in code. Change a model there, never its files here.
 
 The garage:
 
@@ -169,8 +187,8 @@ each is placed at 0.75 to 1.45 times that.
 - They stand by the hundred, so a tree has to look good next to copies of itself.
 - **Other sizes** work if they're square, with sides of 32, 64, 128, 256 or 512 pixels.
 
-Today's are modelled in Blender: the shapes are in `art/blender/world.py` and the colours in
-`art/blender/world_ink.py`, and `bin/blender-world <name>` makes them.
+Today's are modelled in Blender: in `models/toys`, the shapes are in `blender/world.py` and
+the colours in `blender/world_ink.py`, and `bin/world <name>` makes them.
 
 ## Buildings and props
 
@@ -198,8 +216,8 @@ do as long as the shape of the canvas is right.
   and everything on a roof, which never turn.
 - The game adds the shadow on the ground.
 
-Today's are modelled in Blender: `art/blender/props.py` has the shapes,
-`art/blender/props_ink.py` the colours, and `bin/blender-props <name>` makes them.
+Today's are modelled in Blender: in `models/toys`, `blender/props.py` has the shapes,
+`blender/props_ink.py` the colours, and `bin/props <name>` makes them.
 
 Boards carry supporters' names in the game's own lettering, so they need no logos.
 
