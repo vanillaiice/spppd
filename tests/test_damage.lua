@@ -1,4 +1,5 @@
 local h = require("tests.harness")
+local assets = require("src.assets")
 local damage = require("src.render.car_damage")
 local garage = require("src.entities.garage")
 local Track = require("src.sim.track")
@@ -68,17 +69,22 @@ h.describe("crash damage", function()
     h.assertEq(#a + #b, g.cols * g.rows)
   end)
 
+  -- A car with no pieces.json, or the one called id with its own.
   local function withCar(fn, id)
+    local carPieces, spec = assets.carPieces, {}
+    for k, v in pairs(garage.byId(id or "hot_hatch")) do spec[k] = v end
+    if not id then assets.carPieces = function() end end
     local saved = {}
     for _, k in ipairs({ "dust", "scrape", "smokeBurst", "steamBurst", "shatter", "flame", "clods" }) do
       saved[k], vfx[k] = vfx[k], function() end
     end
     local race = Race.new({ mode = "race", track = Track.new(catalog.find("mirage").def), laps = 1, opponents = 0,
-      spec = garage.byId(id or "hot_hatch"), seed = 7, startDelay = 0.2 })
+      spec = spec, seed = 7, startDelay = 0.2 })
     wreckage.clear()
     local ok, err = pcall(fn, race.player)
     for k, f in pairs(saved) do vfx[k] = f end
     race:destroy()
+    assets.carPieces = carPieces
     if not ok then error(err, 0) end
   end
 
@@ -219,6 +225,29 @@ h.describe("crash damage", function()
       h.assertEq(#car_pieces.of(car.spec).list, select(2, lost():gsub("%S+", "")), "the lot")
       h.assertEq(car.fx.missing[1], "frontHalf")
     end, "rocket")
+  end)
+
+  h.it("every car has real parts to lose, wherever it's hit", function()
+    for _, spec in ipairs(garage) do
+      local set = car_pieces.of(spec)
+      h.assertTrue(set, spec.id)
+      local along = spec.length / 2 * 0.9
+      for _, lx in ipairs({ along, -along }) do
+        h.assertTrue(car_pieces.next(spec, {}, lx, 0.5), spec.id .. " at " .. lx)
+        h.assertTrue(#car_pieces.wreck(spec, {}, lx, 0.5, false) > 0, spec.id)
+      end
+      local gone, count = {}, 0
+      for _, name in ipairs(car_pieces.wreck(spec, {}, along, 0, true)) do gone[name] = true end
+      for _ in pairs(gone) do count = count + 1 end
+      h.assertEq(count, #car_pieces.wreck(spec, {}, along, 0, true), spec.id .. ": none twice")
+      h.assertTrue(assets.carBroken(spec), spec.id .. " has their pictures")
+      local w, height = assets.carBroken(spec).paint:getDimensions()
+      for _, p in ipairs(set.list) do
+        for _, box in ipairs({ p.on, p.off }) do
+          h.assertTrue(box[1] >= 0 and box[2] >= 0 and box[1] + box[3] <= w and box[2] + box[4] <= height, spec.id .. " " .. p.name)
+        end
+      end
+    end
   end)
 
   h.it("bits bounce, slide to a stop and are cleared away", function()

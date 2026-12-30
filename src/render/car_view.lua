@@ -546,7 +546,10 @@ local function startWreck(car, fx)
     vfx.flame(mx, my, vx * 0.4, vy * 0.4, 26)
     vfx.smokeBurst(mx, my, vx * 0.3, vy * 0.3, 4)
   else
-    if not real then tearOff(car, fx, nose and "front" or "rear", 1) end
+    -- A single-seater has no bumper to take the end off with.
+    if not real or not real.byName[nose and "bumper_front" or "bumper_rear"] and carPieces.zone(car.spec, lx) ~= "side" then
+      tearOff(car, fx, nose and "front" or "rear", 1)
+    end
     for i, w in ipairs(car.model.wheels) do
       if w.front == nose and (square or (w.y < 0) == (ly < 0)) then throwWheel(car, fx, i, 1) end
     end

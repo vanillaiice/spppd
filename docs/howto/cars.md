@@ -90,6 +90,9 @@ LUA
 7. When it's right, commit it in `models`, then `bin/import-models` here and commit
    `assets/` with `MODELS.lock`.
 
+`pieces.json` and the three `broken_*.png` are the panels a crash knocks off. `bin/cars` in the models repo makes them
+when the car's script has an `ENGINE` line (`"front"`, `"rear"` or `"none"`), and `src/render/car_pieces.lua` picks which ones go.
+
 ### Reading a model file
 
 Metres: x to the nose, y to the car's **left**, z up. In `build()`:

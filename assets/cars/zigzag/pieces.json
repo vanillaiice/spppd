@@ -1,0 +1,15 @@
+{"pieces": [
+ {"name": "exhaust_left", "at": [22, 56], "turns": false, "on": [123, 578, 30, 15], "off": [153, 578, 30, 15]},
+ {"name": "exhaust_right", "at": [22, 152], "turns": false, "on": [183, 578, 30, 15], "off": [213, 578, 30, 15]},
+ {"name": "bumper_front", "at": [367, 33], "turns": true, "on": [125, 223, 47, 157], "off": [172, 223, 54, 157]},
+ {"name": "headlight_left", "at": [367, 45], "turns": false, "on": [393, 497, 41, 27], "off": [0, 578, 41, 27]},
+ {"name": "headlight_right", "at": [367, 151], "turns": false, "on": [41, 578, 41, 27], "off": [82, 578, 41, 27]},
+ {"name": "bonnet", "at": [296, 54], "turns": false, "on": [268, 223, 99, 115], "off": [0, 382, 99, 115]},
+ {"name": "bumper_rear", "at": [29, 32], "turns": true, "on": [0, 223, 54, 159], "off": [54, 223, 71, 159]},
+ {"name": "mirror_left", "at": [255, 32], "turns": false, "on": [309, 497, 21, 29], "off": [330, 497, 21, 29]},
+ {"name": "mirror_right", "at": [255, 162], "turns": false, "on": [351, 497, 21, 29], "off": [372, 497, 21, 29]},
+ {"name": "wing", "at": [47, 53], "turns": false, "on": [226, 223, 21, 117], "off": [247, 223, 21, 117]},
+ {"name": "door_left", "at": [158, 32], "turns": true, "off": [99, 382, 113, 93], "on": [83, 497, 113, 40]},
+ {"name": "door_right", "at": [158, 151], "turns": true, "off": [212, 382, 113, 93], "on": [196, 497, 113, 40]},
+ {"name": "boot", "at": [59, 71], "turns": false, "on": [325, 382, 83, 81], "off": [0, 497, 83, 81]}
+]}

@@ -109,8 +109,7 @@ the car), and `brake_light`. For the cars modelled in Blender it's written by it
 game lights so far.
 
 `pieces.json` and the three `broken_*.png` are what a crash knocks off the car: the car without its
-panels, and every panel by itself. `bin/cars` makes them for a car whose script says where its `ENGINE` is, so far only
-ROCKET. A car without them tears along jagged lines instead.
+panels, and every panel by itself. `bin/cars` makes them for a car whose script says where its `ENGINE` is. A car without them tears along jagged lines instead.
 
 Without `points.json` the lamps get usual places, and tailpipes sit at the back bumper. Distances are
 from the centre line, as a share of half the car's width:

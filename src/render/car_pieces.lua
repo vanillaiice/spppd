@@ -52,7 +52,7 @@ end
 -- and to the right, given what has gone (a set of names): the one that takes the hit
 -- first, then what's behind it. nil when there's nothing left there.
 local ORDER = {
-  front = { "bumper_front", "headlight", "bonnet" },
+  front = { "bumper_front", "wing_front", "headlight", "bonnet" },
   rear = { "bumper_rear", "exhaust", "boot", "wing", "spare" },
   side = { "mirror", "door", "door_front", "door_rear" },
 }
