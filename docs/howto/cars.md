@@ -107,6 +107,8 @@ draws everything on, for the race. `assembled` cuts the garage's model and the `
 
 - `Skin(body, cabin)` joins the shells into one skin. `s.done()` does the cutting, so decals come after it.
 - `s.panel("door", outline, "left", both=True)` cuts a panel out, with a gap round it.
+- Keep 3 cm of paint between a panel's gap and a window: a door is drawn from the side and a windscreen from above, so
+  they can cross without looking it. `bin/export` says "a gap 0 mm from the seal" when they do.
 - `s.glass`, `s.pocket` (a mouth or vent), `s.insert` (a lamp in its pocket) and `s.handle` go in the same skin.
 - An outline has to land on one surface. If it runs over an edge, the build stops and says `in pieces`.
 - Keep a door's front edge behind the windscreen: seen from the side, the screen's corner is there too.
