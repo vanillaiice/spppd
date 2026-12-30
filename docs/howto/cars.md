@@ -110,6 +110,10 @@ draws everything on, for the race. `assembled` cuts the garage's model and the `
 - Keep 3 cm of paint between a panel's gap and a window: a door is drawn from the side and a windscreen from above, so
   they can cross without looking it. `bin/export` says "a gap 0 mm from the seal" when they do.
 - `s.glass`, `s.pocket` (a mouth or vent), `s.insert` (a lamp in its pocket) and `s.handle` go in the same skin.
+  `s.lamp` is an insert with a dark housing round it. Lamps are named by colour and end of the car;
+  `name="fog"`, `"marker"` or `"brake_light"` overrides that.
+- `s.popup(outline)` makes a pop-up headlight each side: lid, housing and lamp on a hinge. `up=True` shows it open in GARAGE.
+- `s.paint` is a stripe: the skin itself in another colour. Make it before the glass and mouths it runs up to.
 - An outline has to land on one surface. If it runs over an edge, the build stops and says `in pieces`.
 - Keep a door's front edge behind the windscreen: seen from the side, the screen's corner is there too.
 - `bin/export pebble` checks the result: `OK`, or what has a hole or hangs in mid air.
