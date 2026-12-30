@@ -225,7 +225,10 @@ function sprites.points(spec)
   local hl, hw = spec.length / 2, spec.width / 2
   local tips = {}
   if found and spec.exhaust ~= "none" then
-    for i, pipe in ipairs(found.exhaust) do tips[i] = { pipe.at[1], -pipe.at[2] } end
+    for i, pipe in ipairs(found.exhaust) do
+      -- piece: what a crash knocks it off with (src/render/car_pieces.lua).
+      tips[i] = { pipe.at[1], -pipe.at[2], piece = pipe.name and pipe.name:gsub("_tip", ""):gsub("_%d+$", "") }
+    end
   end
   if not tips[1] then
     for i, share in ipairs(sprites.EXHAUST_TIPS[spec.exhaust or "split"] or sprites.EXHAUST_TIPS.split) do

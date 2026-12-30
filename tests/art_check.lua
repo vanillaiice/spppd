@@ -7,7 +7,8 @@ local schema = require("src.entities.vehicles.schema")
 
 local check = {}
 
-local CAR_FILES = { ["paint.png"] = true, ["detail.png"] = true, ["normal.png"] = true, ["model.bin"] = true, ["points.json"] = true }
+local CAR_FILES = { ["paint.png"] = true, ["detail.png"] = true, ["normal.png"] = true, ["model.bin"] = true, ["points.json"] = true,
+  ["pieces.json"] = true, ["broken_paint.png"] = true, ["broken_detail.png"] = true, ["broken_normal.png"] = true }
 local WHITE = { blob = true, smoke = true, beam = true }  -- the game colours these
 
 local function set(list)

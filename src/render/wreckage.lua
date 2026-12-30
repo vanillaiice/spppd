@@ -106,6 +106,16 @@ function wreckage.update(dt)
           bit.tumble = bit.tumble + (math.pi / 2 - bit.tumble % math.pi) * math.min(1, dt * 6)
         end
       end
+      -- A part turns over in the air and lies one side up or the other.
+      if bit.part then
+        if bit.z > 0 then
+          bit.tumble = bit.tumble + (bit.spinOver or 7) * dt
+        else
+          bit.spinOver = (bit.spinOver or 7) * 0.5
+          local flat = math.floor(bit.tumble / math.pi + 0.5) * math.pi
+          bit.tumble = bit.tumble + (flat - bit.tumble) * math.min(1, dt * 9)
+        end
+      end
       fence(bit)
       i = i + 1
     end
@@ -134,7 +144,38 @@ local function drawWheel(bit, x, y, scale, shadow)
   love.graphics.pop()
 end
 
+-- A part of the car, from src/render/car_pieces.lua: its picture squeezed as it turns
+-- over, and bare dark metal on its back.
+local UNDERSIDE = { 0.13, 0.13, 0.145 }
+local function drawPart(bit, x, y, scale, alpha, shadow)
+  local part = bit.part
+  local s, turn = part.scale * scale, math.cos(bit.tumble)
+  if math.abs(turn) < 0.09 then turn = turn < 0 and -0.09 or 0.09 end  -- edge on, it still has a thickness
+  local sx, sy = part.flipX and s * turn or s, part.flipX and s or s * turn
+  local function put(image) love.graphics.draw(image, part.quad, x, y, bit.a, sx, sy, part.w / 2, part.h / 2) end
+  if shadow then
+    put(part.sheet.paint)
+    put(part.sheet.detail)
+    return
+  end
+  if turn < 0 then
+    love.graphics.setColor(UNDERSIDE[1], UNDERSIDE[2], UNDERSIDE[3], alpha)
+    put(part.sheet.paint)
+    love.graphics.setColor(0.05, 0.05, 0.06, alpha)
+    put(part.sheet.detail)
+    return
+  end
+  local c = bit.color
+  -- It catches less light the more it's on edge.
+  local lit = 0.7 + 0.3 * turn
+  love.graphics.setColor(c[1] * lit, c[2] * lit, c[3] * lit, alpha)
+  put(part.sheet.paint)
+  love.graphics.setColor(lit, lit, lit, alpha)
+  put(part.sheet.detail)
+end
+
 local function drawPiece(bit, x, y, scale, alpha, shadow)
+  if bit.part then return drawPart(bit, x, y, scale, alpha, shadow) end
   local sprite = bit.sprite
   local s = sprite.scale * scale
   local mesh = bit.mesh

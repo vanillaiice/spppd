@@ -137,6 +137,42 @@ function assets.carPoints(spec)
   return points
 end
 
+local function isBox(b, n)
+  if type(b) ~= "table" or #b ~= n then return false end
+  for _, v in ipairs(b) do if type(v) ~= "number" then return false end end
+  return true
+end
+
+-- What a crash can knock off a car, lowest first, or nil: each has a name, at (its corner on
+-- the car's picture) and on and off, its places on the broken_*.png sheets.
+function assets.carPieces(spec)
+  local path = CARS .. "/" .. spec.bodyStyle .. "/pieces.json"
+  if not love.filesystem.getInfo(path, "file") then return nil end
+  local ok, found = pcall(json.decode, (love.filesystem.read(path)))
+  if not ok or type(found) ~= "table" or type(found.pieces) ~= "table" then return problem(path, "can't be read as a list of pieces") end
+  for i, p in ipairs(found.pieces) do
+    if type(p) ~= "table" or type(p.name) ~= "string" or not (isBox(p.at, 2) and isBox(p.on, 4) and isBox(p.off, 4)) then
+      return problem(path, ("piece %d needs its name, at, on and off"):format(i))
+    end
+  end
+  return found.pieces
+end
+
+-- The sheets those are on: { paint =, detail =, normal = } as ImageData, or nil.
+function assets.carBroken(spec)
+  local folder, out = CARS .. "/" .. spec.bodyStyle, {}
+  for _, layer in ipairs({ "paint", "detail", "normal" }) do
+    local path = folder .. "/broken_" .. layer .. ".png"
+    local data, why = read(path)
+    if not data then return problem(path, why) end
+    if out.paint and (data:getWidth() ~= out.paint:getWidth() or data:getHeight() ~= out.paint:getHeight()) then
+      return problem(path, "isn't the size of broken_paint.png")
+    end
+    out[layer] = data
+  end
+  return out
+end
+
 -- What's wrong with a texture's size, or nil.
 function assets.textureSize(name, w, h)
   local size = assets.TEXTURES[name]
