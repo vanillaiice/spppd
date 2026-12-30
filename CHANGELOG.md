@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **New bodies for all 24 cars, made in 3D.** The sun falls on their real shape as
-  they turn, and each keeps what you knew it by.
+  they turn, and each keeps what you knew it by. KILLER B has lost its stripes.
 - **New scenery, made the same way.** Trees, palms, bushes and rocks on every track,
   a grandstand with a real crowd, and a new waterfront: cranes, sheds, tents,
   villas and parasols. New cones, tyres and containers in FREESTYLE, and roofs

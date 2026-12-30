@@ -32,8 +32,6 @@ local SEAT = { 0.07, 0.07, 0.08, 1 }
 local STRIPE = { 0.96, 0.96, 0.95, 0.92 }
 local CHROME = { 0.72, 0.73, 0.76, 1 }
 local HELMET = { 0.96, 0.84, 0.16, 1 }
-local NAVY = { 0.06, 0.13, 0.36, 1 }
-local SKY = { 0.26, 0.6, 0.86, 1 }
 local RED = { 0.82, 0.1, 0.1, 1 }
 local CARBON = { 0.17, 0.17, 0.19, 1 }  -- greyer than the glass, so the two part
 local WEAVE = { 1, 1, 1, 0.07 }  -- the twill catching the light
@@ -828,8 +826,7 @@ plans.screamer = {
 }
 
 -- A boxy little hatch blown out over a mid-engined rally frame: square flares,
--- square lamps, a scoop on the roof, louvres where the back window was, and
--- racing stripes in three colours down both sides.
+-- square lamps, a scoop on the roof and louvres where the back window was.
 plans.killer_b = {
   corner = 0.12, axleShift = -0.24,
   outline = {
@@ -841,10 +838,6 @@ plans.killer_b = {
     { LIGHT, pair = { 0.82, 0.92, 0.42, 0.92, 0.42, 0.99, 0.82, 0.99 } },
     { LIGHT, pair = { -0.38, 0.92, -0.86, 0.92, -0.86, 0.99, -0.38, 0.99 } },
     { SHADE, pair = { 0.36, 0.86, -0.32, 0.86, -0.32, 0.92, 0.36, 0.92 } },
-    -- The stripes, nose to tail; the glass goes over them.
-    { RED, pair = { 0.99, 0.5, 0.99, 0.56, -0.99, 0.56, -0.99, 0.5 } },
-    { SKY, pair = { 0.99, 0.56, 0.99, 0.63, -0.99, 0.63, -0.99, 0.56 } },
-    { NAVY, pair = { 0.99, 0.63, 0.99, 0.7, -0.99, 0.7, -0.99, 0.63 } },
     -- Vents in the bonnet, square lamps and a grille across the nose.
     { BLACK, pair = { 0.78, 0.14, 0.76, 0.42, 0.72, 0.42, 0.74, 0.14 } },
     { BLACK, pair = { 0.7, 0.14, 0.68, 0.42, 0.64, 0.42, 0.66, 0.14 } },
