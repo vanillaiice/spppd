@@ -102,8 +102,8 @@ Metres: x to the nose, y to the car's **left**, z up. In `build()`:
 - `across` (over the middle), `both` (each side) and `line` lay glass, lamps and seams on
   that surface from the `top`, `left`, `front`, `back` or `quarter`.
 
-The race's pictures and the 3D model are drawn by two functions in the file. `seen_from_above`
-draws everything on, for the race. `assembled` cuts the garage's model and the `.glb` files:
+The race's pictures are taken of the 3D model from straight above, so they always match. Lamps an upright
+nose or tail would hide are folded over the edge (`fold` in `paint.py`). `assembled` cuts the panels:
 
 - `Skin(body, cabin)` joins the shells into one skin. `s.done()` does the cutting, so decals come after it.
 - `s.panel("door", outline, "left", both=True)` cuts a panel out, with a gap round it.
