@@ -82,8 +82,8 @@ LUA
    `plans.pebble = plans.hot_hatch`.
 3. The models are in their own repository, `models`, checked out beside this one. In
    its `toys/`, copy the nearest: `cp blender/cars/hot_hatch.py blender/cars/pebble.py`.
-4. Still there, `bin/cars pebble` (about 5 s) writes `paint.png`, `detail.png`, `normal.png`
-   and `model.bin` to `cars/pebble/`. It should print `MADE pebble ... corners`.
+4. Still there, `bin/cars pebble` (about 20 s) writes `paint.png`, `detail.png`, `normal.png`,
+   `model.bin` and `points.json` (where its fire and light come from) to `cars/pebble/`. It should print `MADE pebble ... corners`.
 5. Back here, `bin/import-models --draft`, and `bin/blender-sheet pebble sheet.png` puts every
    view in one picture.
 6. `make art-check`.

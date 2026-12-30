@@ -7,7 +7,7 @@ local schema = require("src.entities.vehicles.schema")
 
 local check = {}
 
-local CAR_FILES = { ["paint.png"] = true, ["detail.png"] = true, ["normal.png"] = true, ["model.bin"] = true }
+local CAR_FILES = { ["paint.png"] = true, ["detail.png"] = true, ["normal.png"] = true, ["model.bin"] = true, ["points.json"] = true }
 local WHITE = { blob = true, smoke = true, beam = true }  -- the game colours these
 
 local function set(list)
@@ -73,6 +73,22 @@ function check.car(spec, art)
   return faults
 end
 
+-- What's wrong with a car's points.json, as a list of lines: every place in it has to be on the car.
+function check.points(spec, points)
+  local faults = {}
+  local function on(name, at)
+    if math.abs(at[1]) > spec.length / 2 + 0.3 or math.abs(at[2]) > spec.width / 2 + 0.05 then
+      faults[#faults + 1] = ("points.json has %s off the car, at %.2f, %.2f m"):format(name, at[1], at[2])
+    end
+  end
+  for i, pipe in ipairs(points.exhaust) do on("pipe " .. i, pipe.at) end
+  for name, lamp in pairs(points) do if name ~= "exhaust" then on(name, lamp.at) end end
+  if (#points.exhaust > 0) ~= (spec.exhaust ~= "none") then
+    faults[#faults + 1] = "points.json has pipes and the car's file has none, or the other way round"
+  end
+  return faults
+end
+
 -- What's wrong with a texture the loader takes, as a list of lines.
 function check.texture(name, data)
   local faults = {}
@@ -108,6 +124,8 @@ function check.all()
         local art = spec.bodyStyle == body and assets.car(spec)
         if art then
           for _, text in ipairs(check.car(spec, art)) do add(folder, text) end
+          local points = assets.carPoints(spec)
+          if points then for _, text in ipairs(check.points(spec, points)) do add(folder, text) end end
         end
       end
     end

@@ -2,6 +2,8 @@
 -- would draw for itself, and one that's missing or wrong leaves the game's own.
 -- LÖVE looks in the save folder before the game, so a file put there, under the same
 -- path, shows up in any build. ART.md says what each file has to be.
+local json = require("src.lib.json")
+
 local assets = {}
 
 local CARS, TEXTURES, PROPS = "assets/cars", "assets/textures", "assets/props"
@@ -110,6 +112,29 @@ function assets.carModel(spec)
   local path = CARS .. "/" .. spec.bodyStyle .. "/model.bin"
   if not love.filesystem.getInfo(path, "file") then return nil end
   return love.filesystem.read(path), path
+end
+
+local function isPoint(p)
+  return type(p) == "table" and type(p[1]) == "number" and type(p[2]) == "number" and type(p[3]) == "number"
+end
+
+-- Where a car's fire and light come from, or nil: the ends of its tailpipes and its lamps, by
+-- name, in metres from its middle on the floor: forward, left, up. See ART.md.
+function assets.carPoints(spec)
+  local path = CARS .. "/" .. spec.bodyStyle .. "/points.json"
+  if not love.filesystem.getInfo(path, "file") then return nil end
+  local ok, points = pcall(json.decode, (love.filesystem.read(path)))
+  if not ok or type(points) ~= "table" then return problem(path, "can't be read as JSON") end
+  if type(points.exhaust) ~= "table" then return problem(path, "has no exhaust list, which may be empty") end
+  for i, pipe in ipairs(points.exhaust) do
+    if type(pipe) ~= "table" or not isPoint(pipe.at) then return problem(path, ("pipe %d has no place"):format(i)) end
+  end
+  for name, lamp in pairs(points) do
+    if name ~= "exhaust" and not (type(lamp) == "table" and isPoint(lamp.at) and isPoint(lamp.size)) then
+      return problem(path, name .. " needs its place and size")
+    end
+  end
+  return points
 end
 
 -- What's wrong with a texture's size, or nil.

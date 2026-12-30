@@ -68,10 +68,10 @@ h.describe("car files", function()
     h.assertEq(schema.define(minimal({ looks = { exhaust = "quad" } })).exhaust, "quad")
     local electric = minimal({ engine = { type = "electric" } })
     h.assertEq(schema.define(electric).exhaust, "none")
-    local car_view = require("src.render.car_view")
+    local sprites = require("src.render.car_sprites")
     local pipes = { none = 0, center = 1, corner = 1, split = 2, quad = 4 }
     for _, layout in ipairs(schema.EXHAUSTS) do
-      h.assertEq(#car_view.EXHAUST_TIPS[layout], pipes[layout], layout .. " pipes")
+      h.assertEq(#sprites.EXHAUST_TIPS[layout], pipes[layout], layout .. " pipes")
     end
     for _, spec in ipairs(garage) do
       h.assertEq(spec.exhaust == "none", spec.cylinders == 0, spec.name .. ": no pipes exactly when electric")

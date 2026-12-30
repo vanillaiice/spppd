@@ -72,10 +72,6 @@ local POP_FLASHES = 8      -- at most this many lit on a car at once
 local AIR_BURST = 8
 local AIR_RATE = 110
 local AIR_JET = 420
--- Each layout's pipes, as shares of half the car's width across the tail.
-local EXHAUST_TIPS = sprites.EXHAUST_TIPS
-view.EXHAUST_TIPS = EXHAUST_TIPS
-local TIP_BEHIND = 0.1     -- m past the back bumper the air starts
 -- Share of a burning tyre's slip speed its smoke is thrown back with. The smoke
 -- keeps a fifth of what it's given and slows fast, so a full burnout's trails
 -- about a car length behind.
@@ -143,16 +139,26 @@ local function neonColor(car)
   return push(c[1]), push(c[2]), push(c[3])
 end
 
--- The tailpipe ends, in the car's own frame, for boost's air. Worked out again
--- when freestyle swaps the car.
-local function exhaustTips(car, fx)
-  if fx.tipsFor ~= car.spec then
-    fx.tips, fx.tipsFor = {}, car.spec
-    local hw = car.width / 2
-    for i, share in ipairs(EXHAUST_TIPS[car.spec.exhaust or "split"] or EXHAUST_TIPS.split) do
-      fx.tips[i] = { -car.length / 2 - TIP_BEHIND * M, share * hw }
+-- sprites.points in px, once for each spec: freestyle swaps a car's.
+local pointsFor = setmetatable({}, { __mode = "k" })
+local function pointsOf(spec)
+  local points = pointsFor[spec]
+  if not points then
+    local function px(p) return p and { p[1] * M, p[2] * M } end
+    local found = sprites.points(spec)
+    points = { tips = {}, brake = px(found.brake) }
+    for i, tip in ipairs(found.tips) do points.tips[i] = px(tip) end
+    for _, name in ipairs({ "head", "tail", "reverse" }) do
+      points[name] = { px(found[name][1]), px(found[name][2]) }
     end
+    pointsFor[spec] = points
   end
+  return points
+end
+
+-- The tailpipes' ends, in the car's own frame.
+local function exhaustTips(car, fx)
+  fx.tips = pointsOf(car.spec).tips
   return fx.tips
 end
 
@@ -903,7 +909,7 @@ function view.draw(car, x, y, angle, alpha, env)
     local grow = 1 + hopHeight(fx) * HOP_GROWTH
     love.graphics.scale(grow, grow)
   end
-  local shift, _, _, wide = sprites.layout(car.spec)
+  local shift, wide = sprites.layout(car.spec)
   for i = 1, 4 do
     if not (fx and fx.wheelGone[i]) then drawWheel(model.wheels[i], model.steer, shift, wide) end
   end
@@ -1058,32 +1064,35 @@ end
 function view.drawLamps(car, x, y, angle)
   -- A wreck's lights are out.
   if wrecked(car) then return end
-  local hl, hw = car.length / 2, car.width / 2
   local model = car.model
   local braking = model.brake > 0.05
   local reversing = model.reverse
   local beams = car.lowBeam or car.highBeam
-  local _, head, tail = sprites.layout(car.spec)
-  local tx, ty = -hl * tail[1], hw * tail[2]
+  local points = pointsOf(car.spec)
   local left, right, high = view.headlamps(car)
-  for side = -1, 1, 2 do
-    local s = side < 0 and "L" or "R"
+  for i = 1, 2 do
+    local s = i == 1 and "L" or "R"
+    local tx, ty = points.tail[i][1], points.tail[i][2]
     local back = view.lampLevel(car, "tail" .. s)
     if back > 0 then
       if braking then
         -- A tight hot centre inside each diffuse red pool.
-        lamp(x, y, angle, tx, ty * side, 1, .32, .16, .95 * back, .88 * M)
-        lamp(x, y, angle, tx, ty * side, 1, 0.08, 0.05, back, 3.4 * M)
+        lamp(x, y, angle, tx, ty, 1, .32, .16, .95 * back, .88 * M)
+        lamp(x, y, angle, tx, ty, 1, 0.08, 0.05, back, 3.4 * M)
       elseif beams then
-        lamp(x, y, angle, tx, ty * side, 0.7, 0.05, 0.04, 0.7 * back, 2.2 * M)
+        lamp(x, y, angle, tx, ty, 0.7, 0.05, 0.04, 0.7 * back, 2.2 * M)
       end
-      if reversing then lamp(x, y, angle, -hl, hw * 0.3 * side, 1, 1, 1, 0.8 * back, 1.8 * M) end
+      if reversing then lamp(x, y, angle, points.reverse[i][1], points.reverse[i][2], 1, 1, 1, 0.8 * back, 1.8 * M) end
     end
-    local front = side < 0 and left or right
+    local front = i == 1 and left or right
     if front > 0 then
       local b = high and 1 or 0.7
-      lamp(x, y, angle, hl * head[1], hw * head[2] * side, 1, 0.96, 0.82, b * front, 2.6 * M)
+      lamp(x, y, angle, points.head[i][1], points.head[i][2], 1, 0.96, 0.82, b * front, 2.6 * M)
     end
+  end
+  if braking and points.brake then
+    local back = math.max(view.lampLevel(car, "tailL"), view.lampLevel(car, "tailR"))
+    lamp(x, y, angle, points.brake[1], points.brake[2], 1, .15, .08, .8 * back, 1.2 * M)
   end
   if flaming(car) then
     for side = -1, 1, 2 do

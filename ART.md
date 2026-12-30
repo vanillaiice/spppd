@@ -93,7 +93,22 @@ dome. A 3D program makes one easily, and nobody has to paint it by hand.
 - **Crashes** tear and dent your picture by themselves. No damaged version is needed.
 - **No real badges, names or number plates.**
 
-Tailpipes sit at the back bumper, where the game's fire and air come out. Distances are
+`points.json`, also optional, says where the car's fire and light come from, in metres from the
+middle of the car on the floor: forward, left, up.
+
+```json
+{
+ "exhaust": [{"at": [-2.3, -0.49, 0.27]}],
+ "headlight_left": {"at": [2.1, 0.6, 0.6], "size": [0.1, 0.3, 0.1]}
+}
+```
+
+`exhaust` has the end of every tailpipe, or nothing for an electric car. The game also uses
+`headlight`, `tail_light` and `reverse`, each with `_left` and `_right` (or neither for one lamp across
+the car), and `brake_light`. For the cars modelled in Blender it's written by itself, with more lamps than the
+game lights so far.
+
+Without it the lamps get usual places, and tailpipes sit at the back bumper. Distances are
 from the centre line, as a share of half the car's width:
 
 | Tailpipes | Where |
