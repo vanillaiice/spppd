@@ -1,15 +1,22 @@
 # Changelog
 
-## Unreleased
+## 5.5.0 COYOTE (2026-12-31)
+
+It races 5.0 online.
 
 - **New bodies for all 24 cars, made in 3D.** The sun falls on their real shape as
-  they turn, and each keeps what you knew it by. KILLER B has lost its stripes.
+  they turn, and each keeps what you knew it by. KILLER B has lost its stripes,
+  BOXER is a square two-door on gold wheels, and ZIGZAG has a new shape.
+- **Crashes knock off the car's own parts:** the bonnet, the doors, the bumpers, cut
+  where that car has them.
+- **Exhaust fire and headlights come from where they should** on each car: its own
+  tailpipes and lamps.
 - **New scenery, made the same way.** Trees, palms, bushes and rocks on every track,
   a grandstand with a real crowd, and a new waterfront: cranes, sheds, tents,
   villas and parasols. New cones, tyres and containers in FREESTYLE, and roofs
   with something on them in the city.
 - **GARAGE, in a race's setup.** Your car on a turntable: turn it with a finger or
-  the mouse, and try its paint.
+  the mouse, and try its paint. Not in the browser version, to keep it quick to load.
 - **Tyres from real recordings.** Drifts have more grit, and a burnout has a sound of
   its own. They chirp when they let go all at once, as on the handbrake. Made from
   recordings by

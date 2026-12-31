@@ -1,0 +1,1 @@
+5.5.0: new 3D-made bodies for all 24 cars, a GARAGE to turn them round in, new trees, stands and waterfront, crashes that knock off a car's real parts, and tyre sounds from real recordings.
