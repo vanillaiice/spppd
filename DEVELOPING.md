@@ -17,9 +17,9 @@ Everything runs through `make`. Run each target from the repository's root.
 | `make car-stats` | LuaJIT |
 | The relay, `make test-server`, `make test-online` | Go 1.25 |
 | `make test-visual`, `make test-online-visual` | Xvfb |
-| The website and the browser version | Node 24 |
-| `make zip` and the desktop builds | `zip`, `unzip`, Python 3 (macOS) |
-| `make apk` | The Android SDK and NDK, JDK 17, and the `android/love-android` submodule (`git submodule update --init`) |
+| The website and the browser version | Node 24, `zip`, `unzip` |
+| `make zip` and the desktop builds | Go 1.25, Python 3 (macOS) |
+| `make apk` | `zip`, the Android SDK and NDK, JDK 17, and the `android/love-android` submodule (`git submodule update --init`) |
 | `make sound-report` | Python 3 and `pip install -r tests/sound/requirements.txt` |
 | `bin/icons` | ImageMagick and Pillow |
 | `bin/blender-*` | Blender 5.3, and Python with NumPy, SciPy and Pillow |
@@ -180,6 +180,10 @@ a stale one is never read.
 | `make web` | The browser version, into `site/public/play/` |
 | `make server` | `dist/relay` |
 | `make all` | `clean`, which wipes `dist/`, then the `.love` and the desktop builds |
+
+The `.love` and the desktop builds are made by `bin/spppd`, a small Go program in
+`tools/`, which those targets call. `bin/spppd build win64 linux` does the same, and
+`bin/spppd build -h` lists what it takes. `make test-tools` runs its tests.
 
 The iPhone build is an unsigned IPA made by the `ipa` workflow on a GitHub macOS
 runner. F-Droid builds the APK from source itself, from `android/fdroid.yml`.

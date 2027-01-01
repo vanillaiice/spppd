@@ -7,7 +7,7 @@ says how each is made.
 | File | What it's for |
 | --- | --- |
 | `src/config.lua` | `VERSION` and `VERSION_CODE`. Everything else reads them from here |
-| `Makefile`, `bin/` | The builds |
+| `Makefile`, `bin/`, `tools/` | The builds. `tools/` is `bin/spppd`, which packs the `.love` and the desktop ones |
 | `CHANGELOG.md` | What changed, for players |
 | `android/` | The Android build |
 | `fastlane/metadata/` | The app stores' texts, English and French |
@@ -27,7 +27,7 @@ says how each is made.
 `make all` starts by deleting `dist/`. Don't use it when you want to keep what's in there.
 
 Try each build, not just the game from source. Files can be missing from a build: it only packs
-what `make zip` lists. Run the `.love` with an empty save folder, to see what a new player gets:
+what `gameFiles` in `tools/build.go` lists. Run the `.love` with an empty save folder, to see what a new player gets:
 
     XDG_DATA_HOME=$(mktemp -d) ./bin/love12 dist/spppd-5.4.0.love
 

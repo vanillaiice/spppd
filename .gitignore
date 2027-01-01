@@ -20,6 +20,8 @@ kit/
 
 # A go build in server/ writes the relay here.
 server/server
+# The program bin/spppd builds and runs.
+tools/spppd
 # LÖVE 12 builds fetched by bin/love12.
 love-binaries/
 

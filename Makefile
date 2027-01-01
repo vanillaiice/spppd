@@ -1,4 +1,4 @@
-.PHONY: art-check sound-check sound-level ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server bench-server test-online test-online-visual listen fx text text-check shading physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: art-check sound-check sound-level ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-tools bench-server test-online test-online-visual listen fx text text-check shading physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -264,14 +264,10 @@ itch: release-files
 clean:
 	rm -rf dist/
 
-# Tests stay out of the build. bin/bake makes what a first launch would (sounds,
-# songs, textures, car sprites) so every build ships it made.
+# The builds are made by bin/spppd (tools/, in Go), which can also be run on its own:
+# bin/spppd build win64 linux. The .love first, since every other build packs it.
 zip:
-	mkdir -p dist/
-	rm -f dist/${name}-${ver}.love
-	./bin/bake dist/baked
-	zip -q -9 -r dist/${name}-${ver}.love main.lua conf.lua LICENSE CHANGELOG.md assets src
-	cd dist/baked && zip -q -9 -r ../${name}-${ver}.love .
+	./bin/spppd build zip
 
 # The phone build. See android/apk.sh for what it needs; F-Droid builds its own
 # from source (android/fdroid.yml).
@@ -293,61 +289,12 @@ apk-perf:
 	GAME=dist/spppd-${ver}-perf.love OUTPUT=dist/spppd-${ver}-perf.apk ./android/apk.sh
 
 # The desktop builds: LÖVE 12 (bin/love12 fetches it) with the game fused in.
-# LÖVE 12 has no 32-bit Windows build.
-win64: zip
-	src=$$(./bin/love12 --fetch love-windows-x64) && \
-	  rm -rf dist/win64 dist/love-win64 && mkdir -p dist/win64 && \
-	  unzip -q $$src/love-12.0-win64.zip -d dist/love-win64
-	cp dist/love-win64/love-12.0-win64/*.dll dist/love-win64/love-12.0-win64/*.ico dist/win64/
-	cp dist/love-win64/love-12.0-win64/license.txt dist/win64/love-license.txt
-	./bin/win-icon dist/love-win64/love-12.0-win64/love.exe icons/spppd.ico
-	cat dist/love-win64/love-12.0-win64/love.exe dist/${name}-${ver}.love > dist/win64/${name}.exe
-	cp LICENSE dist/win64/LICENSE.txt
-	cp assets/fonts/OFL.txt assets/fonts/OFL-Barlow.txt dist/win64/
-	rm -rf dist/love-win64 dist/${name}-${ver}-win64.zip
-	cd dist/win64/ && zip -q -9 -r ../${name}-${ver}-win64.zip .
+win64 linux macos: zip
+	./bin/spppd build -reuse-love $@
 
-# One file that runs on most Linux desktops: LÖVE's AppImage with the game inside.
-appimagetool := love-binaries/appimagetool-1.9.1-x86_64.AppImage
-$(appimagetool):
-	mkdir -p love-binaries
-	curl -fL -o $@.part https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
-	chmod +x $@.part && mv $@.part $@
-
-# The part of an AppImage that runs it, pinned too: without one, appimagetool
-# fetches the newest from GitHub on every build.
-appimage_runtime := love-binaries/appimage-runtime-20251108-x86_64
-$(appimage_runtime):
-	mkdir -p love-binaries
-	curl -fL -o $@.part https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
-	mv $@.part $@
-
-linux: zip $(appimagetool) $(appimage_runtime)
-	./bin/love12 --version > /dev/null
-	rm -rf dist/linux && mkdir -p dist/linux
-	cp -a love-binaries/12-*/love-linux-X64.AppImage/squashfs-root dist/linux/SPPPD.AppDir
-	cp dist/${name}-${ver}.love dist/linux/SPPPD.AppDir/spppd.love
-	sed -i 's|^#FUSE_PATH="$$APPDIR/my_game.love"|FUSE_PATH="$$APPDIR/spppd.love"|' dist/linux/SPPPD.AppDir/AppRun
-	grep -q '^FUSE_PATH=' dist/linux/SPPPD.AppDir/AppRun
-	rm -f dist/linux/SPPPD.AppDir/love.desktop dist/linux/SPPPD.AppDir/love.svg dist/linux/SPPPD.AppDir/.DirIcon
-	cp assets/icon.png dist/linux/SPPPD.AppDir/spppd.png
-	printf '[Desktop Entry]\nName=SPPPD\nComment=Top-down arcade racing\nExec=spppd\nType=Application\nCategories=Game;\nTerminal=false\nIcon=spppd\n' > dist/linux/SPPPD.AppDir/spppd.desktop
-	cp LICENSE assets/fonts/OFL.txt assets/fonts/OFL-Barlow.txt dist/linux/SPPPD.AppDir/
-	rm -f dist/${name}-${ver}-linux.AppImage
-	APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 $(appimagetool) --no-appstream --runtime-file $(appimage_runtime) dist/linux/SPPPD.AppDir dist/${name}-${ver}-linux.AppImage
-
-# An app for macOS 10.15 and later, unsigned: players open it with right-click, Open.
-macos: zip
-	src=$$(./bin/love12 --fetch love-macos) && \
-	  rm -rf dist/macos && mkdir -p dist/macos && \
-	  unzip -q $$src/love-macos.zip -d dist/macos
-	mv dist/macos/love.app dist/macos/SPPPD.app
-	cp dist/${name}-${ver}.love dist/macos/SPPPD.app/Contents/Resources/spppd.love
-	cp icons/spppd.icns dist/macos/SPPPD.app/Contents/Resources/spppd.icns
-	python3 bin/mac-plist dist/macos/SPPPD.app/Contents/Info.plist ${ver}
-	cp LICENSE dist/macos/LICENSE.txt
-	rm -f dist/${name}-${ver}-macos.zip
-	cd dist/macos && zip -q -9 -y -r ../${name}-${ver}-macos.zip SPPPD.app LICENSE.txt
+# The tests of bin/spppd itself.
+test-tools:
+	cd tools && go vet ./... && go test -race ./...
 
 all: clean zip win64 linux macos
 

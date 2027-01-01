@@ -50,6 +50,10 @@ jobs:
         xcodebuild build -project love/platform/xcode/love.xcodeproj -scheme love-macosx \
           -configuration Release -destination generic/platform=macOS -derivedDataPath build-mac \
           CODE_SIGNING_ALLOWED=NO -quiet
+    - uses: actions/setup-go@v5
+      with:
+        go-version: "1.25"
+        cache: false
     - name: Pack the game
       run: LOVE="$PWD/build-mac/Build/Products/Release/love.app/Contents/MacOS/love" make zip
 

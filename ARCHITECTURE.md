@@ -94,6 +94,8 @@ each thing at a time:
 main.lua            LÖVE callbacks; chooses the game, --test, --perf or --visual
 conf.lua            Window and module setup; turns graphics off for --test
 Makefile            run, test*, server, deploy-relay, site*, deploy-site, zip, apk, ...
+bin/spppd           Packs the .love and the desktop builds; the Makefile calls it
+tools/              Its source, in Go, standard library only
 android/apk.sh      Builds and signs the APK
 android/prepare.sh  Readies the love-android submodule for SPPPD; apk.sh and F-Droid run it
 android/luajit.sh   Rebuilds LuaJIT for Android from source, for F-Droid

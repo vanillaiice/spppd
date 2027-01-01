@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs the project's own command-line tool (tools/), built first if it changed.
+#   bin/spppd build win64 linux
+set -eu
+tools=$(cd "$(dirname "$0")/../tools" && pwd)
+command -v go > /dev/null || { echo "bin/spppd needs Go 1.25 or newer" >&2; exit 1; }
+go build -C "$tools" -buildvcs=false -o spppd .
+exec "$tools/spppd" "$@"
