@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **New roads on every track.** The grey stripes are gone. Race circuits have
+  weathered tarmac, with a faint dark line of rubber where the cars run. HARBOUR,
+  RIVIERA and TOUGE have a smooth street, with bars down both sides. Kerbs look
+  raised, and bends catch the sun.
+- **Pick the road in the TRACK EDITOR.** ROAD, under SCENERY, is CIRCUIT or STREET.
+  Until you pick, it goes with the scenery.
+
 ## 5.5.0 COYOTE (2026-12-31)
 
 It races 5.0 online.
