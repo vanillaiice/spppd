@@ -185,8 +185,9 @@ a stale one is never read.
 The `.love` and the desktop builds are made by `bin/spppd`, a small Go program in
 `tools/`, which those targets call. `bin/spppd build win64 linux` does the same. It
 also runs the tests against a relay (`bin/spppd test`), the race log tools
-(`bin/spppd log`), the old-against-new benches (`bin/spppd compare`) and the relay's
-load bench (`bin/spppd bench`). Each lists what it takes with `-h`. `make test-tools` runs its tests.
+(`bin/spppd log`), the old-against-new benches (`bin/spppd compare`), the relay's
+load bench (`bin/spppd bench`) and a release's uploads (`bin/spppd release`, with
+`-dry-run` to only see what would go up). Each lists what it takes with `-h`. `make test-tools` runs its tests.
 
 The iPhone build is an unsigned IPA made by the `ipa` workflow on a GitHub macOS
 runner. F-Droid builds the APK from source itself, from `android/fdroid.yml`.

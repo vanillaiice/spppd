@@ -21,6 +21,7 @@ const usage = `usage: spppd <command>
   log     play with races logged, and read the logs
   compare old and new sounds or cars, side by side
   bench   put the relay under load
+  release check, fetch and upload a release's files
   version print the game's version (src/config.lua)
 
 Each but version lists what it takes with -h.
@@ -54,7 +55,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	}
 	commands := map[string]func(*project, []string) error{
 		"build": buildCommand, "test": testCommand, "log": logCommand, "compare": compareCommand,
-		"bench": benchCommand, "version": versionCommand,
+		"bench": benchCommand, "release": releaseCommand, "version": versionCommand,
 	}
 	switch args[0] {
 	case "help", "-h", "-help", "--help":

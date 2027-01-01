@@ -90,7 +90,7 @@ These need the maintainer's `.env` and keys.
 2. `make check-relay`
 3. `make deploy-site`. From now on the game tells people a new version is out, so do it **after**
    the files are on GitHub.
-4. `make itch`
+4. `make itch`. `bin/spppd release itch -dry-run` first shows what would go up.
 
 ### 5. Check
 
@@ -153,5 +153,5 @@ Try a phone too.
 | "is missing: run make zip..." | A build isn't in `dist/` |
 | The site builds here and not in Docker | A file missing from `.dockerignore` or the `Dockerfile` |
 | The APK won't install over the old one | Signed with another key, or the code didn't go up |
-| `make ipa` finds no run | The tag isn't pushed |
+| `make ipa` can't start a run | The tag isn't pushed |
 | The Android version code test fails | `VERSION` and `VERSION_CODE` disagree |

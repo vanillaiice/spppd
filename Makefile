@@ -1,8 +1,7 @@
-.PHONY: art-check sound-check sound-level ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-tools bench-server test-online test-online-visual listen fx text text-check shading physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean garage garage-sheet test-garage
+.PHONY: art-check sound-check sound-level ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-tools bench-server test-online test-online-visual listen fx text text-check shading physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch ipa release-files zip apk aab apk-perf win64 linux macos all clean garage garage-sheet test-garage
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
-name := spppd
 
 # The LÖVE that runs the game here: the LÖVE 12 build bin/love12 is pinned to,
 # fetched the first time. make test LOVE=love runs the tests on the system's LÖVE
@@ -184,29 +183,17 @@ deploy-backup:
 # The website, in site/. It links this version's release builds on GitHub and shows
 # their sizes, so build those first with make zip win64 linux macos apk, and make
 # ipa once the tag is pushed.
-site_files := $(name)-$(ver)-win64.zip $(name)-$(ver)-linux.AppImage $(name)-$(ver)-macos.zip $(name)-$(ver)-android.apk $(name)-$(ver).love $(name)-$(ver)-ios-unsigned.ipa
-
-# Where each release file sits: the IPA in dist/ios/, the rest in dist/.
-dist_path = dist/$(if $(filter %.ipa,$1),ios/)$1
-
 release-files:
-	@$(foreach f,$(site_files),[ -f $(call dist_path,$f) ] || { echo "$(call dist_path,$f) is missing: run make zip win64 linux macos apk, and make ipa once the tag is pushed"; exit 1; };)
+	./bin/spppd release check
 
-# The unsigned iPhone IPA, built on a GitHub macOS runner from the pushed tag
-# v$(ver) by the ipa workflow, and fetched into dist/ios/. It goes on the release with
-# the other files.
+# The unsigned iPhone IPA, built on a GitHub macOS runner from the pushed tag of this
+# version by the ipa workflow, and fetched into dist/ios/. It goes on the release with
+# the other files. REF=ipa-intel builds another branch.
 ipa:
-	gh workflow run ipa.yml --ref v$(ver)
-	sleep 8
-	id=$$(gh run list --workflow ipa.yml --branch v$(ver) -L 1 --json databaseId -q '.[0].databaseId') && \
-	  gh run watch $$id --exit-status --interval 30 && \
-	  gh run download $$id -n $(name)-$(ver)-ios-unsigned.ipa -D dist/ios
+	./bin/spppd release ipa -ref "$(REF)"
 
-site-downloads: release-files
-	rm -rf site/public/download
-	{ printf '{"version":"$(ver)","bytes":{' && \
-	  sep= && $(foreach f,$(site_files),printf '%s"%s":%s' "$$sep" "$f" "$$(stat -c %s $(call dist_path,$f))" && sep=, &&) \
-	  printf '}}\n'; } > site/src/downloads.json
+site-downloads:
+	./bin/spppd release downloads
 
 # The browser version, into site/public/play/ for the site's /play/ page.
 web:
@@ -223,19 +210,12 @@ site-dev: site-downloads
 deploy-site: site
 	./bin/site-deploy
 
-# Uploads this version's release builds to itch.io with butler. Run butler login once
-# first. The channel names tell itch which platform each build is for.
-itch_game := vanillaiice/spppd
-
+# Uploads this version's release builds to itch.io. Run butler login once first.
 # The browser version goes up too, as the demo played on the page before buying. It
-# needs make web first (make deploy-site runs it).
-itch: release-files
-	./bin/itch-web $(ver) dist/$(name)-$(ver)-web.zip
-	butler push dist/$(name)-$(ver)-web.zip $(itch_game):html5 --userversion $(ver)
-	butler push dist/$(name)-$(ver)-win64.zip $(itch_game):windows-64 --userversion $(ver)
-	butler push dist/$(name)-$(ver)-android.apk $(itch_game):android --userversion $(ver)
-	butler push dist/$(name)-$(ver)-linux.AppImage $(itch_game):linux --userversion $(ver)
-	butler push dist/$(name)-$(ver)-macos.zip $(itch_game):mac --userversion $(ver)
+# needs make web first (make deploy-site runs it). bin/spppd release itch -dry-run
+# says what would go up.
+itch:
+	./bin/spppd release itch
 
 clean:
 	rm -rf dist/
