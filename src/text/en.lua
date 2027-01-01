@@ -575,7 +575,7 @@ return {
     "Online is new, so expect rough edges.",
     "Lose the connection, or leave the game for a moment, and it gets you back in. Away for over 30 seconds, there's no way back in.",
     "Ranked catches impossible driving, not every cheat. Race people you trust.",
-    "A slow connection makes cars look late, and contact can look wrong.",
+    "On a slow connection cars can jump a little, and contact can look wrong.",
     "Everyone drives with their own handling. ARCADE grips the most.",
     "Everyone in a room needs the same version of the game.",
     "The server sees your IP address. Other drivers don't. See PRIVACY & TERMS.",

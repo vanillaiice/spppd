@@ -534,10 +534,12 @@ local function drawToast(view, sw, sh, s)
   ui.text(t.text, 0, y, size, { c[1], c[2], c[3], alpha }, "center", sw)
 end
 
--- "P2" is a seat online, so a place reads as a place.
-function hud.finishHeading(place, timedOut, out)
+-- "P2" is a seat online, so a place reads as a place. `unsettled` while a rival may
+-- turn out to have been home first (Race:placeSettled): home, and no place yet.
+function hud.finishHeading(place, timedOut, out, unsettled)
   if out then return t("results.outIn", { place = t.ordinal(place) }), colors.kerb end
   if timedOut then return t("results.didNotFinish"), colors.kerb end
+  if unsettled then return t("results.justFinished"), colors.paint end
   if place == 1 then return t("results.youWin"), colors.marshal end
   return t("results.finished", { place = t.ordinal(place) }), colors.paint
 end
@@ -586,7 +588,7 @@ local function drawChequers(x, y, width, size, drift)
 end
 
 -- A band of chequered flag sweeps in from both sides as the car crosses.
-local function drawFinishBanner(car, clock, sw, sh, s)
+local function drawFinishBanner(race, car, clock, sw, sh, s)
   if clock >= hud.FINISH_HOLD then return end
   local enter = 1 - (1 - math.min(1, clock / BANNER_IN)) ^ 3
   local open = math.min((hud.FINISH_HOLD - clock) / BANNER_OUT, 1)
@@ -608,7 +610,7 @@ local function drawFinishBanner(car, clock, sw, sh, s)
   love.graphics.setScissor(kx, ky, kw, kh)
 
   local alpha = math.max(0, math.min(1, (clock - BANNER_IN * 0.5) / BANNER_IN)) * open
-  local heading, c = hud.finishHeading(car.place, car.timedOut, car.outAt)
+  local heading, c = hud.finishHeading(car.place, car.timedOut, car.outAt, not race:placeSettled(car))
   local under = car.outAt and hud.outText(car) or hud.formatTime(car.finishTime)
   if car.drift then
     heading, c = t("results.timeUp"), car.driftRecord and colors.sectorPurple or colors.marshal
@@ -694,7 +696,7 @@ function hud.draw(sw, sh, race, ctx, view)
   local s = ui.scale(sw, sh)
   -- Past the line there's nothing left to drive, so the road gets the screen.
   if view.finishClock then
-    drawFinishBanner(view.car, view.finishClock, sw, sh, s)
+    drawFinishBanner(race, view.car, view.finishClock, sw, sh, s)
   else
     drawDriving(sw, sh, race, ctx, view, s)
   end
@@ -773,7 +775,7 @@ function hud.drawView(sw, sh, race, ctx, view, fullW, fullH)
   local car = view.car
   if view.finishClock then
     if view.finishClock < hud.FINISH_HOLD then
-      drawFinishBanner(car, view.finishClock, sw, sh, s)
+      drawFinishBanner(race, car, view.finishClock, sw, sh, s)
     elseif not ctx.finishClock then
       drawWaiting(race, view, sw, sh, s)
     end

@@ -52,7 +52,8 @@ played.
 | `make test-server` | The relay's own tests |
 | `cd server && go test -run Notice .` | Only those with that in the name |
 | `./bin/love12 . --test network` | The game's packets, no relay |
-| `make test-online` | Games racing through a real relay here, with 15% of packets lost |
+| `./bin/love12 . --test "rivals over"` | How near rivals are to where they really are, on a simulated bad connection. No relay |
+| `make test-online` | Games racing through a real relay here, some on a slow, uneven line that loses 15% of packets |
 | `make test-online-visual` | The real menus, hosting and joining |
 | `make bench-server BASE=master` | Your relay against master's, under load |
 
@@ -171,7 +172,8 @@ comes 20 times a second from everyone.
 | --- | --- |
 | Can't join | Different `PROTOCOL`, or the room has started. The dashboard's activity says |
 | Rivals jump about | Lost or late packets, or a clock that isn't shared yet |
-| It works here and not over the internet | You waited for one packet instead of repeating it. `make test-online` loses 15% on purpose |
+| Rivals are all a little behind or ahead | The `clock` in `sync`, or the shared clock here: `travel` in the peer's state is how long its packet took |
+| It works here and not over the internet | You waited for one packet instead of repeating it. `make test-online` loses 15% on purpose. To put a client on a bad line in a test, `badLine(client, loss)` |
 | "database is locked" | Two relays on one file |
 | A test hangs | Something takes `mu` twice. Go's locks can't be taken again by their holder |
 | Tests pass and the race detector fails | Shared data read without the lock. It's a real bug |

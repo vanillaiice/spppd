@@ -8,6 +8,7 @@ local garage = require("src.entities.garage")
 local socket = require("socket")
 local config = require("src.config")
 local world = require("src.world")
+local line = require("tests.line")
 
 -- Independent clients for the live relay tests.
 local function freshClient()
@@ -103,22 +104,10 @@ local function fakeCar(distance, finish)
     distance = distance or 0, finishTime = finish, horn = true, lowBeam = true, highBeam = false }
 end
 
--- Loses a share of what it sends and receives. A receive that's lost is simply a
--- datagram nobody reads, which is what the game would see.
-local function lossy(client, share)
-  local real = client.udp
-  client.udp = {
-    send = function(_, data)
-      if love.math.random() >= share then return real:send(data) end
-    end,
-    receive = function()
-      while true do
-        local data = real:receive()
-        if not data or love.math.random() >= share then return data end
-      end
-    end,
-    close = function() real:close() end,
-  }
+-- Puts a client on a connection like a phone's: 60 ms each way, uneven, and losing
+-- a share of what it sends and receives.
+local function badLine(client, loss)
+  client.udp = line.rough(client.udp, { delay = 0.06, jitter = 0.02, loss = loss, seed = love.math.random(1, 1e6) })
 end
 
 h.describe("network", function()
@@ -147,6 +136,8 @@ h.describe("network", function()
     h.assertEq(s.lap, 2)
     h.assertEq(s.lapAt, 61.25)
     h.assertEq(s.seen, 70.5)
+    h.assertEq(s.clock, 12.346)
+    h.assertEq(network.unpackState(network.packState(stateOf({ round = 1 }))).clock, nil, "0 is no clock")
     local older = text:gsub("|[^|]*|[^|]*|[^|]*|[^|]*$", "")
     h.assertEq(network.unpackState(older).distance, 50, "a packet without the clock still reads")
     h.assertEq(network.unpackState(older).lap, nil, "and has no crossings")
@@ -737,10 +728,11 @@ h.describe("network", function()
     state.x, state.y = peer.curX, peer.curY
     for _ = 1, 4 do race:step(1 / 120) end
     age = 3
-    for _ = 1, 60 do race:step(1 / 120) end
+    for _ = 1, 120 do race:step(1 / 120) end
     local vx = peer.body:getLinearVelocity()
     h.assertNear(vx, 0, 1, "it isn't still doing their last speed")
-    h.assertNear(peer.curX, state.x, 1, "or carried off down the road")
+    h.assertTrue(peer.curX > state.x - 1 and peer.curX < state.x + 500 * 0.3,
+      "or carried off down the road, or pulled back to where it was last heard from")
     race:destroy()
   end)
 
@@ -799,6 +791,49 @@ h.describe("network", function()
     b.disconnect()
   end)
 
+  h.it("over a slow line, a race starts together and a car is where its driver has it", function()
+    local host, port = relayAddress()
+    if not host then return end
+    local c = fillRoom(host, port, 2)
+    local a, b = c[1], c[2]
+    badLine(a, 0.05)
+    badLine(b, 0.05)
+    a.startRace()
+    h.assertTrue(pump(c, 8, function() return a.startIn() and b.startIn() end, loadWhenReady(c)), "both should get the start")
+    h.assertTrue(math.abs(a.startIn() - b.startIn()) < 0.04, string.format("starts %.3f s apart", a.startIn() - b.startIn()))
+    -- No need to sit through the lights: both clocks jump the same way.
+    a.startLocal, b.startLocal = a.startLocal - 20, b.startLocal - 20
+    -- A car going round in a circle at 40 m/s, sent 20 times a second.
+    local M, r, w = config.METER, 80 * config.METER, 0.5
+    local function at(t) return math.cos(w * t) * r, math.sin(w * t) * r end
+    local car, due, errs = fakeCar(0), 0, {}
+    local follow = b.stateOf(1)
+    pump(c, 2, function() return #errs >= 100 end, function()
+      local t = -a.startIn()
+      if t >= due then
+        due = t + 1 / 20
+        car.curX, car.curY = at(t)
+        car.curA = w * t + math.pi / 2
+        local vx, vy = -math.sin(w * t) * r * w, math.cos(w * t) * r * w
+        car.body.getLinearVelocity = function() return vx, vy end
+        a.sendCar(car, t)
+      end
+      local s, age = follow()
+      if s and s.ax then
+        local ahead = s.travel + age
+        local x, y = at(-a.startIn())
+        errs[#errs + 1] = math.sqrt((s.x + s.vx * ahead - x) ^ 2 + (s.y + s.vy * ahead - y) ^ 2) / M
+      end
+    end)
+    table.sort(errs)
+    local middle = errs[math.ceil(#errs / 2)]
+    h.assertTrue(#errs > 20, "the car should be heard from")
+    -- 120 ms and more on the way is 5 m at this speed.
+    h.assertTrue(middle < 2, string.format("%.1f m from where it is", middle))
+    a.disconnect()
+    b.disconnect()
+  end)
+
   h.it("a track only the host has reaches everyone intact, over a bad line", function()
     local host, port = relayAddress()
     if not host then return end
@@ -810,9 +845,7 @@ h.describe("network", function()
     b.connect(host, port, "join", code, { car = "samurai", paint = 5 }, nil)
     c.connect(host, port, "join", code, { car = "cyber", paint = 1 }, nil)
     h.assertTrue(pump({ a, b, c }, 2, function() return b.status == "lobby" and c.status == "lobby" end), "joiners should arrive")
-    lossy(a, 0.15)
-    lossy(b, 0.15)
-    lossy(c, 0.15)
+    for _, client in ipairs({ a, b, c }) do badLine(client, 0.15) end
     h.assertTrue(pump({ a, b, c }, 20, function() return b.def and c.def end), "the track should get through")
     local text = catalog.fingerprint(own)
     h.assertEq(wire.encode(b.def), text:gsub("title [^\n]*", "title My Own Oval"), "and arrive whole")

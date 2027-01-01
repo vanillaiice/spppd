@@ -8,6 +8,12 @@
   raised, and bends catch the sun.
 - **Pick the road in the TRACK EDITOR.** ROAD, under SCENERY, is CIRCUIT or STREET.
   Until you pick, it goes with the scenery.
+- **Online, rivals are where they really are.** They were drawn as late as your
+  connection was slow, a few car lengths back on a bad one. Now your game works out
+  how long their news took and puts them where they've got to since, so what you see
+  beside you is beside you. They move more smoothly too, and lean on you without the jolts.
+- **YOU WIN means it.** Online, a close finish says FINISHED until your game knows
+  nobody was home first.
 
 ## 5.5.0 COYOTE (2026-12-31)
 

@@ -1049,6 +1049,8 @@ function rm.syncCamera(blend)
   for _, view in ipairs(session.views) do syncView(view, blend) end
 end
 
+local FINISH_SOUND_WAIT = 0.4  -- seconds
+
 -- The flag falls for the player here, while the rest may race on for a while.
 -- Each driver at the screen gets their own banner; the results wait for both.
 local function updateFinish(dt)
@@ -1068,10 +1070,15 @@ local function updateFinish(dt)
         car.driftRecord = settings.submitDrift(entry.name, car.spec.id, session.race.clock, car.drift.total)
       end
       view.toast = nil
+      view.finishSound = true
       rumble.stop(i)
-      audio.play("finish", 0.6, car.place == 1 and 1 or 0.84)
     else
       allDone = false
+    end
+    -- It sounds brighter for a win, so online it waits to hear who won, briefly.
+    if view.finishSound and (session.race:placeSettled(car) or view.finishClock > FINISH_SOUND_WAIT) then
+      view.finishSound = nil
+      audio.play("finish", 0.6, car.place == 1 and session.race:placeSettled(car) and 1 or 0.84)
     end
   end
   if not allDone then return end

@@ -584,6 +584,19 @@ local function allFinished(self)
   return true
 end
 
+-- Whether a finished car's place can still change. A rival's finish takes a moment
+-- to get here, so until their game has said they were still out there after this
+-- car's finish, they may have been home first. A game too old to say isn't waited for.
+function Race:placeSettled(car)
+  if not self.online or not car.finished then return true end
+  for _, other in ipairs(self.cars) do
+    if other.remote and not other.finished and not other.outAt and other.seen and other.seen < car.finishTime then
+      return false
+    end
+  end
+  return true
+end
+
 -- The car furthest back that's still in it, leaving out `but`, or nil.
 function Race:lastRunning(but)
   for i = #self.order, 1, -1 do

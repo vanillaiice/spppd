@@ -67,6 +67,9 @@ local RETRY_AFTER = 2.5     -- silence in a room before trying to get back in
 local RESOCKET = 2          -- a fresh socket this often while trying, in case the network changed
 local BACK_LIMIT = 35       -- the relay keeps a seat for 5 + 30 s
 local KICK_LIMIT = 3        -- seconds to keep asking for a vote to count
+local MAX_TRAVEL = 0.5      -- the longest a packet is taken to have been on its way
+local BEND_GAP = 0.3        -- two packets further apart than this say nothing about a bend
+local BEND_LIMIT = 40 * config.METER  -- m/s²; past this it was a crash, not a corner
 
 -- What the relay says when its countdown ran out and nobody started. The game
 -- looks for another race by itself.
@@ -76,7 +79,7 @@ network.NOT_STARTED = "The race didn't start"
 -- mustn't reach Box2D or a sound's pitch.
 local STATE_LIMITS = {
   x = 1e7, y = 1e7, a = 100, vx = 1e5, vy = 1e5, steer = 2, rpm = 30000, distance = 1e9, finish = 1e6,
-  lap = 1e4, lapAt = 1e6, seen = 1e6,
+  lap = 1e4, lapAt = 1e6, seen = 1e6, clock = 1e6,
 }
 
 local function now()
@@ -143,7 +146,11 @@ function network.unpackState(str)
     if value == nil or not (math.abs(value) <= (STATE_LIMITS[name] or 1e15)) then return nil end
     out[name] = value
   end
-  -- The lap crossings, from a game that sends them. Field 18 is the clock.
+  -- The shared race clock when it was sent, from a game that says, which puts 0
+  -- while it has none.
+  local clock = tonumber(parts[18] or "")
+  if clock and clock ~= 0 and math.abs(clock) <= STATE_LIMITS.clock then out.clock = clock end
+  -- The lap crossings, from a game that sends them.
   local lap, lapAt, seen = tonumber(parts[19] or ""), tonumber(parts[20] or ""), tonumber(parts[21] or "")
   if lap and lapAt and seen and math.abs(lap) <= STATE_LIMITS.lap and math.abs(lapAt) <= STATE_LIMITS.lapAt
     and math.abs(seen) <= STATE_LIMITS.seen then
@@ -1028,6 +1035,21 @@ end
 
 -- Receiving ---------------------------------------------------------------
 
+-- Where a car is by now depends on how long its packet took to get here, which
+-- the shared clock says: `travel`, 0 from a game or a moment without that clock.
+-- The packet before it says how the car is turning and gathering speed: `ax`, `ay`
+-- and `turn`, left out when the two can't say.
+local function timeState(s, before)
+  local clock = network.startLocal and now() - network.startLocal
+  s.travel = clock and s.clock and math.max(0, math.min(MAX_TRAVEL, clock - s.clock)) or 0
+  local gap = before and s.clock and before.clock and s.clock - before.clock or 0
+  if gap < 0.01 or gap > BEND_GAP then return end
+  local ax, ay = (s.vx - before.vx) / gap, (s.vy - before.vy) / gap
+  if ax * ax + ay * ay > BEND_LIMIT * BEND_LIMIT then return end
+  s.ax, s.ay = ax, ay
+  s.turn = ((s.a - before.a + math.pi) % (math.pi * 2) - math.pi) / gap
+end
+
 local function handlePeer(from, data)
   local peer = network.peers[from]
   if not peer then return end
@@ -1037,6 +1059,7 @@ local function handlePeer(from, data)
     -- A late packet would drag the car backwards, and a stale one is from the last race.
     if s and s.round == network.round and s.seq > (peer.seq or -1) then
       s.at = now()
+      timeState(s, peer.seq and peer.state)
       peer.seq = s.seq
       peer.state = s
     end
@@ -1221,7 +1244,8 @@ function network.lookOf(slot)
   return peer and peer.look
 end
 
--- The freshest state from one driver and how old it is, in seconds.
+-- The freshest state from one driver, and how long ago it came, in seconds.
+-- `state.travel` is how long it had been on its way by then.
 function network.stateOf(slot)
   return function()
     local peer = network.peers[slot]

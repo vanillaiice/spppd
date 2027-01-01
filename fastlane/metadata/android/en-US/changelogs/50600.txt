@@ -1,1 +1,1 @@
-5.6.0: new roads on every track: weathered tarmac on the race circuits, smooth streets in HARBOUR, RIVIERA and TOUGE, and raised kerbs.
+5.6.0: new roads on every track: weathered tarmac on the race circuits, smooth streets in HARBOUR, RIVIERA and TOUGE, and raised kerbs. Online, rivals are now drawn where they really are, however slow the connection.

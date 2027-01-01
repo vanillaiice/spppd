@@ -562,7 +562,7 @@ return {
     "Le jeu en ligne est récent : il reste des défauts.",
     "Si tu perds la connexion ou quittes le jeu un instant, tu reviens dans la course. Au-delà de 30 secondes d'absence, c'est fini.",
     "Les courses classées repèrent la conduite impossible, pas toutes les triches. Cours avec des gens de confiance.",
-    "Avec une connexion lente, les voitures ont du retard et les contacts peuvent sembler faux.",
+    "Avec une connexion lente, les voitures peuvent sauter un peu et les contacts sembler faux.",
     "Chacun garde sa propre conduite. ARCADE a le plus de grip.",
     "Tout le monde dans un salon doit avoir la même version du jeu.",
     "Le serveur voit ton adresse IP. Pas les autres pilotes. Voir VIE PRIVÉE ET CONDITIONS.",

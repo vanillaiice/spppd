@@ -2213,7 +2213,7 @@ There's no shared simulation and no referee. A client could lie about its finish
 which is fine between friends and is why ranked play needs more (see `ROADMAP.md`).
 
 `menu.ONLINE_NOTES` tells players this on the ONLINE screen, along with the other limits
-they can run into: no way back after about 30 s away, late cars on a slow connection, and that
+they can run into: no way back after about 30 s away, cars that jump on a slow connection, and that
 the server sees their IP address. Other drivers don't, because everything goes through
 the relay. Keep those notes true when any of this changes. The pause menu's title says
 RACE STILL RUNNING online, since nothing stops.
@@ -2377,22 +2377,39 @@ early for a remote car, so nothing estimates another car's laps from a smoothed
 position. Finish times are all on the shared clock, so sorting them gives the same order
 on every screen, down to seat number on a dead heat.
 
-The banner at the line can say YOU WIN for the fraction of a second before a closer
-rival's time arrives. The results panel, 3 s later, is right.
+A rival's finish takes a moment to arrive, so a place isn't called until it can't
+change: `Race:placeSettled` waits for every rival's game to have said, in `seen`, that
+it was still out there after this car's finish. Until then the banner says FINISHED,
+and the finish sound holds back for up to 0.4 s. A driver silent for 3 s, or a game too
+old to send `seen`, isn't waited for.
 
 ### Remote cars
 
 `RemoteDriver:update` runs every fixed step:
 
-1. Take the latest state and its age in seconds. Past 0.25 s the driver has stopped
-   sending, so treat their speed as zero.
-2. Extrapolate: `target = position + velocity × age`.
-3. Move the body a fraction of the way there, `1 - exp(-dt × 12)`, or all of the way
+1. Take the latest state and how far ahead of it to look: how long ago it came, plus
+   `travel`, how long it was on its way. `timeState` in `network_manager.lua` works
+   `travel` out as each packet comes, from the `clock` in it against the shared race
+   clock here, kept between 0 and 0.5 s. Going only by when packets came would draw
+   everyone where they were a packet's journey ago: 3 m back at 80 ms.
+2. Extrapolate: `target = position + velocity × ahead`. In clear air the bend is
+   followed too, from the change in speed and heading between the last two packets, for
+   up to 0.3 s and never past a standstill. That fades out from 12 m to 6 m from another
+   car, since a shove looks like a bend and following one throws cars into each other.
+3. Past 0.25 s without a packet the driver has stopped sending, so they stop where
+   they'd got to.
+4. Steer the body there by its speed, closing 12 times the gap a second, or put it there
    if it's over 25 m out. Touching another car, or with the target within half a metre
-   of one side by side, it closes at 2 a second instead, so a packet that puts them in
-   our door eases them there rather than hammering us.
-4. Copy steering, rpm, pedals, gear, reverse, boost, tyre slide, horn and headlights
-   into the car, then progress and finish.
+   of one side by side, it closes at 0.5 a second instead, so a guess that puts them in
+   our door eases them there rather than hammering us. Their own speed still counts in
+   full, so a ram is a ram.
+5. Copy steering, rpm, pedals, gear, reverse, boost, tyre slide, horn and headlights
+   into the car, then progress and finish. `distance`, which places and gaps go by, is
+   brought up to now as the car is; laps are only what their game said.
+
+`tests/test_rivals.lua` holds all this to numbers, on a simulated connection
+(`tests/line.lua`) with delay, jitter, loss and clocks that disagree: a rival is within
+0.2 m of the truth on average at up to 200 ms each way.
 
 The remote car is still a real Box2D body, so the local car bounces off it. Its
 velocity and pose are overwritten each step, so collisions only push the local car.
@@ -3207,7 +3224,7 @@ a race never took it past that.
 | `make shading` | `tests/shading_bench.lua`: parked cars with their outline, paint and shadow on sliders. `SPPPD_BENCH_SMOKE=name` saves a picture at each time of day and quits | A display |
 | `make sound-report` | Measures every sound and the mix, old against new | `tests/sound/requirements.txt` |
 | `make test-server` | Go vet, then 51 tests with the race detector | Go |
-| `make test-online` | Up to five clients through a real relay, including 15% packet loss | Go, loopback |
+| `make test-online` | Up to five clients through a real relay, including delay, jitter and 15% packet loss | Go, loopback |
 | `make test-online-visual` | `tests/flow_online.lua`: the real game hosting and joining, against bots, hidden and silent like `test-visual` | Go, Xvfb |
 
 | Suite | `it` blocks | Covers |
@@ -3221,6 +3238,7 @@ a race never took it past that.
 | `test_touch` | 20 | Stick, buttons, phone layout |
 | `test_editor` | 12 | Document model |
 | `test_network` | 29 | Packets, track sharing, hostile input, remote cars, rooms, start sync, rematch, a real relay when `SPPPD_RELAY` names one on this machine or the LAN |
+| `test_rivals` | 13 | Rivals online over a simulated bad connection (`tests/line.lua`): where they're drawn, rubbing, ramming, when a place is settled |
 | `test_physics_bench` | 5 | The physics bench: what it tunes, car files written back as tuned |
 
 Things to know about the harness:

@@ -301,7 +301,8 @@ function M.results(menu, fullW, fullH)
         if seat then said = menu.ratedText(seat, said) end
         lines[#lines + 1] = { #lines + 1 .. "   " .. name, said, car.isPlayer }
       end
-      heading, headingColor = hud.finishHeading(race.player.place, race.player.timedOut, race.player.outAt)
+      heading, headingColor = hud.finishHeading(race.player.place, race.player.timedOut, race.player.outAt,
+        not race:placeSettled(race.player))
       if #race.players > 1 then heading, headingColor = hud.splitHeading(race.players) end
     end
     local columns = 2
