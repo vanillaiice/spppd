@@ -1,4 +1,4 @@
-.PHONY: art-check sound-check sound-level ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-tools bench-server test-online test-online-visual listen fx text text-check shading physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean
+.PHONY: art-check sound-check sound-level ai identity run run-log run-phone racelog drift-report swap racelog-events racelog-csv racelog-art replay car-stats lap-data board-maps test test-full test-serial test-visual test-server test-tools bench-server test-online test-online-visual listen fx text text-check shading physics sound-report server relay-linux deploy-relay check-relay deploy-backup site-downloads web site site-dev deploy-site itch release-files zip apk aab apk-perf win64 linux macos all clean garage garage-sheet test-garage
 
 # src/config.lua holds the version.
 ver := $(shell sed -n 's/.*VERSION = "\(.*\)".*/\1/p' src/config.lua)
@@ -60,17 +60,9 @@ test-serial:
 test-visual:
 	./bin/hidden-display $(LOVE) . --visual flow
 
-# Compare the working tree with the branch point, or use make listen BASE=<ref>.
-BASE ?= $(shell git merge-base master HEAD)
+# The sounds, old and new, against where this branch left master, or BASE=<ref>.
 listen:
-	@set -eu; \
-	ref=$$(git rev-parse --verify "$(BASE)^{commit}"); \
-	old=$$(mktemp -d); trap 'rm -f "$$old/audio.lua" "$$old/monster.lua"; rmdir "$$old"' EXIT; \
-	git show "$$ref:src/audio.lua" > "$$old/audio.lua"; \
-	if git cat-file -e "$$ref:src/entities/vehicles/4wd_monster.lua" 2>/dev/null; then \
-	  git show "$$ref:src/entities/vehicles/4wd_monster.lua" > "$$old/monster.lua"; \
-	fi; \
-	SPPPD_LISTEN_DIR="$$old" SPPPD_LISTEN_REF=$$(git rev-parse --short "$$ref") $(LOVE) . --visual listen
+	./bin/spppd compare sounds -base "$(BASE)"
 
 # Race logs (src/race_log.lua): play with every race logged, list them, read
 # the drifts in one, export it for training, draw its lap, or watch it again.
@@ -155,16 +147,7 @@ test-server:
 # that ref's relay through the same load, turn about, and shows both. ARGS goes to
 # the bench: ARGS="-only stall", ARGS=-list. See server/bench.
 bench-server:
-	cd server && go build -o ../dist/relay-new . && go build -o ../dist/relay-bench ./bench
-ifdef BASE
-	rm -rf dist/bench-base && mkdir -p dist/bench-base
-	git archive $(BASE) server | tar -x -C dist/bench-base
-	cd dist/bench-base/server && go build -o ../../relay-base .
-	rm -rf dist/bench-base
-	./dist/relay-bench -relay dist/relay-new -base dist/relay-base -rounds 3 $(ARGS)
-else
-	./dist/relay-bench -relay dist/relay-new $(ARGS)
-endif
+	./bin/spppd bench relay -base "$(BASE)" -- $(ARGS)
 
 # Clients racing through a real relay on this machine, on free ports.
 test-online:
@@ -291,22 +274,11 @@ test-tools:
 
 all: clean zip win64 linux macos
 
-.PHONY: garage
+# The cars, old and new, like listen. garage-sheet writes both as pictures to
+# dist/garage/, and test-garage works the bench on a hidden display.
 garage:
-	@set -eu; \
-	ref=$$(git rev-parse --verify "$(BASE)^{commit}"); \
-	old=$$(mktemp -d); trap 'rm -f "$$old"/car_*.lua; rmdir "$$old"' EXIT; \
-	for file in car_plans car_sprites car_damage car_view; do \
-	  git show "$$ref:src/render/$$file.lua" > "$$old/$$file.lua"; \
-	done; \
-	git show "$$ref:src/render/car_look.lua" > "$$old/car_look.lua" 2>/dev/null || rm -f "$$old/car_look.lua"; \
-	SPPPD_GARAGE_DIR="$$old" SPPPD_GARAGE_REF=$$(git rev-parse --short "$$ref") $(LOVE) . --visual garage
-
-.PHONY: garage-sheet
+	./bin/spppd compare cars -base "$(BASE)"
 garage-sheet:
-	mkdir -p dist/garage
-	SPPPD_GARAGE_OUTPUT="$(CURDIR)/dist/garage" $(MAKE) garage
-
-.PHONY: test-garage
+	./bin/spppd compare cars -base "$(BASE)" -sheet
 test-garage:
-	SPPPD_GARAGE_TEST=1 ./bin/hidden-display $(MAKE) garage
+	./bin/spppd compare cars -base "$(BASE)" -test

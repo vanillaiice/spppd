@@ -19,6 +19,8 @@ const usage = `usage: spppd <command>
   build   pack the game into dist/
   test    play the game against a relay on this machine
   log     play with races logged, and read the logs
+  compare old and new sounds or cars, side by side
+  bench   put the relay under load
   version print the game's version (src/config.lua)
 
 Each but version lists what it takes with -h.
@@ -51,7 +53,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return errUsage
 	}
 	commands := map[string]func(*project, []string) error{
-		"build": buildCommand, "test": testCommand, "log": logCommand, "version": versionCommand,
+		"build": buildCommand, "test": testCommand, "log": logCommand, "compare": compareCommand,
+		"bench": benchCommand, "version": versionCommand,
 	}
 	switch args[0] {
 	case "help", "-h", "-help", "--help":

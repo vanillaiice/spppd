@@ -61,9 +61,7 @@ func testCommand(p *project, args []string) error {
 // it answers. What the relay said is only shown when something fails.
 func (p *project) withRelay(more []string, test func(p *project, address string) error) error {
 	binary := p.path("dist", "relay")
-	build := p.command("go", "build", "-o", binary, ".")
-	build.Dir = p.path("server")
-	if err := p.runCmd(build); err != nil {
+	if err := p.goBuild(p.path("server"), binary, "."); err != nil {
 		return err
 	}
 	address, status, err := freePorts()

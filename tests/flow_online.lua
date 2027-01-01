@@ -108,6 +108,7 @@ local function steps()
     local host, port = require("tests.relay").address()
     settings.server = assert(host, port) .. ":" .. port
     settings.track, settings.laps, settings.time = "harbour", 2, "dusk"
+    settings.onlineMode = "race"  -- a run cut short leaves ELIMINATION behind
     saved = { track = settings.track, laps = settings.laps, time = settings.time }
     -- As on a first visit, so BEFORE YOU RACE opens by itself.
     settings.seenOnlineNotes = false

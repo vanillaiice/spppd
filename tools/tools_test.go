@@ -171,3 +171,12 @@ func TestDownloadChecksWhatItHas(t *testing.T) {
 		t.Error("used a file that isn't the pinned one")
 	}
 }
+
+func TestCompareFlags(t *testing.T) {
+	p := &project{ctx: t.Context(), root: t.TempDir(), out: io.Discard, errOut: io.Discard}
+	for _, args := range []string{"", "songs", "sounds -sheet", "cars -sheet -test", "cars v5.4.0"} {
+		if err := compareCommand(p, strings.Fields(args)); err == nil {
+			t.Errorf("compare %s ran", args)
+		}
+	}
+}

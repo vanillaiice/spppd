@@ -95,7 +95,7 @@ main.lua            LÖVE callbacks; chooses the game, --test, --perf or --visua
 conf.lua            Window and module setup; turns graphics off for --test
 Makefile            run, test*, server, deploy-relay, site*, deploy-site, zip, apk, ...
 bin/spppd           Packs the .love and the desktop builds, runs the tests against a
-                    relay and the race log tools; the Makefile calls it
+                    relay, the race log tools and the benches; the Makefile calls it
 tools/              Its source, in Go, standard library only
 android/apk.sh      Builds and signs the APK
 android/prepare.sh  Readies the love-android submodule for SPPPD; apk.sh and F-Droid run it

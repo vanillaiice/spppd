@@ -358,7 +358,7 @@ Run `make garage` to compare the working tree with its branch point on master.
 Use `make garage BASE=a0a910c` for the original 22 cars after the sound changes.
 The bench uses the current vehicle dimensions on both sides, with the selected
 revision's plans, sprites, damage and view on the left. Use trusted revisions
-because the bench executes their Lua code.
+because the bench executes their Lua code. Cars that revision didn't have are left out.
 
 Left and right select a car. Space switches between full-size views and Tab
 restores the pair. Drag or hold A/D to turn, scroll or hold up/down to zoom.

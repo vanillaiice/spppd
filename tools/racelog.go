@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -187,9 +186,9 @@ func (p *project) replay(o logOptions) error {
 		return p.runLove(env, "--visual", "replay")
 	}
 
-	commit, err := p.git("rev-parse", "--verify", "--quiet", "--end-of-options", ref+"^{commit}")
+	commit, err := p.resolve(ref)
 	if err != nil {
-		return fmt.Errorf("revision %s isn't in this repository: pick another with -ref", ref)
+		return fmt.Errorf("%w: pick another with -ref", err)
 	}
 	if _, err := p.git("cat-file", "-e", commit+":tests/replay.lua"); err != nil {
 		return fmt.Errorf("revision %s has no replay viewer: pick another with -ref", ref)
@@ -205,37 +204,15 @@ func (p *project) replay(o logOptions) error {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	archive, game := filepath.Join(dir, "game.zip"), filepath.Join(dir, "game")
-	if _, err := p.git("archive", "--format=zip", "-0", "-o", archive, commit,
-		"main.lua", "conf.lua", "src", "assets", "tests"); err != nil {
-		return err
-	}
-	if err := unzip(archive, game); err != nil {
-		return err
-	}
-	if err := os.Remove(archive); err != nil {
+	if err := p.gitTree(commit, dir, "main.lua", "conf.lua", "src", "assets", "tests"); err != nil {
 		return err
 	}
 	cmd, err := p.loveCommand(env, "--visual", "replay")
 	if err != nil {
 		return err
 	}
-	cmd.Dir = game
+	cmd.Dir = dir
 	return p.runCmd(cmd)
-}
-
-func (p *project) git(args ...string) (string, error) {
-	cmd := p.command("git", args...)
-	cmd.Stdout, cmd.Stderr = nil, nil
-	out, err := cmd.Output()
-	if err != nil {
-		var exit *exec.ExitError
-		if errors.As(err, &exit) && len(exit.Stderr) > 0 {
-			err = errors.New(strings.TrimSpace(string(exit.Stderr)))
-		}
-		return "", fmt.Errorf("git %s: %w", args[0], err)
-	}
-	return strings.TrimSpace(string(out)), nil
 }
 
 // newestLog is the last in the game's save folder. Their names start with the time.

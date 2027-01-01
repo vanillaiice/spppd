@@ -1,4 +1,4 @@
-local cars = require("src.entities.garage")
+local garage = require("src.entities.garage")
 local dynamics = require("src.sim.dynamics")
 local M = require("src.config").METER
 local g = love.graphics
@@ -19,7 +19,7 @@ local function renderer(dir)
   local sprites = modules["src.render.car_sprites"]
   local get = sprites.get
   sprites.get = function(spec) return get(spec, 6) end
-  return modules["src.render.car_view"]
+  return modules["src.render.car_view"], modules["src.render.car_plans"]
 end
 
 local lights = {
@@ -30,7 +30,18 @@ local lights = {
 local paints = { false, { .94,.08,.04 }, { .06,.36,1 }, { 1,.68,.03 }, { .96,.96,.96 }, { .09,.1,.12 } }
 
 function bench.start()
-  local views = { renderer(assert(os.getenv("SPPPD_GARAGE_DIR"), "use make garage")), renderer("src/render") }
+  if os.getenv("SPPPD_GARAGE_OUTPUT") or os.getenv("SPPPD_GARAGE_TEST") then
+    -- Nobody is there to close LÖVE's error screen.
+    function love.errorhandler(msg) print(debug.traceback(tostring(msg), 2)) end
+  end
+  local oldView, oldPlans = renderer(assert(os.getenv("SPPPD_GARAGE_DIR"), "use make garage"))
+  local views = { oldView, (renderer("src/render")) }
+  -- The cars added since have nothing to compare with.
+  local cars = {}
+  for _, spec in ipairs(garage) do
+    if oldPlans[spec.bodyStyle] then cars[#cars + 1] = spec
+    else print("not in " .. os.getenv("SPPPD_GARAGE_REF") .. ": " .. spec.name) end
+  end
   local labels = { "BASE   /   " .. os.getenv("SPPPD_GARAGE_REF"), "WORKING TREE" }
   local index, mode, paint, light, angle, zoom = 1, 0, 1, 1, 0, 1
   local font, title = g.newFont(15), g.newFont(24)
