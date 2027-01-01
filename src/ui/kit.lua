@@ -624,7 +624,7 @@ function kit.option(id, x, y, w, h, s, spec)
   if kind == "action" then controlW = math.min(w * 0.5, 160 * s) end
   local cx = x + w - pad - controlW
   kit.label("label", s, spec.label, x + pad + 6 * s, y, cx - x - 2 * pad, h, labelInk)
-  local ch = math.max(10 * s, h - 8 * s)
+  local ch = math.max(12 * s, h - 8 * s)
   if not theme.isMobile() then ch = math.min(ch, 16 * s) end
   local cy = y + (h - ch) / 2
 

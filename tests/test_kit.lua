@@ -467,6 +467,45 @@ h.describe("menu screens", function()
     end, 853, 384)
   end)
 
+  h.it("race setup on a computer keeps its layout, whatever the screen and with a pad or without", function()
+    local input = require("src.input")
+    local gamepads, players = input.gamepads, settings.players
+    local pad = { isConnected = function() return true end, getID = function() return 99 end,
+      getName = function() return "Xbox Wireless Controller" end }
+    local ok, err = pcall(function()
+      for _, size in ipairs({ { 1920, 1200 }, { 1920, 1080 }, { 1920, 1040 }, { 1366, 768 }, { 1280, 720 }, { 640, 480 } }) do
+        local sw, sh = size[1], size[2]
+        fake.around(function()
+          withStubs(function()
+            for _, mode in ipairs(require("src.modes").ORDER) do
+              for _, pads in ipairs({ {}, { pad } }) do
+                for count = 1, 2 do
+                  fresh(false)
+                  input.gamepads = function() return pads end
+                  settings.mode, settings.players, menu.screen = mode, count, "setup"
+                  for _ = 1, 2 do
+                    menu.draw(sw, sh)
+                    ui.endFrame()
+                  end
+                  local at = {}
+                  for _, f in ipairs(ui.focusables()) do at[f.id] = f end
+                  local where = string.format("%s %dx%d, %d pads, %d players", mode, sw, sh, #pads, count)
+                  local car, track, go = at["setup/car"], at["setup/track"], at["setup/go"]
+                  h.assertTrue(car and track and go, where .. ": a part is missing")
+                  h.assertTrue(track.x > car.x, where .. ": the track is beside the car")
+                  h.assertTrue(car.h >= 120 * ui.scale(sw, sh), where .. ": the car's card is " .. car.h .. " tall")
+                  h.assertTrue(go.y + go.h <= sh, where .. ": START is off the screen")
+                end
+              end
+            end
+          end)
+        end, sw, sh)
+      end
+    end)
+    input.gamepads, settings.players = gamepads, players
+    if not ok then error(err, 0) end
+  end)
+
   h.it("race setup: L1 and R1 jump between the rows, the car, the track and START", function()
     for _, size in ipairs({ { 853, 384 }, { 1280, 800 } }) do
       local sw, sh = size[1], size[2]

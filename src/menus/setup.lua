@@ -124,6 +124,10 @@ function M.jumpIslands(id, islands)
   ui.played = "click"
 end
 
+-- On a computer the car's card keeps this much height, in s, which is what its
+-- stats need, and the rows close up to this at the least before they scroll.
+local CAR_CARD, ROW_LEAST = 126, 15
+
 -- What the help bar says, with the panel keys added while a pad or the keys drive.
 function M.helpText(menu, given)
   if given ~= nil and given ~= true then return given end
@@ -176,11 +180,19 @@ function M.drawPicker(menu, w, h, s, opts)
     end
   end
 
-  -- Where there's height for it, the rows sit above the car, and the track gets
-  -- the other side to itself, over START. A short screen (a phone) stacks the
+  -- The rows sit above the car, and the track gets the other side to itself, over
+  -- START. A computer's screen is always laid out so, its rows closing up when
+  -- there are many: PLAYERS comes and goes with a gamepad, and the screen mustn't
+  -- turn into another one for a row more. A phone without the height stacks the
   -- two cards on the left and scrolls the rows on the right instead.
-  local restH = #rest * theme.rowH(s)
-  local minCar = math.max(130 * s, bh * 0.4)
+  local rowH = theme.rowH(s)
+  local restH = #rest * rowH
+  local stacked = ui.mobile and restH + gap + math.max(130 * s, bh * 0.4) > bh
+  if not ui.mobile and #rest > 0 then
+    local room = bh - gap - CAR_CARD * s
+    rowH = math.max(ROW_LEAST * s, math.min(rowH, math.floor(room / #rest)))
+    restH = math.min(#rest * rowH, room)
+  end
   local rowIds = {}
   for _, row in ipairs(rest) do
     if not row.disabled then rowIds[#rowIds + 1] = common.rowId(opts.id, row) end
@@ -194,8 +206,8 @@ function M.drawPicker(menu, w, h, s, opts)
     for _, island in ipairs({ ... }) do if island then out[#out + 1] = island end end
     return out
   end
-  if trackRow and carRow and restH + gap + minCar <= bh then
-    if #rest > 0 then common.rows(opts.id, rest, bx, by, leftW, restH, s) end
+  if trackRow and carRow and not stacked then
+    if #rest > 0 then common.rows(opts.id, rest, bx, by, leftW, restH, s, { rowH = rowH }) end
     local carY = by + (#rest > 0 and restH + gap or 0)
     carCard(bx, carY, leftW, by + bh - carY)
     trackCard(rx, by, rw, bh - goH - gap)
