@@ -44,13 +44,20 @@ local ROAD_ATTRIBUTES = {
   { "VertexTexCoord", 1, 2 },
   { "Edge", 3, 2 },
   { "KerbFlags", 4, 2 },
+  -- Metres right of the racing line, how hard cars brake here (0..1), how the sun
+  -- falls across the road, and how far the road leans into a bend (-1..1).
+  { "Wear", 5, 4 },
 }
 
 local CENTER_PAINT = { 0.98, 0.98, 0.95 }
 local ROAD_SHADER = [[
-  varying vec2 v_edge;
-  varying float v_s;
+  varying highp vec2 v_edge;
+  varying highp float v_s;
   varying vec2 v_kerb;
+  varying highp vec4 v_wear;
+  uniform Image noise;
+  uniform highp float street;  // 1 for a street, 0 for a race circuit
+  uniform highp vec3 verge;
   uniform highp vec3 roadColor;
   uniform highp vec3 centerPaint;
   uniform highp float trackLength;
@@ -62,11 +69,64 @@ local ROAD_SHADER = [[
     v_edge = Edge;
     v_s = VertexTexCoord.x;
     v_kerb = KerbFlags;
+    v_wear = Wear;
     return transform_projection * vertex_position;
   }
   #endif
 
   #ifdef PIXEL
+  // A number 0..1 for a whole number, without sin(), which phones get wrong.
+  highp float pick(highp float n) {
+    highp float x = mod(n, 289.0);
+    x = mod((x * 34.0 + 1.0) * x, 289.0);
+    return fract(mod((x * 34.0 + 1.0) * x, 289.0) * 0.0243902);
+  }
+
+  // The noise picture laid along the road: metres across and metres along.
+  vec3 along(highp float across, highp float s, highp float wide, highp float deep) {
+    return Texel(noise, vec2(across / wide, s / deep)).rgb;
+  }
+
+  // The tarmac alone, before paint. x is metres right of the middle, s metres
+  // along, d metres in from the nearest edge. Something has to run past as the car
+  // goes, or the road stops showing its speed: seams on one, bars on the other.
+  vec3 tarmac(vec3 base, highp float x, highp float s, float d, float halfWide) {
+    float line = abs(v_wear.x), brake = v_wear.y;
+    vec3 c;
+    if (street < 0.5) {
+      // A race circuit: weathered tarmac, laid a length at a time, each with its own
+      // tone and a seam. Rubber lies on the racing line, more where cars brake.
+      highp float laid = floor(s / 18.0);
+      c = base * 1.12 + vec3(0.015, 0.012, 0.0);
+      c *= 1.0 + (along(x, s, 30.0, 420.0).r - 0.5) * 0.45;
+      c *= 0.93 + pick(laid) * 0.15;
+      c *= 1.0 - 0.22 * (1.0 - smoothstep(0.1, 0.22, mod(s, 18.0)));
+      c *= 1.0 + (along(x, s, 64.0, 64.0).g - 0.5) * 0.17;
+      float groove = 1.0 - smoothstep(0.6, 3.6, line);
+      float wheels = 1.0 - smoothstep(0.2, 0.75, abs(line - 0.85));
+      float strokes = smoothstep(0.52, 0.8, along(v_wear.x, s, 22.0, 190.0).r + brake * 0.22)
+        * (1.0 - smoothstep(2.2, 4.6, line)) * brake;
+      c = mix(c, base * 0.55, groove * (0.20 + 0.16 * brake));
+      c = mix(c, base * 0.42, wheels * (0.07 + 0.18 * brake) + strokes * 0.28);
+    } else {
+      // A street or a mountain road, in flat shapes. A line a shade darker
+      // where the rubber lies, and bars down both sides.
+      c = base * mix(0.96, 0.91, 1.0 - smoothstep(3.0, 3.12, line));
+      c = mix(c, base * 0.80, (1.0 - smoothstep(0.42, 0.5, abs(line - 0.95)))
+        * step(0.42, brake + along(v_wear.x, s, 9.0, 260.0).g * 0.25));
+      c = mix(c, base * 1.55, step(mod(s, 8.0), 4.0) * step(1.5, d) * step(d, 2.4));
+    }
+    // The road falls away to both edges; in a bend all of it leans in.
+    float lean = mix(x / halfWide, v_wear.w, abs(v_wear.w));
+    c *= 1.0 - lean * v_wear.z * 0.16;
+    if (street < 0.5) {
+      // What blows in off the verge lies along the edges, in tongues.
+      float reach = 0.5 + 3.4 * smoothstep(0.42, 0.75, along(x * 0.3, s, 60.0, 55.0).r);
+      c = mix(c, verge * 0.72, (1.0 - smoothstep(0.1, reach, d)) * 0.62);
+    }
+    return c;
+  }
+
   vec4 effect(vec4 color, Image tex, vec2 uv, vec2 sc) {
     const float M = ]] .. string.format("%.1f", M) .. [[;
     const vec3 PAINT = vec3(0.98, 0.98, 0.95);
@@ -85,19 +145,26 @@ local ROAD_SHADER = [[
       }
       if (kerb > 0.5 && -d < ]] .. string.format("%.1f", KERB) .. [[) {
         float block = mod(v_s, 4.0 * M) < 2.0 * M ? 1.0 : 0.0;
-        return vec4(mix(vec3(0.95, 0.12, 0.16), PAINT, block), 1.0);
+        vec3 k = mix(vec3(0.95, 0.12, 0.16), PAINT, block);
+        // A ridge: one side of it faces the sun, and its foot is dark.
+        float t = -d / ]] .. string.format("%.1f", KERB) .. [[;
+        float face = (t < 0.5 ? -1.0 : 1.0) * (dL < dR ? -1.0 : 1.0);
+        k *= 1.0 - face * v_wear.z * 0.2;
+        k *= mix(0.62, 1.0, smoothstep(0.0, 0.25, t));
+        return vec4(k, 1.0);
       }
       // A thin dark outline stops the road melting into the ground.
       return -d < 7.0 ? vec4(0.15, 0.15, 0.22, 1.0) : vec4(0.0);
     }
 
-    // Bands across the road strobe past and show how fast you are going.
-    float band = mod(v_s, 10.0 * M) < 5.0 * M ? 1.0 : 0.0;
-    vec3 c = roadColor * (1.0 + band * 0.1);
+    highp float x = (dL - dR) * 0.5 / M, far = v_s / M;
+    vec3 c = tarmac(roadColor, x, far, d / M, (dL + dR) * 0.5 / M);
+    // A circuit's paint has had tyres and weather on it.
+    float worn = street > 0.5 ? 1.0 : mix(0.62, 1.0, smoothstep(0.34, 0.5, along(x, far, 14.0, 20.0).r));
 
     float dash = mod(v_s, 12.0 * M) < 5.0 * M ? 1.0 : 0.0;
-    if (abs(dL - dR) < 10.0) c = mix(c, centerPaint, dash * 0.8);
-    if (d > 5.0 && d < 15.0) c = PAINT;
+    if (abs(dL - dR) < 10.0) c = mix(c, centerPaint, dash * 0.8 * worn);
+    if (d > 5.0 && d < 15.0) c = mix(c, PAINT, worn);
 
     // Start line chequers
     float s = v_s;
@@ -203,16 +270,39 @@ local GRAVEL_SHADER = [[
 
 local ROAD_FORMAT = compat.vertexFormat(ROAD_ATTRIBUTES)
 
-local function buildRoad(track)
+-- How hard cars brake at each sample, 0 to 1, eased along the road.
+local function brakeWear(track)
+  local n = track.count
+  local v = track:speedProfile({ mu = 1.25, vmax = 70, accel = 5 })
+  local ds = track.length / n / M
+  local raw = {}
+  for i = 1, n do
+    local a, b = v[i], v[i % n + 1]
+    raw[i] = math.max(0, math.min(1, (a * a - b * b) / (2 * ds) / 8))
+  end
+  for _ = 1, 6 do
+    local eased = {}
+    for i = 1, n do eased[i] = (raw[(i - 2) % n + 1] + 2 * raw[i] + raw[i % n + 1]) / 4 end
+    raw = eased
+  end
+  return raw
+end
+
+local function buildRoad(track, env)
   local samples, n = track.samples, track.count
   local verts = {}
+  local wear = brakeWear(track)
   local function column(s, along)
+    local sun = s.nx * env.sun[1] + s.ny * env.sun[2]
+    local lean = math.max(-1, math.min(1, -s.k * 45 * M))
+    local line = (s.lineX - s.x) * s.nx + (s.lineY - s.y) * s.ny
     local ex, ey = (s.rx - s.lx) / s.w, (s.ry - s.ly) / s.w
     local kl = (s.gutterL or 0) > 0 and 2 or s.kerbL and 1 or 0
     local kr = (s.gutterR or 0) > 0 and 2 or s.kerbR and 1 or 0
     local w = s.w
     local function add(x, y, dL, dR)
-      verts[#verts + 1] = { x, y, along, 0, dL, dR, kl, kr }
+      verts[#verts + 1] = { x, y, along, 0, dL, dR, kl, kr,
+        (dL - w / 2 - line) / M, wear[s.index], sun, lean }
     end
     add(s.lx - ex * STRIP, s.ly - ey * STRIP, -STRIP, w + STRIP)
     add(s.lx, s.ly, 0, w)
@@ -624,7 +714,7 @@ function renderer.load(track, timeName, trackName)
   renderer.roadShader, renderer.groundShader, renderer.gravelShader =
     self.roadShader, self.groundShader, self.gravelShader
 
-  self.road = buildRoad(track)
+  self.road = buildRoad(track, self.env)
   self.gravel = buildGravel(track, self.theme)
   self.barrierL = barrierMesh(track.barrierL, self.theme, config.BARRIER_THICKNESS * M / 2)
   self.barrierR = barrierMesh(track.barrierR, self.theme, config.BARRIER_THICKNESS * M / 2)
@@ -894,6 +984,9 @@ function renderer:drawGround()
   road:send("roadColor", self.theme.road)
   road:send("centerPaint", self.theme.centerPaint or CENTER_PAINT)
   road:send("trackLength", self.track.length)
+  road:send("street", environment.roadSkin(self.track.theme, self.track.road) == "street" and 1 or 0)
+  road:send("noise", textures.noise)
+  road:send("verge", self.theme.gravel)
   love.graphics.setShader(road)
   love.graphics.setColor(1, 1, 1)
   love.graphics.draw(self.road)

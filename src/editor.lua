@@ -425,6 +425,8 @@ local function toolRows()
     { id = "sendOnline", activate = editor.openSend, sharing = true },
     { id = "name", activate = rename },
     { id = "scenery", value = function() return t("scenery." .. doc.theme) end, activate = cycleTheme },
+    { id = "road", value = function() return t("road." .. model.roadSkin(doc)) end,
+      activate = function() model.cycleRoad(doc) changed() end },
     { id = "gutters", value = function() return doc.gutters and t("on") or t("off") end, activate = function()
         doc.gutters = not doc.gutters or nil
         doc.dirty = true

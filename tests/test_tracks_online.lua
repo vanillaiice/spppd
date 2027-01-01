@@ -104,6 +104,25 @@ h.describe("tracks online", function()
     h.assertEq(model.definition(doc).stand.side, "l", "lost in the editor")
   end)
 
+  h.it("keeps the road's look through a code, a save and the editor, outside the fingerprint", function()
+    local def = sent("ROAD LOOP")
+    local _, bare = catalog.fingerprint(sent("ROAD LOOP"))
+    def.road = "street"
+    local _, withRoad = catalog.fingerprint(def)
+    h.assertEq(withRoad, bare, "a look made it a different track")
+    h.assertEq(assert(share.import(share.export(def))).road, "street", "lost in the code")
+    local t = online.parse(reply({ { id = 6, code = share.export(def) } }))[1]
+    local name = online.take(t)
+    catalog.refresh()
+    local saved = catalog.find(name).def.road
+    catalog.remove(name)
+    h.assertEq(saved, "street", "lost in the save")
+    local doc = model.fromEntry({ name = "edited_road", title = def.title, def = def })
+    h.assertEq(model.definition(doc).road, "street", "lost in the editor")
+    def.road = "ice"
+    h.assertEq(assert(share.import(share.export(def))).road, nil, "a road the game doesn't have")
+  end)
+
   h.it("deletes saved tracks, never the built-ins", function()
     local t = online.parse(reply({ { id = 3, code = share.export(sent("GONE LOOP")) } }))[1]
     local name = online.take(t)

@@ -144,6 +144,7 @@ return {
     copyCode = "COPIER LE CODE",
     sendOnline = "ENVOYER EN LIGNE",
     scenery = "DÉCOR",
+    road = "ROUTE",
     gutters = "CANIVEAUX",
     setStart = "DÉPART ICI",
     stand = "TRIBUNE",
@@ -433,6 +434,7 @@ return {
     deleteHint = "SUPPRIMER L'ENLÈVE DE CET APPAREIL",
     pressToDelete = "APPUIE ENCORE POUR SUPPRIMER",
   },
+  road = { circuit = "CIRCUIT", street = "RUE" },
   scenery = {
     meadow = "PRAIRIE",
     desert = "DÉSERT",

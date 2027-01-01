@@ -77,6 +77,8 @@ FROST, from the forest's scenery.
    })
    ```
 
+   Add `roadSkin = "street"` for a street's road rather than a circuit's. `variant` keeps
+   the one it starts from.
 2. Allow it in shared tracks: `THEMES` in `src/tracks/wire.lua`, and `trackThemes` in
    `server/tracks.go`. `TestTrackLimitsMatchTheGame` holds the game's list word for word, so
    update that line in `server/tracks_test.go` too.

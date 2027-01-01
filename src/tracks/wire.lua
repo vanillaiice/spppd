@@ -9,6 +9,7 @@ local wire = {}
 wire.MAX_BYTES = 64000
 
 local HEADER = "spppd-track 1"
+local ROADS = { circuit = true, street = true }
 local THEMES = { meadow = true, desert = true, marina = true, riviera = true, moor = true, forest = true, woods = true, lake = true, quay = true, coast = true }
 local KINDS = { line = true, curve = true, startPt = true, kerb = true }
 local SIDES = { left = true, right = true }
@@ -65,6 +66,8 @@ function wire.encode(def, shapeOnly)
   if def.startPoint then
     lines[#lines + 1] = string.format("start %.2f %.2f %.4f", def.startPoint.x, def.startPoint.y, def.startPoint.angle or 0)
   end
+  -- How the road looks: no part of the fingerprint either, and skipped by older games.
+  if ROADS[def.road] and not shapeOnly then lines[#lines + 1] = "road " .. def.road end
   -- The grandstand is scenery: left out of the fingerprint, so placing or moving
   -- it doesn't make the track a different one. Older games skip the line.
   if def.stand and not shapeOnly then
@@ -118,6 +121,8 @@ function wire.decode(text)
       def.author = wire.cleanAuthor(rest)
     elseif key == "theme" then
       if THEMES[rest] then def.theme = rest end
+    elseif key == "road" then
+      if ROADS[rest] then def.road = rest end
     elseif key == "scale" then
       def.scale = tonumber(rest)
       if not within(def.scale, MIN_SCALE, MAX_SCALE) then return nil, "bad scale" end

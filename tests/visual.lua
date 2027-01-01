@@ -373,6 +373,11 @@ local SCENES = {
     r.player.driver = AI.new(r.track, r.player, { skill = 1, wobble = 0.3, tactics = { followGap = 0.2, sideMargin = 0 } })
   end,
   day = function() race({ track = "mirage", time = "day" }) autopilot() end,
+  -- Any track at any time of day: SPPPD_TRACK=touge SPPPD_TIME=dusk.
+  track = function()
+    race({ track = os.getenv("SPPPD_TRACK") or "highlands", time = os.getenv("SPPPD_TIME") or "day", opponents = 2 })
+    autopilot()
+  end,
   dusk = function() race({ track = "highlands", time = "dusk" }) autopilot() end,
   night = function() race({ track = "harbour", time = "night" }) autopilot() end,
   -- Any track in the dark: SPPPD_TRACK=touge.
@@ -1022,6 +1027,11 @@ function visual.start(args)
     frame = frame + 1
     -- Fast-forward at the simulation's own step, whatever the frame rate.
     update(1 / 30)
+    -- SPPPD_SKIP=1 goes straight to the last frames without drawing the rest: a shot
+    -- far into a lap takes a second or two, not ten.
+    if os.getenv("SPPPD_SKIP") then
+      while frame < waitFrames - 25 do frame = frame + 1 update(1 / 30) end
+    end
     -- Real time, for recording the mix (SPPPD_PACE=1).
     if os.getenv("SPPPD_PACE") then love.timer.sleep(1 / 30) end
     if RESULTS[scene] and rm.race() and frame == 5 then

@@ -5,6 +5,7 @@ local t = require("src.text")
 local config = require("src.config")
 local map = require("src.maps.map")
 local props = require("src.sim.props")
+local environment = require("src.render.environment")
 
 local model = {}
 
@@ -77,6 +78,7 @@ function model.fromEntry(entry)
   doc.scale = def.scale or config.TRACK_SCALE
   doc.runoff = def.runoff
   doc.gutters = def.gutters
+  doc.road = def.road
   doc.builtin = entry.builtin
   if def.nodes then
     doc.nodes = copyNodes(def.nodes)
@@ -92,8 +94,20 @@ end
 function model.definition(doc)
   return {
     title = doc.title, author = doc.author, theme = doc.theme, scale = doc.scale, runoff = doc.runoff,
-    gutters = doc.gutters, nodes = doc.nodes, startPoint = doc.startPoint, stand = doc.stand,
+    gutters = doc.gutters, road = doc.road, nodes = doc.nodes, startPoint = doc.startPoint, stand = doc.stand,
   }
+end
+
+-- The road's look: the one picked, or the scenery's own.
+function model.roadSkin(doc)
+  return environment.roadSkin(doc.theme, doc.road)
+end
+
+-- Swaps it. Back on the scenery's own, the track follows the scenery again.
+function model.cycleRoad(doc)
+  local other = model.roadSkin(doc) == "circuit" and "street" or "circuit"
+  doc.road = other ~= environment.roadSkin(doc.theme) and other or nil
+  doc.dirty = true
 end
 
 -- Call before a change. Dragging calls this once, on mouse down.

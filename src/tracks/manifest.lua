@@ -4053,6 +4053,7 @@ tracks["marathon"] = {
 tracks["proving"] = {
   title = "PROVING",
   theme = "coast",
+  road = "circuit",
   nodes = {
     {x = 0.0, y = 0.0, wl = 42.0, wr = 42.0},
     {x = 36.0, y = 0.0, wl = 42.0, wr = 42.0},

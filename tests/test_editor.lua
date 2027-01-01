@@ -11,6 +11,20 @@ h.describe("editor", function()
     h.assertEq(#issues, 0, table.concat(issues, ";"))
   end)
 
+  h.it("gives a track its scenery's road until another is picked", function()
+    local doc = model.new("roads")
+    h.assertEq(model.roadSkin(doc), "circuit", "a meadow has a circuit's")
+    doc.theme = "riviera"
+    h.assertEq(model.roadSkin(doc), "street", "and a town a street")
+    model.cycleRoad(doc)
+    h.assertEq(model.build(doc).road, "circuit", "picked")
+    doc.theme = "quay"
+    h.assertEq(model.roadSkin(doc), "circuit", "a pick outlasts the scenery")
+    model.cycleRoad(doc)
+    h.assertEq(doc.road, nil, "back on the scenery's own")
+    h.assertEq(model.roadSkin(doc), "street")
+  end)
+
   h.it("puts the stand beside a node, across the road, then away, behind the fence", function()
     local doc = model.new("a")
     h.assertEq(model.build(doc).stand, nil, "a new track has no stand")

@@ -185,6 +185,18 @@ func TestGuttersAreKept(t *testing.T) {
 	}
 }
 
+func TestRoadsAreKept(t *testing.T) {
+	for line, kept := range map[string]bool{"road street": true, "road circuit": true, "road ice": false, "road": false} {
+		track, err := CheckTrack(nodeTrack(5, line))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(track.Text, "\nroad") != kept {
+			t.Errorf("%q, kept should be %v:\n%s", line, kept, track.Text)
+		}
+	}
+}
+
 func TestStandsAreKept(t *testing.T) {
 	track, err := CheckTrack(nodeTrack(5, "stand 10.00 -20.50 l"))
 	if err != nil {

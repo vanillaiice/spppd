@@ -196,6 +196,11 @@ func CheckTrack(text string) (Track, error) {
 			}
 		case "gutters":
 			line = "gutters" // a flag: the game reads nothing after it
+		case "road":
+			// How the road looks. Anything else and the game uses the theme's own.
+			if rest != "circuit" && rest != "street" {
+				continue
+			}
 		case "start":
 			if v, ok := trackNumbers(rest); !ok || len(v) != 3 {
 				return bad("bad start")

@@ -655,6 +655,7 @@ function Track.new(def)
   local self = setmetatable({}, Track)
   self.scale = scale
   self.theme = def.theme or "meadow"
+  self.road = def.road  -- "circuit" or "street", or nil for its theme's
   self.title = def.title
 
   local a, b

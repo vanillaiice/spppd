@@ -48,6 +48,9 @@ environment.TIMES = {
 -- texture. `pattern` picks how the ground is painted: 0 mown stripes,
 -- 1 wavy dunes, 2 tiled slabs, 3 soft patches, 4 flagstones. `clump` (0 to 1,
 -- 0.34 by default) sets how thinly the scenery stands: lower is denser.
+-- `roadSkin` is the road a track gets there unless it picks its own: "street" is
+-- flat tarmac with bars down its sides, and "circuit", the default, a race
+-- circuit's, weathered and seamed.
 environment.THEMES = {
   meadow = {
     groundA = { 0.36, 0.78, 0.27 }, groundB = { 0.30, 0.70, 0.24 }, pattern = 0,
@@ -63,14 +66,14 @@ environment.THEMES = {
   },
   marina = {
     groundA = { 0.72, 0.77, 0.84 }, groundB = { 0.65, 0.71, 0.79 }, pattern = 2,
-    road = { 0.28, 0.29, 0.38 },
+    road = { 0.28, 0.29, 0.38 }, roadSkin = "street",
     gravel = { 0.96, 0.84, 0.48 }, dust = { 0.8, 0.82, 0.86 }, scenery = "containers",
     barrierA = { 0.98, 0.82, 0.12 }, barrierB = { 0.14, 0.15, 0.2 },
   },
   -- The Mediterranean coast: sandstone flagstones, umbrella pines, cypresses, oleanders.
   riviera = {
     groundA = { 0.94, 0.84, 0.66 }, groundB = { 0.90, 0.70, 0.52 }, pattern = 4,
-    road = { 0.30, 0.31, 0.40 },
+    road = { 0.30, 0.31, 0.40 }, roadSkin = "street",
     gravel = { 0.99, 0.90, 0.66 }, dust = { 0.94, 0.84, 0.66 }, scenery = "pines",
     barrierA = { 0.98, 0.98, 0.96 }, barrierB = { 0.06, 0.52, 0.82 },
   },
@@ -91,7 +94,7 @@ environment.THEMES = {
   -- Plain woods: an even forest floor under close trees.
   woods = {
     groundA = { 0.24, 0.50, 0.27 }, groundB = { 0.22, 0.46, 0.25 }, pattern = 3,
-    road = { 0.28, 0.29, 0.36 },
+    road = { 0.28, 0.29, 0.36 }, roadSkin = "street",
     gravel = { 0.86, 0.78, 0.56 }, dust = { 0.62, 0.56, 0.40 }, scenery = "conifers", clump = 0.22,
     barrierA = { 0.98, 0.98, 0.96 }, barrierB = { 0.95, 0.5, 0.08 },
   },
@@ -125,6 +128,11 @@ end
 
 function environment.theme(name)
   return environment.THEMES[name] or environment.THEMES.meadow
+end
+
+-- The road's look on a track: the one it picked, or its theme's.
+function environment.roadSkin(themeName, picked)
+  return picked or environment.theme(themeName).roadSkin or "circuit"
 end
 
 return environment

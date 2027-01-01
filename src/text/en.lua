@@ -144,6 +144,7 @@ return {
     copyCode = "COPY CODE",
     sendOnline = "SEND ONLINE",
     scenery = "SCENERY",
+    road = "ROAD",
     gutters = "GUTTERS",
     setStart = "SET START",
     stand = "STAND",
@@ -439,6 +440,8 @@ return {
     deleteHint = "DELETE TAKES IT OFF THIS DEVICE",
     pressToDelete = "PRESS AGAIN TO DELETE",
   },
+  -- How a track's road looks.
+  road = { circuit = "CIRCUIT", street = "STREET" },
   -- A track's scenery.
   scenery = {
     meadow = "MEADOW",

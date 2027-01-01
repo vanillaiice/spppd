@@ -929,6 +929,7 @@ AI, rendering and race rules all share. It has no LÖVE dependency.
 ```lua
 -- Spline: a centre line with a width on each side
 { title, theme, scale, runoff, gutters,
+  road = "street",        -- optional look, or "circuit"; the theme's own without it
   nodes = { {x, y, wl, wr}, ... },
   startPoint = {x, y, angle},
   stand = {x, y, side} }  -- optional grandstand, side "l" or "r" as you drive
@@ -1436,7 +1437,7 @@ stays.
 
 | Part | How it's built |
 | --- | --- |
-| Road | One mesh of 4 vertices per sample. Each carries its distance along the lap and its distance from each edge, so the shader paints lines, kerbs, dashes and the start chequers analytically and they stay sharp at any zoom |
+| Road | One mesh of 4 vertices per sample. Each carries its distance along the lap and its distance from each edge, so the shader paints lines, kerbs, dashes and the start chequers analytically and they stay sharp at any zoom. It also carries the racing line, how hard cars brake there and how the sun falls across it, for the rubber and the shading. Two looks: `circuit` (weathered, a seam every 18 m) and `street` (flat, bars down both sides). `environment.roadSkin` says which: the track's `road`, set in the editor (ROAD), or its theme's. Like the stand, it's left out of the fingerprint |
 | Ground | One quad with a shader: mown stripes, dunes or slabs by theme |
 | Gravel | Strips with a polka-dot shader |
 | Barriers | Coloured quads, plus an ink outline and a shadow running from the fence's foot to where its top falls |
