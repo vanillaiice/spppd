@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -52,7 +53,7 @@ func compareCommand(p *project, args []string) error {
 		return fmt.Errorf("compare %s takes flags only, got %q", what, flags.Args())
 	}
 	if sheet && test {
-		return fmt.Errorf("-sheet and -test don't go together")
+		return errors.New("-sheet and -test don't go together")
 	}
 
 	if what == "sounds" {

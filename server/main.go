@@ -21,6 +21,7 @@ import (
 	"os/signal"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -1082,8 +1083,8 @@ func (r *Relay) Snapshot() Snapshot {
 	sort.Slice(snap.Rooms, func(i, j int) bool { return snap.Rooms[i].Code < snap.Rooms[j].Code })
 	sort.Slice(snap.Races, func(i, j int) bool { return snap.Races[i].Code < snap.Races[j].Code })
 	sort.Slice(snap.Banned, func(i, j int) bool { return snap.Banned[i].IP < snap.Banned[j].IP })
-	for i := len(r.events) - 1; i >= 0; i-- {
-		snap.Events = append(snap.Events, r.events[i])
+	for _, event := range slices.Backward(r.events) {
+		snap.Events = append(snap.Events, event)
 	}
 	return snap
 }

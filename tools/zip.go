@@ -52,7 +52,7 @@ func writeZip(out string, sources ...source) error {
 	}
 
 	var wg sync.WaitGroup
-	slots := make(chan struct{}, runtime.NumCPU())
+	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
 	for _, entry := range entries {
 		wg.Go(func() {
 			slots <- struct{}{}
@@ -128,6 +128,7 @@ func listEntries(src source) ([]*zipEntry, error) {
 			entry.header.SetMode(info.Mode())
 			entry.header.ReaderVersion = 20
 			entry.header.Flags = 0x800 // the name is UTF-8
+			//lint:ignore SA1019 CreateRaw writes these two and not Modified
 			entry.header.ModifiedDate, entry.header.ModifiedTime = dosTime(info.ModTime())
 			entries = append(entries, entry)
 			return nil

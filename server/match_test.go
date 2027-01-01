@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +43,7 @@ func queueAt(t *testing.T, relay *Relay, sent *[]packet, from *net.UDPAddr, feat
 // lastMatch is the newest match event one address received, split into fields:
 // event, match, KIND, TRACK, LAPS, TIME, STARTIN, ONLINE, VOTES.
 func lastMatch(sent *[]packet, to *net.UDPAddr) []string {
-	for i := len(*sent) - 1; i >= 0; i-- {
+	for i := range slices.Backward(*sent) {
 		if p := (*sent)[i]; p.to == to.String() && strings.HasPrefix(p.data, "event|match|") {
 			return strings.Split(p.data, "|")
 		}
@@ -69,12 +70,7 @@ func roomOf(relay *Relay, a *net.UDPAddr) *Room {
 }
 
 func filling(relay *Relay, room *Room) bool {
-	for _, other := range relay.filling[quickKind] {
-		if other == room {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(relay.filling[quickKind], room)
 }
 
 func TestQueuersShareARoomUntilItIsFull(t *testing.T) {

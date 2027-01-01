@@ -282,7 +282,7 @@ func TestOneIPCannotFloodTheRelay(t *testing.T) {
 	relay.rate = 10
 	pair(relay)
 	n := len(*sent)
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		relay.Handle([]byte("sync|1"), addr(1))
 	}
 	// Twenty tokens to start with, two of them spent pairing.
@@ -325,7 +325,7 @@ func TestOversizedPacketsAreDropped(t *testing.T) {
 
 func TestOneIPCannotFillTheRelay(t *testing.T) {
 	relay, sent, _ := setup()
-	for i := 0; i < maxPerIP; i++ {
+	for i := range maxPerIP {
 		host(relay, fmt.Sprintf("ROOM%d", i), i+1)
 	}
 	host(relay, "ONEMORE", 100)
@@ -457,7 +457,7 @@ func TestSnapshotDoesNotShareEvents(t *testing.T) {
 func TestEventsStayWithinTheLimit(t *testing.T) {
 	relay, _, _ := setup()
 	relay.rate = 0
-	for i := 0; i < maxEvents+25; i++ {
+	for i := range maxEvents + 25 {
 		relay.Handle(fmt.Appendf(nil, "event|host|2|R%d", i), addrAt(fmt.Sprintf("198.51.100.%d", i%250+1), 1000+i))
 	}
 	events := relay.Snapshot().Events
@@ -473,7 +473,7 @@ func TestRefusalsAreSummedUpEachSecond(t *testing.T) {
 	relay, _, now := setup()
 	relay.rate = 0
 	host(relay, "ABCD", 1)
-	for i := 0; i < 500; i++ {
+	for i := range 500 {
 		join(relay, "NOPE", 100+i)
 	}
 	host(relay, "ABCD", 9)
@@ -499,7 +499,7 @@ func TestRefusalsAreSummedUpEachSecond(t *testing.T) {
 // Forged sources filling the rate table mustn't shut new players out.
 func TestAFullRateTableStillLetsNewcomersIn(t *testing.T) {
 	relay, sent, _ := setup()
-	for i := 0; i < maxRateEntries+100; i++ {
+	for i := range maxRateEntries + 100 {
 		ip := net.IPv4(10, byte(i>>16), byte(i>>8), byte(i))
 		relay.Handle([]byte("x"), &net.UDPAddr{IP: ip, Port: 1})
 	}
@@ -518,7 +518,7 @@ func TestTheSweepOnlyAnswersThoseStillSending(t *testing.T) {
 	relay, sent, now := setup()
 	host(relay, "ABCD", 1)
 	host(relay, "WXYZ", 2)
-	for i := 0; i < 59; i++ {
+	for range 59 {
 		*now = now.Add(time.Second)
 		relay.Handle([]byte("hello|still here"), addr(2))
 		relay.Sweep(5*time.Second, 60*time.Second)

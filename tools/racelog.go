@@ -71,13 +71,13 @@ var logVerbs = []logVerb{
 func logUsage(w io.Writer) {
 	fmt.Fprint(w, "usage: spppd log <what> [flags]\n\n")
 	for _, v := range logVerbs {
-		takes := ""
+		var takes strings.Builder
 		for _, name := range v.flags {
-			takes += " -" + name
+			takes.WriteString(" -" + name)
 		}
 		fmt.Fprintf(w, "  %-7s %s\n", v.name, v.help)
-		if takes != "" {
-			fmt.Fprintf(w, "         %s\n", takes)
+		if takes.Len() > 0 {
+			fmt.Fprintf(w, "         %s\n", takes.String())
 		}
 	}
 	fmt.Fprint(w, "\nWith no -file, they read the newest log. spppd log <what> -h explains its flags.\n")

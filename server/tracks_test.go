@@ -116,7 +116,7 @@ func TestTracksTheGameMadeAreTaken(t *testing.T) {
 func nodeTrack(nodes int, extra ...string) string {
 	lines := []string{trackHeader, "title TEST"}
 	lines = append(lines, extra...)
-	for i := 0; i < nodes; i++ {
+	for i := range nodes {
 		lines = append(lines, fmt.Sprintf("node %d.00 %d.00 20.00 20.00", (i%40)*10, (i/40)*10))
 	}
 	return strings.Join(lines, "\n") + "\n"

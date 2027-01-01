@@ -330,7 +330,7 @@ func TestVisitorsAreCapped(t *testing.T) {
 	relay, _, _ := analyticsRelay(t)
 	relay.mu.Lock()
 	defer relay.mu.Unlock()
-	for i := 0; i < maxVisitors+10; i++ {
+	for i := range maxVisitors + 10 {
 		relay.visit(net.IPv4(10, byte(i>>16), byte(i>>8), byte(i)).String())
 	}
 	if len(relay.tally.Visitors) != maxVisitors {

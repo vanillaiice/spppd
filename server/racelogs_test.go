@@ -188,7 +188,7 @@ func TestRaceLogBomb(t *testing.T) {
 	var packed bytes.Buffer
 	zw := zlib.NewWriter(&packed)
 	zero := make([]byte, 1<<20)
-	for i := 0; i < raceLogMaxText>>20+1; i++ {
+	for range raceLogMaxText>>20 + 1 {
 		_, _ = zw.Write(zero)
 	}
 	_ = zw.Close()
@@ -206,7 +206,7 @@ func TestRaceLogBomb(t *testing.T) {
 func TestRaceLogRateLimit(t *testing.T) {
 	rs, _ := newTestRaceLogs(t, 0)
 	body := sharedLog(t, nil)
-	for i := 0; i < raceLogsPerHourIP; i++ {
+	for i := range raceLogsPerHourIP {
 		if rec := postRaceLog(t, rs, body, "192.0.2.7", ""); rec.Code != http.StatusCreated {
 			t.Fatalf("log %d: %d", i, rec.Code)
 		}

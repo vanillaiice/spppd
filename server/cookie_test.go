@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +20,7 @@ func ask(relay *Relay, intent, code, cookie, token string, from *net.UDPAddr) {
 
 // lastTo is the newest packet one address received, or "".
 func lastTo(sent *[]packet, to *net.UDPAddr) string {
-	for i := len(*sent) - 1; i >= 0; i-- {
+	for i := range slices.Backward(*sent) {
 		if (*sent)[i].to == to.String() {
 			return (*sent)[i].data
 		}
@@ -29,7 +30,7 @@ func lastTo(sent *[]packet, to *net.UDPAddr) string {
 
 // lastRoom is the newest room update one address received, split into fields.
 func lastRoom(sent *[]packet, to *net.UDPAddr) []string {
-	for i := len(*sent) - 1; i >= 0; i-- {
+	for i := range slices.Backward(*sent) {
 		if p := (*sent)[i]; p.to == to.String() && strings.HasPrefix(p.data, "event|room|") {
 			return strings.Split(p.data, "|")
 		}

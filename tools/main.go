@@ -1,6 +1,7 @@
 // Command spppd runs the project's own chores: packing the game for each
-// desktop, the tests against a relay, and the race logs. Run it through bin/spppd, which builds it first. The Makefile's targets
-// call it too. Standard library only, so it builds anywhere Go does.
+// desktop, the tests against a relay, the race logs and the release. Run it through
+// bin/spppd, which builds it first. The Makefile's targets call it too. Standard
+// library only, so it builds anywhere Go does.
 package main
 
 import (

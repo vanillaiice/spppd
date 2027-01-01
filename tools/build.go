@@ -239,11 +239,11 @@ func (b *builder) linux() error {
 	if err := freshDir(dir, out); err != nil {
 		return err
 	}
-	tool, err := appimagetool.fetch(b.path("love-binaries"), b.out)
+	tool, err := appimagetool.fetch(b.ctx, b.path("love-binaries"), b.out)
 	if err != nil {
 		return err
 	}
-	runtime, err := appimageRuntime.fetch(b.path("love-binaries"), b.out)
+	runtime, err := appimageRuntime.fetch(b.ctx, b.path("love-binaries"), b.out)
 	if err != nil {
 		return err
 	}

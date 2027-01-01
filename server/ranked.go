@@ -14,6 +14,7 @@ import (
 	"bytes"
 	"database/sql"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
 	"sort"
@@ -955,9 +956,7 @@ func (r *Relay) RankedDriver(name string) (RankedDriver, bool) {
 		return RankedDriver{}, false
 	}
 	cars := make(map[string]int, len(a.Cars))
-	for k, v := range a.Cars {
-		cars[k] = v
-	}
+	maps.Copy(cars, a.Cars)
 	return RankedDriver{ID: a.ID, Name: a.Name, Since: a.Created, Rating: a.Rating, Races: a.Races, Wins: a.Wins,
 		Podiums: a.Podiums, Cars: cars, Hidden: a.Hidden}, true
 }

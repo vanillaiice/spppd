@@ -3,7 +3,11 @@ package main
 import (
 	"archive/zip"
 	"bytes"
+	"context"
+	"errors"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -163,12 +167,34 @@ func TestDownloadChecksWhatItHas(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "tool"), "hello", 0o755)
 	good := download{file: "tool", sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"}
-	if _, err := good.fetch(dir, io.Discard); err != nil {
+	if _, err := good.fetch(t.Context(), dir, io.Discard); err != nil {
 		t.Error(err)
 	}
 	bad := download{file: "tool", sha256: "0000"}
-	if _, err := bad.fetch(dir, io.Discard); err == nil {
+	if _, err := bad.fetch(t.Context(), dir, io.Discard); err == nil {
 		t.Error("used a file that isn't the pinned one")
+	}
+}
+
+func TestDownloadStopsWhenAsked(t *testing.T) {
+	asked, release := make(chan struct{}), make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		close(asked)
+		<-release
+	}))
+	defer server.Close()
+	defer close(release)
+	ctx, cancel := context.WithCancel(t.Context())
+	go func() {
+		<-asked
+		cancel()
+	}()
+	dir := t.TempDir()
+	if _, err := (download{file: "tool", url: server.URL}).fetch(ctx, dir, io.Discard); !errors.Is(err, context.Canceled) {
+		t.Errorf("should have stopped: %v", err)
+	}
+	if left, _ := os.ReadDir(dir); len(left) > 0 {
+		t.Errorf("left %v", left)
 	}
 }
 

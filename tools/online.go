@@ -115,8 +115,9 @@ func (p *project) withRelay(more []string, test func(p *project, address string)
 func (p *project) waitForRelay(binary, address, status string) error {
 	ctx, cancel := context.WithTimeout(p.ctx, 10*time.Second)
 	defer cancel()
+	dialer := net.Dialer{Timeout: time.Second}
 	for {
-		conn, err := net.DialTimeout("tcp", status, time.Second)
+		conn, err := dialer.DialContext(ctx, "tcp", status)
 		if err == nil {
 			conn.Close()
 			// It takes no seat, so the tests find the relay empty.

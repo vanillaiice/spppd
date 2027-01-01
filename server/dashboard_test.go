@@ -286,7 +286,7 @@ func TestTooManyWrongPasswordsLockTheAddressOut(t *testing.T) {
 	if err := store.AddUser("ana", "correct horse", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < maxLoginFails; i++ {
+	for range maxLoginFails {
 		request(page, http.MethodPost, "/login", url.Values{"name": {"ana"}, "password": {"guess"}}, remote())
 	}
 	right := url.Values{"name": {"ana"}, "password": {"correct horse"}}
@@ -302,7 +302,7 @@ func TestTooManyWrongPasswordsLockTheAddressOut(t *testing.T) {
 func TestLimiterForgivesAfterAWhile(t *testing.T) {
 	limiter := &loginLimiter{fails: make(map[string]*loginFails)}
 	now := time.Unix(1000, 0)
-	for i := 0; i < maxLoginFails; i++ {
+	for range maxLoginFails {
 		limiter.fail("1.2.3.4", now)
 	}
 	if limiter.allowed("1.2.3.4", now) {

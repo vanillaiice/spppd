@@ -103,7 +103,7 @@ func within(v, low, high float64) bool { return v >= low && v <= high } // NaN f
 // Go reads fewer forms than Lua (no 0x10), which only refuses more.
 func trackNumbers(text string) ([]float64, bool) {
 	var out []float64
-	for _, word := range strings.Fields(text) {
+	for word := range strings.FieldsSeq(text) {
 		v, err := strconv.ParseFloat(word, 64)
 		if err != nil || !within(v, -trackMaxCoord, trackMaxCoord) {
 			return nil, false
@@ -158,7 +158,7 @@ func CheckTrack(text string) (Track, error) {
 	}
 	t := Track{Title: "SHARED TRACK", Theme: "meadow"}
 	scale := trackScale
-	var nodes, left, right []Point
+	var nodes, left []Point
 	var leftSegs, rightSegs, totalPoints int
 	var leftMetres, rightMetres float64
 	kept := []string{trackHeader}
@@ -256,7 +256,6 @@ func CheckTrack(text string) (Track, error) {
 				left = append(left, points...)
 				leftMetres += polylineMetres(points, trackMeter, false) // raw length; scaled once the scale is known
 			} else {
-				right = append(right, points...)
 				rightMetres += polylineMetres(points, trackMeter, false)
 			}
 		default:

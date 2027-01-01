@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -102,7 +103,7 @@ type download struct {
 	file, url, sha256 string
 }
 
-func (d download) fetch(dir string, say io.Writer) (string, error) {
+func (d download) fetch(ctx context.Context, dir string, say io.Writer) (string, error) {
 	path := filepath.Join(dir, d.file)
 	sum, err := hashFile(path)
 	if err == nil {
@@ -120,7 +121,7 @@ func (d download) fetch(dir string, say io.Writer) (string, error) {
 	fmt.Fprintln(say, "fetching", d.url)
 	part := path + ".part"
 	defer os.Remove(part)
-	if err := get(d.url, part); err != nil {
+	if err := get(ctx, d.url, part); err != nil {
 		return "", err
 	}
 	if sum, err = hashFile(part); err != nil {
@@ -132,9 +133,14 @@ func (d download) fetch(dir string, say io.Writer) (string, error) {
 	return path, os.Rename(part, path)
 }
 
-func get(url, to string) (err error) {
-	client := http.Client{Timeout: 5 * time.Minute}
-	resp, err := client.Get(url)
+func get(ctx context.Context, url, to string) (err error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return err
 	}

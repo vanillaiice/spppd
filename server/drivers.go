@@ -16,10 +16,12 @@ import (
 	"crypto/sha256"
 	_ "embed"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"log"
 	"net"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -106,7 +108,7 @@ var blockedNamesText string
 
 var blockedNames = func() []string {
 	var out []string
-	for _, line := range strings.Split(blockedNamesText, "\n") {
+	for line := range strings.SplitSeq(blockedNamesText, "\n") {
 		line = strings.ToUpper(strings.TrimSpace(line))
 		if line != "" && !strings.HasPrefix(line, "#") {
 			out = append(out, line)
@@ -161,20 +163,18 @@ const reservedMessage = "That name is kept for the server"
 func cleanName(raw string) (string, error) {
 	name := strings.ToUpper(raw)
 	if !nameShape.MatchString(name) {
-		return "", fmt.Errorf("Names are 3 to 12 letters, numbers, - or _")
+		return "", errors.New("Names are 3 to 12 letters, numbers, - or _")
 	}
-	for _, reserved := range reservedNames {
-		if name == reserved {
-			return "", fmt.Errorf("That name is kept for the server")
-		}
+	if slices.Contains(reservedNames, name) {
+		return "", errors.New("That name is kept for the server")
 	}
 	if serverName.MatchString(name) {
-		return "", fmt.Errorf("That name is kept for the server")
+		return "", errors.New("That name is kept for the server")
 	}
 	folded := lookAlikes.Replace(name)
 	for _, word := range blockedNames {
 		if strings.Contains(folded, word) {
-			return "", fmt.Errorf("That name isn't allowed")
+			return "", errors.New("That name isn't allowed")
 		}
 	}
 	return name, nil

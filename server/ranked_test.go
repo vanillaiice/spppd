@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -229,11 +230,11 @@ func runRace(t *testing.T, relay *Relay, now *time.Time, cars []*raceCar, metres
 
 // lastRated is the newest rated event one address heard: seat → "place:rating:delta:outcome".
 func lastRated(sent *[]packet, to *net.UDPAddr) (map[string]string, string) {
-	for i := len(*sent) - 1; i >= 0; i-- {
+	for i := range slices.Backward(*sent) {
 		if p := (*sent)[i]; p.to == to.String() && strings.HasPrefix(p.data, "event|rated|") {
 			parts := strings.Split(p.data, "|")
 			out := map[string]string{}
-			for _, s := range strings.Split(parts[3], ",") {
+			for s := range strings.SplitSeq(parts[3], ",") {
 				if seat, rest, ok := strings.Cut(s, ":"); ok {
 					out[seat] = rest
 				}

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	mrand "math/rand/v2"
 	"net"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -122,17 +123,6 @@ func featuresOf(parts []string) int {
 		return 0
 	}
 	return min(n, 999)
-}
-
-// features is the lowest FEATURES of the drivers in a room.
-func (room *Room) features() int {
-	level := -1
-	for _, member := range room.members() {
-		if level < 0 || member.Features < level {
-			level = member.Features
-		}
-	}
-	return max(level, 0)
 }
 
 func (r *Relay) pickRace(old bool) MatchRace {
@@ -302,10 +292,8 @@ func newMatchCode() string {
 
 // fill puts a room on the list of those taking drivers, and unfill takes it off.
 func (r *Relay) fill(room *Room) {
-	for _, other := range r.filling[room.Kind] {
-		if other == room {
-			return
-		}
+	if slices.Contains(r.filling[room.Kind], room) {
+		return
 	}
 	r.filling[room.Kind] = append(r.filling[room.Kind], room)
 }
