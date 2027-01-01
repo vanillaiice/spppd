@@ -2397,8 +2397,9 @@ old to send `seen`, isn't waited for.
    up to 0.3 s and never past a standstill. That fades out from 12 m to 6 m from another
    car, since a shove looks like a bend and following one throws cars into each other.
 3. Without a packet for 0.5 s the driver has stopped sending, so they roll to a stop over
-   the next 0.5 s. Until then they're carried on: connections and servers freeze for a
-   moment all the time, and a car that stops dead at each one is a wall, then a lunge.
+   the next 0.5 s, as a ghost, so whoever is on their bumper goes through them. Until
+   then they're carried on: connections and servers freeze for a moment all the time, and
+   a car that stops dead at each one is a wall, then a lunge.
 4. Steer the body there by its speed, closing 12 times the gap a second, or put it there
    if it's over 25 m out. That adds or takes off at most 5 m/s, or the gap a second when
    it's further out, and 1.5 m/s within 6 m of another car, so a car catching up after a
@@ -2476,7 +2477,7 @@ stops sending. Both used to cost the race. Now:
    toast says CONNECTION LOST, then BACK ONLINE.
 3. The relay marks a driver in a shared room **away** after 5 s of silence. Their seat
    stays theirs, but nothing is forwarded to them. The others see their car as a
-   ghost, because `RemoteDriver` ghosts any car silent for over 1 s, and a toast says
+   ghost, because `RemoteDriver` ghosts any car silent for over 0.5 s, and a toast says
    they lost their connection.
 4. A `back` with the right token takes the seat at the new address, and the room goes
    on as before: same seat, same leader, same round. A packet from the old address
@@ -3241,7 +3242,7 @@ a race never took it past that.
 | `test_touch` | 20 | Stick, buttons, phone layout |
 | `test_editor` | 12 | Document model |
 | `test_network` | 29 | Packets, track sharing, hostile input, remote cars, rooms, start sync, rematch, a real relay when `SPPPD_RELAY` names one on this machine or the LAN |
-| `test_rivals` | 18 | Rivals online over a simulated bad connection (`tests/line.lua`): where they're drawn, freezes, catching up, rubbing, ramming, when a place is settled |
+| `test_rivals` | 19 | Rivals online over a simulated bad connection (`tests/line.lua`): where they're drawn, freezes, catching up, rubbing, ramming, when a place is settled |
 | `test_physics_bench` | 5 | The physics bench: what it tunes, car files written back as tuned |
 
 Things to know about the harness:

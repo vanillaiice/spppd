@@ -215,6 +215,42 @@ h.describe("rivals over a slow line", function()
     h.assertTrue(worst < 2, string.format("rammed at %.1f m/s", worst))
   end)
 
+  h.it("on a rival's bumper when their game freezes, nobody hits a wall", function()
+    for _, silent in ipairs({ 0.4, 0.7, 0.85, 1, 1.2 }) do
+      local worst, last = 0, nil
+      line.race({ delay = 0.04 }, function(pair)
+        local race = Race.new({ mode = "race", track = arena.track(catalog.builtin()[1].name), laps = 2, seed = 1, startDelay = 0.01,
+          online = { slot = 1, peers = { { slot = 2, spec = garage[2], state = pair.state } } } })
+        local me, rival = race.player, race.cars[2]
+        me.driver = { update = function(_, c) c.input.throttle, c.input.brake, c.input.steer = 0.3, 0, 0 end }
+        race:step(DT)
+        race:step(DT)
+        local a = me.body:getAngle()
+        local fx, fy, v = math.cos(a), math.sin(a), 40 * M
+        me.body:setLinearVelocity(fx * v, fy * v)
+        local x0, y0 = me.body:getX() + fx * 4.7 * M, me.body:getY() + fy * 4.7 * M
+        rival.body:setPosition(x0, y0)
+        rival.body:setAngle(a)
+        rival.body:setLinearVelocity(fx * v, fy * v)
+        for i = 1, 3 / DT do
+          local t = i * DT
+          if (i - 1) % SEND == 0 and (t < 0.5 or t > 0.5 + silent) then
+            pair.sender.sendCar(sending({ x = x0 + fx * v * t, y = y0 + fy * v * t, a = a, vx = fx * v, vy = fy * v }), t)
+          end
+          pair.hearer.update(DT)
+          race:step(DT)
+          pair.advance(DT)
+          local vx, vy = me.body:getLinearVelocity()
+          if last then worst = math.max(worst, math.sqrt((vx - last[1]) ^ 2 + (vy - last[2]) ^ 2) / M) end
+          last = { vx, vy }
+        end
+        race:destroy()
+      end)
+      print(string.format("        silent %.1f s: hardest shove %.1f m/s", silent, worst))
+      h.assertTrue(worst < 2, string.format("hit at %.1f m/s", worst))
+    end
+  end)
+
   for _, opts in ipairs(LINES) do
     h.it("a rival leaning on us rubs rather than hammers: " .. opts.name, function()
       local jerk, peak, hits = rub(opts, 2)

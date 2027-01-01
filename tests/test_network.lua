@@ -712,7 +712,7 @@ h.describe("network", function()
     age = 0.5
     race:step(1 / 120)
     h.assertEq(peer.ghostTimer, 0, "and through a short gap")
-    age = 1.5
+    age = 0.55
     race:step(1 / 120)
     h.assertTrue(peer.ghostTimer > 0, "a ghost once it has gone quiet")
     race:destroy()

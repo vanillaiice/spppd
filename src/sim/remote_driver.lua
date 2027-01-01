@@ -36,9 +36,9 @@ local TOUCH_RATE = 0.5
 local TOUCH_HOLD = 0.15  -- seconds a touch counts for, as contact flickers
 local NEAR_GAP = 0.5 * config.METER  -- this close side by side counts as touching
 local GHOST_HOLD = 0.2  -- seconds, so it outlasts the gap between packets
--- Silent this long, the driver has lost their connection, and their car would
--- sit on the road as a wall. It's a ghost until they're back or gone.
-local GONE_GHOST = 1
+-- Once it's coming to a stop it's only a guess, and would be a wall in front of
+-- whoever is on its bumper. It's a ghost until they're back or gone.
+local GONE_GHOST = COAST
 -- Silent this long, an ELIMINATION stops waiting to hear whether they crossed.
 local LOST = 3
 
