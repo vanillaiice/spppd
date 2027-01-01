@@ -6,7 +6,8 @@
 --
 -- From the log: the look over the field and the lights (beeps and GO), laps,
 -- the finish and the results, places on the tower, wrecks, staggers and hits
--- with their sparks, marks and sounds, rubbing and scraping. A log of FX 1 or
+-- with their sparks, marks and sounds, rubbing and scraping, the horn and how
+-- the cars were dressed up. A log of FX 1 or
 -- later (header `fx`) also kept every banner, the lights' start, every hit and
 -- every car's place; an older one gets those worked out, and misses the
 -- lighter knocks and the scrapes it never wrote down.
@@ -66,7 +67,8 @@ end
 -- The events a replay acts on, and their order within one step: the hits land
 -- first, as in the game (the impacts are dealt with before the car is drawn),
 -- so a wreck folds in where it hit; banners last, over what made them.
-local ORDER = { hit = 1, rub = 1, stagger = 2, crash = 2, recover = 3, respawn = 3, lap = 4, finish = 4, toast = 5 }
+local ORDER = { hit = 1, rub = 1, stagger = 2, crash = 2, recover = 3, respawn = 3, lap = 4, finish = 4,
+  look = 4, flames = 4, burst = 4, toast = 5 }
 
 -- Where a hit landed when an older log didn't say: the side the car was
 -- shoved from, by how its speed changed over the hit (rows of a person's car).
@@ -187,6 +189,11 @@ function replay.start()
     car.finishTime = d.time or car.finishTime
   end
 
+  -- The horn and how the car was dressed up, as they stood from here on.
+  local function dress(car, d)
+    car.horn, car.hornTune, car.neon = d.horn, d.tune, d.neon
+  end
+
   -- The hardest knock of a step a car, for its one sound.
   local hardest = {}
 
@@ -226,6 +233,12 @@ function replay.start()
       rm.replayLap(car, d.time or 0, d.clean)
     elseif e.kind == "finish" then
       finish(car, d)
+    elseif e.kind == "look" then
+      dress(car, d)
+    elseif e.kind == "flames" then
+      car_view.flames(car, d.t)
+    elseif e.kind == "burst" then
+      car_view.burst(car, d.n)
     end
   end
 
@@ -253,6 +266,9 @@ function replay.start()
       car.wreck, car.finished, car.timedOut = nil, false, nil
       car_view.mend(car)
       if car.fx then car.fx.wrecked = false end
+      dress(car, {})
+      car_view.flames(car, 0)
+      car_view.burst(car, 0)
     end
     while nextEvent <= #events and events[nextEvent].tick <= tick do
       local e = events[nextEvent]
@@ -264,6 +280,8 @@ function replay.start()
         wrecked[i] = nil
       elseif e.kind == "finish" then
         finish(race.cars[i], e.data)
+      elseif e.kind == "look" then
+        dress(race.cars[i], e.data)
       end
       nextEvent = nextEvent + 1
     end

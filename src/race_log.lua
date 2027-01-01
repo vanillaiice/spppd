@@ -463,6 +463,8 @@ end
 -- Whether a log is being written, and at full detail.
 function raceLog.active() return log ~= nil end
 function raceLog.full() return log ~= nil and log.profile == "full" end
+-- Whether it's the developer's own: a log to share holds only what PRIVACY.md lists.
+function raceLog.own() return log ~= nil and not log.share end
 
 -- Something happened. `car` may be any car in the race; data is a small table.
 function raceLog.event(kind, car, data)

@@ -552,9 +552,15 @@ function rm.usesPad(joystick)
   return false
 end
 
+-- Fire and bangs from a code, for replays.
+local function logFire(kind, car, data)
+  if raceLog.own() then raceLog.event(kind, car, data) end
+end
+
 -- Lights the player's exhaust, and tells the others at once.
 local function lightFlames()
   car_view.flames(session.race.player, cheats.FLAME_TIME)
+  logFire("flames", session.race.player, { t = cheats.FLAME_TIME })
   session.flamesLit = (session.flamesLit or 0) + 1
   session.lookTimer = 0
 end
@@ -562,11 +568,25 @@ end
 -- The same for the burst of bangs.
 local function fireBurst()
   car_view.burst(session.race.player)
+  logFire("burst", session.race.player)
   session.burstsFired = (session.burstsFired or 0) + 1
   session.lookTimer = 0
 end
 
 local ONCE = { flames = lightFlames, burst = fireBurst }
+
+-- Notes a car's horn, its tune and its neon for replays, as each changes.
+local function logLook(car)
+  local horn, tune, neon = car.horn or false, car.hornTune or false, car.neon or false
+  local was = car.loggedLook
+  if not was then
+    was = { horn = false, tune = false, neon = false }
+    car.loggedLook = was
+  end
+  if horn == was.horn and tune == was.tune and neon == was.neon then return end
+  was.horn, was.tune, was.neon = horn, tune, neon
+  raceLog.event("look", car, was)
+end
 
 -- A cheat code typed in the race. Fire goes off at once; a toggle says so.
 function rm.cheat(effect, label)
@@ -1147,10 +1167,12 @@ local function updateOnline(dt)
       car.neon, car.hornTune = look.neon, look.tune
       if look.flames > (car.flamesLit or 0) and look.flameLeft > 0 then
         car_view.flames(car, look.flameLeft)
+        logFire("flames", car, { t = look.flameLeft })
       end
       car.flamesLit = look.flames
       if look.bursts > (car.burstsFired or 0) and look.shotsLeft > 0 then
         car_view.burst(car, look.shotsLeft)
+        logFire("burst", car, { n = look.shotsLeft })
       end
       car.burstsFired = look.bursts
     end
@@ -1329,9 +1351,13 @@ function rm.update(dt)
   if not session.demo then
     -- The codes are typed on the keyboard, which is P1's, so with two at the
     -- screen they go on P1's car alone.
-    local car = session.views[1].car
-    car.neon, car.hornTune = settings.neon, settings.tuneHorn
+    -- A replay's cars have them from the log.
+    if not session.opts.replay then
+      local car = session.views[1].car
+      car.neon, car.hornTune = settings.neon, settings.tuneHorn
+    end
     for _, car in ipairs(race.cars) do
+      if raceLog.own() then logLook(car) end
       audio.hornStep(car, dt)
       laugh.step(car, dt)
     end
