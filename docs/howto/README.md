@@ -79,4 +79,4 @@ with no window. Keep it that way: work a number out in the sim, read it in the d
 - Some files are generated: `make car-stats` and `make lap-data` after a car or a built-in
   track changes. A test fails until you do.
 - Never point a network test at the official relay. `make test-online` starts its own.
-- One Blender at a time. `bin/safe` in `models/toys`, which its other scripts use, sees to it.
+- One Blender at a time. `bin/blender-safe`, which the other scripts use, sees to it.

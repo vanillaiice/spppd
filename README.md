@@ -394,6 +394,9 @@ Copyright (C) 2026 vanillaiice
 - The relay in `server/` is under the [GNU Affero General Public License, version
   3](server/LICENSE). If you run a modified copy for others to use over a network, you
   must offer them its source.
+- The cars, props and plants are [CC0](models/LICENSE-CC0-1.0.txt), and the scripts that make
+  them [BSD 3-Clause](models/LICENSE-BSD-3-Clause.txt). [models/README.md](models/README.md)
+  says which files that covers.
 - The tyre sounds are made from recordings by
   [thaighaudio](https://freesound.org/people/thaighaudio/) and
   [johnnydekk](https://freesound.org/people/johnnydekk/sounds/614627/), both CC0. Thank you!

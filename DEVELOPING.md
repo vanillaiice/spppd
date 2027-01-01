@@ -22,6 +22,8 @@ Everything runs through `make`. Run each target from the repository's root.
 | `make apk` | The Android SDK and NDK, JDK 17, and the `android/love-android` submodule (`git submodule update --init`) |
 | `make sound-report` | Python 3 and `pip install -r tests/sound/requirements.txt` |
 | `bin/icons` | ImageMagick and Pillow |
+| `bin/blender-*` | Blender 5.3, and Python with NumPy, SciPy and Pillow |
+| `bin/showroom`, `bin/diorama` | Godot 4.7, and the models from `bin/blender-export` |
 
 `make test LOVE=love` (or any other target) uses the system's LÖVE instead of
 `bin/love12`. That's how to check the code still runs on LÖVE 11, which the browser
@@ -46,6 +48,7 @@ version uses.
 | `src/config.lua` | The version, and the game's constants |
 | `server/` | The relay, in Go: rooms, quick match, drivers, rankings, lap boards, the track server, the dashboard |
 | `ART.md`, `SOUND.md`, `CARS.md` | What art, sounds and cars need to be to fit the game |
+| `models/` | The Blender scripts for the cars, props and plants, and two Godot projects to look at them in (see [its README](https://github.com/vanillaiice/spppd/blob/master/models/README.md)) |
 | `tests/` | Test suites, visual scenes and the dev benches |
 | `bin/` | Scripts the Makefile runs |
 | `android/` | The Android build |
@@ -119,6 +122,7 @@ they cover.
 | `./bin/love12 . --visual <scene> [out.png] [frames]` | Opens a scripted scene and saves a screenshot: a race at each time of day, the menus, the editor, the phone layouts and more. The scenes are the `SCENES` table in `tests/visual.lua`. `SPPPD_SIZE=853x384` sets the window, and `SPPPD_CAR` and `SPPPD_TRACK` pick the car and track in scenes that read them. Wrap it in `./bin/hidden-display` to keep it off the screen |
 | `./bin/love12 . --perf` | Drives an AI through nine cases, day to midnight, low and high effects and sustained boost, and prints fps, frame times, draw calls, garbage and time per subsystem |
 | `make apk-perf` | An APK that runs `--perf` when it opens, for measuring on a phone. Read it with `adb logcat \| grep PERF` |
+| `bin/showroom`, `bin/diorama` | Every car on one floor to look over, and a small platform to drive them on |
 | `bin/icons [take]` | Draws the app icon with the game and makes every size the builds and the site use |
 
 ![The physics bench: the setup page on the left, the AI lapping MIRAGE in the HOT HATCH, and the live readouts and car stats on the right](site/public/media/dev/physics.webp)

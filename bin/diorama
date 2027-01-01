@@ -1,0 +1,11 @@
+#!/bin/sh
+# Opens the diorama: drive the cars around a small platform with the props and plants. See
+# models/diorama/README.md. GODOT names another Godot 4.7 program.
+set -eu
+cd "$(dirname "$0")/.."
+for kind in cars props plants; do
+  ls dist/models/$kind/*.glb >/dev/null 2>&1 || { echo "No $kind yet: run bin/blender-export first." >&2; exit 1; }
+done
+# Takes in models exported since the last time.
+"${GODOT:-godot}" --headless --path models/diorama --import >/dev/null
+exec "${GODOT:-godot}" --path models/diorama "$@"

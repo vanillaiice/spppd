@@ -96,7 +96,8 @@ Before a pull request:
 - Add what changed for players to [the changelog](CHANGELOG.md), under Unreleased, in
   players' words. If how the game works changed, update ARCHITECTURE.md.
 - Code is under the [GPL-3.0](LICENSE), and the relay in `server/` under the
-  [AGPL-3.0](server/LICENSE). Your contribution is released under the same licence,
+  [AGPL-3.0](server/LICENSE). In `models/`, the scripts are BSD 3-Clause and the models
+  CC0: see [its README](models/README.md#licence). Your contribution is released under the same licence,
   and under the [store grant](#all-your-code-are-belong-to-us) below.
 
 ## All your code are belong to us

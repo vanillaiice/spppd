@@ -1,0 +1,7 @@
+#!/bin/sh
+# Opens the showroom: every car on one floor, to look over and write notes on. See
+# models/showroom/README.md. GODOT names another Godot 4 program.
+set -eu
+cd "$(dirname "$0")/.."
+ls dist/models/cars/*.glb >/dev/null 2>&1 || { echo "No cars yet: run bin/blender-export cars first." >&2; exit 1; }
+exec "${GODOT:-godot}" --path models/showroom -- "$@"

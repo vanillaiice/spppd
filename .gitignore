@@ -22,3 +22,10 @@ kit/
 server/server
 # LÖVE 12 builds fetched by bin/love12.
 love-binaries/
+
+# The Blender scripts' and Godot projects' leftovers, and the showroom's notes.
+__pycache__/
+*.blend
+*.blend1
+.godot/
+models/showroom/reviews/

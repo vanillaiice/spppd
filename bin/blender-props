@@ -1,0 +1,10 @@
+#!/bin/sh
+# Makes the buildings and things beside the road modelled in Blender: assets/props/<name>.png.
+#   bin/blender-props [name...]      all of them without a name
+set -eu
+cd "$(dirname "$0")/.."
+work=${WORK:-}
+[ "$work" ] || { work=$(mktemp -d); trap 'rm -rf "$work"' EXIT; }
+[ $# -gt 0 ] || set -- $(python3 -B -c 'import sys; sys.path.insert(0, "models/blender"); import props_list; print(*props_list.SIZES)')
+bin/blender-safe models/blender/props.py "$work" "$@"
+python3 -B models/blender/props_ink.py "$work" "$@"

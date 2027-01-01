@@ -109,7 +109,7 @@ the car), and `brake_light`. For the cars modelled in Blender it's written by it
 game lights so far.
 
 `pieces.json` and the three `broken_*.png` are what a crash knocks off the car: the car without its
-panels, and every panel by itself. `bin/cars` makes them for a car whose script says where its `ENGINE` is. A car without them tears along jagged lines instead.
+panels, and every panel by itself. `bin/blender-cars` makes them for a car whose script says where its `ENGINE` is. A car without them tears along jagged lines instead.
 
 Without `points.json` the lamps get usual places, and tailpipes sit at the back bumper. Distances are
 from the centre line, as a share of half the car's width:
@@ -122,11 +122,11 @@ from the centre line, as a share of half the car's width:
 | `quad` | Two each side, 50% and 74% out |
 | `none` | None |
 
-All 24 cars are modelled in Blender, in the `models` repository, under `toys/`. Each has
-a file in its `blender/cars/`, and `bin/cars <car>` there makes the three pictures and the
-`model.bin` the GARAGE screen shows. Here, `bin/import-models` copies them into `assets/`,
-and `bin/blender-sheet <car> out.png` puts it all in one picture, beside the car the game
-draws in code. Change a model there, never its files here.
+All 24 cars are modelled in Blender, in [`models/`](models/README.md). Each has a file in
+`models/blender/cars/`, and `bin/blender-cars <car>` makes the three pictures and the
+`model.bin` the GARAGE screen shows, in `assets/`. `bin/blender-sheet <car> out.png` puts it
+all in one picture, beside the car the game draws in code. Change a model's script, never the
+files it makes.
 
 The garage:
 
@@ -187,8 +187,8 @@ each is placed at 0.75 to 1.45 times that.
 - They stand by the hundred, so a tree has to look good next to copies of itself.
 - **Other sizes** work if they're square, with sides of 32, 64, 128, 256 or 512 pixels.
 
-Today's are modelled in Blender: in `models/toys`, the shapes are in `blender/world.py` and
-the colours in `blender/world_ink.py`, and `bin/world <name>` makes them.
+Today's are modelled in Blender: the shapes are in `models/blender/world.py` and
+the colours in `models/blender/world_ink.py`, and `bin/blender-world <name>` makes them.
 
 ## Buildings and props
 
@@ -216,8 +216,8 @@ do as long as the shape of the canvas is right.
   and everything on a roof, which never turn.
 - The game adds the shadow on the ground.
 
-Today's are modelled in Blender: in `models/toys`, `blender/props.py` has the shapes,
-`blender/props_ink.py` the colours, and `bin/props <name>` makes them.
+Today's are modelled in Blender: `models/blender/props.py` has the shapes,
+`models/blender/props_ink.py` the colours, and `bin/blender-props <name>` makes them.
 
 Boards carry supporters' names in the game's own lettering, so they need no logos.
 

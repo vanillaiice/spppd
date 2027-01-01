@@ -102,6 +102,7 @@ config/deploy.yml   The website as the Kamal app, and the relay as its accessory
 bin/relay-deploy    Builds the relay and deploys it
 bin/site-deploy     Deploys the website
 bin/web-build       Builds the browser version into site/public/play/ (make web)
+models/             Blender scripts for the cars, props and plants, a showroom and a diorama
 web/                The browser version's page scripts: bridge.js, play.js, play.css
 .env                The official server's details and dashboard password (not in git)
 site/               The website at spppd.xyz (Astro)
