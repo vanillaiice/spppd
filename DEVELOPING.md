@@ -13,6 +13,7 @@ Everything runs through `make`. Run each target from the repository's root.
 
 | For | Needs |
 | --- | --- |
+| The race log tools | Go 1.25 |
 | Running the game and `make test` | Linux, `curl`. `bin/love12` fetches the LÖVE 12 build the game is pinned to the first time |
 | `make car-stats` | LuaJIT |
 | The relay, `make test-server`, `make test-online` | Go 1.25 |
@@ -182,8 +183,9 @@ a stale one is never read.
 | `make all` | `clean`, which wipes `dist/`, then the `.love` and the desktop builds |
 
 The `.love` and the desktop builds are made by `bin/spppd`, a small Go program in
-`tools/`, which those targets call. `bin/spppd build win64 linux` does the same, and
-`bin/spppd build -h` lists what it takes. `make test-tools` runs its tests.
+`tools/`, which those targets call. `bin/spppd build win64 linux` does the same. It
+also runs the tests against a relay (`bin/spppd test`) and the race log tools
+(`bin/spppd log`). Each lists what it takes with `-h`. `make test-tools` runs its tests.
 
 The iPhone build is an unsigned IPA made by the `ipa` workflow on a GitHub macOS
 runner. F-Droid builds the APK from source itself, from `android/fdroid.yml`.

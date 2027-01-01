@@ -196,7 +196,7 @@ local function ramp(u)
   u = math.max(0, math.min(1, u))
   local stops = { { 0.15, 0.35, 0.95 }, { 0.1, 0.8, 0.6 }, { 0.95, 0.85, 0.2 }, { 0.95, 0.25, 0.2 } }
   local f = u * (#stops - 1)
-  local i = math.min(#stops - 1, math.floor(f))
+  local i = math.min(#stops - 2, math.floor(f))
   local a, b, k = stops[i + 1], stops[i + 2], f - i
   return string.format("#%02x%02x%02x", (a[1] + (b[1] - a[1]) * k) * 255, (a[2] + (b[2] - a[2]) * k) * 255,
     (a[3] + (b[3] - a[3]) * k) * 255)

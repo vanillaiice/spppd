@@ -3,6 +3,14 @@
 #   bin/spppd build win64 linux
 set -eu
 tools=$(cd "$(dirname "$0")/../tools" && pwd)
-command -v go > /dev/null || { echo "bin/spppd needs Go 1.25 or newer" >&2; exit 1; }
-go build -C "$tools" -buildvcs=false -o spppd .
-exec "$tools/spppd" "$@"
+bin="$tools/bin/spppd"
+# The folder counts too, for a source file that's gone.
+if [ ! -x "$bin" ] || [ -n "$(find "$tools" -path "$tools/bin" -prune -o -newer "$bin" -print)" ]; then
+  command -v go > /dev/null || { echo "bin/spppd needs Go 1.25 or newer" >&2; exit 1; }
+  # Put in place whole, since another one may be running or building.
+  trap 'rm -f "$bin.$$"' EXIT
+  go build -C "$tools" -buildvcs=false -o "$bin.$$" .
+  mv -f "$bin.$$" "$bin"
+  trap - EXIT
+fi
+exec "$bin" "$@"

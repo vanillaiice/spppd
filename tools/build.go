@@ -5,9 +5,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -33,12 +31,12 @@ var targets = []target{
 
 // builder packs one version of the game into dist/.
 type builder struct {
-	root, version string
-	out           io.Writer // what the builds say
-	errOut        io.Writer // and the tools they run
+	*project
+	version string
 }
 
-func buildCommand(args []string, stdout, stderr io.Writer) error {
+func buildCommand(p *project, args []string) error {
+	stderr := p.errOut
 	flags := flag.NewFlagSet("build", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	reuse := flags.Bool("reuse-love", false, "pack the .love already in dist/ instead of making it again")
@@ -52,25 +50,18 @@ func buildCommand(args []string, stdout, stderr io.Writer) error {
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return nil
-		}
-		return errUsage
+		return flagError(err)
 	}
 	chosen, err := pickTargets(flags.Args(), *reuse)
 	if err != nil {
 		return err
 	}
 
-	root, err := findRoot()
+	version, err := readVersion(p.root)
 	if err != nil {
 		return err
 	}
-	version, err := readVersion(root)
-	if err != nil {
-		return err
-	}
-	b := &builder{root: root, version: version, out: stdout, errOut: stderr}
+	b := &builder{p, version}
 	if *reuse {
 		if _, err := os.Stat(b.artifact(".love")); err != nil {
 			return fmt.Errorf("no .love to reuse: %w", err)
@@ -81,7 +72,7 @@ func buildCommand(args []string, stdout, stderr io.Writer) error {
 		if err := t.build(b); err != nil {
 			return fmt.Errorf("%s: %w", t.name, err)
 		}
-		fmt.Fprintf(stdout, "%s: done in %.1f s\n", t.name, time.Since(start).Seconds())
+		fmt.Fprintf(p.out, "%s: done in %.1f s\n", t.name, time.Since(start).Seconds())
 	}
 	return nil
 }
@@ -134,34 +125,9 @@ func readVersion(root string) (string, error) {
 	return string(m[1]), nil
 }
 
-// path is a file of the repository.
-func (b *builder) path(parts ...string) string {
-	return filepath.Join(append([]string{b.root}, parts...)...)
-}
-
 // artifact is a file this version ships: dist/spppd-<version><suffix>.
 func (b *builder) artifact(suffix string) string {
 	return b.path("dist", "spppd-"+b.version+suffix)
-}
-
-// command prepares a program to run in the repository, with LOVE set as the
-// Makefile does, for bin/bake.
-func (b *builder) command(name string, args ...string) *exec.Cmd {
-	cmd := exec.Command(name, args...)
-	cmd.Dir = b.root
-	cmd.Stdout, cmd.Stderr = b.out, b.errOut
-	cmd.Env = os.Environ()
-	if os.Getenv("LOVE") == "" {
-		cmd.Env = append(cmd.Env, "LOVE="+b.path("bin", "love12"))
-	}
-	return cmd
-}
-
-func (b *builder) run(name string, args ...string) error {
-	if err := b.command(name, args...).Run(); err != nil {
-		return fmt.Errorf("%s: %w", filepath.Base(name), err)
-	}
-	return nil
 }
 
 // fetchLove is the folder holding one of the pinned LÖVE 12 builds.

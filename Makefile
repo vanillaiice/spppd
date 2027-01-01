@@ -76,27 +76,24 @@ listen:
 # the drifts in one, export it for training, draw its lap, or watch it again.
 # `make swap` drives a log's hands on every car (tests/swap.lua).
 # LOG=<file> picks one; without it, the newest. ART=slide colours by slide.
-racelog_dir ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/love/spppd/racelogs
+# They call bin/spppd log, which says what each takes with -h.
 LOG ?=
 run-log:
-	SPPPD_RACELOG=full $(LOVE) .
+	./bin/spppd log record
 racelog:
-	$(LOVE) . --racelog list
+	./bin/spppd log list
 drift-report:
-	$(LOVE) . --racelog report "$(LOG)"
+	./bin/spppd log report -file "$(LOG)"
 racelog-events:
-	FILTER="$(FILTER)" $(LOVE) . --racelog events "$(LOG)"
+	./bin/spppd log events -file "$(LOG)" -only "$(FILTER)"
 racelog-csv:
-	$(LOVE) . --racelog csv "$(LOG)" "$(OUT)"
+	./bin/spppd log csv -file "$(LOG)" -out "$(OUT)"
 swap:
-	SPPPD_SWAP_MATCH="$(MATCH)" $(LOVE) . --racelog swap "$(LOG)"
+	./bin/spppd log swap -file "$(LOG)" -match "$(MATCH)"
 racelog-art:
-	SPPPD_ART=$(ART) $(LOVE) . --racelog svg "$(LOG)" "$(OUT)"
-replay: export SPPPD_REPLAY_LOG = $(LOG)
-replay: export SPPPD_REPLAY_REF = $(REF)
-replay: export SPPPD_REPLAY_DIR = $(racelog_dir)
+	./bin/spppd log art -file "$(LOG)" -out "$(OUT)" -by "$(ART)"
 replay:
-	python3 bin/replay
+	./bin/spppd log replay -file "$(LOG)" -ref "$(REF)"
 
 # The AI's referee and tuner: races AI drivers with no window, on every core.
 # make ai ARGS="duel ace pro", "league rookie,pro,ace,new.json", "tune ...",
@@ -169,18 +166,14 @@ else
 	./dist/relay-bench -relay dist/relay-new $(ARGS)
 endif
 
-# Two clients racing through a real relay on this machine.
+# Clients racing through a real relay on this machine, on free ports.
 test-online:
-	cd server && go build -o ../dist/relay .
-	./dist/relay -addr 127.0.0.1:18080 -db= -temp-db= -quick-fill 2s -status 127.0.0.1:18081 -laps -ranked & pid=$$!; sleep 0.5; \
-	SPPPD_RELAY=127.0.0.1:18080 $(LOVE) . --test network; code=$$?; kill $$pid; exit $$code
+	./bin/spppd test online
 
 # The real game online, through its real input handlers, against three bots and a
 # real relay. Hidden and silent like test-visual.
 test-online-visual:
-	cd server && go build -o ../dist/relay .
-	./dist/relay -addr 127.0.0.1:18080 -db= -temp-db= -quick-fill 2s & pid=$$!; sleep 0.5; \
-	SPPPD_RELAY=127.0.0.1:18080 ./bin/hidden-display $(LOVE) . --visual online; code=$$?; kill $$pid; exit $$code
+	./bin/spppd test online-visual
 
 server:
 	mkdir -p dist

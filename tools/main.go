@@ -1,30 +1,41 @@
-// Command spppd runs the project's own chores: for now, packing the game for each
-// desktop. Run it through bin/spppd, which builds it first. The Makefile's targets
+// Command spppd runs the project's own chores: packing the game for each
+// desktop, the tests against a relay, and the race logs. Run it through bin/spppd, which builds it first. The Makefile's targets
 // call it too. Standard library only, so it builds anywhere Go does.
 package main
 
 import (
+	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
+	"os/signal"
+	"syscall"
 )
 
 const usage = `usage: spppd <command>
 
-  build [-reuse-love] <target>...   pack the game into dist/
-  version                           print the game's version (src/config.lua)
+  build   pack the game into dist/
+  test    play the game against a relay on this machine
+  log     play with races logged, and read the logs
+  version print the game's version (src/config.lua)
 
-Run spppd build -h for the targets.
+Each but version lists what it takes with -h.
 `
 
 // errUsage means the help has been printed already.
 var errUsage = errors.New("usage")
 
 func main() {
-	err := run(os.Args[1:], os.Stdout, os.Stderr)
+	// Ctrl-C and kill let a command stop what it started and clean up.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	interrupted := ctx.Err() != nil
+	stop()
 	switch {
+	case interrupted:
+		os.Exit(130)
 	case err == nil:
 	case errors.Is(err, errUsage):
 		os.Exit(2)
@@ -34,46 +45,48 @@ func main() {
 	}
 }
 
-func run(args []string, stdout, stderr io.Writer) error {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		fmt.Fprint(stderr, usage)
 		return errUsage
+	}
+	commands := map[string]func(*project, []string) error{
+		"build": buildCommand, "test": testCommand, "log": logCommand, "version": versionCommand,
 	}
 	switch args[0] {
 	case "help", "-h", "-help", "--help":
 		fmt.Fprint(stdout, usage)
 		return nil
-	case "build":
-		return buildCommand(args[1:], stdout, stderr)
-	case "version":
-		if len(args) > 1 {
-			return fmt.Errorf("version takes no arguments, got %q", args[1:])
-		}
-		root, err := findRoot()
-		if err != nil {
-			return err
-		}
-		version, err := readVersion(root)
-		if err != nil {
-			return err
-		}
-		fmt.Fprintln(stdout, version)
-		return nil
 	}
-	fmt.Fprint(stderr, usage)
-	return fmt.Errorf("unknown command %q", args[0])
+	command, ok := commands[args[0]]
+	if !ok {
+		fmt.Fprint(stderr, usage)
+		return fmt.Errorf("unknown command %q", args[0])
+	}
+	root, err := findRoot()
+	if err != nil {
+		return err
+	}
+	return command(&project{ctx: ctx, root: root, out: stdout, errOut: stderr}, args[1:])
 }
 
-// findRoot is the repository this program was built in (bin/spppd puts it in
-// tools/), so it works from any folder.
-func findRoot() (string, error) {
-	exe, err := os.Executable()
+func versionCommand(p *project, args []string) error {
+	if len(args) > 0 {
+		return fmt.Errorf("version takes no arguments, got %q", args)
+	}
+	version, err := readVersion(p.root)
 	if err != nil {
-		return "", err
+		return err
 	}
-	root := filepath.Dir(filepath.Dir(exe))
-	if _, err := os.Stat(filepath.Join(root, "src", "config.lua")); err != nil {
-		return "", fmt.Errorf("%s isn't the SPPPD repository: run bin/spppd", root)
+	fmt.Fprintln(p.out, version)
+	return nil
+}
+
+// flagError is what a command returns when its flags don't parse. The flag package
+// has said why, or shown the help that was asked for.
+func flagError(err error) error {
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
 	}
-	return root, nil
+	return errUsage
 }
