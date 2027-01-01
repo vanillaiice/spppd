@@ -51,15 +51,26 @@ local function shadow(p)
   return { body = body, model = { wheels = wheels }, ghost = function() end, lapsDone = 0, crossed = {}, width = 2 * M }
 end
 
--- Mean and 95th percentile of how far the rival is from the truth, in metres, and
--- the mean miss in the distance their place and gap go by.
+-- Mean and 95th percentile of how far the rival is from the truth, in metres, the
+-- mean miss in the distance their place and gap go by, and the worst lurch: the most
+-- its speed changes in a thirtieth of a second, in m/s. `stall` freezes the sender's
+-- own game that many seconds every 3, as a busy server does the bots': it sends
+-- nothing, then drives what it missed at six times the speed, while its clock is right.
 local function follow(opts)
-  local rows, errs, sum, gap = lap(), {}, 0, 0
+  local rows, errs, sum, gap, lurch = lap(), {}, 0, 0, 0
+  local stall, at, sent, speeds = math.floor((opts.stall or 0) / DT), 1, 0, {}
   line.race(opts, function(pair)
     local driver, car = RemoteDriver.new(pair.state), nil
     local race = { track = { length = 1e9 }, time = 0 }
     for i = 1, #rows - FRAME, FRAME do
-      if (i - 1) % SEND == 0 then pair.sender.sendCar(sending(rows[i]), (i - 1) * DT) end
+      if i % 360 >= stall then
+        at = math.min(i, at + 6 * FRAME)
+        sent = sent + FRAME
+        if sent >= SEND then
+          sent = 0
+          pair.sender.sendCar(sending(rows[at]), (i - 1) * DT)
+        end
+      end
       pair.hearer.update(FRAME * DT)
       if pair.state() then
         car = car or shadow(rows[i])
@@ -72,13 +83,15 @@ local function follow(opts)
         if i > 2 / DT then
           errs[#errs + 1] = math.sqrt((car.body.x - p.x) ^ 2 + (car.body.y - p.y) ^ 2) / M
           sum, gap = sum + errs[#errs], gap + math.abs(car.distance - p.distance) / M
+          speeds[#speeds + 1] = math.sqrt(car.body.vx ^ 2 + car.body.vy ^ 2) / M
+          if speeds[#speeds - 2] then lurch = math.max(lurch, math.abs(speeds[#speeds] - speeds[#speeds - 2])) end
         end
       end
       pair.advance(FRAME * DT)
     end
   end)
   table.sort(errs)
-  return sum / #errs, errs[math.floor(#errs * 0.95)], gap / #errs
+  return sum / #errs, errs[math.floor(#errs * 0.95)], gap / #errs, lurch
 end
 
 -- Side by side down a straight, the rival leaning in as rubbing does: their game
@@ -150,6 +163,56 @@ h.describe("rivals over a slow line", function()
       local mean = follow({ delay = 0.08, jitter = 0.015, loss = 0.02, clockError = clockError })
       h.assertTrue(mean < 1.2, string.format("%.2f m out with %.0f ms between the clocks", mean, clockError * 1000))
     end
+  end)
+
+  for _, opts in ipairs({
+    { name = "the line, 0.2 s", delay = 0.04, jitter = 0.01, freeze = 0.2 },
+    { name = "the line, 0.4 s", delay = 0.04, jitter = 0.01, freeze = 0.4 },
+    { name = "their game, 0.2 s", delay = 0.04, jitter = 0.01, stall = 0.2 },
+    { name = "their game, 0.4 s", delay = 0.04, jitter = 0.01, stall = 0.4 },
+  }) do
+    h.it("a freeze doesn't stop a rival dead, or fling it after: " .. opts.name, function()
+      local mean, most, _, lurch = follow(opts)
+      print(string.format("        %.2f m out on average, 95%% within %.2f m, worst lurch %.1f m/s", mean, most, lurch))
+      h.assertTrue(mean < 1, "too far from the truth")
+      h.assertTrue(lurch < 12, "lurched")
+    end)
+  end
+
+  h.it("a rival catching up doesn't ram whoever is in the way", function()
+    local M30, worst, touched, last = 30 * M, 0, false, nil
+    line.race({ delay = 0.04 }, function(pair)
+      local race = Race.new({ mode = "race", track = arena.track(catalog.builtin()[1].name), laps = 2, seed = 1, startDelay = 0.01,
+        online = { slot = 1, peers = { { slot = 2, spec = garage[2], state = pair.state } } } })
+      local me, rival = race.player, race.cars[2]
+      me.driver = { update = function(_, c) c.input.throttle, c.input.brake, c.input.steer = 0.3, 0, 0 end }
+      race:step(DT)
+      race:step(DT)
+      local a = me.body:getAngle()
+      local fx, fy = math.cos(a), math.sin(a)
+      -- Shown just behind us, and really 9 m ahead.
+      me.body:setLinearVelocity(fx * M30, fy * M30)
+      rival.body:setPosition(me.body:getX() - fx * 6 * M, me.body:getY() - fy * 6 * M)
+      rival.body:setAngle(a)
+      local x0, y0 = me.body:getX() + fx * 9 * M, me.body:getY() + fy * 9 * M
+      for i = 1, 3 / DT do
+        local d = M30 * i * DT
+        if (i - 1) % SEND == 0 then
+          pair.sender.sendCar(sending({ x = x0 + fx * d, y = y0 + fy * d, a = a, vx = fx * M30, vy = fy * M30 }), i * DT)
+        end
+        pair.hearer.update(DT)
+        race:step(DT)
+        pair.advance(DT)
+        touched = touched or me.touchedCar or (me.shunted or 0) > 0
+        local vx, vy = me.body:getLinearVelocity()
+        if last then worst = math.max(worst, math.sqrt((vx - last[1]) ^ 2 + (vy - last[2]) ^ 2) / M) end
+        last = { vx, vy }
+      end
+      race:destroy()
+    end)
+    print(string.format("        hardest shove %.1f m/s", worst))
+    h.assertTrue(touched, "it should reach us")
+    h.assertTrue(worst < 2, string.format("rammed at %.1f m/s", worst))
   end)
 
   for _, opts in ipairs(LINES) do

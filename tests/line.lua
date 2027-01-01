@@ -5,14 +5,19 @@
 local line = {}
 
 -- Wraps a socket. `opts`: `delay` seconds each way, `jitter` seconds either side of
--- it, `loss` the share that never arrives, and `rng`.
+-- it, `loss` the share that never arrives, and `rng`. `freeze` holds everything up
+-- for that many seconds, every `freezeEvery`, and then lets it through at once.
 function line.rough(real, opts)
   local rng = opts.rng or love.math.newRandomGenerator(opts.seed or 1)
   local delay, jitter, loss = opts.delay or 0, opts.jitter or 0, opts.loss or 0
   local out, back = {}, {}
+  local freeze, every = opts.freeze or 0, opts.freezeEvery or 3
   local function hold(queue, data)
     if rng:random() < loss then return end
-    queue[#queue + 1] = { at = love.timer.getTime() + math.max(0, delay + (rng:random() * 2 - 1) * jitter), data = data }
+    local at = love.timer.getTime() + math.max(0, delay + (rng:random() * 2 - 1) * jitter)
+    local into = at % every
+    if into < freeze then at = at - into + freeze end
+    queue[#queue + 1] = { at = at, data = data }
   end
   -- The first due, in the order they come due rather than the order they were sent.
   local function due(queue)

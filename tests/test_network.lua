@@ -731,7 +731,7 @@ h.describe("network", function()
     for _ = 1, 120 do race:step(1 / 120) end
     local vx = peer.body:getLinearVelocity()
     h.assertNear(vx, 0, 1, "it isn't still doing their last speed")
-    h.assertTrue(peer.curX > state.x - 1 and peer.curX < state.x + 500 * 0.3,
+    h.assertTrue(peer.curX > state.x - 1 and peer.curX < state.x + 500 * 0.8,
       "or carried off down the road, or pulled back to where it was last heard from")
     race:destroy()
   end)

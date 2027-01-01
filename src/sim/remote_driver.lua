@@ -8,17 +8,26 @@ local config = require("src.config")
 local RemoteDriver = {}
 RemoteDriver.__index = RemoteDriver
 
-local MAX_EXTRAPOLATION = 0.25  -- seconds without a packet before the car is left to stop
+-- Seconds without a packet that a car keeps rolling for, as connections and servers
+-- freeze for a moment all the time, and then that it takes to come to a stop.
+local COAST = 0.5
+local COAST_STOP = 0.5
 local MAX_BEND = 0.3            -- seconds its turning and braking are taken to go on for
--- Cars this close to another are carried straight on: a shove looks like a bend,
--- and following it would throw them into each other. In full from the second.
-local BEND_FROM, BEND_FULL = 6 * config.METER, 12 * config.METER
+-- Nearer another car than the first of these, a car is carried straight on and only
+-- catches up gently: a shove looks like a bend, and following it would throw them
+-- into each other. Past the second it's in clear air.
+local AIR_NONE, AIR_CLEAR = 6 * config.METER, 12 * config.METER
 local SNAP_DISTANCE = 300
 -- How fast it closes on where it should be, a share of the gap a second. The car
 -- is steered there by its speed, not put there, so Box2D sees a car that moves
 -- and can push back. Put there every step, it would be shoved off and land back
 -- inside us, and each screen's own car would be hammered by one that always wins.
 local FOLLOW_RATE = 12
+-- And the most that can add to its own speed, or take off it: in m/s, or a share of
+-- the gap a second when it's a long way out. Near another car it's held to far less,
+-- as a car catching up after a freeze would ram them with all of it.
+local CATCH_UP, CATCH_UP_RATE = 5 * config.METER, 1
+local CATCH_UP_NEAR = 1.5 * config.METER
 -- Touching us, it closes more gently: where they are by now is a guess, and
 -- chasing it hard when it's inside our door hammers us. Their speed still counts
 -- in full, so a ram is a ram. Any higher than this and the odd lean is a crash
@@ -33,16 +42,17 @@ local GONE_GHOST = 1
 -- Silent this long, an ELIMINATION stops waiting to hear whether they crossed.
 local LOST = 3
 
--- How much of its bend to follow, 0 to 1, with its packets putting it at tx, ty.
-local function clearAir(car, race, tx, ty)
+-- How clear of other cars it is, 0 to 1, both at x, y where it's drawn and at tx, ty
+-- where its packets put it.
+local function clearAir(car, race, x, y, tx, ty)
   local nearest = math.huge
   for _, other in ipairs(race and race.cars or {}) do
     if other ~= car and other.body then
-      local x, y = other.body:getPosition()
-      nearest = math.min(nearest, (tx - x) ^ 2 + (ty - y) ^ 2)
+      local ox, oy = other.body:getPosition()
+      nearest = math.min(nearest, (tx - ox) ^ 2 + (ty - oy) ^ 2, (x - ox) ^ 2 + (y - oy) ^ 2)
     end
   end
-  return math.max(0, math.min(1, (math.sqrt(nearest) - BEND_FROM) / (BEND_FULL - BEND_FROM)))
+  return math.max(0, math.min(1, (math.sqrt(nearest) - AIR_NONE) / (AIR_CLEAR - AIR_NONE)))
 end
 
 -- `source()` returns the latest state and how long ago it came, or nil. The state
@@ -56,13 +66,17 @@ function RemoteDriver:update(car, race, dt)
   local state, age = self.source()
   if not state then return end
   age = age or 0
-  -- Past this the driver has stopped sending, so don't carry them off the road:
-  -- they stop where they'd got to, rather than being pulled back to where they were.
-  local stale = age > MAX_EXTRAPOLATION
-  local ahead = (state.travel or 0) + math.min(age, MAX_EXTRAPOLATION)
+  -- Past this the driver has stopped sending, so don't carry them off the road: they
+  -- roll to a stop from where they'd got to, rather than stop dead in front of someone.
+  local stale = age > COAST
+  local stopping = math.max(0, math.min(COAST_STOP, age - COAST))
+  local ahead = (state.travel or 0) + math.min(age, COAST) + stopping - stopping * stopping / (2 * COAST_STOP)
   local vx, vy, turn = state.vx, state.vy, 0
   local tx, ty, ta = state.x + vx * ahead, state.y + vy * ahead, state.a
-  local follow = state.ax and clearAir(car, race, tx, ty) or 0
+  local body = car.body
+  local x, y = body:getPosition()
+  local air = clearAir(car, race, x, y, tx, ty)
+  local follow = state.ax and air or 0
   if follow > 0 then
     local ax, ay = state.ax * follow, state.ay * follow
     local bend = math.min(ahead, MAX_BEND)
@@ -74,10 +88,9 @@ function RemoteDriver:update(car, race, dt)
     turn = state.turn * follow
     ta = ta + turn * bend
   end
-  if stale then vx, vy, turn = 0, 0, 0 end
+  local rolling = 1 - stopping / COAST_STOP
+  vx, vy, turn = vx * rolling, vy * rolling, turn * rolling
 
-  local body = car.body
-  local x, y = body:getPosition()
   local dx, dy = tx - x, ty - y
   local a = body:getAngle()
   local da = (ta - a + math.pi) % (math.pi * 2) - math.pi
@@ -102,7 +115,10 @@ function RemoteDriver:update(car, race, dt)
     body:setAngularVelocity(0)
   else
     local rate = self.touching > 0 and TOUCH_RATE or FOLLOW_RATE
-    body:setLinearVelocity(vx + dx * rate, vy + dy * rate)
+    local gap = math.sqrt(dx * dx + dy * dy)
+    local most = CATCH_UP_NEAR + (math.max(CATCH_UP, gap * CATCH_UP_RATE) - CATCH_UP_NEAR) * air
+    local close = gap * rate > most and most / gap or rate
+    body:setLinearVelocity(vx + dx * close, vy + dy * close)
     body:setAngularVelocity(turn + da * rate)
   end
 
