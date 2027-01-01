@@ -73,7 +73,8 @@ func logUsage(w io.Writer) {
 	for _, v := range logVerbs {
 		var takes strings.Builder
 		for _, name := range v.flags {
-			takes.WriteString(" -" + name)
+			takes.WriteString(" -")
+			takes.WriteString(name)
 		}
 		fmt.Fprintf(w, "  %-7s %s\n", v.name, v.help)
 		if takes.Len() > 0 {

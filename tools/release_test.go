@@ -101,7 +101,9 @@ func TestItch(t *testing.T) {
 	lines.WriteString("itch-web 5.5.0 D-web.zip\n")
 	for _, upload := range []string{"-web.zip G:html5", "-win64.zip G:windows-64", "-linux.AppImage G:linux",
 		"-macos.zip G:mac", "-android.apk G:android"} {
-		lines.WriteString("butler push D" + upload + " --userversion 5.5.0\n")
+		lines.WriteString("butler push D")
+		lines.WriteString(upload)
+		lines.WriteString(" --userversion 5.5.0\n")
 	}
 	want := strings.ReplaceAll(strings.ReplaceAll(lines.String(), "D-", r.path("dist/spppd-5.5.0-")), "G:", "vanillaiice/spppd:")
 	if calls() != want {
