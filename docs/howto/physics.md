@@ -70,6 +70,12 @@ different.
 
 All of them take `LOG=<file>`, or the newest.
 
+`make replay LOG=<file>` uses the commit stored in the log, or the release tag
+for a log that only stores the game version. Run it from the current checkout.
+For a before-and-after capture, run the same log with `REF=v5.4.0` and
+`REF=v5.5.0`. Use `REF=working-tree` to try local changes. The replay viewer
+first shipped in v5.4.0.
+
 ## Measure without a window
 
 `tests/free_body.lua` runs a car in plain LuaJIT, on flat ground, with no LÖVE. Save this as

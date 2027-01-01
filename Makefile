@@ -76,7 +76,7 @@ listen:
 # the drifts in one, export it for training, draw its lap, or watch it again.
 # `make swap` drives a log's hands on every car (tests/swap.lua).
 # LOG=<file> picks one; without it, the newest. ART=slide colours by slide.
-racelog_dir := $(HOME)/.local/share/love/spppd/racelogs
+racelog_dir ?= $(or $(XDG_DATA_HOME),$(HOME)/.local/share)/love/spppd/racelogs
 LOG ?=
 run-log:
 	SPPPD_RACELOG=full $(LOVE) .
@@ -92,9 +92,11 @@ swap:
 	SPPPD_SWAP_MATCH="$(MATCH)" $(LOVE) . --racelog swap "$(LOG)"
 racelog-art:
 	SPPPD_ART=$(ART) $(LOVE) . --racelog svg "$(LOG)" "$(OUT)"
+replay: export SPPPD_REPLAY_LOG = $(LOG)
+replay: export SPPPD_REPLAY_REF = $(REF)
+replay: export SPPPD_REPLAY_DIR = $(racelog_dir)
 replay:
-	log="$(LOG)"; [ -n "$$log" ] || log=$$(ls -1 "$(racelog_dir)"/*.slog | tail -n 1); \
-	SPPPD_LOG="$$log" $(LOVE) . --visual replay
+	python3 bin/replay
 
 # The AI's referee and tuner: races AI drivers with no window, on every core.
 # make ai ARGS="duel ace pro", "league rookie,pro,ace,new.json", "tune ...",
