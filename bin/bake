@@ -6,10 +6,16 @@
 # src/, and LÖVE reads a file from the game when the save folder hasn't got it,
 # so a new player starts with all of it made. Each folder is named after a hash
 # of the code that makes it, so a stale one is ignored, never used.
+# It draws on the real graphics card, but with no window on a Linux desktop;
+# VISIBLE=1 shows it.
 #   bin/bake <out>
 set -eu
 out=${1:?usage: bin/bake <out>}
 repo=$(cd "$(dirname "$0")/.." && pwd)
+if [ "$(uname)" = Linux ] && [ "${VISIBLE:-}" != 1 ]; then
+  # SDL 2 (LÖVE 11) reads the first name, SDL 3 (LÖVE 12) the second.
+  export SDL_VIDEODRIVER=offscreen SDL_VIDEO_DRIVER=offscreen
+fi
 save=$(${LOVE:-love} "$repo" --bake | tail -n 1)
 case $save in
   */spppd-bake) ;;
