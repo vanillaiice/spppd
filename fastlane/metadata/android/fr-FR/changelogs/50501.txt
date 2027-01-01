@@ -1,0 +1,1 @@
+5.5.1 : de nouvelles routes sur tous les circuits : un bitume usé sur les circuits de course, des rues lisses à HARBOUR, RIVIERA et TOUGE, et des vibreurs en relief. En ligne, les adversaires s'affichent maintenant là où ils sont vraiment, même avec une connexion lente.

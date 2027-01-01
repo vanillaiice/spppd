@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 5.5.1 COYOTE (2027-01-01)
+
+It races 5.0 online.
 
 - **New roads on every track.** The grey stripes are gone. Race circuits have
   weathered tarmac, with a faint dark line of rubber where the cars run. HARBOUR,
