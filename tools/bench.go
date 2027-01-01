@@ -19,7 +19,7 @@ After --, flags for the bench: -list shows the scenarios, -only stall runs some.
 func benchCommand(p *project, args []string) error {
 	if len(args) == 0 || args[0] != "relay" {
 		fmt.Fprint(p.errOut, benchUsage)
-		if len(args) > 0 && (args[0] == "-h" || args[0] == "-help" || args[0] == "--help" || args[0] == "help") {
+		if len(args) > 0 && isHelp(args[0]) {
 			return nil
 		}
 		return errUsage

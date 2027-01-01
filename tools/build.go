@@ -127,7 +127,7 @@ func readVersion(root string) (string, error) {
 
 // artifact is a file this version ships: dist/spppd-<version><suffix>.
 func (b *builder) artifact(suffix string) string {
-	return b.path("dist", "spppd-"+b.version+suffix)
+	return b.path("dist", artifactName(b.version, suffix))
 }
 
 // fetchLove is the folder holding one of the pinned LÖVE 12 builds.

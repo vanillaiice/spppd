@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -67,11 +68,7 @@ func TestLogFlags(t *testing.T) {
 	for _, verb := range logVerbs {
 		for name := range logFlags {
 			_, err := verb.parse([]string{"-" + name, "x"}, io.Discard)
-			takes := false
-			for _, flag := range verb.flags {
-				takes = takes || flag == name
-			}
-			if (err == nil) != takes {
+			if (err == nil) != slices.Contains(verb.flags, name) {
 				t.Errorf("log %s -%s: %v", verb.name, name, err)
 			}
 		}

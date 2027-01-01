@@ -50,6 +50,10 @@ func releaseCommand(p *project, args []string) error {
 	if len(args) > 0 {
 		what, args = args[0], args[1:]
 	}
+	if isHelp(what) {
+		fmt.Fprint(p.out, releaseUsage)
+		return nil
+	}
 	r := &release{project: p}
 	flags := flag.NewFlagSet("release "+what, flag.ContinueOnError)
 	flags.SetOutput(p.errOut)
@@ -71,9 +75,6 @@ func releaseCommand(p *project, args []string) error {
 	case "itch":
 		flags.BoolVar(&r.dryRun, "dry-run", false, "")
 		run = r.itch
-	case "help", "-h", "-help", "--help":
-		fmt.Fprint(p.out, releaseUsage)
-		return nil
 	default:
 		fmt.Fprint(p.errOut, releaseUsage)
 		return errUsage
@@ -101,7 +102,7 @@ func (r *release) files() ([]releaseFile, error) {
 	var files []releaseFile
 	var missing []string
 	for _, f := range releaseFiles {
-		name := "spppd-" + r.version + f.suffix
+		name := artifactName(r.version, f.suffix)
 		file := releaseFile{name: name, path: r.path("dist", f.dir, name), itch: f.itch}
 		info, err := os.Stat(file.path)
 		switch {
@@ -189,7 +190,7 @@ func (r *release) start(name string, args ...string) error {
 }
 
 func (r *release) artifact(suffix string) string {
-	return r.path("dist", "spppd-"+r.version+suffix)
+	return r.path("dist", artifactName(r.version, suffix))
 }
 
 const ipaWorkflow = "ipa.yml"
@@ -211,7 +212,7 @@ func (r *release) ipa(ref string) error {
 	if err := r.start("gh", "workflow", "run", ipaWorkflow, "--ref", ref); err != nil {
 		return fmt.Errorf("%w (is %s pushed?)", err, ref)
 	}
-	name := "spppd-" + r.version + "-ios-unsigned.ipa"
+	name := artifactName(r.version, "-ios-unsigned.ipa")
 	if r.dryRun {
 		fmt.Fprintf(r.out, "would wait for that run and fetch %s into dist/ios\n", name)
 		return nil

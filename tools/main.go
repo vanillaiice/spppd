@@ -12,6 +12,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"slices"
 	"syscall"
 )
 
@@ -58,8 +59,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		"build": buildCommand, "test": testCommand, "log": logCommand, "compare": compareCommand,
 		"bench": benchCommand, "release": releaseCommand, "version": versionCommand,
 	}
-	switch args[0] {
-	case "help", "-h", "-help", "--help":
+	if isHelp(args[0]) {
 		fmt.Fprint(stdout, usage)
 		return nil
 	}
@@ -85,6 +85,10 @@ func versionCommand(p *project, args []string) error {
 	}
 	fmt.Fprintln(p.out, version)
 	return nil
+}
+
+func isHelp(arg string) bool {
+	return slices.Contains([]string{"help", "-h", "-help", "--help"}, arg)
 }
 
 // flagError is what a command returns when its flags don't parse. The flag package

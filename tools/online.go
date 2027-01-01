@@ -36,21 +36,11 @@ func testCommand(p *project, args []string) error {
 			filter = rest[1]
 		}
 		return p.withRelay([]string{"-laps", "-ranked"}, func(p *project, address string) error {
-			cmd, err := p.loveCommand([]string{"SPPPD_RELAY=" + address}, "--test", filter)
-			if err != nil {
-				return err
-			}
-			return p.runCmd(cmd)
+			return p.runLove([]string{"SPPPD_RELAY=" + address}, "--test", filter)
 		})
 	case slices.Equal(rest, []string{"online-visual"}):
 		return p.withRelay(nil, func(p *project, address string) error {
-			line, err := p.love("--visual", "online")
-			if err != nil {
-				return err
-			}
-			cmd := p.command(p.path("bin", "hidden-display"), line...)
-			cmd.Env = append(cmd.Env, "SPPPD_RELAY="+address)
-			return p.runCmd(cmd)
+			return p.runHidden([]string{"SPPPD_RELAY=" + address}, "--visual", "online")
 		})
 	}
 	fmt.Fprint(p.errOut, testUsage)

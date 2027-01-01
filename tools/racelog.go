@@ -71,14 +71,9 @@ var logVerbs = []logVerb{
 func logUsage(w io.Writer) {
 	fmt.Fprint(w, "usage: spppd log <what> [flags]\n\n")
 	for _, v := range logVerbs {
-		var takes strings.Builder
-		for _, name := range v.flags {
-			takes.WriteString(" -")
-			takes.WriteString(name)
-		}
 		fmt.Fprintf(w, "  %-7s %s\n", v.name, v.help)
-		if takes.Len() > 0 {
-			fmt.Fprintf(w, "         %s\n", takes.String())
+		if len(v.flags) > 0 {
+			fmt.Fprintf(w, "          -%s\n", strings.Join(v.flags, " -"))
 		}
 	}
 	fmt.Fprint(w, "\nWith no -file, they read the newest log. spppd log <what> -h explains its flags.\n")
@@ -89,7 +84,7 @@ func logCommand(p *project, args []string) error {
 		logUsage(p.errOut)
 		return errUsage
 	}
-	if slices.Contains([]string{"help", "-h", "-help", "--help"}, args[0]) {
+	if isHelp(args[0]) {
 		logUsage(p.out)
 		return nil
 	}
@@ -154,14 +149,6 @@ func absolute(path string) (string, error) {
 		return filepath.Join(home, rest), nil
 	}
 	return filepath.Abs(path)
-}
-
-func (p *project) runLove(env []string, args ...string) error {
-	cmd, err := p.loveCommand(env, args...)
-	if err != nil {
-		return err
-	}
-	return p.runCmd(cmd)
 }
 
 // replay plays a log back in the game as it was when it recorded it, since a log's

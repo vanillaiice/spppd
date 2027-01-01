@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 )
 
 const compareUsage = `usage: spppd compare <what> [flags]
@@ -29,6 +28,10 @@ func compareCommand(p *project, args []string) error {
 	if len(args) > 0 {
 		what, args = args[0], args[1:]
 	}
+	if isHelp(what) {
+		fmt.Fprint(p.out, compareUsage)
+		return nil
+	}
 	flags := flag.NewFlagSet("compare "+what, flag.ContinueOnError)
 	flags.SetOutput(p.errOut)
 	flags.Usage = func() { fmt.Fprint(p.errOut, compareUsage) }
@@ -39,9 +42,6 @@ func compareCommand(p *project, args []string) error {
 	case "cars":
 		flags.BoolVar(&sheet, "sheet", false, "")
 		flags.BoolVar(&test, "test", false, "")
-	case "help", "-h", "-help", "--help":
-		fmt.Fprint(p.out, compareUsage)
-		return nil
 	default:
 		fmt.Fprint(p.errOut, compareUsage)
 		return errUsage
@@ -79,13 +79,7 @@ func compareCommand(p *project, args []string) error {
 			}
 			env = append(env, "SPPPD_GARAGE_OUTPUT="+dir)
 		case test:
-			line, err := p.love("--visual", "garage")
-			if err != nil {
-				return err
-			}
-			cmd := p.command(p.path("bin", "hidden-display"), line...)
-			cmd.Env = slices.Concat(cmd.Env, env, []string{"SPPPD_GARAGE_TEST=1"})
-			return p.runCmd(cmd)
+			return p.runHidden(append(env, "SPPPD_GARAGE_TEST=1"), "--visual", "garage")
 		}
 		return p.runLove(env, "--visual", "garage")
 	})

@@ -79,10 +79,8 @@ func (p *project) love(args ...string) ([]string, error) {
 	if len(line) == 0 {
 		line = []string{p.path("bin", "love12")}
 	}
-	if strings.Contains(line[0], "/") {
-		if !filepath.IsAbs(line[0]) {
-			line[0] = p.path(line[0])
-		}
+	if strings.Contains(line[0], "/") && !filepath.IsAbs(line[0]) {
+		line[0] = p.path(line[0])
 	}
 	program, err := exec.LookPath(line[0])
 	if err != nil {
@@ -101,4 +99,28 @@ func (p *project) loveCommand(env []string, args ...string) (*exec.Cmd, error) {
 	cmd := p.command(line[0], line[1:]...)
 	cmd.Env = append(cmd.Env, env...)
 	return cmd, nil
+}
+
+func (p *project) runLove(env []string, args ...string) error {
+	cmd, err := p.loveCommand(env, args...)
+	if err != nil {
+		return err
+	}
+	return p.runCmd(cmd)
+}
+
+// runHidden is runLove on a display nobody sees.
+func (p *project) runHidden(env []string, args ...string) error {
+	line, err := p.love(args...)
+	if err != nil {
+		return err
+	}
+	cmd := p.command(p.path("bin", "hidden-display"), line...)
+	cmd.Env = append(cmd.Env, env...)
+	return p.runCmd(cmd)
+}
+
+// artifactName is what a version's file is called: spppd-<version><suffix>.
+func artifactName(version, suffix string) string {
+	return "spppd-" + version + suffix
 }
